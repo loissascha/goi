@@ -79,3 +79,42 @@ func TestConfigureAndInputBeforeFrame(t *testing.T) {
 		t.Fatalf("bad configure acknowledgement: %d %d %v %v", id, op, m, err)
 	}
 }
+
+func TestWindowStateAtConfigureBoundary(t *testing.T) {
+	c, server := pair(t)
+	c.frame = Frame{Width: 640, Height: 480}
+	c.initToplevel(Options{Width: 640, Height: 480, MinWidth: 300, MaxHeight: 900, Maximized: true})
+	for _, op := range []uint32{8, 7, 9} {
+		id, got, _, err := server.receive()
+		if err != nil || id != c.top || got != op {
+			t.Fatalf("expected request %d, got %d: %v", op, got, err)
+		}
+	}
+	if err := c.dispatch(c.top, 0, words(1280, 960, 8, 1, 4)); err != nil {
+		t.Fatal(err)
+	}
+	if c.frame.State.Maximized || c.frame.Width != 640 {
+		t.Fatal("applied state before surface.configure")
+	}
+	if err := c.dispatch(c.shell, 0, words(88)); err != nil {
+		t.Fatal(err)
+	}
+	if !c.frame.State.Maximized || !c.frame.State.Focused || c.frame.Width != 1280 {
+		t.Fatal("missing maximize confirmation")
+	}
+	if err := c.frame.Window.Restore(); err != nil {
+		t.Fatal(err)
+	}
+	if !c.frame.State.Maximized {
+		t.Fatal("restore was treated as synchronous")
+	}
+	if err := c.dispatch(c.top, 0, words(0, 0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.dispatch(c.shell, 0, words(89)); err != nil {
+		t.Fatal(err)
+	}
+	if c.frame.Width != 640 || c.frame.Height != 480 || c.frame.State != (State{}) {
+		t.Fatal("restore lost normal size or retained stale state")
+	}
+}

@@ -115,7 +115,11 @@ func nativeIcon(icon image.Image) image.Image {
 }
 
 func run(o Options, s *windowState) error {
-	config := gogpu.DefaultConfig().WithTitle(o.Title).WithSize(o.Width, o.Height).WithContinuousRender(true).WithResizable(true)
+	config := gogpu.DefaultConfig().WithTitle(o.Title).WithSize(o.Width, o.Height).WithContinuousRender(true).WithResizable(!o.FixedSize)
+	config = config.WithMinSize(o.MinWidth, o.MinHeight).WithMaxSize(o.MaxWidth, o.MaxHeight)
+	if o.Fullscreen {
+		config = config.WithFullscreen()
+	}
 	config = config.WithIcon(nativeIcon(o.Icon))
 	switch o.Renderer {
 	case "":
@@ -133,11 +137,35 @@ func run(o Options, s *windowState) error {
 		return fmt.Errorf("goi: unsupported native renderer %q", o.Renderer)
 	}
 	app := gogpu.NewApp(config)
+	s.driver = windowDriver{
+		title:    func(title string) error { app.SetTitle(title); return nil },
+		minimize: func() error { app.Minimize(); return nil },
+		maximize: func() error {
+			if !app.IsMaximized() {
+				app.Maximize()
+			}
+			return nil
+		},
+		restore: func() error {
+			if app.IsFullscreen() {
+				app.SetFullscreen(false)
+			}
+			if app.IsMaximized() {
+				app.Maximize()
+			} // GoGPU's Maximize toggles
+			return nil
+		},
+		fullscreen: func(enabled bool) error { app.SetFullscreen(enabled); return nil },
+	}
 	s.copyText = func(text string) bool { return app.ClipboardWrite(text) == nil }
 	r := &Renderer{}
 	var frameErr error
 	var lastFrame time.Time
 	app.OnUpdate(func(float64) {
+		if o.Maximized {
+			s.driver.maximize()
+			o.Maximized = false
+		}
 		// Software and some presentation modes do not block on vsync.
 		time.Sleep(time.Second/60 - time.Since(lastFrame))
 		lastFrame = time.Now()
@@ -163,6 +191,7 @@ func run(o Options, s *windowState) error {
 			r.device = wgpu.DeviceFromHandle(app.GPUContextProvider().Device())
 		}
 		r.begin(w, h, scale)
+		s.window.Maximized, s.window.Fullscreen, s.window.Focused = app.IsMaximized(), app.IsFullscreen(), app.HasFocus()
 		closed, _, err := s.draw(r, float32(w)/scale, float32(h)/scale, scale)
 		if err == nil {
 			err = r.present()

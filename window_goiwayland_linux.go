@@ -29,8 +29,14 @@ func run(o Options, s *windowState) error {
 			o.OnClose(r)
 		}
 	}()
-	opts := window.Options{Title: o.Title, AppID: o.AppID, Icon: o.Icon, Width: o.Width, Height: o.Height}
+	opts := window.Options{Title: o.Title, AppID: o.AppID, Icon: o.Icon, Width: o.Width, Height: o.Height,
+		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
+		Maximized: o.Maximized, Fullscreen: o.Fullscreen}
 	err := window.Run(opts, func(f window.Frame) (*image.RGBA, bool, error) {
+		if s.driver.title == nil {
+			s.driver = windowDriver{title: f.Window.SetTitle, minimize: f.Window.Minimize, maximize: f.Window.Maximize, restore: f.Window.Restore, fullscreen: f.Window.SetFullscreen}
+		}
+		s.window.Maximized, s.window.Fullscreen, s.window.Focused = f.State.Maximized, f.State.Fullscreen, f.State.Focused
 		s.copyText = f.Copy
 		scale := float32(f.Scale) * o.Scale
 		height := float32(f.Height) / o.Scale

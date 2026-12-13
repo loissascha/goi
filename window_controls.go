@@ -1,0 +1,88 @@
+package goi
+
+import "fmt"
+
+// WindowState reports the title and the most recent state from the desktop.
+// Window managers can delay or decline maximize and fullscreen requests.
+type WindowState struct {
+	Title                                     string
+	Resizable, Maximized, Fullscreen, Focused bool
+}
+
+type windowDriver struct {
+	title                       func(string) error
+	minimize, maximize, restore func() error
+	fullscreen                  func(bool) error
+}
+
+// Window is a frame-scoped handle. Use it on the Goi frame goroutine only.
+type Window struct{ frame *frameState }
+
+// Window returns the same window for every region of the current UI.
+func (u *UI) Window() Window { return Window{u.frameState} }
+
+func (w Window) current() *windowState {
+	if w.frame == nil || w.frame.ended {
+		return nil
+	}
+	return w.frame.window
+}
+
+// State returns a snapshot, not a prediction of requests in this frame.
+func (w Window) State() WindowState {
+	if s := w.current(); s != nil {
+		return s.window
+	}
+	return WindowState{}
+}
+
+func (w Window) check(err error) {
+	if err != nil && w.frame.err == nil {
+		w.frame.err = fmt.Errorf("goi: window: %w", err)
+	}
+}
+
+// SetTitle changes the window title without changing its application ID.
+func (w Window) SetTitle(title string) {
+	s := w.current()
+	if s == nil || title == s.window.Title {
+		return
+	}
+	if !validTitle(title) {
+		w.check(fmt.Errorf("invalid title"))
+		return
+	}
+	if err := s.driver.title(title); err != nil {
+		w.check(err)
+		return
+	}
+	s.window.Title = title
+}
+
+// Minimize requests minimization. Wayland leaves reopening to the user.
+func (w Window) Minimize() {
+	if s := w.current(); s != nil {
+		w.check(s.driver.minimize())
+	}
+}
+
+// Maximize requests maximization of a resizable window.
+func (w Window) Maximize() {
+	if s := w.current(); s != nil && s.window.Resizable && !s.window.Maximized && !s.window.Fullscreen {
+		w.check(s.driver.maximize())
+	}
+}
+
+// Restore returns to normal windowed mode.
+func (w Window) Restore() {
+	if s := w.current(); s != nil {
+		w.check(s.driver.restore())
+	}
+}
+
+// SetFullscreen requests entry to or exit from fullscreen.
+func (w Window) SetFullscreen(enabled bool) {
+	if s := w.current(); s != nil && s.window.Fullscreen != enabled {
+		w.check(s.driver.fullscreen(enabled))
+	}
+}

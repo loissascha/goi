@@ -104,11 +104,41 @@ func run(o Options, state *windowState) error {
 		return err
 	}
 	defer sdl.Quit()
-	w, err := sdl.CreateWindow(o.Title, o.Width, o.Height, sdl.WINDOW_RESIZABLE|sdl.WINDOW_HIGH_PIXEL_DENSITY)
+	flags := sdl.WINDOW_HIGH_PIXEL_DENSITY
+	if !o.FixedSize {
+		flags |= sdl.WINDOW_RESIZABLE
+	}
+	if o.Maximized {
+		flags |= sdl.WINDOW_MAXIMIZED
+	}
+	if o.Fullscreen {
+		flags |= sdl.WINDOW_FULLSCREEN
+	}
+	w, err := sdl.CreateWindow(o.Title, o.Width, o.Height, flags)
 	if err != nil {
 		return err
 	}
 	defer w.Destroy()
+	if o.MinWidth != 0 || o.MinHeight != 0 {
+		if err := w.SetMinimumSize(int32(o.MinWidth), int32(o.MinHeight)); err != nil {
+			return err
+		}
+	}
+	if o.MaxWidth != 0 || o.MaxHeight != 0 {
+		if err := w.SetMaximumSize(int32(o.MaxWidth), int32(o.MaxHeight)); err != nil {
+			return err
+		}
+	}
+	state.driver = windowDriver{title: w.SetTitle, minimize: w.Minimize, maximize: w.Maximize, fullscreen: w.SetFullscreen,
+		restore: func() error {
+			if w.Flags()&sdl.WINDOW_FULLSCREEN != 0 {
+				if err := w.SetFullscreen(false); err != nil {
+					return err
+				}
+			}
+			return w.Restore()
+		},
+	}
 	if o.Icon != nil {
 		setWindowIcon(w, o.Icon)
 	}
@@ -198,6 +228,10 @@ func run(o Options, state *windowState) error {
 				}
 			}
 		}
+		flags = w.Flags()
+		state.window.Maximized = flags&sdl.WINDOW_MAXIMIZED != 0
+		state.window.Fullscreen = flags&sdl.WINDOW_FULLSCREEN != 0
+		state.window.Focused = flags&sdl.WINDOW_INPUT_FOCUS != 0
 		closed, edit, err := state.draw(r, width, height, scale)
 		if err != nil {
 			return err

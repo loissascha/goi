@@ -16,13 +16,17 @@ import (
 )
 
 type Options struct {
-	Title, AppID  string
-	Width, Height int
-	Icon          image.Image
+	Title, AppID                             string
+	Width, Height                            int
+	MinWidth, MinHeight, MaxWidth, MaxHeight int
+	Maximized, Fullscreen                    bool
+	Icon                                     image.Image
 }
 
 type Frame struct {
 	Width, Height, Scale int
+	State                State
+	Window               Toplevel
 	// Window operations are valid only inside the draw callback.
 	SetCursor func(Cursor)
 	Copy      func(string) bool
@@ -48,6 +52,8 @@ type client struct {
 	shape                                                            Cursor
 	inside                                                           bool
 	pendingWidth, pendingHeight, pendingScale                        int
+	normalWidth, normalHeight                                        int
+	pendingState                                                     *State
 	frame                                                            Frame
 	buffers                                                          [2]buffer
 	configured, closed                                               bool
@@ -221,6 +227,7 @@ func (c *client) open(o Options) error {
 	c.send(c.shell, 1, c.top)           // get_toplevel
 	c.send(c.top, 2, o.Title)
 	c.send(c.top, 3, o.AppID)
+	c.initToplevel(o)
 	if c.decorations != 0 {
 		dec := c.id()
 		c.send(c.decorations, 1, dec, c.top)
@@ -345,14 +352,7 @@ func (c *client) dispatch(id, op uint32, m message) error {
 	case c.top:
 		switch op {
 		case 0:
-			if len(m) < 12 || m.word(2) != uint32(len(m)-12) {
-				return io.ErrUnexpectedEOF
-			}
-			c.pendingWidth = int(int32(m.word(0)))
-			c.pendingHeight = int(int32(m.word(1)))
-			if c.pendingWidth < 0 || c.pendingHeight < 0 {
-				return errors.New("negative toplevel dimensions")
-			}
+			return c.configureTop(m)
 		case 1:
 			c.closed = true
 		}
@@ -362,14 +362,7 @@ func (c *client) dispatch(id, op uint32, m message) error {
 				return io.ErrUnexpectedEOF
 			}
 			c.send(id, 4, m.word(0)) // ack_configure
-			if c.pendingWidth > 0 {
-				c.frame.Width = c.pendingWidth
-			}
-			if c.pendingHeight > 0 {
-				c.frame.Height = c.pendingHeight
-			}
-			c.configured = true
-			c.pendingWidth, c.pendingHeight = 0, 0
+			c.applyConfigure()
 		}
 	case c.surface:
 		if op == 2 {

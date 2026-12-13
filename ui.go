@@ -55,6 +55,7 @@ type UI struct {
 
 // All regions contribute to one ordered list of targets and one ID namespace.
 type frameState struct {
+	window  *windowState
 	r       *Renderer
 	input   *input
 	font    *textCache

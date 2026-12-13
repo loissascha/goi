@@ -83,6 +83,23 @@ In PowerShell use `go build -tags sdl3 -o todo-sdl.exe ./examples/todo`. For you
 
 All three backends support builds without a C compiler. To guarantee a cgo-free build, for example in CI, run `CGO_ENABLED=0 go build ./examples/showcase` on Linux/macOS, or set `$env:CGO_ENABLED = "0"` in PowerShell before building. This setting is independent of backend selection.
 
+## Window controls
+
+`Options.MinWidth`, `MinHeight`, `MaxWidth` and `MaxHeight` set windowed size limits in logical pixels. Zero leaves a dimension unconstrained. Goi clamps the initial size to the limits. Set `FixedSize: true` to request a non-resizable window. `Maximized: true` starts maximized and cannot be combined with `FixedSize` or `Fullscreen`. Desktop window managers can override size hints.
+
+```go
+w := ui.Window()
+state := w.State()
+if ui.Button("full", "Toggle fullscreen") {
+    w.SetFullscreen(!state.Fullscreen)
+}
+if ui.Button("save", "Save") {
+    w.SetTitle("Notes — saved")
+}
+```
+
+`ui.Window()` is valid during the frame callback, including in columns. `State()` reports `Title`, `Resizable`, `Focused`, `Maximized` and `Fullscreen`. Desktop state changes are asynchronous. Call `Minimize()`, `Maximize()` or `Restore()` on user actions. `Restore()` requests normal windowed mode. Wayland has no minimized-state query or unminimize request; reopen a minimized window from the desktop.
+
 ## Runtime icons
 
 Pass a square `image.Image` (1–1024 pixels per side), such as a decoded PNG, to `Options.Icon`. Leave it `nil` for the desktop default. The [canvas example](examples/canvas/main.go) supplies a 64×64 triangle on all three builds.

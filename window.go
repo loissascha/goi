@@ -3,32 +3,41 @@ package goi
 import (
 	"fmt"
 	"image"
+	"math"
+	"strings"
+	"unicode/utf8"
 )
 
 // Options configures one window. Zero values select defaults.
 type Options struct {
-	Title         string
-	AppID         string      // Wayland desktop entry ID (goiwayland only)
-	Icon          image.Image // optional square runtime icon (1–1024 px), where supported
-	Width, Height int
-	Theme         *Theme
-	Scale         float32         // multiplier for the OS display scale
-	Font          []byte          // optional TrueType/OpenType font
-	Renderer      string          // graphics API, e.g. "vulkan" or "software"
-	Library       string          // SDL3 library path (only with -tags sdl3)
-	OnClose       func(*Renderer) // release resources before renderer destruction
+	Title               string
+	AppID               string      // Wayland desktop entry ID (goiwayland only)
+	Icon                image.Image // optional square runtime icon (1–1024 px), where supported
+	Width, Height       int
+	MinWidth, MinHeight int // logical pixels; zero leaves that dimension unconstrained
+	MaxWidth, MaxHeight int
+	FixedSize           bool // disable user resizing at the initial windowed size
+	Maximized           bool
+	Fullscreen          bool
+	Theme               *Theme
+	Scale               float32         // multiplier for the OS display scale
+	Font                []byte          // optional TrueType/OpenType font
+	Renderer            string          // graphics API, e.g. "vulkan" or "software"
+	Library             string          // SDL3 library path (only with -tags sdl3)
+	OnClose             func(*Renderer) // release resources before renderer destruction
 }
 
 type windowState struct {
 	input
+	window        WindowState
+	driver        windowDriver
 	theme         Theme
 	cache         *textCache
 	frame         func(*UI)
 	scroll, limit float32
 }
 
-// Run opens a resizable native window. Call from main, one Run at a time.
-func Run(o Options, frame func(*UI)) error {
+func (o *Options) configureWindow() error {
 	if o.Width <= 0 {
 		o.Width = 720
 	}
@@ -37,6 +46,42 @@ func Run(o Options, frame func(*UI)) error {
 	}
 	if o.Title == "" {
 		o.Title = "Goi"
+	}
+	if !validTitle(o.Title) {
+		return fmt.Errorf("goi: invalid window title")
+	}
+	for _, n := range []int{o.Width, o.Height, o.MinWidth, o.MinHeight, o.MaxWidth, o.MaxHeight} {
+		if n < 0 || n > math.MaxInt32 {
+			return fmt.Errorf("goi: invalid window dimension %d", n)
+		}
+	}
+	if o.MaxWidth != 0 && o.MinWidth > o.MaxWidth || o.MaxHeight != 0 && o.MinHeight > o.MaxHeight {
+		return fmt.Errorf("goi: minimum window size exceeds maximum")
+	}
+	if o.FixedSize && o.Maximized || o.Fullscreen && o.Maximized {
+		return fmt.Errorf("goi: maximized startup conflicts with fixed size or fullscreen")
+	}
+	o.Width = max(o.Width, o.MinWidth)
+	o.Height = max(o.Height, o.MinHeight)
+	if o.MaxWidth > 0 {
+		o.Width = min(o.Width, o.MaxWidth)
+	}
+	if o.MaxHeight > 0 {
+		o.Height = min(o.Height, o.MaxHeight)
+	}
+	if o.FixedSize {
+		o.MinWidth, o.MaxWidth = o.Width, o.Width
+		o.MinHeight, o.MaxHeight = o.Height, o.Height
+	}
+	return nil
+}
+
+func validTitle(title string) bool { return utf8.ValidString(title) && !strings.ContainsRune(title, 0) }
+
+// Run opens a native window. Call from main, one Run at a time.
+func Run(o Options, frame func(*UI)) error {
+	if err := o.configureWindow(); err != nil {
+		return err
 	}
 	if o.Scale <= 0 {
 		o.Scale = 1
@@ -52,7 +97,7 @@ func Run(o Options, frame func(*UI)) error {
 	if err != nil {
 		return err
 	}
-	return run(o, &windowState{theme: theme, cache: cache, frame: frame})
+	return run(o, &windowState{theme: theme, cache: cache, frame: frame, window: WindowState{Title: o.Title, Resizable: !o.FixedSize}})
 }
 
 func (s *windowState) scrollBy(dy float32) { s.scroll = min(s.limit, max(0, s.scroll+dy)) }
@@ -96,7 +141,7 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	}
 	u := UI{Theme: t, Width: width, Height: height,
 		x: t.Padding, y: t.Padding - s.scroll, w: max(0, width-2*t.Padding),
-		frameState: &frameState{r: r, input: &s.input, font: s.cache, scale: scale, seen: make(map[string]bool)}}
+		frameState: &frameState{window: s, r: r, input: &s.input, font: s.cache, scale: scale, seen: make(map[string]bool)}}
 	c := t.Background
 	u.check(r.SetDrawColor(c.R, c.G, c.B, c.A))
 	u.check(r.Clear())
