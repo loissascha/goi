@@ -8,8 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
-
-	"github.com/Zyko0/go-sdl3/sdl"
 )
 
 type Color = color.NRGBA
@@ -49,7 +47,7 @@ func Light() Theme {
 type UI struct {
 	Theme          Theme
 	Width, Height  float32
-	r              *sdl.Renderer
+	r              *Renderer
 	input          *input
 	font           *textCache
 	x, y, w, scale float32
@@ -98,13 +96,13 @@ func (u *UI) fill(b Rect, c Color) {
 
 // Each corner is a quarter-circle sampled at five points. Reuse its unit
 // vectors and the fan topology across widgets, sizes and frames.
-var cornerVectors, fanIndices = func() ([20]sdl.FPoint, [60]int32) {
-	var vectors [20]sdl.FPoint
+var cornerVectors, fanIndices = func() ([20]Point, [60]int32) {
+	var vectors [20]Point
 	var indices [60]int32
 	for i := range vectors {
 		angle := math.Pi * (1 + float64(i/5)/2 + float64(i%5)/8)
 		s, c := math.Sincos(angle)
-		vectors[i] = sdl.FPoint{X: float32(c), Y: float32(s)}
+		vectors[i] = Point{X: float32(c), Y: float32(s)}
 		indices[i*3+1] = int32(i + 1)
 		indices[i*3+2] = int32((i+1)%len(vectors) + 1)
 	}
@@ -120,16 +118,16 @@ func (u *UI) rounded(b Rect, radius float32, c Color) {
 		u.fill(b, c)
 		return
 	}
-	tint := sdl.FColor{R: float32(c.R) / 255, G: float32(c.G) / 255, B: float32(c.B) / 255, A: float32(c.A) / 255}
-	corners := [4]sdl.FPoint{
+	tint := FloatColor{R: float32(c.R) / 255, G: float32(c.G) / 255, B: float32(c.B) / 255, A: float32(c.A) / 255}
+	corners := [4]Point{
 		{X: b.X + radius, Y: b.Y + radius}, {X: b.X + b.W - radius, Y: b.Y + radius},
 		{X: b.X + b.W - radius, Y: b.Y + b.H - radius}, {X: b.X + radius, Y: b.Y + b.H - radius},
 	}
-	var vertices [21]sdl.Vertex
-	vertices[0] = sdl.Vertex{Position: sdl.FPoint{X: b.X + b.W/2, Y: b.Y + b.H/2}, Color: tint}
+	var vertices [21]Vertex
+	vertices[0] = Vertex{Position: Point{X: b.X + b.W/2, Y: b.Y + b.H/2}, Color: tint}
 	for i, v := range cornerVectors {
 		center := corners[i/5]
-		vertices[i+1] = sdl.Vertex{Position: sdl.FPoint{X: center.X + radius*v.X, Y: center.Y + radius*v.Y}, Color: tint}
+		vertices[i+1] = Vertex{Position: Point{X: center.X + radius*v.X, Y: center.Y + radius*v.Y}, Color: tint}
 	}
 	u.check(u.r.RenderGeometry(nil, vertices[:], fanIndices[:]))
 }
@@ -166,7 +164,7 @@ func (u *UI) control(id string, b Rect, edit bool) []action {
 func inset(b Rect, n float32) Rect { b.X += n; b.W -= 2 * n; return b }
 func activated(events []action) bool {
 	for _, e := range events {
-		if e.click || e.key == sdl.K_RETURN || e.key == sdl.K_SPACE {
+		if e.click || e.key == keyEnter || e.key == keySpace {
 			return true
 		}
 	}
@@ -229,28 +227,23 @@ func (u *UI) TextField(id, placeholder string, value *string) bool {
 		}
 	}
 	for _, e := range events {
-		if e.key == sdl.K_V && e.mod&(sdl.KMOD_CTRL|sdl.KMOD_GUI) != 0 {
-			var err error
-			e.text, err = sdl.GetClipboardText()
-			u.check(err)
-		}
 		_, previous := utf8.DecodeLastRuneInString((*value)[:cursor])
 		_, next := utf8.DecodeRuneInString((*value)[cursor:])
 		switch e.key {
-		case sdl.K_BACKSPACE:
+		case keyBackspace:
 			*value = (*value)[:cursor-previous] + (*value)[cursor:]
 			cursor -= previous
-		case sdl.K_DELETE:
+		case keyDelete:
 			*value = (*value)[:cursor] + (*value)[cursor+next:]
-		case sdl.K_LEFT:
+		case keyLeft:
 			cursor -= previous
-		case sdl.K_RIGHT:
+		case keyRight:
 			cursor += next
-		case sdl.K_HOME:
+		case keyHome:
 			cursor = 0
-		case sdl.K_END:
+		case keyEnd:
 			cursor = len(*value)
-		case sdl.K_RETURN:
+		case keyEnter:
 			submit = true
 		default:
 			insert := strings.Map(func(r rune) rune {
@@ -295,9 +288,9 @@ func (u *UI) Slider(id string, value *float32, low, high float32) bool {
 		switch {
 		case e.drag && track.W > 0:
 			*value = low + (high-low)*(e.x-track.X)/track.W
-		case e.key == sdl.K_LEFT:
+		case e.key == keyLeft:
 			*value -= (high - low) / 100
-		case e.key == sdl.K_RIGHT:
+		case e.key == keyRight:
 			*value += (high - low) / 100
 		}
 	}
@@ -361,21 +354,21 @@ type Pointer struct {
 }
 
 // InteractiveCanvas adds hit testing, capture and keyboard activation to Canvas.
-func (u *UI) InteractiveCanvas(id string, height float32, draw func(*sdl.Renderer, Rect, Pointer) error) {
+func (u *UI) InteractiveCanvas(id string, height float32, draw func(*Renderer, Rect, Pointer) error) {
 	b := Rect{X: u.x, Y: u.y, W: u.w, H: height}
 	events := u.control(id, b, false)
 	p := Pointer{u.input.x - b.X, u.input.y - b.Y, contains(b, u.input.x, u.input.y), u.input.capture == id, activated(events)}
-	u.Canvas(height, func(r *sdl.Renderer, b Rect) error { return draw(r, b, p) })
+	u.Canvas(height, func(r *Renderer, b Rect) error { return draw(r, b, p) })
 }
 
-// Canvas reserves space and clips SDL draws to it. Coordinates are window-relative.
+// Canvas reserves space and clips renderer draws to it. Coordinates are window-relative.
 // The renderer and its native handles are borrowed. Restore changed render state.
-func (u *UI) Canvas(height float32, draw func(*sdl.Renderer, Rect) error) {
+func (u *UI) Canvas(height float32, draw func(*Renderer, Rect) error) {
 	b := u.next(height)
 	if b.W <= 0 || b.H <= 0 || b.Y+b.H <= 0 || b.Y >= u.Height {
 		return
 	}
-	u.check(u.r.SetClipRect(&sdl.Rect{X: int32(b.X), Y: int32(b.Y), W: int32(b.W), H: int32(b.H)}))
+	u.check(u.r.SetClipRect(&clipRect{X: int32(b.X), Y: int32(b.Y), W: int32(b.W), H: int32(b.H)}))
 	u.check(draw(u.r, b))
 	u.check(u.r.SetClipRect(nil))
 }

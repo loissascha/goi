@@ -1,9 +1,18 @@
 package goi
 
-import "github.com/Zyko0/go-sdl3/sdl"
+type key uint8
 
-// Rect is a rectangle in logical UI units, measured from the window's top left.
-type Rect = sdl.FRect
+const (
+	keyNone key = iota
+	keyEnter
+	keySpace
+	keyBackspace
+	keyDelete
+	keyLeft
+	keyRight
+	keyHome
+	keyEnd
+)
 
 func contains(r Rect, x, y float32) bool {
 	return x >= r.X && x < r.X+r.W && y >= r.Y && y < r.Y+r.H
@@ -16,8 +25,7 @@ type target struct {
 }
 
 type action struct {
-	key         sdl.Keycode
-	mod         sdl.Keymod
+	key         key
 	text        string
 	click, drag bool
 	x           float32

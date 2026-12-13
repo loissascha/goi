@@ -1,16 +1,14 @@
 # Goi
 
-Goi is an immediate-mode Go GUI library for native desktop windows. Write a frame function, keep your data in ordinary Go variables, and put an `if` around a button to handle its click. The default renderer tries Vulkan first. The same widgets run on the fallback renderers.
+Goi is an immediate-mode Go GUI library for desktop windows. Write a frame function, keep your data in ordinary Go variables, and put an `if` around a button to handle its click. **The default build needs no SDL installation.** Rebuild with `-tags sdl3` to use the original SDL backend instead.
 
 ## Run the demos
 
-Use the Go toolchain specified in `go.mod` and install the **SDL 3.4 runtime** matching your program's architecture. No C compiler, SDL headers, Vulkan SDK, SDL_ttf or webview is needed.
+Use the Go toolchain specified in `go.mod`. Both builds work with `CGO_ENABLED=0`; neither needs a C compiler, SDK or development headers.
 
-| OS | Runtime setup |
-|---|---|
-| Linux | Install your distribution's SDL3 runtime (`libSDL3.so.0`, version 3.4 or compatible newer). Run in a desktop session. A Vulkan loader and working Vulkan driver enable the preferred backend. |
-| macOS | Install SDL3, e.g. `brew install sdl3`. If the library is outside the loader search path, set `Options.Library` to the full path to `libSDL3.dylib`, or run the demo with `DYLD_LIBRARY_PATH="$(brew --prefix sdl3)/lib"`. Metal is the first fallback. |
-| Windows | Download the matching [SDL3 runtime](https://github.com/libsdl-org/SDL/releases), extract `SDL3.dll` next to the built `.exe`, then launch it. Direct3D is the first fallback. |
+### Native (default)
+
+Goi's renderer uses GoGPU for OS windows and wgpu for device access. No SDL code or binary is linked, embedded or extracted. Your machine still needs a desktop session and normal OS libraries/drivers. Linux uses X11 or Wayland (including system libraries such as libX11, libwayland-client and libxkbcommon as appropriate). Windows uses Win32 and macOS uses Cocoa. Graphics selection is automatic; options include Vulkan on Linux/Windows, Metal on macOS, Direct3D 12 on Windows, GLES and software where supported.
 
 From the clone on Linux/macOS:
 
@@ -24,16 +22,33 @@ In PowerShell:
 ```powershell
 $env:CGO_ENABLED = "0"
 go build -o todo.exe ./examples/todo
-# Place SDL3.dll beside todo.exe.
 .\todo.exe
 ```
 
-The TODO example lets you add tasks with Enter, toggle them, scroll the list and clear completed tasks. Tasks live in memory. The canvas example prints the actual renderer, draws a draggable gradient triangle, and lets you change its height. To test a **specific** backend without silent fallback:
+The TODO example lets you add tasks with Enter, toggle them, scroll the list and clear completed tasks. Tasks live in memory. The canvas example prints the build backend and actual graphics API, draws a draggable gradient triangle, and lets you change its height. Request a graphics API with `Options.Renderer` or the demo flag:
 
 ```sh
-go run ./examples/canvas -renderer vulkan -frames 4
-go run ./examples/canvas -renderer software -frames 4
+CGO_ENABLED=0 go run ./examples/canvas -renderer vulkan -frames 4
+CGO_ENABLED=0 go run ./examples/canvas -renderer software -frames 4
 ```
+
+### SDL3 (optional fallback)
+
+If you encounter a native backend bug, rebuild the same app with `-tags sdl3`. Install the **SDL 3.4 runtime** matching the target architecture on machines running this variant:
+
+| OS | SDL runtime setup |
+|---|---|
+| Linux | Install your distribution's `libSDL3.so.0` (3.4 or compatible newer). |
+| macOS | `brew install sdl3`. If needed, set `Options.Library` to the full path to `libSDL3.dylib` or set `DYLD_LIBRARY_PATH="$(brew --prefix sdl3)/lib"`. |
+| Windows | Extract the matching [SDL3 runtime](https://github.com/libsdl-org/SDL/releases) `SDL3.dll` beside your built `.exe`. |
+
+```sh
+CGO_ENABLED=0 go run -tags sdl3 ./examples/todo
+CGO_ENABLED=0 go run -tags sdl3 ./examples/canvas -renderer software
+CGO_ENABLED=0 go build -tags sdl3 -o todo-sdl ./examples/todo
+```
+
+In PowerShell use `$env:CGO_ENABLED = "0"` and `go build -tags sdl3 -o todo-sdl.exe ./examples/todo`. For your own application replace `./examples/todo` with your main package (often `.`). The SDL build tries Vulkan first, then platform alternatives. The tag is a compile-time choice; `Options.Renderer` only selects a graphics API **within** the built backend. `goi.Backend` reports `"native"` or `"sdl3"`. Both sets of dependencies appear in `go.mod` because Go maintains one module for all build tags.
 
 ## A complete app
 
@@ -61,7 +76,7 @@ func main() {
 }
 ```
 
-Call `Run` from `main`. The callback runs on the window thread; don't block it with I/O. For background work, send results through a channel and apply them in the frame callback. The `*UI` is valid for one frame.
+Call `Run` from `main`. The frame callback runs on the rendering thread; don't block it with I/O. For background work, send results through a channel and apply them in the frame callback. The `*UI` is valid for one frame.
 
 ### Controls and layout
 
@@ -96,10 +111,13 @@ Use `Options.Scale` for an extra zoom factor. `Options.Font` accepts font bytes 
 
 ### Custom graphics
 
-`examples/canvas/main.go` shows two levels of access: drawing a triangle through SDL's renderer, and a direct Vulkan call through `vkGetInstanceProcAddr`. For simple art or image previews, call `RenderGeometry` or `RenderTexture` inside a canvas. SDL coordinates are window-relative, while `Pointer.X/Y` are relative to the canvas. The canvas clip applies to SDL draws.
+`examples/canvas/main.go` builds unchanged with either tag. Use `*goi.Renderer` for canvas and `OnClose` callbacks, and `goi.Point`, `goi.Vertex`, `goi.FloatColor` and `goi.Rect` for portable geometry. `RenderGeometry(nil, vertices, indices)` draws colored triangles; nil indices select consecutive triples. `SetDrawColor` and `RenderFillRect` work in both builds. Coordinates are window-relative; `Pointer.X/Y` are canvas-relative.
 
-For native Vulkan work, call `goi.Vulkan(renderer)` in the callback. Its `ok` result indicates whether the active renderer exposes a Vulkan device. The instance, physical device, logical device and graphics queue family are borrowed. Use these to create application-owned resources. SDL also exposes backend-specific texture properties (`SDL.texture.vulkan.texture` for the underlying `VkImage`). See [SDL renderer properties](https://wiki.libsdl.org/SDL3/SDL_GetRendererProperties) and [texture properties](https://wiki.libsdl.org/SDL3/SDL_GetTextureProperties).
+`goi.Vulkan(renderer)` returns borrowed Vulkan handles and `ok` in either build. On other graphics APIs `ok` is false. Keep backend-specific operations in separate files starting with `//go:build !sdl3` and `//go:build sdl3` (follow each with a blank line), like the canvas example.
 
-When mixing APIs, flush queued SDL draws with `renderer.Flush()` at the handoff, manage native synchronization and image layouts, and restore changed render state. Flushing does **not** mean GPU completion. Native passes need their own viewport/scissor; SDL owns presentation. Register `Options.OnClose` to release application GPU resources before the device is destroyed. Keep resources across frames rather than allocating textures or pipelines every draw.
+- **Native:** `renderer.Device()` exposes the borrowed wgpu device. Goi batches canvas geometry and widgets into a shared render pass. Direct GPU work must manage its own resources and synchronization. Native `RenderGeometry` currently supports untextured triangles. Avoid importing `ebitengine/purego` in this build: its no-CGO runtime conflicts with GoGPU's `goffi` on Linux.
+- **SDL3:** `goi.Renderer` aliases `sdl.Renderer`, so existing SDL callbacks work with the tag. SDL exposes additional texture operations and [renderer properties](https://wiki.libsdl.org/SDL3/SDL_GetRendererProperties). The tagged demo calls Vulkan through `vkGetInstanceProcAddr`.
+
+The backend owns presentation and the device. Native passes need their own viewport/scissor. When mixing APIs on SDL, flush queued SDL draws with `renderer.Flush()` and restore changed render state. Flushing does **not** mean GPU completion. Register `Options.OnClose` to release application GPU resources before the device is destroyed.
 
 See [STATUS.md](STATUS.md) for what has actually run, limitations and handoff notes, and [PLAN.md](PLAN.md) for the original plan.

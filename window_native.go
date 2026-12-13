@@ -1,0 +1,156 @@
+//go:build !sdl3
+
+package goi
+
+import (
+	"fmt"
+	"math"
+	"runtime"
+	"time"
+
+	"github.com/gogpu/gogpu"
+	gc "github.com/gogpu/gpucontext"
+	"github.com/gogpu/wgpu"
+)
+
+const Backend = "native"
+
+// Cocoa requires the process's original main thread.
+func init() { runtime.LockOSThread() }
+
+var nativeKeys = map[gc.Key]key{
+	gc.KeyEnter: keyEnter, gc.KeySpace: keySpace, gc.KeyLeft: keyLeft, gc.KeyRight: keyRight,
+	gc.KeyHome: keyHome, gc.KeyEnd: keyEnd, gc.KeyDelete: keyDelete, gc.KeyBackspace: keyBackspace,
+}
+
+func (s *windowState) events(app *gogpu.App, zoom float32) {
+	s.actions = make(map[string][]action)
+	_, h := app.Size()
+	height := float32(h) / zoom
+	for ev, ok := app.PollInputEvent(); ok; ev, ok = app.PollInputEvent() {
+		switch e := ev.(type) {
+		case gc.FocusEvent:
+			if !e.Focused {
+				s.focus = ""
+				s.capture = ""
+			}
+		case gc.PointerEvent:
+			x, y := float32(e.X)/zoom, float32(e.Y)/zoom
+			switch e.Type {
+			case gc.PointerDown, gc.PointerUp:
+				if e.Button == gc.ButtonLeft {
+					s.button(x, y, e.Type == gc.PointerDown)
+				}
+			case gc.PointerMove:
+				s.x, s.y = x, y
+				s.send(s.capture, action{drag: true, x: x})
+			case gc.PointerCancel:
+				s.capture = ""
+			}
+		case gc.ScrollEvent:
+			unit := 1 / zoom
+			switch e.DeltaMode {
+			case gc.ScrollDeltaLine:
+				unit = s.theme.Height
+			case gc.ScrollDeltaPage:
+				unit = height
+			}
+			s.scrollBy(float32(e.DeltaY) * unit)
+		case gc.KeyEvent:
+			if !e.Pressed {
+				continue
+			}
+			switch e.Key {
+			case gc.KeyTab:
+				s.tab(e.Mods&gc.ModShift != 0, height)
+			case gc.KeyEscape:
+				s.focus = ""
+			case gc.KeyV:
+				if e.Mods&(gc.ModControl|gc.ModSuper) != 0 {
+					s.paste(app.ClipboardRead)
+				}
+			default:
+				s.send(s.focus, action{key: nativeKeys[e.Key]})
+			}
+		case gc.CharEvent:
+			if e.Char >= 32 && e.Char != 127 {
+				s.send(s.focus, action{text: string(e.Char)})
+			}
+		}
+	}
+}
+
+func run(o Options, s *windowState) error {
+	config := gogpu.DefaultConfig().WithTitle(o.Title).WithSize(o.Width, o.Height).WithContinuousRender(true).WithResizable(true)
+	switch o.Renderer {
+	case "":
+	case "vulkan":
+		config = config.WithGraphicsAPI(gogpu.GraphicsAPIVulkan)
+	case "metal":
+		config = config.WithGraphicsAPI(gogpu.GraphicsAPIMetal)
+	case "direct3d12", "dx12":
+		config = config.WithGraphicsAPI(gogpu.GraphicsAPIDX12)
+	case "gles":
+		config = config.WithGraphicsAPI(gogpu.GraphicsAPIGLES)
+	case "software":
+		config = config.WithGraphicsAPI(gogpu.GraphicsAPISoftware)
+	default:
+		return fmt.Errorf("goi: unsupported native renderer %q", o.Renderer)
+	}
+	app := gogpu.NewApp(config)
+	r := &Renderer{}
+	var frameErr error
+	var lastFrame time.Time
+	app.OnUpdate(func(float64) {
+		// Software and some presentation modes do not block on vsync.
+		time.Sleep(time.Second/60 - time.Since(lastFrame))
+		lastFrame = time.Now()
+		s.events(app, o.Scale)
+	})
+	app.OnDraw(func(ctx *gogpu.Context) {
+		if frameErr != nil {
+			return
+		}
+		w, h := ctx.FramebufferSize()
+		if w <= 0 || h <= 0 {
+			return
+		}
+		scale := float32(ctx.ScaleFactor()) * o.Scale
+		if scale <= 0 {
+			scale = o.Scale
+		}
+		if s.cache.size != max(1, int(math.Round(float64(s.theme.FontSize*scale)))) {
+			r.atlas.reset()
+		}
+		r.ctx = ctx
+		if r.device == nil {
+			r.device = wgpu.DeviceFromHandle(app.GPUContextProvider().Device())
+		}
+		r.begin(w, h, scale)
+		closed, _, err := s.draw(r, float32(w)/scale, float32(h)/scale, scale)
+		if err == nil {
+			err = r.present()
+		}
+		frameErr = err
+		if closed || err != nil {
+			app.Quit()
+		}
+	})
+	app.OnClose(func() {
+		s.cache.close()
+		if r.device != nil && o.OnClose != nil {
+			o.OnClose(r)
+		}
+		r.close()
+	})
+	if err := app.Run(); err != nil {
+		return err
+	}
+	return frameErr
+}
+
+// Vulkan exposes borrowed native handles when the selected API is Vulkan.
+func Vulkan(r *Renderer) (VulkanContext, bool) {
+	v := r.device.HAL().Vulkan
+	return VulkanContext{v.Instance, v.PhysicalDevice, v.Device, v.QueueFamilyIndex, v.GetInstanceProcAddr}, v.Device != 0 && v.GetInstanceProcAddr != 0
+}

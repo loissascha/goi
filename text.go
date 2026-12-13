@@ -4,7 +4,6 @@ import (
 	"image"
 	"math"
 
-	"github.com/Zyko0/go-sdl3/sdl"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/gofont/goregular"
 	"golang.org/x/image/font/opentype"
@@ -12,7 +11,7 @@ import (
 )
 
 type glyph struct {
-	texture *sdl.Texture
+	texture *Texture
 	bounds  image.Rectangle
 	advance fixed.Int26_6
 }
@@ -58,7 +57,7 @@ func (c *textCache) resize(size float32) error {
 	return err
 }
 
-func (c *textCache) glyph(r *sdl.Renderer, ch rune) (glyph, error) {
+func (c *textCache) glyph(r *Renderer, ch rune) (glyph, error) {
 	if g, ok := c.glyphs[ch]; ok {
 		return g, nil
 	}
@@ -74,15 +73,8 @@ func (c *textCache) glyph(r *sdl.Renderer, ch rune) (glyph, error) {
 				pixels[n], pixels[n+1], pixels[n+2], pixels[n+3] = 255, 255, 255, uint8(a>>8)
 			}
 		}
-		t, err := r.CreateTexture(sdl.PIXELFORMAT_RGBA32, sdl.TEXTUREACCESS_STATIC, w, h)
+		t, err := newGlyphTexture(r, w, h, pixels)
 		if err != nil {
-			return glyph{}, err
-		}
-		if err = t.Update(nil, pixels, int32(4*w)); err == nil {
-			err = t.SetBlendMode(sdl.BLENDMODE_BLEND)
-		}
-		if err != nil {
-			t.Destroy()
 			return glyph{}, err
 		}
 		g.texture = t
@@ -95,11 +87,11 @@ func (c *textCache) width(s string, scale float32) float32 {
 	return float32(font.MeasureString(c.face, s)) / (64 * scale)
 }
 
-func (c *textCache) draw(r *sdl.Renderer, b Rect, s string, col Color, scale, offset float32) error {
+func (c *textCache) draw(r *Renderer, b Rect, s string, col Color, scale, offset float32) error {
 	if s == "" {
 		return nil
 	}
-	clip := sdl.Rect{X: int32(b.X), Y: int32(b.Y), W: int32(math.Ceil(float64(b.W))), H: int32(math.Ceil(float64(b.H)))}
+	clip := clipRect{X: int32(b.X), Y: int32(b.Y), W: int32(math.Ceil(float64(b.W))), H: int32(math.Ceil(float64(b.H)))}
 	if err := r.SetClipRect(&clip); err != nil {
 		return err
 	}

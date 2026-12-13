@@ -1,10 +1,27 @@
-# Handoff
+# Handoff — native default and optional SDL3
+
+The original working SDL3-only snapshot is commit `0860b16`. Build/run normally for native or add `-tags sdl3` to select the fallback. See [README.md](README.md) for both setups. To inspect the snapshot without disturbing current work use `git worktree add --detach ../goi-sdl-snapshot 0860b16`.
+
+## Current implementation
+
+- `window.go`, `input.go`, `ui.go`, `text.go` share frame state, input actions, layout, widgets and text metrics. The native implementation uses GoGPU's platform/window integration and wgpu's graphics bindings; it does not reimplement OS protocols.
+- `window_native.go` translates native events, runs the frame callback, and exposes borrowed native Vulkan handles. `renderer_native.go` builds ordered geometry batches and a glyph atlas. `gpu_native.go` records a WGSL render pass with scissoring and alpha blending. `software_native.go` rasterizes the same batches for the software adapter.
+- `window_sdl3.go` contains the original backend and type aliases. Both demos compile either way. SDL-specific canvas operations require the tag. See `examples/canvas/inspect_*.go` for the split; importing purego alongside goffi caused duplicate `_cgo_init` definitions in no-CGO Linux builds.
+
+## Backend verification
+
+- Passed `go test ./...`, `go vet ./...` and both commands with `-tags sdl3`, all with `CGO_ENABLED=0`. Native tests cover clipping, alpha blending at triangle seams and invalid indices.
+- Both configurations built for Linux, Windows and macOS, each on amd64 and arm64. `go list -deps ./examples/...` showed no SDL packages in native, and no GoGPU packages with `-tags sdl3`.
+- Linux amd64 X11/Xvfb: both backends presented Vulkan (Mesa lavapipe) and software frames. Visually checked native canvas output on both paths. Native automatic selection also presented GL frames when Vulkan drivers were hidden. Both builds passed an XTest probe: type `ab`, move left, type `x`, submit, toggle a checkbox and click Finish.
+- Next: test on physical GPUs, Wayland, Windows and macOS. Check mixed-DPI resize, clipboard and IME behavior. The native atlas is fixed at 1024² and returns an error on exhaustion. Plan paging/eviction for large character sets. Native canvas currently supports untextured triangles; add application textures and ordered custom GPU passes. Both backends redraw continuously.
+
+## Original SDL3 milestone (`0860b16`)
 
 - Plan recorded in `PLAN.md` before implementation. Selected SDL 3.4's dynamically loaded renderer via go-sdl3/purego. This keeps Go builds free of CGO while using the OS window system, GPU driver and an external SDL shared library.
 - Implemented the main loop, explicit Vulkan-first driver selection, logical coordinate conversion, stable-ID input dispatch, theme and row layout, wheel scrolling, common widgets, OpenType glyph textures and custom renderer callbacks.
 - Added a TODO app and an interactive GPU geometry sample. Build, interaction and runtime verification follow below.
 
-## Verification
+### Original verification
 
 | Check | Result |
 |---|---|
@@ -15,10 +32,8 @@
 
 Windows and macOS have **build verification only**. Linux Wayland, a physical GPU, multi-monitor DPI transitions and app bundling have not been tested here. Lavapipe exercises the Vulkan API with a software implementation.
 
-## Where to continue
+### Remaining shared work
 
-- `window.go`: runtime loading, renderer selection, event loop, display scaling and page scrolling. Next platform check: run both examples on Windows and macOS; record the actual renderer, text input, resize and mixed-DPI results.
 - `input.go`, `ui.go`: IDs, focus/capture, widgets and layout. Current scope is one window, root scrolling and nested equal-width columns. Add independent scroll regions, virtual lists, menus, modal focus and docking for editor-scale layouts.
 - `text.go`: cached glyph textures and font metrics. The single-line field supports keyboard cursor movement but has no selection, undo, multiline editing or IME pre-edit display. Text rendering uses a single face without complex-script shaping or font fallback. Accessibility platform bridges are not implemented.
-- `vulkan.go`, `examples/canvas`: native handle access plus SDL geometry and a real native format query. Next graphics milestone: exercise an application-owned offscreen Vulkan pass composited into an SDL texture, including resize and synchronization tests. There is no ready-made Photoshop-style compositor.
-- Rendering currently redraws at up to 60 fps. Profile idle power, large lists and texture churn before treating this as a production editor toolkit. A compatible native SDL runtime must ship with the application or already be installed.
+- Profile idle power, large lists and texture churn before treating this as a production editor toolkit. Only the `sdl3` build requires an SDL runtime.
