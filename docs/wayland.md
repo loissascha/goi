@@ -24,8 +24,8 @@ The host still provides:
 
 | Area | Implemented | Limits and dependencies |
 |---|---|---|
-| Window | One resizable `xdg_toplevel`, initial title and size, compositor close request, `UI.Close()` | No multi-window API or client-drawn title bar. The compositor chooses the final size. |
-| Decorations and cursor | Requests server-side decorations; switches between arrow, pointer, text and horizontal resize cursors | Shapes require `wp_cursor_shape_manager_v1`. No decoration or cursor-image fallback. |
+| Window | One `xdg_toplevel`, size limits, fixed size, runtime title, minimize, maximize, restore, fullscreen and close | Size and state requests are subject to compositor policy. There is no unminimize request or minimized-state query. |
+| Decorations and cursor | Server preference with client fallback, or forced client. Cursor shapes include text, pointer and directional resize handles. | Shapes require `wp_cursor_shape_manager_v1`. No cursor-image fallback. |
 | Identity | `Options.AppID` sets the Wayland app ID; defaults to the basename of `os.Args[0]` | Set a stable ID for launchers. Changing the binary name can change the default ID. |
 | Icon | `Options.Icon` supplies one square `image.Image` at startup through `xdg-toplevel-icon-v1` | Size 1–1024 pixels per side. Invalid sizes return an error when the protocol is available. Without it, the image is skipped. No automatic launcher installation or live icon changes. |
 | Rendering | Shared Goi widgets, glyphs, clipping, colored canvas triangles and `OnClose` after drawing starts | `Options.Renderer` accepts `""` or `"software"`. No `Renderer.Device()`, textured custom geometry or GPU presentation. `goi.Vulkan` returns `false` for `ok`. |
@@ -33,6 +33,26 @@ The host still provides:
 | Pointer | Motion, left click, dragging, vertical touchpad distances, wheel steps including high-resolution `axis_value120`, leave handling and capability loss/reconnect | One seat at a time. No touch, horizontal scrolling, extra mouse buttons or automatic failover to a previously advertised second seat. |
 | Keyboard | XKB layout and modifiers, held-key repeat, Tab/Shift+Tab, Escape, Enter, Space, Backspace, Delete, Left/Right, Home/End and Shift selection | No compose sequence handling or IME. Keyboard focus loss cancels repeat and clears widget focus and capture. |
 | Clipboard | Ctrl+A/C/X/V, asynchronous UTF-8 text transfers through `wl_data_device_manager` | One incoming and one outgoing transfer at a time, 1 MiB per transfer, five-second deadline. No primary selection, rich text or clipboard persistence service. |
+
+### Client decorations
+
+`Options.Decorations` defaults to `DecorationsAuto`. When `zxdg_decoration_manager_v1` is available, Goi requests server decorations and applies the returned mode together with the next `xdg_surface.configure`. Without the manager, or if the compositor chooses client mode, Goi draws the title bar. `DecorationsClient` skips negotiation. It is also possible to supply `Options.TitleBar` in automatic mode: the style is only used when Goi draws the bar.
+
+Drag the bar to move, double-click its free space to maximize or restore, and drag edges or corners to resize. Move and resize use the original pointer press serial. Fixed-size windows hide maximize and disable resizing. Maximized windows disable edge resizing. Fullscreen hides the whole bar: provide a way to leave fullscreen within the app. A tiling compositor may ignore move, resize or minimize requests.
+
+Start with `style := goi.DefaultTitleBar(theme)` and set `Options.TitleBar = &style`. See [the window example](../examples/window/main.go) for a complete hand-painted style.
+
+| Customization | Fields and behavior |
+|---|---|
+| Geometry | `Height`, `Padding`, `ResizeMargin`, `ButtonWidth`, `ButtonHeight`, `ButtonGap`, `ButtonRadius` use UI units. `ResizeMargin` is an inward hit area on all four edges. Set it to zero to disable edge handles. |
+| Controls | `Left` and `Right` list buttons from left to right. Each of `CloseButton`, `MinimizeButton`, `MaximizeButton` can appear once across the two lists. Omit a button to hide it. If you omit close, provide another exit action. |
+| Built-in paint | `CenterTitle`, `Background`, `Foreground`, `InactiveBackground`, `InactiveForeground`, `Accent`, `Divider`, `Hover`, `Pressed` and `CloseHover`. The default style uses the window's initial widget theme. |
+| Custom background and title | `DrawBar` replaces the background, divider, accent and title. `TitleBarContext.Bounds` covers the bar and `Content` is the available space between controls. `DrawText` uses the application's font. `State` includes focus and title. |
+| Custom controls | `DrawButton` receives `ButtonContext` with button identity, bounds, hover and press state. Use `State.Maximized` to choose a restore or maximize symbol. The callback replaces the whole button, including feedback. |
+
+Paint callbacks run after content layout, first the bar then each visible button. Use the borrowed renderer for geometry and fills; do not clear or present it. Drawing is clipped to the bar. Hit testing uses the configured button rectangles even when the artwork is smaller. Return errors to stop `Run`. To vary artwork at runtime, read your application's frame state from a callback.
+
+`Options.Height` and windowed height limits refer to content. Goi adds the bar when sending limits, strips its height from the layout viewport and subtracts it from pointer coordinates. Configured sizes from the compositor already include client decorations. Application canvas geometry is translated once at presentation, so applications should not add an offset.
 
 ### How icons reach the desktop
 
@@ -48,6 +68,8 @@ The platform code lives in an internal package within Goi's Go module. It has no
 |---|---|
 | [`window_goiwayland_linux.go`](../window_goiwayland_linux.go) | Build selection, renderer validation, scale conversion, widget input mapping, draw callback and cleanup |
 | [`internal/window/wayland_linux.go`](../internal/window/wayland_linux.go) | Registry discovery, optional protocols, surface creation, configure/close handling, frame scheduling |
+| [`internal/window/toplevel_linux.go`](../internal/window/toplevel_linux.go) | Toplevel requests, size limits, decoration negotiation and confirmed desktop state |
+| [`titlebar.go`](../titlebar.go), [layout and input](../titlebar_goiwayland_linux.go), [painting](../titlebar_paint_linux.go) | Style API, client-side hit testing, capture and clipped rendering |
 | [`internal/window/wire_linux.go`](../internal/window/wire_linux.go) | Socket I/O, message framing, descriptor passing and object ID reuse |
 | [`internal/window/source_linux.go`](../internal/window/source_linux.go) | Combine display readiness, optional file descriptors and timer deadlines in one wait |
 | [`internal/window/buffer_linux.go`](../internal/window/buffer_linux.go) | Shared-memory allocation, resizing, pixel conversion and icon submission |
@@ -84,7 +106,7 @@ Key repeat and the two clipboard pipes implement `eventSource`. `interest` retur
 
 These are suggested priorities, not confirmed defects. The [manual checks](wayland-testing.md#desktop-checks) describe how to reproduce and record each case.
 
-1. **Window usability across compositors.** Check a desktop that supplies decorations and one that does not. Verify move, resize, close, cursor visibility and the task-switcher icon. Decide whether to implement a client-side title bar and cursor fallback based on those results.
+1. **Window usability across compositors.** Compare automatic and forced client mode on desktops with and without server decorations. Verify move, resize, close, cursor visibility and the task-switcher icon. Investigate cursor fallback on older desktops.
 2. **Frame and resource lifetime.** Continue testing sustained resize, real minimize/restore, mixed-DPI transitions, physical device changes and repeated `Run` calls in one process. Compare descriptor and memory counts after warmup. Socket-pair tests cover ordering and error paths, not every compositor policy.
 3. **Everyday text editing.** Test clipboard managers, different keyboard layouts and long selections. Editing currently moves by Unicode code point, not grapheme cluster. Track compose sequences and IME separately from basic XKB translation.
 4. **Scaling and performance.** Check mixed-DPI displays and older compositors. Measure frame time and memory before changing the rasterizer. A 3840×2160 frame uses about 32 MiB per full-size RGBA buffer; two shared buffers and the CPU image can occupy about 95 MiB before glyphs and geometry. Every drawn frame currently converts and damages the entire surface.

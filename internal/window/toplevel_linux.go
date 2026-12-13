@@ -14,6 +14,42 @@ type State struct {
 // Toplevel operations are requests. Only configure events change State.
 type Toplevel struct{ c *client }
 
+// Move and Resize require the serial from the initiating button press.
+func (t Toplevel) Move(serial uint32) {
+	if t.c.seat != 0 {
+		t.c.send(t.c.top, 5, t.c.seat, serial)
+	}
+}
+
+type Edge uint32
+
+const (
+	Top    Edge = 1
+	Bottom Edge = 2
+	Left   Edge = 4
+	Right  Edge = 8
+)
+
+func (e Edge) Cursor() Cursor {
+	switch e {
+	case Top, Bottom:
+		return 27
+	case Left, Right:
+		return ResizeHorizontal
+	case Top | Right, Bottom | Left:
+		return 28
+	case Top | Left, Bottom | Right:
+		return 29
+	}
+	return Default
+}
+
+func (t Toplevel) Resize(serial uint32, edge Edge) {
+	if t.c.seat != 0 && edge != 0 {
+		t.c.send(t.c.top, 6, t.c.seat, serial, uint32(edge))
+	}
+}
+
 func (t Toplevel) SetTitle(title string) error {
 	t.c.send(t.c.top, 2, title)
 	return t.c.err
@@ -45,17 +81,48 @@ func (t Toplevel) SetFullscreen(enabled bool) error {
 func (c *client) initToplevel(o Options) {
 	c.frame.Window = Toplevel{c}
 	c.normalWidth, c.normalHeight = o.Width, o.Height
-	if o.MinWidth != 0 || o.MinHeight != 0 {
-		c.send(c.top, 8, o.MinWidth, o.MinHeight)
+	c.geometry = o
+	// Without a decoration object xdg-shell clients own their decorations.
+	// Don't negotiate in forced mode: the server could override a preference.
+	c.clientSide = o.ForceClient || c.decorations == 0
+	if !c.clientSide {
+		c.decoration = c.id()
+		c.send(c.decorations, 1, c.decoration, c.top)
+		c.send(c.decoration, 1, 2) // prefer server-side
 	}
-	if o.MaxWidth != 0 || o.MaxHeight != 0 {
-		c.send(c.top, 7, o.MaxWidth, o.MaxHeight)
-	}
+	c.frame.BarHeight = c.titleHeight()
+	c.frame.Height += c.frame.BarHeight
+	c.sendLimits(false)
 	if o.Maximized {
 		c.frame.Window.Maximize()
 	}
 	if o.Fullscreen {
 		c.frame.Window.SetFullscreen(true)
+	}
+}
+
+func (c *client) titleHeight() int {
+	if c.clientSide && !c.frame.State.Fullscreen {
+		return c.geometry.BarHeight
+	}
+	return 0
+}
+
+func (c *client) sendLimits(reset bool) {
+	o := c.geometry
+	bar := c.frame.BarHeight
+	minH, maxH := o.MinHeight, o.MaxHeight
+	if bar > 0 {
+		minH = bar + max(1, minH)
+	}
+	if maxH > 0 {
+		maxH += bar
+	}
+	if reset || o.MinWidth != 0 || minH != 0 {
+		c.send(c.top, 8, o.MinWidth, minH)
+	}
+	if reset || o.MaxWidth != 0 || maxH != 0 {
+		c.send(c.top, 7, o.MaxWidth, maxH)
 	}
 }
 
@@ -86,14 +153,24 @@ func (c *client) configureTop(m message) error {
 // dimension lets the client choose, including on return from fullscreen.
 func (c *client) applyConfigure() {
 	f := &c.frame
+	if c.pendingMode != 0 {
+		c.clientSide = c.pendingMode == 1
+		c.pendingMode = 0
+	}
+	if !f.State.Maximized && !f.State.Fullscreen {
+		c.normalWidth, c.normalHeight = f.Width, f.Height-f.BarHeight
+	}
 	if c.pendingState != nil {
-		before := f.State
 		f.State = *c.pendingState
-		if !before.Maximized && !before.Fullscreen {
-			c.normalWidth, c.normalHeight = f.Width, f.Height
-		}
+	}
+	if bar := c.titleHeight(); bar != f.BarHeight {
+		f.Height += bar - f.BarHeight
+		f.BarHeight = bar
+		c.sendLimits(true)
+	}
+	if c.pendingState != nil {
 		if !f.State.Fullscreen && !f.State.Maximized {
-			f.Width, f.Height = c.normalWidth, c.normalHeight
+			f.Width, f.Height = c.normalWidth, c.normalHeight+f.BarHeight
 		}
 		if c.pendingWidth > 0 {
 			f.Width = c.pendingWidth
@@ -103,5 +180,7 @@ func (c *client) applyConfigure() {
 		}
 		c.pendingState = nil
 	}
+	f.Height = max(1, f.Height)
+	f.BarHeight = min(f.BarHeight, f.Height-1)
 	c.configured = true
 }

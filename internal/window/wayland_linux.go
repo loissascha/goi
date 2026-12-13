@@ -20,11 +20,14 @@ type Options struct {
 	Width, Height                            int
 	MinWidth, MinHeight, MaxWidth, MaxHeight int
 	Maximized, Fullscreen                    bool
+	ForceClient                              bool
+	BarHeight                                int
 	Icon                                     image.Image
 }
 
 type Frame struct {
 	Width, Height, Scale int
+	BarHeight            int // included in Height; zero for server decorations or fullscreen
 	State                State
 	Window               Toplevel
 	// Window operations are valid only inside the draw callback.
@@ -54,6 +57,9 @@ type client struct {
 	pendingWidth, pendingHeight, pendingScale                        int
 	normalWidth, normalHeight                                        int
 	pendingState                                                     *State
+	decoration, pendingMode                                          uint32
+	clientSide                                                       bool
+	geometry                                                         Options
 	frame                                                            Frame
 	buffers                                                          [2]buffer
 	configured, closed                                               bool
@@ -228,11 +234,6 @@ func (c *client) open(o Options) error {
 	c.send(c.top, 2, o.Title)
 	c.send(c.top, 3, o.AppID)
 	c.initToplevel(o)
-	if c.decorations != 0 {
-		dec := c.id()
-		c.send(c.decorations, 1, dec, c.top)
-		c.send(dec, 1, 2) // prefer server-side decorations
-	}
 	if o.Icon != nil && c.icons != 0 {
 		if err := c.setIcon(o.Icon); err != nil {
 			return err
@@ -349,6 +350,11 @@ func (c *client) dispatch(id, op uint32, m message) error {
 			}
 			c.send(id, 3, m.word(0)) // pong
 		}
+	case c.decoration:
+		if op != 0 || len(m) != 4 || (m.word(0) != 1 && m.word(0) != 2) {
+			return errors.New("invalid decoration mode")
+		}
+		c.pendingMode = m.word(0)
 	case c.top:
 		switch op {
 		case 0:

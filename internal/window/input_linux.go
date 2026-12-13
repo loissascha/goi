@@ -33,6 +33,7 @@ type Event struct {
 	Shift, Ctrl, Repeat bool
 	Lines               float32
 	Target, Text        string
+	Serial, Time        uint32 // pointer button serial and milliseconds
 }
 
 // Values from wp_cursor_shape_device_v1.shape.
@@ -216,6 +217,7 @@ func (c *client) input(id, op uint32, m message) error {
 				return nil
 			} // BTN_LEFT
 			e.Kind = Release
+			e.Serial, e.Time = m.word(0), m.word(1)
 			if m.word(3) != 0 {
 				e.Kind = Press
 				c.repeat.stop()

@@ -118,3 +118,70 @@ func TestWindowStateAtConfigureBoundary(t *testing.T) {
 		t.Fatal("restore lost normal size or retained stale state")
 	}
 }
+
+func TestDecorationNegotiation(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		manager uint32
+		forced  bool
+		mode    uint32
+		want    int
+	}{
+		{"unavailable", 0, false, 0, 40},
+		{"server", 6, false, 2, 0},
+		{"declined", 6, false, 1, 40},
+		{"forced", 6, true, 0, 40},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			c, _ := pair(t)
+			c.decorations = tt.manager
+			c.frame = Frame{Width: 500, Height: 300, Scale: 1}
+			c.initToplevel(Options{Width: 500, Height: 300, ForceClient: tt.forced, BarHeight: 40})
+			if (c.decoration != 0) != (tt.mode != 0) {
+				t.Fatal("unexpected negotiation")
+			}
+			if tt.mode != 0 {
+				if err := c.dispatch(c.decoration, 0, words(tt.mode)); err != nil {
+					t.Fatal(err)
+				}
+				if c.frame.BarHeight != 0 {
+					t.Fatal("changed mode before configure")
+				}
+			}
+			c.applyConfigure()
+			if c.frame.BarHeight != tt.want || c.frame.Height != 300+tt.want {
+				t.Fatalf("bar=%d surface=%d", c.frame.BarHeight, c.frame.Height)
+			}
+			if err := c.configureTop(words(1440, 900, 4, 2)); err != nil {
+				t.Fatal(err)
+			}
+			c.applyConfigure()
+			if c.frame.BarHeight != 0 || c.frame.Height != 900 {
+				t.Fatal("fullscreen retained title bar")
+			}
+			if err := c.configureTop(words(0, 0, 0)); err != nil {
+				t.Fatal(err)
+			}
+			c.applyConfigure()
+			if c.frame.BarHeight != tt.want || c.frame.Height != 300+tt.want {
+				t.Fatal("restore changed content size")
+			}
+		})
+	}
+}
+
+func TestMoveAndResizeSerials(t *testing.T) {
+	c, server := pair(t)
+	c.seat = 6
+	w := Toplevel{c}
+	w.Move(120)
+	w.Resize(135, Bottom|Right)
+	id, op, m, err := server.receive()
+	if err != nil || id != c.top || op != 5 || m.word(0) != 6 || m.word(1) != 120 {
+		t.Fatal("wrong move request")
+	}
+	id, op, m, err = server.receive()
+	if err != nil || id != c.top || op != 6 || m.word(0) != 6 || m.word(1) != 135 || m.word(2) != 10 {
+		t.Fatal("wrong corner resize request")
+	}
+}

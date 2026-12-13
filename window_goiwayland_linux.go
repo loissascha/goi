@@ -23,6 +23,10 @@ func run(o Options, s *windowState) error {
 	if o.Renderer != "" && o.Renderer != "software" {
 		return fmt.Errorf("goi: goiwayland supports only software rendering, got %q", o.Renderer)
 	}
+	bar, barHeight, err := newTitleBar(o, s.theme)
+	if err != nil {
+		return err
+	}
 	r := &Renderer{}
 	defer func() {
 		if r.atlas.img != nil && o.OnClose != nil {
@@ -31,16 +35,29 @@ func run(o Options, s *windowState) error {
 	}()
 	opts := window.Options{Title: o.Title, AppID: o.AppID, Icon: o.Icon, Width: o.Width, Height: o.Height,
 		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
+		ForceClient: o.Decorations == DecorationsClient, BarHeight: barHeight,
 		Maximized: o.Maximized, Fullscreen: o.Fullscreen}
-	err := window.Run(opts, func(f window.Frame) (*image.RGBA, bool, error) {
+	err = window.Run(opts, func(f window.Frame) (*image.RGBA, bool, error) {
 		if s.driver.title == nil {
 			s.driver = windowDriver{title: f.Window.SetTitle, minimize: f.Window.Minimize, maximize: f.Window.Maximize, restore: f.Window.Restore, fullscreen: f.Window.SetFullscreen}
 		}
 		s.window.Maximized, s.window.Fullscreen, s.window.Focused = f.State.Maximized, f.State.Fullscreen, f.State.Focused
+		s.window.ClientDecorated = f.BarHeight > 0
 		s.copyText = f.Copy
 		scale := float32(f.Scale) * o.Scale
-		height := float32(f.Height) / o.Scale
+		width, height := float32(f.Width)/o.Scale, float32(f.Height-f.BarHeight)/o.Scale
+		bar.layout(width, float32(f.BarHeight)/o.Scale, s.window)
 		for _, e := range f.Events {
+			handled, close, err := bar.input(e, f, s, o.Scale)
+			if err != nil || close {
+				return nil, close, err
+			}
+			if handled {
+				continue
+			}
+			if e.Kind == window.Motion {
+				e.Y -= float32(f.BarHeight)
+			}
 			if e.Kind == window.Key && e.Ctrl && (e.Sym == 'v' || e.Sym == 'V') && s.editing() {
 				f.Paste(s.focus)
 			} else {
@@ -50,10 +67,13 @@ func run(o Options, s *windowState) error {
 		if r.atlas.img == nil || s.cache.size != max(1, int(math.Round(float64(s.theme.FontSize*scale)))) {
 			r.atlas.reset()
 		}
-		r.begin(f.Width*f.Scale, f.Height*f.Scale, scale)
-		closed, _, err := s.draw(r, float32(f.Width)/o.Scale, height, scale)
+		r.begin(f.Width*f.Scale, (f.Height-f.BarHeight)*f.Scale, scale)
+		closed, _, err := s.draw(r, width, height, scale)
 		if err == nil && !closed {
-			f.SetCursor(s.waylandCursor())
+			f.SetCursor(bar.cursor(s))
+			if err := bar.paint(r, s, f.BarHeight*f.Scale); err != nil {
+				return nil, false, err
+			}
 			r.rasterize()
 		}
 		return r.pixels, closed, err

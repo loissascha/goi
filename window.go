@@ -19,6 +19,8 @@ type Options struct {
 	FixedSize           bool // disable user resizing at the initial windowed size
 	Maximized           bool
 	Fullscreen          bool
+	Decorations         DecorationMode // goiwayland: automatic by default
+	TitleBar            *TitleBarStyle // appearance of Goi-drawn decorations
 	Theme               *Theme
 	Scale               float32         // multiplier for the OS display scale
 	Font                []byte          // optional TrueType/OpenType font

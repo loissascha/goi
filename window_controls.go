@@ -7,6 +7,7 @@ import "fmt"
 type WindowState struct {
 	Title                                     string
 	Resizable, Maximized, Fullscreen, Focused bool
+	ClientDecorated                           bool // Goi is currently drawing the title bar
 }
 
 type windowDriver struct {

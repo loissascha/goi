@@ -58,7 +58,7 @@ For your own application, replace `./examples/todo` with your main package. The 
 
 **Supported:** one resizable window, compositor-paced software drawing, widgets, canvas triangles, pointer clicks and drags, wheel and touchpad scrolling, context-sensitive cursors, keyboard repeat, text selection and clipboard shortcuts, Tab navigation, `Options.Scale`, compositor-preferred integer scaling on `wl_surface` v6, and `OnClose`. Leave `Options.Renderer` empty or set it to `"software"`.
 
-**Limitations:** no GPU device, IME, touchscreen input or fractional-scale protocol. Clipboard transfers require `wl_data_device_manager` and accept up to 1 MiB of UTF-8 text. Cursor shapes require `wp_cursor_shape_manager_v1`. Goi asks for server-side window decorations where available. On desktops without them the window has no title bar; use the desktop's move, resize and close shortcuts. Use the default backend for other platforms.
+**Limitations:** no GPU device, IME, touchscreen input or fractional-scale protocol. Clipboard transfers require `wl_data_device_manager` and accept up to 1 MiB of UTF-8 text. Cursor shapes require `wp_cursor_shape_manager_v1`. Goi prefers server decorations and [draws its own title bar](#wayland-title-bars) when necessary. Use the default backend for other platforms.
 
 ### SDL3 (optional fallback)
 
@@ -99,6 +99,33 @@ if ui.Button("save", "Save") {
 ```
 
 `ui.Window()` is valid during the frame callback, including in columns. `State()` reports `Title`, `Resizable`, `Focused`, `Maximized` and `Fullscreen`. Desktop state changes are asynchronous. Call `Minimize()`, `Maximize()` or `Restore()` on user actions. `Restore()` requests normal windowed mode. Wayland has no minimized-state query or unminimize request; reopen a minimized window from the desktop.
+
+### Wayland title bars
+
+The `goiwayland` backend supports two policies. `goi.DecorationsAuto` (the zero value) asks the compositor for server decorations, falling back to Goi if unavailable or declined. `goi.DecorationsClient` always lets Goi draw the title bar outside fullscreen. The default GoGPU and SDL3 builds keep their platform decorations.
+
+Try the [window demo](examples/window/main.go) with a custom gradient bar and left-hand controls, the standard Goi style, or desktop negotiation:
+
+```sh
+CGO_ENABLED=0 go run -tags goiwayland ./examples/window
+CGO_ENABLED=0 go run -tags goiwayland ./examples/window -standard
+CGO_ENABLED=0 go run -tags goiwayland ./examples/window -auto
+```
+
+```go
+bar := goi.DefaultTitleBar(goi.Dark())
+bar.Height = 46
+bar.CenterTitle = true
+bar.ButtonRadius = 12
+bar.Background = goi.Color{R: 28, G: 37, B: 62, A: 255}
+bar.Left = []goi.WindowButton{goi.CloseButton}
+bar.Right = []goi.WindowButton{goi.MinimizeButton, goi.MaximizeButton}
+opts := goi.Options{
+    Title: "Notebook", Decorations: goi.DecorationsClient, TitleBar: &bar,
+}
+```
+
+Use `ui.Window().State().ClientDecorated` to see which mode is active. The title bar sits above the content: `ui.Height`, canvas coordinates and pointer positions stay content-relative. See [custom drawing and behavior](docs/wayland.md#client-decorations) for paint callbacks and layout details.
 
 ## Runtime icons
 

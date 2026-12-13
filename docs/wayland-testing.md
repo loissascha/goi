@@ -13,6 +13,7 @@
 | Phase 1: isolated Niri Wayland compositor under Xvfb, cgo-disabled canvas | Clean exit after resize requests, workspace changes, fullscreen toggles and a compositor close request; separate 60-frame run passed | The client ran against a second compositor. This exercise did not verify physical monitor changes, visual output or long-term resource usage. |
 | `TestWaylandRepeatedRun` under isolated Niri, cgo disabled | Passed six consecutive windows in one process | Each window delivered four draws and one `OnClose`. Open descriptor counts did not exceed the first run's baseline. |
 | Phase 2: TODO under isolated Niri, cgo disabled | Pasted `café` from `wl-copy`, typed `x`, selected all and copied `caféx` to `wl-paste`; cut and held-key repeat worked | Real keyboard events, XKB modifiers and Wayland selection transfers worked in this session. |
+| Window demo under isolated Niri, forced client mode | Updated title reported by compositor, fullscreen and back via UI, original size restored, custom close button exited normally | Exercised client painting, content input translation and state changes. Server negotiation and fallback are also covered by socket-pair tests. |
 
 The locked KDE session paused frame delivery after startup. A fixed-frame smoke test can time out in that situation. Repeat it with the window visible. Visual icon placement, interactive input correctness, sustained performance and memory stability still need separate checks.
 
@@ -52,6 +53,9 @@ CGO_ENABLED=0 go run -tags goiwayland ./examples/canvas -frames 60
 CGO_ENABLED=0 go run -tags goiwayland ./examples/canvas
 CGO_ENABLED=0 go run -tags goiwayland ./examples/showcase
 CGO_ENABLED=0 go run -tags goiwayland ./examples/todo
+CGO_ENABLED=0 go run -tags goiwayland ./examples/window -auto
+CGO_ENABLED=0 go run -tags goiwayland ./examples/window -standard
+CGO_ENABLED=0 go run -tags goiwayland ./examples/window
 ```
 
 Use the interactive commands one at a time. Repeat on desktops with different protocol support. The boxes below are a checklist for each run, not a record of past passes.
@@ -59,7 +63,7 @@ Use the interactive commands one at a time. Repeat on desktops with different pr
 | Check | Action and expected result |
 |---|---|
 | ☐ Identity | Launch canvas from the terminal. Check the task switcher and running-app list separately for the triangle. Record what each shows and whether the icon protocol is advertised. |
-| ☐ Window controls | Move, resize and close via the desktop. Note whether the compositor supplies a title bar and whether the pointer remains visible on entry. |
+| ☐ Window controls | Compare automatic, standard client and custom client modes. Check for exactly one bar outside fullscreen. Edit the title, double-click the drag region, resize from corners and exit through the close button. Confirm that dragging off a pressed button cancels it. |
 | ☐ Input | Drag the canvas tip and slider. Release outside the control, then return. Hover should track the pointer and dragging should stop. A quick click should trigger one action. |
 | ☐ Layout | Resize showcase repeatedly across the column-to-stack breakpoint. Scroll a short window. Check for stale pixels, clipping and misplaced hit targets. |
 | ☐ Keyboard | In TODO, hold a letter or Backspace, release it and check that repeat stops. Submit with Enter, navigate with Tab and Shift+Tab, change layout and check printable characters. |
