@@ -23,8 +23,13 @@ var nativeKeys = map[gc.Key]key{
 	gc.KeyHome: keyHome, gc.KeyEnd: keyEnd, gc.KeyDelete: keyDelete, gc.KeyBackspace: keyBackspace,
 }
 
-func (s *windowState) events(app *gogpu.App, zoom float32) {
-	s.actions = make(map[string][]action)
+type nativeInput interface {
+	Size() (int, int)
+	PollInputEvent() (gc.InputEvent, bool)
+	ClipboardRead() (string, error)
+}
+
+func (s *windowState) events(app nativeInput, zoom float32) {
 	_, h := app.Size()
 	height := float32(h) / zoom
 	for ev, ok := app.PollInputEvent(); ok; ev, ok = app.PollInputEvent() {

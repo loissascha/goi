@@ -52,6 +52,9 @@ func (i *input) hit(x, y float32) string {
 
 func (i *input) send(id string, a action) {
 	if id != "" {
+		if i.actions == nil {
+			i.actions = make(map[string][]action)
+		}
 		i.actions[id] = append(i.actions[id], a)
 	}
 }

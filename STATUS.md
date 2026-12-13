@@ -10,6 +10,7 @@ The original working SDL3-only snapshot is commit `0860b16`. Build/run normally 
 
 ## Backend verification
 
+- Native input fix: GoGPU can run multiple updates before a draw, especially while Wayland waits for compositor acknowledgement. Pending actions now survive until the widget callback consumes them. `TestNativeInputSurvivesSkippedDraws` reproduced missing text and a missed click before the change, then passed with no replay on the next frame. Both build variants passed tests and vet, and the native X11 input probe passed. Live Wayland confirmation remains pending; nested KWin exited during setup.
 - Passed `go test ./...`, `go vet ./...` and both commands with `-tags sdl3`, all with `CGO_ENABLED=0`. Native tests cover clipping, alpha blending at triangle seams and invalid indices.
 - Both configurations built for Linux, Windows and macOS, each on amd64 and arm64. `go list -deps ./examples/...` showed no SDL packages in native, and no GoGPU packages with `-tags sdl3`.
 - Linux amd64 X11/Xvfb: both backends presented Vulkan (Mesa lavapipe) and software frames. Visually checked native canvas output on both paths. Native automatic selection also presented GL frames when Vulkan drivers were hidden. Both builds passed an XTest probe: type `ab`, move left, type `x`, submit, toggle a checkbox and click Finish.

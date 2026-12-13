@@ -122,7 +122,6 @@ func run(o Options, state *windowState) error {
 			return err
 		}
 		width, height := float32(pw)/scale, float32(ph)/scale
-		i.actions = make(map[string][]action)
 		var e sdl.Event
 		for sdl.PollEvent(&e) {
 			switch e.Type {

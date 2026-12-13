@@ -89,6 +89,9 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	u.check(r.SetDrawColor(c.R, c.G, c.B, c.A))
 	u.check(r.Clear())
 	s.frame(&u)
+	// A compositor can allow several input updates before one draw (Wayland).
+	// Consume queued actions only after widgets have seen them, exactly once.
+	clear(s.actions)
 	s.limit = max(0, u.y+s.scroll+t.Padding-t.Gap-height)
 	s.scroll = min(s.scroll, s.limit)
 	s.targets = u.targets
