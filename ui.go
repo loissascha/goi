@@ -43,18 +43,29 @@ func Light() Theme {
 	return t
 }
 
-// UI is valid only during the frame callback.
+// UI is a vertical stack of widgets, valid only during the frame callback.
+// Width is the window width on the root and the allocated width in a column.
+// Height is the viewport height. Columns inherit a copy of the parent's Theme.
 type UI struct {
-	Theme          Theme
-	Width, Height  float32
-	r              *Renderer
-	input          *input
-	font           *textCache
-	x, y, w, scale float32
-	targets        []target
-	seen           map[string]bool
-	err            error
-	closed         bool
+	Theme         Theme
+	Width, Height float32
+	x, y, w       float32
+	children      []UI
+	finished      bool
+	*frameState
+}
+
+// All regions contribute to one ordered list of targets and one ID namespace.
+type frameState struct {
+	r       *Renderer
+	input   *input
+	font    *textCache
+	scale   float32
+	targets []target
+	seen    map[string]bool
+	err     error
+	closed  bool
+	ended   bool
 }
 
 func (u *UI) check(err error) {
@@ -62,28 +73,19 @@ func (u *UI) check(err error) {
 		u.err = err
 	}
 }
-func (u *UI) Close() { u.closed = true }
+func (u *UI) Close() {
+	if u.valid() {
+		u.closed = true
+	}
+}
 func (u *UI) next(h float32) Rect {
+	if !u.valid() {
+		return Rect{}
+	}
+	u.finishColumns()
 	r := Rect{X: u.x, Y: u.y, W: u.w, H: h}
 	u.y += h + u.Theme.Gap
 	return r
-}
-
-// Row arranges child columns side by side with equal widths. Rows may nest.
-func (u *UI) Row(columns ...func()) {
-	if len(columns) == 0 {
-		return
-	}
-	x, y, w := u.x, u.y, u.w
-	gap := u.Theme.Gap
-	cw := max(0, (w-gap*float32(len(columns)-1))/float32(len(columns)))
-	bottom := y
-	for j, column := range columns {
-		u.x, u.y, u.w = x+float32(j)*(cw+gap), y, cw
-		column()
-		bottom = max(bottom, u.y)
-	}
-	u.x, u.y, u.w = x, bottom, w
 }
 
 func (u *UI) fill(b Rect, c Color) {
@@ -144,6 +146,9 @@ func (u *UI) Label(text string) {
 }
 
 func (u *UI) control(id string, b Rect, edit bool) []action {
+	if u.finished {
+		return nil
+	}
 	if id == "" || u.seen[id] {
 		u.check(fmt.Errorf("goi: empty or duplicate widget ID %q", id))
 		return nil
@@ -184,6 +189,9 @@ func (u *UI) choice(id, label string, selected *bool, radio bool) bool {
 	if hit {
 		*selected = radio || !*selected
 	}
+	if b.W < 26 {
+		return hit
+	}
 	box := Rect{X: b.X + 10, Y: b.Y + b.H/2 - 8, W: 16, H: 16}
 	radius := float32(3)
 	if radio {
@@ -219,6 +227,9 @@ func (u *UI) TextField(id, placeholder string, value *string) bool {
 	b := u.next(u.Theme.Height)
 	submit := false
 	events := u.control(id, b, true)
+	if u.finished {
+		return false
+	}
 	cursor := len(*value)
 	if u.input.editor == id {
 		cursor = min(cursor, u.input.cursor)
@@ -279,7 +290,7 @@ func (u *UI) TextField(id, placeholder string, value *string) bool {
 func (u *UI) Slider(id string, value *float32, low, high float32) bool {
 	b := u.next(u.Theme.Height)
 	events := u.control(id, b, false)
-	if high <= low {
+	if high <= low || b.W < 20 {
 		return false
 	}
 	track := inset(b, 10)
@@ -355,16 +366,19 @@ type Pointer struct {
 
 // InteractiveCanvas adds hit testing, capture and keyboard activation to Canvas.
 func (u *UI) InteractiveCanvas(id string, height float32, draw func(*Renderer, Rect, Pointer) error) {
-	b := Rect{X: u.x, Y: u.y, W: u.w, H: height}
+	b := u.next(height)
 	events := u.control(id, b, false)
 	p := Pointer{u.input.x - b.X, u.input.y - b.Y, contains(b, u.input.x, u.input.y), u.input.capture == id, activated(events)}
-	u.Canvas(height, func(r *Renderer, b Rect) error { return draw(r, b, p) })
+	u.canvas(b, func(r *Renderer, b Rect) error { return draw(r, b, p) })
 }
 
 // Canvas reserves space and clips renderer draws to it. Coordinates are window-relative.
 // The renderer and its native handles are borrowed. Restore changed render state.
 func (u *UI) Canvas(height float32, draw func(*Renderer, Rect) error) {
-	b := u.next(height)
+	u.canvas(u.next(height), draw)
+}
+
+func (u *UI) canvas(b Rect, draw func(*Renderer, Rect) error) {
 	if b.W <= 0 || b.H <= 0 || b.Y+b.H <= 0 || b.Y >= u.Height {
 		return
 	}

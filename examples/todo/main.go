@@ -19,19 +19,14 @@ func main() {
 	draft := ""
 	err := goi.Run(goi.Options{Title: "Tasks", Width: 540, Height: 500}, func(u *goi.UI) {
 		u.Label("My tasks")
-		add := false
-		if u.Width < 420 {
-			add = u.TextField("draft", "What needs doing?", &draft)
-			if u.Button("add", "Add task") {
-				add = true
-			}
-		} else {
-			u.Row(func() { add = u.TextField("draft", "What needs doing?", &draft) }, func() {
-				if u.Button("add", "Add task") {
-					add = true
-				}
-			})
+		field, button := u, u
+		if u.Width >= 420 {
+			// Give the field all the space left after the button and gap.
+			form := u.Split(goi.Flex(1), goi.Fixed(110))
+			field, button = form[0], form[1]
 		}
+		submitted := field.TextField("draft", "What needs doing?", &draft)
+		add := button.Button("add", "Add task") || submitted
 		if label := strings.TrimSpace(draft); add && label != "" {
 			items = append(items, task{id: strconv.Itoa(next), text: label})
 			next++

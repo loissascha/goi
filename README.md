@@ -12,7 +12,7 @@ go run ./examples/showcase
 
 Change the palette, switch between bars and dots, and move the slider to see the waveform respond. Drag the marker on the grid, or resize the window to see the three columns stack. **Reset all** restores the starting view.
 
-Read [main.go](examples/showcase/main.go) for the frame layout, nested rows, controls and local theme changes. [canvas.go](examples/showcase/canvas.go) shows how to draw custom content and handle pointer input.
+Read [main.go](examples/showcase/main.go) for nested columns, responsive layout, controls and local theme changes. [canvas.go](examples/showcase/canvas.go) shows how to draw custom content and handle pointer input.
 
 ### Native (default)
 
@@ -100,12 +100,47 @@ Call `Run` from `main`. The frame callback runs on the rendering thread; don't b
 | `Radio` | Pass the selected condition; assign your value on activation. |
 | `Select`, `Disclosure` | Inline option picker and collapsible section. You own the expanded flag. |
 | `TextField` | Single-line UTF-8 input; supports arrows, Home/End, Delete/Backspace and paste. Returns true on Enter. |
-| `Row` | Each function builds a column. Columns share the available width; the next widget starts below the tallest one. |
+| `Columns(n)` | Create `n` equal-width regions. Each is a `*goi.UI` with its own vertical stack. |
+| `Split` | Mix `goi.Fixed(width)` and `goi.Flex(weight)` for custom column widths. |
+| `Row` | Original callback-based layout, still supported. |
 | `Canvas`, `InteractiveCanvas` | Reserve a height for your own rendering; the interactive version supplies pointer coordinates and capture. |
 
 The first string on each interactive control is its **ID**. Give each control a unique, stable ID independent of its display label. For reorderable lists use a record key, not the current index. Duplicate or empty IDs cause `Run` to return an error. Tab and Shift-Tab move focus in declaration order. Mouse-wheel scrolling is automatic when the page outgrows the window.
 
-Widgets stack vertically by default. Use `ui.Width` to choose between stacked controls and a `Row` at a breakpoint (see `examples/todo/main.go`). Dimensions, pointer positions and canvas bounds are logical units; Goi uses the display scale for coordinates and rasterizes fonts at the corresponding pixel size.
+### Columns and responsive layouts
+
+Widgets stack vertically by default. `Columns` gives you side-by-side stacks with the same API as the parent. Pass each one to a helper or draw directly into it:
+
+```go
+cols := ui.Columns(3)
+g.inputs(cols[0])
+g.settings(cols[1])
+g.preview(cols[2])
+
+ui.Separator() // Below the tallest column, including nested groups.
+```
+
+For unequal widths, use `Split`. In this example the button gets 110 logical units and the field takes the rest. Below the breakpoint both controls use the parent, so they stack without duplicating any widget code:
+
+```go
+field, button := ui, ui
+if ui.Width >= 420 {
+    form := ui.Split(goi.Flex(1), goi.Fixed(110))
+    field, button = form[0], form[1]
+}
+submitted := field.TextField("draft", "What needs doing?", &draft)
+if button.Button("add", "Add task") || submitted {
+    // Add the task.
+}
+```
+
+`Split` reserves `Theme.Gap` between columns, then fixed widths. `Flex(2)` takes twice the remaining space of `Flex(1)`. With only fixed columns, unused space stays on the right. If fixed widths exceed the available space, they shrink proportionally and flexible columns get zero width. Switch to a stacked layout before controls become too narrow.
+
+- **Nesting:** `ui.Width` is the window width at the root and the allocated width inside a column. Each column inherits a copy of the parent theme. All dimensions use logical units.
+- **Lifetime:** The next widget or layout group on the parent finishes its columns. Use the handles before that point and only in the current frame. No `EndRow` is needed.
+- **Input:** IDs are shared across regions. Keep IDs stable when rearranging widgets to preserve focus. Tab order follows declaration order.
+
+See the [TODO form](examples/todo/main.go) for `Split` and the [gallery header](examples/showcase/main.go) for nested `Columns`.
 
 ### Style
 

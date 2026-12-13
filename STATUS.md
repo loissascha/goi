@@ -4,12 +4,14 @@ The original working SDL3-only snapshot is commit `0860b16`. Build/run normally 
 
 ## Current implementation
 
+- `layout.go` adds `Columns(n)` and `Split(Fixed(...), Flex(...))` alongside callback-based `Row`. `examples/showcase` uses nested regions and `examples/todo` demonstrates a fixed-width button next to a flexible field. Both stack at narrow widths.
 - `window.go`, `input.go`, `ui.go`, `text.go` share frame state, input actions, layout, widgets and text metrics. The native implementation uses GoGPU's platform/window integration and wgpu's graphics bindings; it does not reimplement OS protocols.
 - `window_native.go` translates native events, runs the frame callback, and exposes borrowed native Vulkan handles. `renderer_native.go` builds ordered geometry batches and a glyph atlas. `gpu_native.go` records a WGSL render pass with scissoring and alpha blending. `software_native.go` rasterizes the same batches for the software adapter.
 - `window_sdl3.go` contains the original backend and type aliases. Both demos compile either way. SDL-specific canvas operations require the tag. See `examples/canvas/inspect_*.go` for the split; importing purego alongside goffi caused duplicate `_cgo_init` definitions in no-CGO Linux builds.
 
 ## Backend verification
 
+- Region tests cover nested and interleaved layout, fixed/flexible sizing, expired handles, shared focus and ID order, style isolation, legacy `Row` nesting and scroll extent. Before/after Linux X11 screenshots of the showcase matched pixel for pixel on each backend.
 - Native input fix: GoGPU can run multiple updates before a draw, especially while Wayland waits for compositor acknowledgement. Pending actions now survive until the widget callback consumes them. `TestNativeInputSurvivesSkippedDraws` reproduced missing text and a missed click before the change, then passed with no replay on the next frame. Both build variants passed tests and vet, and the native X11 input probe passed. Live Wayland confirmation remains pending; nested KWin exited during setup.
 - Passed `go test ./...`, `go vet ./...` and both commands with `-tags sdl3`, all with `CGO_ENABLED=0`. Native tests cover clipping, alpha blending at triangle seams and invalid indices.
 - Both configurations built for Linux, Windows and macOS, each on amd64 and arm64. `go list -deps ./examples/...` showed no SDL packages in native, and no GoGPU packages with `-tags sdl3`.
@@ -35,6 +37,6 @@ Windows and macOS have **build verification only**. Linux Wayland, a physical GP
 
 ### Remaining shared work
 
-- `input.go`, `ui.go`: IDs, focus/capture, widgets and layout. Current scope is one window, root scrolling and nested equal-width columns. Add independent scroll regions, virtual lists, menus, modal focus and docking for editor-scale layouts.
+- `input.go`, `ui.go`, `layout.go`: IDs, focus/capture, widgets and layout. Current scope is one window, root scrolling and nested equal, fixed or flexible columns. Add independent scroll regions, virtual lists, menus, modal focus and docking for editor-scale layouts.
 - `text.go`: cached glyph textures and font metrics. The single-line field supports keyboard cursor movement but has no selection, undo, multiline editing or IME pre-edit display. Text rendering uses a single face without complex-script shaping or font fallback. Accessibility platform bridges are not implemented.
 - Profile idle power, large lists and texture churn before treating this as a production editor toolkit. Only the `sdl3` build requires an SDL runtime.

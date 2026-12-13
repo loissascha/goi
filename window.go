@@ -83,12 +83,15 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	if err = s.cache.resize(t.FontSize * scale); err != nil {
 		return
 	}
-	u := UI{Theme: t, Width: width, Height: height, r: r, input: &s.input, font: s.cache, scale: scale,
-		x: t.Padding, y: t.Padding - s.scroll, w: max(0, width-2*t.Padding), seen: make(map[string]bool)}
+	u := UI{Theme: t, Width: width, Height: height,
+		x: t.Padding, y: t.Padding - s.scroll, w: max(0, width-2*t.Padding),
+		frameState: &frameState{r: r, input: &s.input, font: s.cache, scale: scale, seen: make(map[string]bool)}}
 	c := t.Background
 	u.check(r.SetDrawColor(c.R, c.G, c.B, c.A))
 	u.check(r.Clear())
 	s.frame(&u)
+	u.finishColumns()
+	u.ended = true
 	// A compositor can allow several input updates before one draw (Wayland).
 	// Consume queued actions only after widgets have seen them, exactly once.
 	clear(s.actions)

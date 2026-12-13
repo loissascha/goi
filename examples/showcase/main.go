@@ -38,38 +38,15 @@ func main() {
 }
 
 func (g *gallery) frame(ui *goi.UI) {
-	// A Row gives each function an equal-width column. Within a column
-	// widgets stack vertically, and a nested Row starts a fresh set of columns.
-	title := func() { ui.Label("Goi  /  Widget gallery") }
-	actions := func() {
-		ui.Row(
-			func() {
-				if ui.Button("reset", "Reset all") {
-					*g = defaults()
-				}
-			},
-			func() {
-				if ui.Button("close", "Close") {
-					ui.Close()
-				}
-			},
-		)
-	}
-	if ui.Width >= 480 {
-		ui.Row(title, actions)
-	} else {
-		title()
-		actions()
-	}
+	g.header(ui)
 	ui.Separator()
 
 	// Reuse the same sections and IDs when the window becomes too narrow.
 	if ui.Width >= 880 {
-		ui.Row(
-			func() { g.inputs(ui) },
-			func() { g.settings(ui) },
-			func() { g.preview(ui) },
-		)
+		cols := ui.Columns(3)
+		g.inputs(cols[0])
+		g.settings(cols[1])
+		g.preview(cols[2])
 	} else {
 		g.inputs(ui)
 		ui.Separator()
@@ -83,6 +60,24 @@ func (g *gallery) frame(ui *goi.UI) {
 		ui.Label(fmt.Sprintf("Backend: %s    /    Tab moves focus    /    Resize to stack columns", goi.Backend))
 	} else {
 		ui.Label("Backend: " + goi.Backend)
+	}
+}
+
+func (g *gallery) header(ui *goi.UI) {
+	title, actions := ui, ui
+	if ui.Width >= 480 {
+		header := ui.Columns(2)
+		title, actions = header[0], header[1]
+	}
+	title.Label("Goi  /  Widget gallery")
+
+	// Nest a second group inside the right column, or below the title on narrow windows.
+	buttons := actions.Columns(2)
+	if buttons[0].Button("reset", "Reset all") {
+		*g = defaults()
+	}
+	if buttons[1].Button("close", "Close") {
+		ui.Close()
 	}
 }
 
@@ -109,18 +104,13 @@ func (g *gallery) inputs(ui *goi.UI) {
 
 	heading(ui, "Checkbox & radio buttons")
 	ui.Checkbox("grid", "Show canvas grid", &g.grid)
-	ui.Row(
-		func() {
-			if ui.Radio("bars", "Bars", !g.dots) {
-				g.dots = false
-			}
-		},
-		func() {
-			if ui.Radio("dots", "Dots", g.dots) {
-				g.dots = true
-			}
-		},
-	)
+	modes := ui.Columns(2)
+	if modes[0].Radio("bars", "Bars", !g.dots) {
+		g.dots = false
+	}
+	if modes[1].Radio("dots", "Dots", g.dots) {
+		g.dots = true
+	}
 
 	// Disclosure returns its current open state. Its children are ordinary widgets.
 	if ui.Disclosure("tips", "Tips", &g.tipsOpen) {

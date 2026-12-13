@@ -1,0 +1,78 @@
+package goi
+
+import (
+	"strings"
+	"testing"
+)
+
+func layoutRoot(width float32) *UI {
+	return &UI{Theme: Dark(), Width: width, w: width, frameState: &frameState{
+		input: &input{}, seen: make(map[string]bool),
+	}}
+}
+
+func TestColumnsNestedAndInterleaved(t *testing.T) {
+	ui := layoutRoot(408)
+	ui.x, ui.y = 20, -10
+	cols := ui.Columns(2)
+	cols[0].next(12)
+	nested := cols[0].Columns(2)
+	nested[1].next(44)
+	cols[1].next(30)
+	box := nested[0].next(12)
+	if box.X != 20 || box.Y != 10 || box.W != 96 || nested[1].Width != 96 || cols[1].x != 228 {
+		t.Fatalf("nested box %+v, sibling width %v, right x %v", box, nested[1].Width, cols[1].x)
+	}
+	footer := ui.next(10)
+	if footer.X != 20 || footer.Y != 62 || footer.W != 408 {
+		t.Fatalf("footer should follow deepest column: %+v", footer)
+	}
+	nested[1].Label("too late")
+	if ui.err == nil || !strings.Contains(ui.err.Error(), "parent resumed") {
+		t.Fatalf("expected expired column error, got %v", ui.err)
+	}
+}
+
+func TestSplitWidthsAndSequentialGroups(t *testing.T) {
+	ui := layoutRoot(416)
+	cols := ui.Split(Fixed(100), Flex(1), Flex(2))
+	for i, want := range []float32{100, 100, 200} {
+		if cols[i].Width != want || cols[i].next(20).W != want {
+			t.Fatalf("column %d should be %v units wide", i, want)
+		}
+	}
+	next := ui.Split(Fixed(300), Flex(1), Fixed(500))
+	if next[0].y != 28 || next[0].Width != 150 || next[1].Width != 0 || next[2].Width != 250 || next[2].x != 166 {
+		t.Fatal("oversized fixed widths should share available space proportionally")
+	}
+}
+
+func TestColumnsShareWidgetStateButNotStyle(t *testing.T) {
+	// A zero-height viewport lets us exercise real controls without drawing.
+	ui := layoutRoot(308)
+	cols := ui.Columns(2)
+	cols[1].Theme = Light()
+	if cols[0].Theme != Dark() || ui.Theme != Dark() {
+		t.Fatal("style change escaped its column")
+	}
+	cols[1].Button("right", "")
+	cols[0].Button("left", "")
+	cols[1].Close()
+	if !ui.closed || len(ui.targets) != 2 || ui.targets[0].id != "right" || ui.targets[1].id != "left" {
+		t.Fatal("child close or declaration order lost")
+	}
+	cols[0].Button("right", "")
+	if ui.err == nil || !strings.Contains(ui.err.Error(), "duplicate") {
+		t.Fatalf("expected duplicate ID across columns, got %v", ui.err)
+	}
+}
+
+func TestColumnsInsideRow(t *testing.T) {
+	ui := layoutRoot(308)
+	ui.Row(func() {
+		ui.Split(Fixed(20), Flex(1))[1].next(30)
+	}, func() { ui.next(15) })
+	if footer := ui.next(10); footer.Y != 38 || footer.W != 308 {
+		t.Fatalf("legacy Row failed to finish nested group: %+v", footer)
+	}
+}
