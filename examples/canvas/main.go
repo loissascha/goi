@@ -16,10 +16,9 @@ func main() {
 	flag.Parse()
 	count := 0
 	height := float32(180)
-	opts := goi.Options{Title: "GPU canvas", Renderer: *driver}
-	if goi.Backend == "goiwayland" {
-		opts.AppID = "io.github.loissascha.GoiCanvas"
-		opts.Icon = canvasIcon()
+	opts := goi.Options{
+		Title: "GPU canvas", Renderer: *driver,
+		AppID: "io.github.loissascha.GoiCanvas", Icon: canvasIcon(),
 	}
 	err := goi.Run(opts, func(u *goi.UI) {
 		u.Label("Drag the triangle tip. Adjust the canvas height below.")

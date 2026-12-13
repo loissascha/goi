@@ -9,7 +9,7 @@ import (
 type Options struct {
 	Title         string
 	AppID         string      // Wayland desktop entry ID (goiwayland only)
-	Icon          image.Image // square runtime icon (goiwayland only)
+	Icon          image.Image // optional square runtime icon (1–1024 px), where supported
 	Width, Height int
 	Theme         *Theme
 	Scale         float32         // multiplier for the OS display scale

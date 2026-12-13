@@ -4,6 +4,7 @@ package goi
 
 import (
 	"fmt"
+	"image"
 	"math"
 	"runtime"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/gogpu/gogpu"
 	gc "github.com/gogpu/gpucontext"
 	"github.com/gogpu/wgpu"
+	"golang.org/x/image/draw"
 )
 
 const Backend = "native"
@@ -85,8 +87,27 @@ func (s *windowState) events(app nativeInput, zoom float32) {
 	}
 }
 
+func nativeIcon(icon image.Image) image.Image {
+	if icon == nil || runtime.GOOS != "linux" {
+		return nil
+	}
+	b := icon.Bounds()
+	if b.Empty() || b.Dx() != b.Dy() || b.Dx() > 1024 {
+		return nil
+	}
+	// GoGPU v0.56 sends _NET_WM_ICON in one X11 ChangeProperty request.
+	// Its 16-bit word count cannot hold 256² pixels plus the header.
+	if b.Dx() < 256 {
+		return icon
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, 128, 128))
+	draw.CatmullRom.Scale(dst, dst.Bounds(), icon, b, draw.Src, nil)
+	return dst
+}
+
 func run(o Options, s *windowState) error {
 	config := gogpu.DefaultConfig().WithTitle(o.Title).WithSize(o.Width, o.Height).WithContinuousRender(true).WithResizable(true)
+	config = config.WithIcon(nativeIcon(o.Icon))
 	switch o.Renderer {
 	case "":
 	case "vulkan":

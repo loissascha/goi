@@ -4,6 +4,8 @@ package goi
 
 import (
 	"fmt"
+	"image"
+	"image/draw"
 	"runtime"
 	"time"
 
@@ -73,6 +75,23 @@ func renderer(w *sdl.Window, requested string) (*sdl.Renderer, error) {
 	return nil, fmt.Errorf("no SDL renderer available (tried %v): %w", names, last)
 }
 
+func setWindowIcon(w *sdl.Window, icon image.Image) {
+	b := icon.Bounds()
+	if b.Empty() || b.Dx() != b.Dy() || b.Dx() > 1024 {
+		return
+	}
+	surface, err := sdl.CreateSurface(b.Dx(), b.Dy(), sdl.PIXELFORMAT_RGBA32)
+	if err != nil {
+		return
+	}
+	defer surface.Destroy()
+	// SDL expects straight alpha. Write directly into its pitched pixel storage.
+	dst := &image.NRGBA{Pix: surface.Pixels(), Stride: int(surface.Pitch), Rect: b}
+	draw.Draw(dst, b, icon, b.Min, draw.Src)
+	// A missing compositor icon protocol must not prevent startup.
+	_ = w.SetIcon(surface)
+}
+
 func run(o Options, state *windowState) error {
 	if o.Library == "" {
 		o.Library = sdl.Path()
@@ -90,6 +109,9 @@ func run(o Options, state *windowState) error {
 		return err
 	}
 	defer w.Destroy()
+	if o.Icon != nil {
+		setWindowIcon(w, o.Icon)
+	}
 	r, err := renderer(w, o.Renderer)
 	if err != nil {
 		return err

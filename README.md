@@ -60,20 +60,6 @@ For your own application, replace `./examples/todo` with your main package. The 
 
 **Limitations:** no GPU device, clipboard paste, key repeat, IME, touch, or fractional-scale protocol. Goi asks for server-side window decorations where available. On desktops without them the window has no title bar; use the desktop's move, resize and close shortcuts. Use the default backend for other platforms.
 
-#### Runtime icons
-
-The [canvas example](examples/canvas/main.go) supplies a triangle icon. For your own app, pass a square `image.Image` (1–1024 pixels per side), for example a decoded PNG:
-
-```go
-opts := goi.Options{
-    Title: "Sketch",
-    AppID: "io.example.Sketch",
-    Icon: icon,
-}
-```
-
-These two fields currently apply only to `goiwayland`. `AppID` defaults to the executable name. A compositor supporting `xdg-toplevel-icon-v1` can show the supplied icon without a `.desktop` file. Otherwise Goi skips the image and the desktop can match the app ID to an installed launcher such as `io.example.Sketch.desktop`. For an installed launcher, set `Icon=` in that file too. The desktop decides where icons appear.
-
 ### SDL3 (optional fallback)
 
 If you encounter a native backend bug, rebuild the same app with `-tags sdl3`. Install the **SDL 3.4 runtime** matching the target architecture on machines running this variant:
@@ -96,6 +82,26 @@ In PowerShell use `go build -tags sdl3 -o todo-sdl.exe ./examples/todo`. For you
 ### Optional: build without cgo
 
 All three backends support builds without a C compiler. To guarantee a cgo-free build, for example in CI, run `CGO_ENABLED=0 go build ./examples/showcase` on Linux/macOS, or set `$env:CGO_ENABLED = "0"` in PowerShell before building. This setting is independent of backend selection.
+
+## Runtime icons
+
+Pass a square `image.Image` (1–1024 pixels per side), such as a decoded PNG, to `Options.Icon`. Leave it `nil` for the desktop default. The [canvas example](examples/canvas/main.go) supplies a 64×64 triangle on all three builds.
+
+```go
+opts := goi.Options{
+    Title: "Sketch",
+    Icon:  icon,
+    AppID: "io.example.Sketch", // optional, goiwayland only
+}
+```
+
+| Backend | Where the running app can show the icon |
+|---|---|
+| Default (GoGPU) | X11, including XWayland. Goi scales images of 256 pixels or larger to 128×128 to fit GoGPU's X11 request. The current GoGPU version ignores runtime icons on native Wayland, Windows and macOS. |
+| SDL3 | X11, Windows, macOS (application Dock icon) and Wayland with `xdg-toplevel-icon-v1`. |
+| Goi Wayland | Wayland with `xdg-toplevel-icon-v1`. `AppID` defaults to the executable name. |
+
+If the desktop lacks runtime icon support, the app still opens. The desktop decides where icons appear. For an installed launcher, supply its icon separately through a Linux `.desktop` entry, Windows executable resource or macOS app bundle. On `goiwayland`, match the launcher filename to `AppID` (e.g. `io.example.Sketch.desktop`) and set `Icon=` in that file.
 
 ## A complete app
 
