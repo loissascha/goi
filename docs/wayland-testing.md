@@ -12,6 +12,7 @@
 | Default and SDL3 software canvas, four frames each | Both exited normally | The original backends still ran after the shared renderer changes. |
 | Phase 1: isolated Niri Wayland compositor under Xvfb, cgo-disabled canvas | Clean exit after resize requests, workspace changes, fullscreen toggles and a compositor close request; separate 60-frame run passed | The client ran against a second compositor. This exercise did not verify physical monitor changes, visual output or long-term resource usage. |
 | `TestWaylandRepeatedRun` under isolated Niri, cgo disabled | Passed six consecutive windows in one process | Each window delivered four draws and one `OnClose`. Open descriptor counts did not exceed the first run's baseline. |
+| Phase 2: TODO under isolated Niri, cgo disabled | Pasted `café` from `wl-copy`, typed `x`, selected all and copied `caféx` to `wl-paste`; cut and held-key repeat worked | Real keyboard events, XKB modifiers and Wayland selection transfers worked in this session. |
 
 The locked KDE session paused frame delivery after startup. A fixed-frame smoke test can time out in that situation. Repeat it with the window visible. Visual icon placement, interactive input correctness, sustained performance and memory stability still need separate checks.
 
@@ -61,7 +62,9 @@ Use the interactive commands one at a time. Repeat on desktops with different pr
 | ☐ Window controls | Move, resize and close via the desktop. Note whether the compositor supplies a title bar and whether the pointer remains visible on entry. |
 | ☐ Input | Drag the canvas tip and slider. Release outside the control, then return. Hover should track the pointer and dragging should stop. A quick click should trigger one action. |
 | ☐ Layout | Resize showcase repeatedly across the column-to-stack breakpoint. Scroll a short window. Check for stale pixels, clipping and misplaced hit targets. |
-| ☐ Keyboard | In TODO, type text, edit with arrows and Backspace, submit with Enter, then navigate with Tab and Shift+Tab. Change keyboard layout and check printable characters. Key repeat and paste are currently unsupported. |
+| ☐ Keyboard | In TODO, hold a letter or Backspace, release it and check that repeat stops. Submit with Enter, navigate with Tab and Shift+Tab, change layout and check printable characters. |
+| ☐ Selection and clipboard | Drag across a word, extend with Shift+Left, copy into another app, then cut and paste back. Try multi-line text, Unicode and switching fields while a paste is pending. |
+| ☐ Pointer feedback | Move from the background over a button, text field and slider. Check the cursor shape where supported. Compare one wheel notch against a slow touchpad scroll; look for doubled movement. |
 | ☐ Focus | Switch applications during a drag or text edit and return. Check for stuck capture, unwanted typing or duplicate actions. |
 | ☐ Frame pacing | Minimize and restore, cover and uncover, then resize again. Drawing and interaction should resume. Closing should exit even while redraws are paused. |
 | ☐ DPI | Move between outputs with different scales. Check text clarity, clipping and pointer alignment. Record the compositor scale separately from `Options.Scale`. |

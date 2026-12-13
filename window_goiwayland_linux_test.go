@@ -80,3 +80,14 @@ func TestWaylandInputSurvivesSkippedDraws(t *testing.T) {
 		t.Fatalf("clicks=%d capture=%q focus=%q", clicks, s.capture, s.focus)
 	}
 }
+
+func TestWaylandPasteStaysWithFocusedEditor(t *testing.T) {
+	s := windowState{}
+	s.targets = []target{{id: "a", edit: true}, {id: "b", edit: true}}
+	s.focus = "a"
+	s.waylandEvent(window.Event{Kind: window.Key, Sym: 0xff09}, 1, 100)
+	s.waylandEvent(window.Event{Kind: window.Paste, Target: "a", Text: "private"}, 1, 100)
+	if s.focus != "b" || len(s.actions) != 0 {
+		t.Fatal("delayed paste followed focus")
+	}
+}

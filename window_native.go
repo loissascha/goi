@@ -67,17 +67,26 @@ func (s *windowState) events(app nativeInput, zoom float32) {
 			if !e.Pressed {
 				continue
 			}
+			if e.Mods&(gc.ModControl|gc.ModSuper) != 0 {
+				switch e.Key {
+				case gc.KeyA:
+					s.send(s.focus, action{key: keySelectAll})
+				case gc.KeyC:
+					s.send(s.focus, action{key: keyCopy})
+				case gc.KeyX:
+					s.send(s.focus, action{key: keyCut})
+				case gc.KeyV:
+					s.paste(app.ClipboardRead)
+				}
+				continue
+			}
 			switch e.Key {
 			case gc.KeyTab:
 				s.tab(e.Mods&gc.ModShift != 0, height)
 			case gc.KeyEscape:
 				s.focus = ""
-			case gc.KeyV:
-				if e.Mods&(gc.ModControl|gc.ModSuper) != 0 {
-					s.paste(app.ClipboardRead)
-				}
 			default:
-				s.send(s.focus, action{key: nativeKeys[e.Key]})
+				s.send(s.focus, action{key: nativeKeys[e.Key], shift: e.Mods&gc.ModShift != 0})
 			}
 		case gc.CharEvent:
 			if e.Char >= 32 && e.Char != 127 {
@@ -124,6 +133,7 @@ func run(o Options, s *windowState) error {
 		return fmt.Errorf("goi: unsupported native renderer %q", o.Renderer)
 	}
 	app := gogpu.NewApp(config)
+	s.copyText = func(text string) bool { return app.ClipboardWrite(text) == nil }
 	r := &Renderer{}
 	var frameErr error
 	var lastFrame time.Time

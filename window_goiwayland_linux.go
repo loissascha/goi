@@ -31,10 +31,15 @@ func run(o Options, s *windowState) error {
 	}()
 	opts := window.Options{Title: o.Title, AppID: o.AppID, Icon: o.Icon, Width: o.Width, Height: o.Height}
 	err := window.Run(opts, func(f window.Frame) (*image.RGBA, bool, error) {
+		s.copyText = f.Copy
 		scale := float32(f.Scale) * o.Scale
 		height := float32(f.Height) / o.Scale
 		for _, e := range f.Events {
-			s.waylandEvent(e, o.Scale, height)
+			if e.Kind == window.Key && e.Ctrl && (e.Sym == 'v' || e.Sym == 'V') && s.editing() {
+				f.Paste(s.focus)
+			} else {
+				s.waylandEvent(e, o.Scale, height)
+			}
 		}
 		if r.atlas.img == nil || s.cache.size != max(1, int(math.Round(float64(s.theme.FontSize*scale)))) {
 			r.atlas.reset()
@@ -42,6 +47,7 @@ func run(o Options, s *windowState) error {
 		r.begin(f.Width*f.Scale, f.Height*f.Scale, scale)
 		closed, _, err := s.draw(r, float32(f.Width)/o.Scale, height, scale)
 		if err == nil && !closed {
+			f.SetCursor(s.waylandCursor())
 			r.rasterize()
 		}
 		return r.pixels, closed, err
@@ -52,6 +58,25 @@ func run(o Options, s *windowState) error {
 	return nil
 }
 
+func (s *windowState) waylandCursor() window.Cursor {
+	id := s.capture
+	if id == "" {
+		id = s.hit(s.x, s.y)
+	}
+	for _, t := range s.targets {
+		if t.id == id {
+			if t.edit {
+				return window.Text
+			}
+			if t.slider {
+				return window.ResizeHorizontal
+			}
+			return window.Pointer
+		}
+	}
+	return window.Default
+}
+
 func (s *windowState) waylandEvent(e window.Event, zoom, height float32) {
 	switch e.Kind {
 	case window.Motion:
@@ -60,21 +85,36 @@ func (s *windowState) waylandEvent(e window.Event, zoom, height float32) {
 	case window.Press, window.Release:
 		s.button(s.x, s.y, e.Kind == window.Press)
 	case window.Scroll:
-		s.scrollBy(e.Y / zoom)
+		s.scrollBy(e.Y/zoom + e.Lines*s.theme.Height)
+	case window.Paste:
+		if s.focus == e.Target && s.editing() {
+			s.send(s.focus, action{text: e.Text})
+		}
 	case window.Leave:
 		s.x, s.y = -1, -1
 		s.capture = ""
 	case window.Blur:
 		s.focus, s.capture = "", ""
 	case window.Key:
+		if e.Ctrl {
+			switch e.Sym {
+			case 'a', 'A':
+				s.send(s.focus, action{key: keySelectAll})
+			case 'c', 'C':
+				s.send(s.focus, action{key: keyCopy})
+			case 'x', 'X':
+				s.send(s.focus, action{key: keyCut})
+			}
+			return
+		}
 		switch e.Sym {
 		case 0xff09, 0xfe20: // Tab, ISO_Left_Tab
 			s.tab(e.Sym == 0xfe20, height)
 		case 0xff1b:
 			s.focus, s.capture = "", ""
 		default:
-			if k := waylandKeys[e.Sym]; k != keyNone {
-				s.send(s.focus, action{key: k})
+			if k := waylandKeys[e.Sym]; k != keyNone && !(e.Repeat && k == keySpace) {
+				s.send(s.focus, action{key: k, shift: e.Shift})
 			}
 			if unicode.IsPrint(e.Rune) {
 				s.send(s.focus, action{text: string(e.Rune)})

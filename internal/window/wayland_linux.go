@@ -23,6 +23,10 @@ type Options struct {
 
 type Frame struct {
 	Width, Height, Scale int
+	// Window operations are valid only inside the draw callback.
+	SetCursor func(Cursor)
+	Copy      func(string) bool
+	Paste     func(string)
 	// Events is borrowed for the duration of the draw callback only.
 	Events []Event
 }
@@ -37,6 +41,12 @@ type client struct {
 	seatName, seatVersion, capabilities                              uint32
 	oldKeyboards                                                     map[uint32]bool
 	keys                                                             keyboardState
+	repeat                                                           keyRepeat
+	clipboard                                                        clipboard
+	axis                                                             scrollAxis
+	enterSerial                                                      uint32
+	shape                                                            Cursor
+	inside                                                           bool
 	pendingWidth, pendingHeight, pendingScale                        int
 	frame                                                            Frame
 	buffers                                                          [2]buffer
@@ -61,10 +71,15 @@ func Run(o Options, draw drawFrame) error {
 	if err := c.open(o); err != nil {
 		return err
 	}
-	return c.loop(draw)
+	c.frame.SetCursor = c.setCursor
+	c.frame.Copy = c.clipboard.copyText
+	c.frame.Paste = c.clipboard.paste
+	c.repeat.client = &c
+	return c.loop(draw, &c.repeat, &c.clipboard.read, &c.clipboard.write)
 }
 
 func (c *client) close() {
+	c.clipboard.close()
 	c.keys.close()
 	for i := range c.buffers {
 		c.buffers[i].unmap()
@@ -151,6 +166,7 @@ func (c *client) present(b *buffer, draw drawFrame) error {
 	if done || err != nil {
 		return err
 	}
+	clear(c.frame.Events) // pasted text can be substantially larger than a key event
 	c.frame.Events = c.frame.Events[:0]
 	if pixels == nil || pixels.Rect.Dx() != b.width || pixels.Rect.Dy() != b.height {
 		return errors.New("Wayland frame size does not match presentation buffer")
@@ -239,8 +255,14 @@ func (c *client) bind(m message) error {
 	case "wl_seat":
 		target = &c.seat
 		if c.seat == 0 {
-			version = min(5, m.word(len(m)/4-1))
+			version = min(8, m.word(len(m)/4-1))
 			c.seatName, c.seatVersion = m.word(0), version
+		}
+	case "wl_data_device_manager":
+		target = &c.clipboard.manager
+		version = min(2, m.word(len(m)/4-1))
+		if *target == 0 {
+			c.clipboard.version = version
 		}
 	case "xdg_wm_base":
 		target = &c.wm
@@ -259,14 +281,16 @@ func (c *client) bind(m message) error {
 		}
 		*target = c.id()
 		c.send(c.registry, 0, m.word(0), name, version, *target)
+		c.clipboard.bind(c)
 	}
 	return c.err
 }
 
 func (c *client) dispatch(id, op uint32, m message) error {
 	if c.retired[id] || c.oldKeyboards[id] {
-		// A keymap event sent before release still owns a descriptor.
-		if c.oldKeyboards[id] && op == 0 {
+		// In-flight keyboard.keymap and data_source.send own descriptors.
+		_, oldSource := c.clipboard.sources[id]
+		if (c.oldKeyboards[id] && op == 0) || (oldSource && op == 1) {
 			if len(c.fds) == 0 {
 				return io.ErrUnexpectedEOF
 			}
@@ -296,6 +320,7 @@ func (c *client) dispatch(id, op uint32, m message) error {
 			}
 			delete(c.retired, deleted)
 			delete(c.oldKeyboards, deleted)
+			delete(c.clipboard.sources, deleted)
 			c.free = append(c.free, deleted)
 		}
 	case c.registry:
@@ -370,6 +395,8 @@ func (c *client) dispatch(id, op uint32, m message) error {
 		}
 	case c.seat, c.pointer, c.keyboard:
 		return c.input(id, op, m)
+	default:
+		return c.clipboard.event(id, op, m)
 	}
 	return c.err
 }

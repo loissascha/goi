@@ -56,9 +56,9 @@ For your own application, replace `./examples/todo` with your main package. The 
 
 [`internal/window`](internal/window) talks directly to the Wayland socket (`WAYLAND_DISPLAY`, normally under `XDG_RUNTIME_DIR`). It uses Linux shared memory for pixels and loads the desktop's `libxkbcommon.so.0` for keyboard layouts. This build uses neither SDL nor GoGPU. It requires a running Wayland compositor with `xdg-shell` and `wl_shm`; there is no X11 fallback.
 
-**Supported:** one resizable window, compositor-paced software drawing, widgets, text, canvas triangles, pointer clicks and drags, vertical scrolling, basic keyboard input, Tab navigation, `Options.Scale`, compositor-preferred integer scaling on `wl_surface` v6, and `OnClose`. Leave `Options.Renderer` empty or set it to `"software"`.
+**Supported:** one resizable window, compositor-paced software drawing, widgets, canvas triangles, pointer clicks and drags, wheel and touchpad scrolling, context-sensitive cursors, keyboard repeat, text selection and clipboard shortcuts, Tab navigation, `Options.Scale`, compositor-preferred integer scaling on `wl_surface` v6, and `OnClose`. Leave `Options.Renderer` empty or set it to `"software"`.
 
-**Limitations:** no GPU device, clipboard paste, key repeat, IME, touch, or fractional-scale protocol. Goi asks for server-side window decorations where available. On desktops without them the window has no title bar; use the desktop's move, resize and close shortcuts. Use the default backend for other platforms.
+**Limitations:** no GPU device, IME, touchscreen input or fractional-scale protocol. Clipboard transfers require `wl_data_device_manager` and accept up to 1 MiB of UTF-8 text. Cursor shapes require `wp_cursor_shape_manager_v1`. Goi asks for server-side window decorations where available. On desktops without them the window has no title bar; use the desktop's move, resize and close shortcuts. Use the default backend for other platforms.
 
 ### SDL3 (optional fallback)
 
@@ -140,13 +140,15 @@ Call `Run` from `main`. The frame callback runs on the rendering thread; don't b
 | `Checkbox`, `Slider` | Pass a pointer to the application value. |
 | `Radio` | Pass the selected condition; assign your value on activation. |
 | `Select`, `Disclosure` | Inline option picker and collapsible section. You own the expanded flag. |
-| `TextField` | Single-line UTF-8 input; supports arrows, Home/End, Delete/Backspace and paste. Returns true on Enter. |
+| `TextField` | Single-line UTF-8 input with selection, clipboard shortcuts, Home/End and Delete/Backspace. Returns true on Enter. |
 | `Columns(n)` | Create `n` equal-width regions. Each is a `*goi.UI` with its own vertical stack. |
 | `Split` | Mix `goi.Fixed(width)` and `goi.Flex(weight)` for custom column widths. |
 | `Row` | Original callback-based layout, still supported. |
 | `Canvas`, `InteractiveCanvas` | Reserve a height for your own rendering; the interactive version supplies pointer coordinates and capture. |
 
 The first string on each interactive control is its **ID**. Give each control a unique, stable ID independent of its display label. For reorderable lists use a record key, not the current index. Duplicate or empty IDs cause `Run` to return an error. Tab and Shift-Tab move focus in declaration order. Mouse-wheel scrolling is automatic when the page outgrows the window.
+
+In a text field, click to place the caret or drag to select. Hold Shift with Left, Right, Home or End to extend the selection. Use Ctrl+A/C/X/V to select all, copy, cut and paste (Command on macOS). Typing or pasting replaces the selection. Newlines are removed from pasted text.
 
 ### Columns and responsive layouts
 

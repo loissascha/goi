@@ -25,13 +25,14 @@ The host still provides:
 | Area | Implemented | Limits and dependencies |
 |---|---|---|
 | Window | One resizable `xdg_toplevel`, initial title and size, compositor close request, `UI.Close()` | No multi-window API or client-drawn title bar. The compositor chooses the final size. |
-| Decorations and cursor | Requests server-side decorations and the default cursor shape when those protocols are advertised | No decoration or cursor-image fallback. Window controls and cursor appearance can vary by desktop. |
+| Decorations and cursor | Requests server-side decorations; switches between arrow, pointer, text and horizontal resize cursors | Shapes require `wp_cursor_shape_manager_v1`. No decoration or cursor-image fallback. |
 | Identity | `Options.AppID` sets the Wayland app ID; defaults to the basename of `os.Args[0]` | Set a stable ID for launchers. Changing the binary name can change the default ID. |
 | Icon | `Options.Icon` supplies one square `image.Image` at startup through `xdg-toplevel-icon-v1` | Size 1–1024 pixels per side. Invalid sizes return an error when the protocol is available. Without it, the image is skipped. No automatic launcher installation or live icon changes. |
 | Rendering | Shared Goi widgets, glyphs, clipping, colored canvas triangles and `OnClose` after drawing starts | `Options.Renderer` accepts `""` or `"software"`. No `Renderer.Device()`, textured custom geometry or GPU presentation. `goi.Vulkan` returns `false` for `ok`. |
 | Scaling | `Options.Scale` and the preferred integer buffer scale from `wl_surface` v6 | Starts at 1×. No older-output scale tracking or fractional-scale protocol. |
-| Pointer | Motion, left click, dragging, vertical axis scrolling, leave handling and capability loss/reconnect | One seat at a time. No touch, horizontal scrolling, extra mouse buttons or automatic failover to a previously advertised second seat. |
-| Keyboard | XKB layout and modifiers, printable runes, Tab/Shift+Tab, Escape, Enter, Space, Backspace, Delete, Left/Right, Home/End | No clipboard paste, held-key repeat, compose sequence handling or IME. Keyboard focus loss clears widget focus and capture. |
+| Pointer | Motion, left click, dragging, vertical touchpad distances, wheel steps including high-resolution `axis_value120`, leave handling and capability loss/reconnect | One seat at a time. No touch, horizontal scrolling, extra mouse buttons or automatic failover to a previously advertised second seat. |
+| Keyboard | XKB layout and modifiers, held-key repeat, Tab/Shift+Tab, Escape, Enter, Space, Backspace, Delete, Left/Right, Home/End and Shift selection | No compose sequence handling or IME. Keyboard focus loss cancels repeat and clears widget focus and capture. |
+| Clipboard | Ctrl+A/C/X/V, asynchronous UTF-8 text transfers through `wl_data_device_manager` | One incoming and one outgoing transfer at a time, 1 MiB per transfer, five-second deadline. No primary selection, rich text or clipboard persistence service. |
 
 ### How icons reach the desktop
 
@@ -51,6 +52,9 @@ The platform code lives in an internal package within Goi's Go module. It has no
 | [`internal/window/source_linux.go`](../internal/window/source_linux.go) | Combine display readiness, optional file descriptors and timer deadlines in one wait |
 | [`internal/window/buffer_linux.go`](../internal/window/buffer_linux.go) | Shared-memory allocation, resizing, pixel conversion and icon submission |
 | [`internal/window/input_linux.go`](../internal/window/input_linux.go) | Seat, pointer and keyboard events, XKB bindings and keymap lifetime |
+| [`internal/window/repeat_linux.go`](../internal/window/repeat_linux.go) | Compositor repeat rate and delay, XKB repeatability and cancellation |
+| [`internal/window/clipboard_linux.go`](../internal/window/clipboard_linux.go) | Data device, selection offers, source lifetime and nonblocking clipboard pipes |
+| [`edit.go`](../edit.go) | Shared UTF-8 selection, range replacement and pointer-to-caret mapping |
 | [`window.go`](../window.go), [`input.go`](../input.go) | Shared frame lifecycle, focus, capture and action queues |
 | [`renderer_native.go`](../renderer_native.go), [`software_native.go`](../software_native.go) | Geometry batches, glyph atlas and CPU rasterizer shared with the default backend |
 
@@ -68,7 +72,7 @@ Keep the experimental package behind `goiwayland && !sdl3` and Linux file suffix
 
 Only the window loop changes protocol state. Reads and writes are nonblocking. Each turn handles up to 256 display messages, checks whether a frame can be drawn, then waits with `ppoll`. When the batch limit is reached, the poll has a zero timeout so locally buffered messages keep moving without starving other sources. Registry discovery and the initial configure each have a 10-second deadline. **There is no frame timeout**: a compositor can withhold callbacks indefinitely for hidden surfaces. Pings, close events and other I/O still run. The application's frame function itself must return promptly.
 
-For a future key-repeat timer or clipboard transfer, implement `eventSource` and pass it to `client.loop`. `interest` returns a descriptor and an absolute deadline for the next turn. Use fd `-1` for timer-only work or a zero time for I/O only. `dispatchReady` runs on the loop goroutine; only perform nonblocking work and advance or clear fired deadlines. The source owns its descriptors. There is no public cross-thread callback API.
+Key repeat and the two clipboard pipes implement `eventSource`. `interest` returns a descriptor and an absolute deadline for the next turn. Use fd `-1` for timer-only work or a zero time for I/O only. `dispatchReady` runs on the loop goroutine; only perform nonblocking work and advance or clear fired deadlines. The source owns its descriptors. There is no public cross-thread callback API.
 
 - `wire.receive` lends its message bytes until the next receive. Decode immediately. A partial message stays buffered across wakeups. Incoming file descriptors are queued separately in stream order.
 - An outgoing request takes its own duplicate of a descriptor until the first successful write. The sender can close the original immediately. Queue limits turn excessive backlog into a reported error instead of unbounded growth.
@@ -82,7 +86,7 @@ These are suggested priorities, not confirmed defects. The [manual checks](wayla
 
 1. **Window usability across compositors.** Check a desktop that supplies decorations and one that does not. Verify move, resize, close, cursor visibility and the task-switcher icon. Decide whether to implement a client-side title bar and cursor fallback based on those results.
 2. **Frame and resource lifetime.** Continue testing sustained resize, real minimize/restore, mixed-DPI transitions, physical device changes and repeated `Run` calls in one process. Compare descriptor and memory counts after warmup. Socket-pair tests cover ordering and error paths, not every compositor policy.
-3. **Everyday text editing.** Implement clipboard paste and repeat using the event loop's descriptor and timer support. Stop repeat on release, focus loss or keyboard removal. Track compose sequences and IME separately from basic XKB translation.
+3. **Everyday text editing.** Test clipboard managers, different keyboard layouts and long selections. Editing currently moves by Unicode code point, not grapheme cluster. Track compose sequences and IME separately from basic XKB translation.
 4. **Scaling and performance.** Check mixed-DPI displays and older compositors. Measure frame time and memory before changing the rasterizer. A 3840×2160 frame uses about 32 MiB per full-size RGBA buffer; two shared buffers and the CPU image can occupy about 95 MiB before glyphs and geometry. Every drawn frame currently converts and damages the entire surface.
 5. **GPU feasibility.** Prove one accelerated frame, resize and shutdown while retaining the software path and cgo-free build. The current client owns wire object IDs, **not** `wl_display*` or `wl_surface*` pointers. A graphics API requiring those pointers needs an interoperability design; casting IDs to pointers is invalid. Resolve this before extending the window abstraction to other platforms.
 

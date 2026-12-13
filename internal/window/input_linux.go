@@ -5,6 +5,7 @@ package window
 import (
 	"errors"
 	"io"
+	"time"
 	"unicode/utf8"
 
 	"github.com/ebitengine/purego"
@@ -21,13 +22,61 @@ const (
 	Leave
 	Blur
 	Key
+	Paste
 )
 
 type Event struct {
-	Kind Kind
-	X, Y float32
-	Sym  uint32
-	Rune rune
+	Kind                Kind
+	X, Y                float32
+	Sym                 uint32
+	Rune                rune
+	Shift, Ctrl, Repeat bool
+	Lines               float32
+	Target, Text        string
+}
+
+// Values from wp_cursor_shape_device_v1.shape.
+type Cursor uint32
+
+const (
+	Default          Cursor = 1
+	Pointer          Cursor = 4
+	Text             Cursor = 9
+	ResizeHorizontal Cursor = 26
+)
+
+func (c *client) setCursor(shape Cursor) {
+	if c.cursor != 0 && c.inside && shape != c.shape {
+		c.send(c.cursor, 1, c.enterSerial, uint32(shape))
+		c.shape = shape
+	}
+}
+
+type scrollAxis struct{ pixels, lines float32 }
+
+func (a *scrollAxis) finish() Event {
+	e := Event{Kind: Scroll, Lines: a.lines}
+	if a.lines == 0 {
+		e.Y = a.pixels
+	}
+	*a = scrollAxis{}
+	return e
+}
+
+func (c *client) keyboardLost() {
+	c.repeat.stop()
+	c.clipboard.serial = 0
+	c.clipboard.read.close()
+}
+
+func (k *keyboardState) event(code uint32) Event {
+	const effective = 1 << 3 // XKB_STATE_MODS_EFFECTIVE
+	e := Event{Kind: Key, Sym: k.symbol(k.state, code), Rune: rune(k.character(k.state, code)),
+		Shift: k.active(k.state, "Shift", effective) > 0, Ctrl: k.active(k.state, "Control", effective) > 0}
+	if !utf8.ValidRune(e.Rune) {
+		e.Rune = 0
+	}
+	return e
 }
 
 // A hidden surface may not get a frame callback for a long time. Collapse
@@ -54,6 +103,8 @@ func (c *client) updateSeat(caps uint32) error {
 	lost := c.capabilities &^ caps
 	c.capabilities = caps
 	if lost&hasPointer != 0 {
+		c.inside = false
+		c.axis = scrollAxis{}
 		if err := c.enqueue(Event{Kind: Leave}); err != nil {
 			return err
 		}
@@ -67,6 +118,7 @@ func (c *client) updateSeat(caps uint32) error {
 		}
 	}
 	if lost&hasKeyboard != 0 {
+		c.keyboardLost()
 		if err := c.enqueue(Event{Kind: Blur}); err != nil {
 			return err
 		}
@@ -91,6 +143,12 @@ func (c *client) updateSeat(caps uint32) error {
 	}
 	if caps&hasKeyboard != 0 && c.keyboard == 0 {
 		c.keyboard = c.id()
+		// Pre-v4 keyboards never send repeat_info.
+		if c.seatVersion < 4 {
+			c.repeat.configure(25, 600)
+		} else {
+			c.repeat.configure(0, 0)
+		}
 		c.send(c.seat, 1, c.keyboard)
 	}
 	return c.err
@@ -104,6 +162,7 @@ func (c *client) forgetKeyboard() {
 }
 
 func (c *client) removeSeat() error {
+	c.clipboard.detach()
 	if err := c.updateSeat(0); err != nil {
 		return err
 	}
@@ -137,11 +196,12 @@ func (c *client) input(id, op uint32, m message) error {
 			if len(m) < 16 {
 				return io.ErrUnexpectedEOF
 			}
-			if c.cursor != 0 {
-				c.send(c.cursor, 1, m.word(0), 1)
-			}
+			c.enterSerial, c.inside, c.shape = m.word(0), true, 0
+			c.setCursor(Default)
 			e = Event{Kind: Motion, X: m.fixed(2), Y: m.fixed(3)}
 		case 1:
+			c.inside = false
+			c.axis = scrollAxis{}
 			e.Kind = Leave
 		case 2:
 			if len(m) < 12 {
@@ -158,6 +218,7 @@ func (c *client) input(id, op uint32, m message) error {
 			e.Kind = Release
 			if m.word(3) != 0 {
 				e.Kind = Press
+				c.repeat.stop()
 			}
 		case 4:
 			if len(m) < 12 {
@@ -166,7 +227,28 @@ func (c *client) input(id, op uint32, m message) error {
 			if m.word(1) != 0 {
 				return nil
 			}
+			if c.seatVersion >= 5 {
+				c.axis.pixels += m.fixed(2)
+				return nil
+			}
 			e = Event{Kind: Scroll, Y: m.fixed(2)}
+		case 5: // frame: prefer wheel steps over duplicate axis distances
+			e = c.axis.finish()
+			if e.Lines == 0 && e.Y == 0 {
+				return nil
+			}
+		case 8, 9: // axis_discrete, axis_value120
+			if len(m) < 8 {
+				return io.ErrUnexpectedEOF
+			}
+			if m.word(0) == 0 {
+				lines := float32(int32(m.word(1)))
+				if op == 9 {
+					lines /= 120
+				}
+				c.axis.lines += lines
+			}
+			return nil
 		default:
 			return nil
 		}
@@ -177,6 +259,7 @@ func (c *client) input(id, op uint32, m message) error {
 		k := &c.keys
 		switch op {
 		case 0: // keymap
+			c.repeat.stop()
 			if len(m) < 8 || len(c.fds) == 0 {
 				return io.ErrUnexpectedEOF
 			}
@@ -191,19 +274,25 @@ func (c *client) input(id, op uint32, m message) error {
 			}
 			return k.load(fd, int(m.word(1)))
 		case 2:
+			c.keyboardLost()
 			e.Kind = Blur
 		case 3:
 			if len(m) < 16 {
 				return io.ErrUnexpectedEOF
 			}
-			if m.word(3) == 0 || k.state == 0 {
+			code := m.word(2) + 8 // evdev to XKB keycode
+			if m.word(3) == 0 {
+				if code == c.repeat.code {
+					c.repeat.stop()
+				}
 				return nil
 			}
-			code := m.word(2) + 8 // evdev to XKB keycode
-			e = Event{Kind: Key, Sym: k.symbol(k.state, code), Rune: rune(k.character(k.state, code))}
-			if !utf8.ValidRune(e.Rune) {
-				e.Rune = 0
+			if k.state == 0 {
+				return nil
 			}
+			c.clipboard.serial = m.word(0)
+			e = k.event(code)
+			c.repeat.start(code, e, time.Now(), k.repeats(k.keymap, code) != 0)
 		case 4:
 			if len(m) < 20 {
 				return io.ErrUnexpectedEOF
@@ -211,6 +300,12 @@ func (c *client) input(id, op uint32, m message) error {
 			if k.state != 0 {
 				k.update(k.state, m.word(1), m.word(2), m.word(3), 0, 0, m.word(4))
 			}
+			return nil
+		case 5: // repeat_info: characters per second, delay in milliseconds
+			if len(m) != 8 {
+				return io.ErrUnexpectedEOF
+			}
+			c.repeat.configure(int32(m.word(0)), int32(m.word(1)))
 			return nil
 		default:
 			return nil
@@ -222,15 +317,21 @@ func (c *client) input(id, op uint32, m message) error {
 // Load the compositor's layout using the desktop's XKB runtime. The state
 // retains the compiled keymap; no Go pointers are retained by the library.
 type keyboardState struct {
-	lib, state        uintptr
-	unref             func(uintptr)
-	update            func(uintptr, uint32, uint32, uint32, uint32, uint32, uint32) uint32
-	symbol, character func(uintptr, uint32) uint32
+	lib, state, keymap uintptr
+	freeMap            func(uintptr)
+	repeats            func(uintptr, uint32) int32
+	active             func(uintptr, string, uint32) int32
+	unref              func(uintptr)
+	update             func(uintptr, uint32, uint32, uint32, uint32, uint32, uint32) uint32
+	symbol, character  func(uintptr, uint32) uint32
 }
 
 func (k *keyboardState) close() {
 	if k.state != 0 {
 		k.unref(k.state)
+	}
+	if k.keymap != 0 {
+		k.freeMap(k.keymap)
 	}
 	if k.lib != 0 {
 		purego.Dlclose(k.lib)
@@ -264,11 +365,13 @@ func (k *keyboardState) load(fd, size int) error {
 	var context func(uint32) uintptr
 	var compile func(uintptr, *byte, uintptr, uint32, uint32) uintptr
 	var state func(uintptr) uintptr
-	var freeContext, freeMap func(uintptr)
+	var freeContext func(uintptr)
 	purego.RegisterLibFunc(&context, lib, "xkb_context_new")
 	purego.RegisterLibFunc(&freeContext, lib, "xkb_context_unref")
 	purego.RegisterLibFunc(&compile, lib, "xkb_keymap_new_from_buffer")
-	purego.RegisterLibFunc(&freeMap, lib, "xkb_keymap_unref")
+	purego.RegisterLibFunc(&k.freeMap, lib, "xkb_keymap_unref")
+	purego.RegisterLibFunc(&k.repeats, lib, "xkb_keymap_key_repeats")
+	purego.RegisterLibFunc(&k.active, lib, "xkb_state_mod_name_is_active")
 	purego.RegisterLibFunc(&state, lib, "xkb_state_new")
 	purego.RegisterLibFunc(&k.unref, lib, "xkb_state_unref")
 	purego.RegisterLibFunc(&k.update, lib, "xkb_state_update_mask")
@@ -283,7 +386,7 @@ func (k *keyboardState) load(fd, size int) error {
 	if keymap == 0 {
 		return errors.New("cannot compile XKB keymap")
 	}
-	defer freeMap(keymap)
+	k.keymap = keymap
 	k.state = state(keymap)
 	if k.state == 0 {
 		return errors.New("cannot initialize XKB state")

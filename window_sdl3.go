@@ -126,6 +126,7 @@ func run(o Options, state *windowState) error {
 	}
 	r.SetVSync(1) // Frame pacing below also handles backends without vsync.
 	i := &state.input
+	i.copyText = func(text string) bool { return sdl.SetClipboardText(text) == nil }
 	for {
 		start := time.Now()
 		ds, err := w.DisplayScale()
@@ -174,17 +175,26 @@ func run(o Options, state *windowState) error {
 				i.send(i.focus, action{text: e.TextInputEvent().Text})
 			case sdl.EVENT_KEY_DOWN:
 				k := e.KeyboardEvent()
+				if k.Mod&(sdl.KMOD_CTRL|sdl.KMOD_GUI) != 0 {
+					switch k.Key {
+					case sdl.K_A:
+						i.send(i.focus, action{key: keySelectAll})
+					case sdl.K_C:
+						i.send(i.focus, action{key: keyCopy})
+					case sdl.K_X:
+						i.send(i.focus, action{key: keyCut})
+					case sdl.K_V:
+						state.paste(sdl.GetClipboardText)
+					}
+					continue
+				}
 				switch k.Key {
 				case sdl.K_TAB:
 					state.tab(k.Mod&sdl.KMOD_SHIFT != 0, height)
 				case sdl.K_ESCAPE:
 					i.focus = ""
-				case sdl.K_V:
-					if k.Mod&(sdl.KMOD_CTRL|sdl.KMOD_GUI) != 0 {
-						state.paste(sdl.GetClipboardText)
-					}
 				default:
-					i.send(i.focus, action{key: sdlKeys[k.Key]})
+					i.send(i.focus, action{key: sdlKeys[k.Key], shift: k.Mod&sdl.KMOD_SHIFT != 0})
 				}
 			}
 		}

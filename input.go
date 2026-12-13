@@ -12,6 +12,9 @@ const (
 	keyRight
 	keyHome
 	keyEnd
+	keySelectAll
+	keyCopy
+	keyCut
 )
 
 func contains(r Rect, x, y float32) bool {
@@ -19,16 +22,18 @@ func contains(r Rect, x, y float32) bool {
 }
 
 type target struct {
-	id   string
-	box  Rect
-	edit bool
+	id     string
+	box    Rect
+	edit   bool
+	slider bool
 }
 
 type action struct {
-	key         key
-	text        string
-	click, drag bool
-	x           float32
+	key          key
+	text         string
+	click, drag  bool
+	press, shift bool
+	x            float32
 }
 
 type input struct {
@@ -37,7 +42,8 @@ type input struct {
 	focus, capture string
 	x, y           float32
 	editor         string
-	cursor         int // UTF-8 byte offset within the active editor
+	selection      selection
+	copyText       func(string) bool
 }
 
 func (i *input) hit(x, y float32) string {
@@ -64,7 +70,7 @@ func (i *input) button(x, y float32, down bool) {
 	id := i.hit(x, y)
 	if down {
 		i.capture, i.focus = id, id
-		i.send(id, action{drag: true, x: x})
+		i.send(id, action{drag: true, press: true, x: x})
 		return
 	}
 	i.send(i.capture, action{drag: true, x: x, click: id == i.capture})

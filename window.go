@@ -73,14 +73,20 @@ func (s *windowState) tab(reverse bool, height float32) {
 }
 
 func (s *windowState) paste(read func() (string, error)) {
-	for _, t := range s.targets {
-		if t.id == s.focus && t.edit {
-			if text, err := read(); err == nil {
-				s.send(s.focus, action{text: text})
-			}
-			return
+	if s.editing() {
+		if text, err := read(); err == nil {
+			s.send(s.focus, action{text: text})
 		}
 	}
+}
+
+func (s *windowState) editing() bool {
+	for _, t := range s.targets {
+		if t.id == s.focus && t.edit {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, editing bool, err error) {

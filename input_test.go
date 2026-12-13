@@ -2,6 +2,33 @@ package goi
 
 import "testing"
 
+func TestSelectionEditing(t *testing.T) {
+	text := "a界☀b"
+	s := selection{anchor: len(text), cursor: len(text)}
+	s.apply(&text, action{key: keyLeft}, nil)
+	for range 2 {
+		s.apply(&text, action{key: keyLeft, shift: true}, nil)
+	}
+	s.apply(&text, action{key: keyCut}, func(string) bool { return false })
+	if text != "a界☀b" {
+		t.Fatal("failed clipboard write deleted the selection")
+	}
+	var copied string
+	s.apply(&text, action{key: keyCut}, func(v string) bool { copied = v; return true })
+	if copied != "界☀" || text != "ab" || s.cursor != 1 || s.anchor != 1 {
+		t.Fatalf("cut %q from %q: %+v", copied, text, s)
+	}
+	s.apply(&text, action{key: keySelectAll}, nil)
+	s.apply(&text, action{text: "é\r\n🙂"}, nil)
+	if text != "é🙂" || s.cursor != len(text) || s.anchor != s.cursor {
+		t.Fatal("paste did not replace selection as one line")
+	}
+	s.apply(&text, action{key: keyBackspace}, nil)
+	if text != "é" {
+		t.Fatalf("split a rune: %q", text)
+	}
+}
+
 func TestCaptureRequiresReleaseInside(t *testing.T) {
 	i := input{actions: map[string][]action{}, targets: []target{
 		{id: "left", box: Rect{W: 50, H: 30}},

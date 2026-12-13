@@ -6,8 +6,6 @@ import (
 	"image/color"
 	"math"
 	"strconv"
-	"strings"
-	"unicode/utf8"
 )
 
 type Color = color.NRGBA
@@ -154,7 +152,7 @@ func (u *UI) control(id string, b Rect, edit bool) []action {
 		return nil
 	}
 	u.seen[id] = true
-	u.targets = append(u.targets, target{id, b, edit})
+	u.targets = append(u.targets, target{id: id, box: b, edit: edit})
 	c := u.Theme.Surface
 	if contains(b, u.input.x, u.input.y) || u.input.capture == id {
 		c = u.Theme.Hover
@@ -230,56 +228,46 @@ func (u *UI) TextField(id, placeholder string, value *string) bool {
 	if u.finished {
 		return false
 	}
-	cursor := len(*value)
+	b = inset(b, 12)
+	sel := selection{cursor: len(*value), anchor: len(*value)}
 	if u.input.editor == id {
-		cursor = min(cursor, u.input.cursor)
-		for cursor > 0 && cursor < len(*value) && !utf8.RuneStart((*value)[cursor]) {
-			cursor--
-		}
+		sel = u.input.selection
+		sel.clamp(*value)
 	}
 	for _, e := range events {
-		_, previous := utf8.DecodeLastRuneInString((*value)[:cursor])
-		_, next := utf8.DecodeRuneInString((*value)[cursor:])
-		switch e.key {
-		case keyBackspace:
-			*value = (*value)[:cursor-previous] + (*value)[cursor:]
-			cursor -= previous
-		case keyDelete:
-			*value = (*value)[:cursor] + (*value)[cursor+next:]
-		case keyLeft:
-			cursor -= previous
-		case keyRight:
-			cursor += next
-		case keyHome:
-			cursor = 0
-		case keyEnd:
-			cursor = len(*value)
-		case keyEnter:
-			submit = true
-		default:
-			insert := strings.Map(func(r rune) rune {
-				if r < ' ' {
-					return -1
-				}
-				return r
-			}, e.text)
-			if insert != "" {
-				*value = (*value)[:cursor] + insert + (*value)[cursor:]
-				cursor += len(insert)
+		if e.drag {
+			sel.cursor = u.font.indexAt(*value, e.x-b.X+sel.offset, u.scale)
+			if e.press {
+				sel.anchor = sel.cursor
 			}
+		} else if e.key == keyEnter {
+			submit = true
+		} else {
+			sel.apply(value, e, u.input.copyText)
 		}
 	}
 	s, c := *value, u.Theme.Text
 	if s == "" {
 		s, c = placeholder, u.Theme.Muted
 	}
-	b = inset(b, 12)
 	var offset float32
 	if u.input.focus == id {
-		u.input.editor, u.input.cursor = id, cursor
-		caret := u.font.width((*value)[:cursor], u.scale)
-		offset = max(0, caret-b.W+2)
+		caret := u.font.width((*value)[:sel.cursor], u.scale)
+		// Keep the visible range stable while selecting backwards in a long field.
+		offset = max(0, min(caret, sel.offset), caret-b.W+2)
+		if offset > 0 {
+			offset = min(offset, max(0, u.font.width(*value, u.scale)-b.W+2))
+		}
+		sel.offset = offset
+		u.input.editor, u.input.selection = id, sel
 		if b.W >= 2 {
+			if sel.cursor != sel.anchor {
+				other := u.font.width((*value)[:sel.anchor], u.scale)
+				left, right := max(0, min(caret, other)-offset), min(b.W, max(caret, other)-offset)
+				highlight := u.Theme.Accent
+				highlight.A = 100
+				u.fill(Rect{X: b.X + left, Y: b.Y + 5, W: right - left, H: b.H - 10}, highlight)
+			}
 			u.fill(Rect{X: b.X + caret - offset, Y: b.Y + 6, W: 1, H: b.H - 12}, u.Theme.Accent)
 		}
 	}
@@ -289,7 +277,11 @@ func (u *UI) TextField(id, placeholder string, value *string) bool {
 
 func (u *UI) Slider(id string, value *float32, low, high float32) bool {
 	b := u.next(u.Theme.Height)
+	n := len(u.targets)
 	events := u.control(id, b, false)
+	if len(u.targets) > n {
+		u.targets[n].slider = true
+	}
 	if high <= low || b.W < 20 {
 		return false
 	}
