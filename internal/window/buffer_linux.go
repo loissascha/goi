@@ -26,12 +26,15 @@ func (b *buffer) unmap() {
 }
 
 func (c *client) prepare(b *buffer) error {
+	if b.busy {
+		return errors.New("Wayland buffer still in compositor use")
+	}
 	if c.pendingScale > 0 && c.pendingScale != c.frame.Scale {
 		c.frame.Scale = c.pendingScale
 		c.send(c.surface, 8, c.frame.Scale) // set_buffer_scale
 	}
 	f := c.frame
-	if f.Scale > 64 || f.Width > 32768/f.Scale || f.Height > 32768/f.Scale {
+	if f.Scale < 1 || f.Scale > 64 || f.Width <= 0 || f.Height <= 0 || f.Width > 32768/f.Scale || f.Height > 32768/f.Scale {
 		return errors.New("Wayland surface dimensions too large")
 	}
 	w, h := f.Width*f.Scale, f.Height*f.Scale
@@ -39,7 +42,7 @@ func (c *client) prepare(b *buffer) error {
 		return nil
 	}
 	if b.id != 0 {
-		c.send(b.id, 0) // wl_buffer.destroy, only after release
+		c.destroy(b.id, 0) // wl_buffer.destroy, only after release
 		b.unmap()
 	}
 	return c.allocate(b, w, h)
@@ -66,7 +69,7 @@ func (c *client) allocate(b *buffer, w, h int) error {
 	*b = buffer{id: c.id(), width: w, height: h, data: data}
 	c.request(fd, c.shm, 0, pool, size)
 	c.send(pool, 0, b.id, 0, w, h, w*4, 0) // WL_SHM_FORMAT_ARGB8888
-	c.send(pool, 1)                        // buffer keeps the backing storage alive
+	c.destroy(pool, 1)                     // buffer keeps the backing storage alive
 	if c.err != nil {
 		b.unmap()
 	}
@@ -101,7 +104,7 @@ func (c *client) setIcon(icon image.Image) error {
 	c.send(c.icons, 1, id) // create_icon
 	c.send(id, 2, b.id, 1) // add_buffer at scale 1
 	c.send(c.icons, 2, c.top, id)
-	c.send(id, 0) // icon must be destroyed before its buffer
-	c.send(b.id, 0)
+	c.destroy(id, 0) // icon must be destroyed before its buffer
+	c.destroy(b.id, 0)
 	return c.err
 }

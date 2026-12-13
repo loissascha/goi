@@ -10,6 +10,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 type Options struct {
@@ -20,14 +23,19 @@ type Options struct {
 
 type Frame struct {
 	Width, Height, Scale int
-	Events               []Event
+	// Events is borrowed for the duration of the draw callback only.
+	Events []Event
 }
+
+type drawFrame func(Frame) (*image.RGBA, bool, error)
 
 type client struct {
 	*wire
 	registry, compositor, shm, wm, seat, decorations, icons, cursors uint32
 	surface, shell, top, callback                                    uint32
 	pointer, keyboard, cursor                                        uint32
+	seatName, seatVersion, capabilities                              uint32
+	oldKeyboards                                                     map[uint32]bool
 	keys                                                             keyboardState
 	pendingWidth, pendingHeight, pendingScale                        int
 	frame                                                            Frame
@@ -37,7 +45,7 @@ type client struct {
 
 // Run draws only when the compositor has configured the surface, completed
 // the previous frame callback and released at least one backing buffer.
-func Run(o Options, draw func(Frame) (*image.RGBA, bool, error)) error {
+func Run(o Options, draw drawFrame) error {
 	if o.AppID == "" {
 		o.AppID = filepath.Base(os.Args[0])
 	}
@@ -48,51 +56,113 @@ func Run(o Options, draw func(Frame) (*image.RGBA, bool, error)) error {
 	if err != nil {
 		return err
 	}
-	defer conn.close()
 	c := client{wire: conn, frame: Frame{Width: o.Width, Height: o.Height, Scale: 1}}
-	defer c.keys.close()
-	defer func() {
-		for i := range c.buffers {
-			c.buffers[i].unmap()
-		}
-	}()
+	defer c.close()
 	if err := c.open(o); err != nil {
 		return err
 	}
+	return c.loop(draw)
+}
+
+func (c *client) close() {
+	c.keys.close()
+	for i := range c.buffers {
+		c.buffers[i].unmap()
+	}
+	c.wire.close()
+}
+
+// Keep dispatch, timers and presentation on one owner goroutine. Bound each
+// batch so a busy input stream can't starve a ready frame or a deadline.
+const eventBatch = 256
+const startupTimeout = 10 * time.Second
+
+func (c *client) loop(draw drawFrame, sources ...eventSource) error {
+	deadline := time.Now().Add(startupTimeout)
+	watches := newWatchSet(sources)
 	for !c.closed {
-		if c.configured && c.callback == 0 {
-			for i := range c.buffers {
-				b := &c.buffers[i]
-				if b.busy {
-					continue
-				}
-				if err := c.prepare(b); err != nil {
-					return err
-				}
-				pixels, done, err := draw(c.frame)
-				if err != nil || done {
-					return err
-				}
-				c.frame.Events = c.frame.Events[:0]
-				b.copyPixels(pixels)
-				c.callback = c.id()
-				c.send(c.surface, 3, c.callback)                          // frame
-				c.send(c.surface, 1, b.id, 0, 0)                          // attach
-				c.send(c.surface, 2, 0, 0, c.frame.Width, c.frame.Height) // damage
-				c.send(c.surface, 6)                                      // commit
-				b.busy = true
+		drained := false
+		for range eventBatch {
+			err := c.nextEvent()
+			if err == unix.EAGAIN {
+				drained = true
 				break
 			}
+			if err != nil || c.closed {
+				return err
+			}
 		}
-		id, op, m, err := c.receive()
-		if err != nil {
-			return err
+		if c.configured {
+			deadline = time.Time{}
+		} else if !time.Now().Before(deadline) {
+			return errors.New("Wayland timed out waiting for initial xdg_surface.configure")
 		}
-		if err = c.dispatch(id, op, m); err != nil {
+		if b := c.readyBuffer(); b != nil {
+			if err := c.present(b, draw); err != nil || c.closed {
+				return err
+			}
+		}
+		wake := deadline
+		if !drained {
+			// More complete messages may already be buffered in userspace.
+			wake = time.Now()
+		}
+		if err := watches.service(c.wire, wake); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (c *client) nextEvent() error {
+	id, op, m, err := c.receive()
+	if err == unix.EAGAIN {
+		return err
+	}
+	if err != nil {
+		return fmt.Errorf("read Wayland display: %w", err)
+	}
+	if err := c.dispatch(id, op, m); err != nil {
+		return fmt.Errorf("Wayland object %d event %d: %w", id, op, err)
+	}
+	return nil
+}
+
+func (c *client) readyBuffer() *buffer {
+	if !c.configured || c.callback != 0 || c.closed {
+		return nil
+	}
+	for i := range c.buffers {
+		if !c.buffers[i].busy {
+			return &c.buffers[i]
+		}
+	}
+	return nil
+}
+
+func (c *client) present(b *buffer, draw drawFrame) error {
+	if err := c.prepare(b); err != nil {
+		return err
+	}
+	pixels, done, err := draw(c.frame)
+	if done {
+		c.closed = true
+	}
+	if done || err != nil {
+		return err
+	}
+	c.frame.Events = c.frame.Events[:0]
+	if pixels == nil || pixels.Rect.Dx() != b.width || pixels.Rect.Dy() != b.height {
+		return errors.New("Wayland frame size does not match presentation buffer")
+	}
+	b.copyPixels(pixels)
+	c.callback = c.id()
+	c.send(c.surface, 3, c.callback)                          // frame
+	c.send(c.surface, 1, b.id, 0, 0)                          // attach
+	c.send(c.surface, 2, 0, 0, c.frame.Width, c.frame.Height) // damage
+	c.send(c.surface, 6)                                      // commit
+	b.busy = true
+	return c.err
 }
 
 func (c *client) open(o Options) error {
@@ -100,12 +170,26 @@ func (c *client) open(o Options) error {
 	c.send(1, 1, c.registry) // get_registry
 	sync := c.id()
 	c.send(1, 0, sync)
+	deadline := time.Now().Add(startupTimeout)
 	for {
+		if !time.Now().Before(deadline) {
+			return errors.New("Wayland registry sync timed out")
+		}
 		id, op, m, err := c.receive()
+		if err == unix.EAGAIN {
+			if err = c.wait(deadline); err != nil {
+				return err
+			}
+			continue
+		}
 		if err != nil {
 			return err
 		}
 		if id == sync {
+			if op != 0 || len(m) != 4 {
+				return errors.New("invalid Wayland registry sync callback")
+			}
+			c.retire(sync)
 			break
 		}
 		if err = c.dispatch(id, op, m); err != nil {
@@ -154,6 +238,10 @@ func (c *client) bind(m message) error {
 		target = &c.shm
 	case "wl_seat":
 		target = &c.seat
+		if c.seat == 0 {
+			version = min(5, m.word(len(m)/4-1))
+			c.seatName, c.seatVersion = m.word(0), version
+		}
 	case "xdg_wm_base":
 		target = &c.wm
 	case "zxdg_decoration_manager_v1":
@@ -166,6 +254,9 @@ func (c *client) bind(m message) error {
 		return nil
 	}
 	if *target == 0 {
+		if version == 0 {
+			return fmt.Errorf("invalid %s version", name)
+		}
 		*target = c.id()
 		c.send(c.registry, 0, m.word(0), name, version, *target)
 	}
@@ -173,6 +264,17 @@ func (c *client) bind(m message) error {
 }
 
 func (c *client) dispatch(id, op uint32, m message) error {
+	if c.retired[id] || c.oldKeyboards[id] {
+		// A keymap event sent before release still owns a descriptor.
+		if c.oldKeyboards[id] && op == 0 {
+			if len(c.fds) == 0 {
+				return io.ErrUnexpectedEOF
+			}
+			unix.Close(c.fds[0])
+			c.fds = c.fds[1:]
+		}
+		return nil
+	}
 	switch id {
 	case 0:
 		return errors.New("invalid Wayland object")
@@ -184,30 +286,56 @@ func (c *client) dispatch(id, op uint32, m message) error {
 			}
 			return fmt.Errorf("Wayland object %d error %d: %s", m.word(0), m.word(1), text)
 		}
-		if op == 1 && len(m) >= 4 {
-			c.free = append(c.free, m.word(0))
+		if op == 1 {
+			if len(m) != 4 {
+				return io.ErrUnexpectedEOF
+			}
+			deleted := m.word(0)
+			if !c.retired[deleted] {
+				return fmt.Errorf("unexpected delete_id %d", deleted)
+			}
+			delete(c.retired, deleted)
+			delete(c.oldKeyboards, deleted)
+			c.free = append(c.free, deleted)
 		}
 	case c.registry:
 		if op == 0 {
 			return c.bind(m)
 		}
+		if op == 1 {
+			if len(m) != 4 {
+				return io.ErrUnexpectedEOF
+			}
+			if c.seat != 0 && m.word(0) == c.seatName {
+				return c.removeSeat()
+			}
+		}
 	case c.wm:
-		if op == 0 && len(m) >= 4 {
+		if op == 0 {
+			if len(m) != 4 {
+				return io.ErrUnexpectedEOF
+			}
 			c.send(id, 3, m.word(0)) // pong
 		}
 	case c.top:
 		switch op {
 		case 0:
-			if len(m) < 12 {
+			if len(m) < 12 || m.word(2) != uint32(len(m)-12) {
 				return io.ErrUnexpectedEOF
 			}
 			c.pendingWidth = int(int32(m.word(0)))
 			c.pendingHeight = int(int32(m.word(1)))
+			if c.pendingWidth < 0 || c.pendingHeight < 0 {
+				return errors.New("negative toplevel dimensions")
+			}
 		case 1:
 			c.closed = true
 		}
 	case c.shell:
-		if op == 0 && len(m) >= 4 {
+		if op == 0 {
+			if len(m) != 4 {
+				return io.ErrUnexpectedEOF
+			}
 			c.send(id, 4, m.word(0)) // ack_configure
 			if c.pendingWidth > 0 {
 				c.frame.Width = c.pendingWidth
@@ -216,17 +344,30 @@ func (c *client) dispatch(id, op uint32, m message) error {
 				c.frame.Height = c.pendingHeight
 			}
 			c.configured = true
+			c.pendingWidth, c.pendingHeight = 0, 0
 		}
 	case c.surface:
-		if op == 2 && len(m) >= 4 {
+		if op == 2 {
+			if len(m) != 4 || int32(m.word(0)) <= 0 {
+				return errors.New("invalid preferred buffer scale")
+			}
 			c.pendingScale = int(m.word(0))
 		}
 	case c.callback:
+		if op != 0 || len(m) != 4 {
+			return errors.New("invalid frame callback")
+		}
+		c.retire(id)
 		c.callback = 0
-	case c.buffers[0].id:
-		c.buffers[0].busy = false
-	case c.buffers[1].id:
-		c.buffers[1].busy = false
+	case c.buffers[0].id, c.buffers[1].id:
+		if op != 0 || len(m) != 0 {
+			return errors.New("invalid buffer release")
+		}
+		for i := range c.buffers {
+			if c.buffers[i].id == id {
+				c.buffers[i].busy = false
+			}
+		}
 	case c.seat, c.pointer, c.keyboard:
 		return c.input(id, op, m)
 	}

@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -17,11 +18,23 @@ import (
 // Wayland messages use native-endian, four-byte-aligned words. Descriptors
 // travel separately in stream order, not necessarily with their event header.
 type wire struct {
-	fd   int
-	fds  []int
-	next uint32
-	free []uint32
-	err  error
+	fd      int
+	fds     []int
+	next    uint32
+	free    []uint32
+	retired map[uint32]bool
+	err     error
+
+	// Fragmented events survive a poll timeout. Message slices are borrowed
+	// until the next receive; file descriptors are consumed in stream order.
+	in         [1 << 16]byte
+	start, end int
+	out        []request
+}
+
+type request struct {
+	data []byte
+	fd   int // owned duplicate, or -1
 }
 
 func connect() (*wire, error) {
@@ -36,7 +49,7 @@ func connect() (*wire, error) {
 		}
 		path = filepath.Join(dir, path)
 	}
-	fd, err := unix.Socket(unix.AF_UNIX, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0)
+	fd, err := unix.Socket(unix.AF_UNIX, unix.SOCK_STREAM|unix.SOCK_CLOEXEC|unix.SOCK_NONBLOCK, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -52,6 +65,11 @@ func (c *wire) close() {
 	for _, fd := range c.fds {
 		unix.Close(fd)
 	}
+	for _, r := range c.out {
+		if r.fd >= 0 {
+			unix.Close(r.fd)
+		}
+	}
 }
 
 func (c *wire) id() uint32 {
@@ -63,6 +81,20 @@ func (c *wire) id() uint32 {
 	}
 	c.next++
 	return c.next
+}
+
+// Keep destroyed objects out of the free list until the display confirms
+// deletion. Events already in flight can still refer to these objects.
+func (c *wire) retire(id uint32) {
+	if c.retired == nil {
+		c.retired = make(map[uint32]bool)
+	}
+	c.retired[id] = true
+}
+
+func (c *wire) destroy(id, op uint32) {
+	c.send(id, op)
+	c.retire(id)
 }
 
 func (c *wire) send(id, op uint32, args ...any) { c.request(-1, id, op, args...) }
@@ -91,28 +123,108 @@ func (c *wire) request(fd int, id, op uint32, args ...any) {
 	}
 	binary.NativeEndian.PutUint32(b, id)
 	binary.NativeEndian.PutUint32(b[4:], uint32(len(b))<<16|op)
-	var rights []byte
-	if fd >= 0 {
-		rights = unix.UnixRights(fd)
+	// The caller may close its descriptor immediately. Retain a duplicate
+	// until the first byte (and associated SCM_RIGHTS) has been written.
+	if len(c.out) >= 1024 {
+		c.err = errors.New("Wayland outgoing request queue full")
+		return
 	}
-	for len(b) > 0 {
-		n, err := unix.SendmsgN(c.fd, b, rights, nil, unix.MSG_NOSIGNAL)
+	if fd >= 0 {
+		fd, c.err = unix.FcntlInt(uintptr(fd), unix.F_DUPFD_CLOEXEC, 0)
+		if c.err != nil {
+			return
+		}
+	}
+	c.out = append(c.out, request{b, fd})
+	if len(c.out) == 1 {
+		c.err = c.flush()
+	}
+}
+
+func (c *wire) flush() error {
+	for len(c.out) > 0 {
+		r := &c.out[0]
+		var rights []byte
+		if r.fd >= 0 {
+			rights = unix.UnixRights(r.fd)
+		}
+		n, err := unix.SendmsgN(c.fd, r.data, rights, nil, unix.MSG_NOSIGNAL|unix.MSG_DONTWAIT)
+		if err == unix.EINTR {
+			continue
+		}
+		if err == unix.EAGAIN {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("send Wayland request: %w", err)
+		}
+		if n == 0 {
+			return io.ErrShortWrite
+		}
+		if r.fd >= 0 {
+			unix.Close(r.fd)
+			r.fd = -1
+		}
+		r.data = r.data[n:]
+		if len(r.data) == 0 {
+			r.data = nil
+			if len(c.out) == 1 {
+				c.out = c.out[:0]
+			} else {
+				c.out = c.out[1:]
+			}
+		}
+	}
+	return nil
+}
+
+// wait sleeps only after receive has drained all complete events. Additional
+// descriptors (e.g. clipboard pipes) are returned with Revents populated.
+// A zero deadline means no timer; a timeout returns without fabricating a frame.
+func (c *wire) wait(deadline time.Time, extra ...unix.PollFd) error {
+	if c.err != nil {
+		return c.err
+	}
+	poll := append([]unix.PollFd{{Fd: int32(c.fd), Events: unix.POLLIN}}, extra...)
+	if len(c.out) > 0 {
+		poll[0].Events |= unix.POLLOUT
+	}
+	for {
+		var timeout *unix.Timespec
+		if !deadline.IsZero() {
+			ts := unix.NsecToTimespec(max(0, time.Until(deadline).Nanoseconds()))
+			timeout = &ts
+		}
+		_, err := unix.Ppoll(poll, timeout, nil)
 		if err == unix.EINTR {
 			continue
 		}
 		if err != nil {
-			c.err = err
-			return
+			return fmt.Errorf("poll Wayland display: %w", err)
 		}
-		b = b[n:]
-		rights = nil
+		copy(extra, poll[1:])
+		if poll[0].Revents&unix.POLLNVAL != 0 {
+			return unix.EBADF
+		}
+		if poll[0].Revents&(unix.POLLHUP|unix.POLLERR) != 0 {
+			// Read any final protocol error before reporting a hangup.
+			return nil
+		}
+		if poll[0].Revents&unix.POLLOUT != 0 {
+			return c.flush()
+		}
+		return nil
 	}
 }
 
-func (c *wire) read(b []byte) error {
+func (c *wire) read() error {
+	if c.start != 0 {
+		c.end = copy(c.in[:], c.in[c.start:c.end])
+		c.start = 0
+	}
 	var control [256]byte
-	for len(b) > 0 {
-		n, oob, flags, _, err := unix.Recvmsg(c.fd, b, control[:], unix.MSG_CMSG_CLOEXEC)
+	for {
+		n, oob, flags, _, err := unix.Recvmsg(c.fd, c.in[c.end:], control[:], unix.MSG_CMSG_CLOEXEC|unix.MSG_DONTWAIT)
 		if err == unix.EINTR {
 			continue
 		}
@@ -120,6 +232,9 @@ func (c *wire) read(b []byte) error {
 			return err
 		}
 		if n == 0 {
+			if c.end != 0 {
+				return io.ErrUnexpectedEOF
+			}
 			return io.EOF
 		}
 		if oob != 0 {
@@ -134,13 +249,13 @@ func (c *wire) read(b []byte) error {
 				}
 				c.fds = append(c.fds, fds...)
 			}
-			if flags&unix.MSG_CTRUNC != 0 || len(c.fds) > 64 {
-				return errors.New("too many Wayland descriptors")
-			}
 		}
-		b = b[n:]
+		if flags&unix.MSG_CTRUNC != 0 || len(c.fds) > 64 {
+			return errors.New("too many Wayland descriptors")
+		}
+		c.end += n
+		return nil
 	}
-	return nil
 }
 
 type message []byte
@@ -163,14 +278,20 @@ func (c *wire) receive() (uint32, uint32, message, error) {
 	if c.err != nil {
 		return 0, 0, nil, c.err
 	}
-	h := make(message, 8)
-	if err := c.read(h); err != nil {
-		return 0, 0, nil, err
+	for {
+		b := message(c.in[c.start:c.end])
+		if len(b) >= 8 {
+			size := int(b.word(1) >> 16)
+			if size < 8 || size%4 != 0 {
+				return 0, 0, nil, fmt.Errorf("invalid Wayland event size %d for object %d", size, b.word(0))
+			}
+			if len(b) >= size {
+				c.start += size
+				return b.word(0), b.word(1) & 65535, b[8:size], nil
+			}
+		}
+		if err := c.read(); err != nil {
+			return 0, 0, nil, err
+		}
 	}
-	size := h.word(1) >> 16
-	if size < 8 || size%4 != 0 {
-		return 0, 0, nil, errors.New("invalid Wayland event size")
-	}
-	b := make(message, size-8)
-	return h.word(0), h.word(1) & 65535, b, c.read(b)
 }

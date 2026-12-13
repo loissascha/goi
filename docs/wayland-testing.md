@@ -10,8 +10,10 @@
 | `go vet -tags goiwayland ./...` | Passed | Static checks for the experimental build. |
 | Live Wayland canvas with `CGO_ENABLED=0`, 60 frames | Printed `goiwayland renderer: software` and exited normally | The compositor accepted the window and icon requests and delivered frames. It advertised `xdg_toplevel_icon_manager_v1`. |
 | Default and SDL3 software canvas, four frames each | Both exited normally | The original backends still ran after the shared renderer changes. |
+| Phase 1: isolated Niri Wayland compositor under Xvfb, cgo-disabled canvas | Clean exit after resize requests, workspace changes, fullscreen toggles and a compositor close request; separate 60-frame run passed | The client ran against a second compositor. This exercise did not verify physical monitor changes, visual output or long-term resource usage. |
+| `TestWaylandRepeatedRun` under isolated Niri, cgo disabled | Passed six consecutive windows in one process | Each window delivered four draws and one `OnClose`. Open descriptor counts did not exceed the first run's baseline. |
 
-The live run covered one session. It did **not** establish visual icon placement, interactive input correctness, cross-desktop behavior, sustained performance or memory stability. Record those separately below.
+The locked KDE session paused frame delivery after startup. A fixed-frame smoke test can time out in that situation. Repeat it with the window visible. Visual icon placement, interactive input correctness, sustained performance and memory stability still need separate checks.
 
 ## Automated checks
 
@@ -26,7 +28,7 @@ CGO_ENABLED=0 go vet -tags goiwayland ./...
 
 [`internal/window/wayland_linux_test.go`](../internal/window/wayland_linux_test.go) uses a local socket pair. It checks that a peer can read the expected premultiplied pixel bytes through the transferred descriptor, and that resize state and pointer events survive until the correct configure acknowledgement. [`renderer_native_test.go`](../renderer_native_test.go) also runs under `goiwayland` and covers clipped translucent geometry and invalid indices.
 
-The default backend's `TestNativeInputSurvivesSkippedDraws` uses GoGPU input types. It does not exercise the Wayland adapter. A useful next test would deliver press and release between two frame callbacks and verify a single widget activation.
+[`loop_linux_test.go`](../internal/window/loop_linux_test.go) checks both callback/release orders, resize with busy buffers, object ID reuse, paused frame delivery with timer and pipe wakeups, socket fragmentation, descriptor transfer under backpressure and input device removal. [`TestWaylandInputSurvivesSkippedDraws`](../window_goiwayland_linux_test.go) checks a complete click at 2× zoom followed by lost capture, with no replay on the next draw.
 
 To check dependency isolation, the following pipeline should print **no matches** (grep exit status 1):
 
@@ -35,6 +37,12 @@ CGO_ENABLED=0 go list -deps -tags goiwayland ./examples/canvas | grep -Ei 'githu
 ```
 
 ## Desktop checks
+
+To exercise six consecutive `Run` calls in one Linux process, verify `OnClose` and compare `/proc/self/fd` counts after warmup, opt in explicitly:
+
+```sh
+GOI_WAYLAND_LIVE=1 CGO_ENABLED=0 go test -count=1 -timeout 30s -tags goiwayland -run '^TestWaylandRepeatedRun$' .
+```
 
 Run from a terminal in the session being tested. Start with a visible, unobscured window; compositors may suspend frame callbacks when a window is hidden.
 

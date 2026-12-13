@@ -30,28 +30,108 @@ type Event struct {
 	Rune rune
 }
 
+// A hidden surface may not get a frame callback for a long time. Collapse
+// consecutive motion, but never move it across a button or focus transition.
+func (c *client) enqueue(e Event) error {
+	events := c.frame.Events
+	if n := len(events); n > 0 && e.Kind == Motion && events[n-1].Kind == Motion {
+		events[n-1] = e
+		return nil
+	}
+	if len(events) >= 16384 {
+		return errors.New("Wayland input queue full while waiting for a frame")
+	}
+	c.frame.Events = append(events, e)
+	return nil
+}
+
+const (
+	hasPointer  = 1
+	hasKeyboard = 2
+)
+
+func (c *client) updateSeat(caps uint32) error {
+	lost := c.capabilities &^ caps
+	c.capabilities = caps
+	if lost&hasPointer != 0 {
+		if err := c.enqueue(Event{Kind: Leave}); err != nil {
+			return err
+		}
+		if c.cursor != 0 {
+			c.destroy(c.cursor, 0)
+			c.cursor = 0
+		}
+		if c.seatVersion >= 3 && c.pointer != 0 {
+			c.destroy(c.pointer, 1)
+			c.pointer = 0
+		}
+	}
+	if lost&hasKeyboard != 0 {
+		if err := c.enqueue(Event{Kind: Blur}); err != nil {
+			return err
+		}
+		c.keys.close()
+		if c.seatVersion >= 3 && c.keyboard != 0 {
+			c.forgetKeyboard()
+			c.destroy(c.keyboard, 0)
+			c.keyboard = 0
+		}
+	}
+	// Before v3 the device objects have no release request. Keep them
+	// dormant until capabilities return instead of leaking one per hotplug.
+	if caps&hasPointer != 0 {
+		if c.pointer == 0 {
+			c.pointer = c.id()
+			c.send(c.seat, 0, c.pointer)
+		}
+		if c.cursors != 0 && c.cursor == 0 {
+			c.cursor = c.id()
+			c.send(c.cursors, 1, c.cursor, c.pointer)
+		}
+	}
+	if caps&hasKeyboard != 0 && c.keyboard == 0 {
+		c.keyboard = c.id()
+		c.send(c.seat, 1, c.keyboard)
+	}
+	return c.err
+}
+
+func (c *client) forgetKeyboard() {
+	if c.oldKeyboards == nil {
+		c.oldKeyboards = make(map[uint32]bool)
+	}
+	c.oldKeyboards[c.keyboard] = true
+}
+
+func (c *client) removeSeat() error {
+	if err := c.updateSeat(0); err != nil {
+		return err
+	}
+	if c.keyboard != 0 {
+		c.forgetKeyboard()
+	}
+	if c.seatVersion >= 5 {
+		c.destroy(c.seat, 3)
+	}
+	c.seat, c.seatName, c.seatVersion, c.pointer, c.keyboard = 0, 0, 0, 0, 0
+	return c.err
+}
+
 func (c *client) input(id, op uint32, m message) error {
 	var e Event
 	switch id {
 	case c.seat:
-		if op != 0 || len(m) < 4 {
+		if op != 0 {
 			return nil
 		}
-		caps := m.word(0)
-		if caps&1 != 0 && c.pointer == 0 {
-			c.pointer = c.id()
-			c.send(id, 0, c.pointer)
-			if c.cursors != 0 {
-				c.cursor = c.id()
-				c.send(c.cursors, 1, c.cursor, c.pointer)
-			}
+		if len(m) != 4 {
+			return io.ErrUnexpectedEOF
 		}
-		if caps&2 != 0 && c.keyboard == 0 {
-			c.keyboard = c.id()
-			c.send(id, 1, c.keyboard)
-		}
-		return c.err
+		return c.updateSeat(m.word(0))
 	case c.pointer:
+		if c.capabilities&hasPointer == 0 {
+			return nil
+		}
 		switch op {
 		case 0: // enter
 			if len(m) < 16 {
@@ -91,6 +171,9 @@ func (c *client) input(id, op uint32, m message) error {
 			return nil
 		}
 	case c.keyboard:
+		if c.capabilities&hasKeyboard == 0 && op != 0 {
+			return nil
+		}
 		k := &c.keys
 		switch op {
 		case 0: // keymap
@@ -100,6 +183,9 @@ func (c *client) input(id, op uint32, m message) error {
 			fd := c.fds[0]
 			c.fds = c.fds[1:]
 			defer unix.Close(fd)
+			if c.capabilities&hasKeyboard == 0 {
+				return nil
+			}
 			if m.word(0) != 1 {
 				return errors.New("expected an XKB keymap")
 			}
@@ -130,8 +216,7 @@ func (c *client) input(id, op uint32, m message) error {
 			return nil
 		}
 	}
-	c.frame.Events = append(c.frame.Events, e)
-	return nil
+	return c.enqueue(e)
 }
 
 // Load the compositor's layout using the desktop's XKB runtime. The state

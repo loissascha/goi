@@ -30,7 +30,7 @@ The host still provides:
 | Icon | `Options.Icon` supplies one square `image.Image` at startup through `xdg-toplevel-icon-v1` | Size 1–1024 pixels per side. Invalid sizes return an error when the protocol is available. Without it, the image is skipped. No automatic launcher installation or live icon changes. |
 | Rendering | Shared Goi widgets, glyphs, clipping, colored canvas triangles and `OnClose` after drawing starts | `Options.Renderer` accepts `""` or `"software"`. No `Renderer.Device()`, textured custom geometry or GPU presentation. `goi.Vulkan` returns `false` for `ok`. |
 | Scaling | `Options.Scale` and the preferred integer buffer scale from `wl_surface` v6 | Starts at 1×. No older-output scale tracking or fractional-scale protocol. |
-| Pointer | Motion, left click, dragging, vertical axis scrolling and leave handling | First seat only. No touch, horizontal scrolling, extra mouse buttons or full device hotplug handling. |
+| Pointer | Motion, left click, dragging, vertical axis scrolling, leave handling and capability loss/reconnect | One seat at a time. No touch, horizontal scrolling, extra mouse buttons or automatic failover to a previously advertised second seat. |
 | Keyboard | XKB layout and modifiers, printable runes, Tab/Shift+Tab, Escape, Enter, Space, Backspace, Delete, Left/Right, Home/End | No clipboard paste, held-key repeat, compose sequence handling or IME. Keyboard focus loss clears widget focus and capture. |
 
 ### How icons reach the desktop
@@ -48,6 +48,7 @@ The platform code lives in an internal package within Goi's Go module. It has no
 | [`window_goiwayland_linux.go`](../window_goiwayland_linux.go) | Build selection, renderer validation, scale conversion, widget input mapping, draw callback and cleanup |
 | [`internal/window/wayland_linux.go`](../internal/window/wayland_linux.go) | Registry discovery, optional protocols, surface creation, configure/close handling, frame scheduling |
 | [`internal/window/wire_linux.go`](../internal/window/wire_linux.go) | Socket I/O, message framing, descriptor passing and object ID reuse |
+| [`internal/window/source_linux.go`](../internal/window/source_linux.go) | Combine display readiness, optional file descriptors and timer deadlines in one wait |
 | [`internal/window/buffer_linux.go`](../internal/window/buffer_linux.go) | Shared-memory allocation, resizing, pixel conversion and icon submission |
 | [`internal/window/input_linux.go`](../internal/window/input_linux.go) | Seat, pointer and keyboard events, XKB bindings and keymap lifetime |
 | [`window.go`](../window.go), [`input.go`](../input.go) | Shared frame lifecycle, focus, capture and action queues |
@@ -63,13 +64,25 @@ Keep the experimental package behind `goiwayland && !sdl3` and Linux file suffix
 4. **Present.** Rasterize to `image.RGBA`, convert premultiplied pixels to `wl_shm` ARGB8888, request a frame callback, attach, damage the full surface and commit.
 5. **Wait for two independent signals.** The frame callback permits another draw. `wl_buffer.release` permits reuse of that particular buffer. Either may arrive first. Goi keeps up to two presentation buffers; resize only a free one. Object IDs are separately recycled after `wl_display.delete_id`.
 
+### Event loop and lifetime rules
+
+Only the window loop changes protocol state. Reads and writes are nonblocking. Each turn handles up to 256 display messages, checks whether a frame can be drawn, then waits with `ppoll`. When the batch limit is reached, the poll has a zero timeout so locally buffered messages keep moving without starving other sources. Registry discovery and the initial configure each have a 10-second deadline. **There is no frame timeout**: a compositor can withhold callbacks indefinitely for hidden surfaces. Pings, close events and other I/O still run. The application's frame function itself must return promptly.
+
+For a future key-repeat timer or clipboard transfer, implement `eventSource` and pass it to `client.loop`. `interest` returns a descriptor and an absolute deadline for the next turn. Use fd `-1` for timer-only work or a zero time for I/O only. `dispatchReady` runs on the loop goroutine; only perform nonblocking work and advance or clear fired deadlines. The source owns its descriptors. There is no public cross-thread callback API.
+
+- `wire.receive` lends its message bytes until the next receive. Decode immediately. A partial message stays buffered across wakeups. Incoming file descriptors are queued separately in stream order.
+- An outgoing request takes its own duplicate of a descriptor until the first successful write. The sender can close the original immediately. Queue limits turn excessive backlog into a reported error instead of unbounded growth.
+- Retire client IDs after sending a destructor or receiving a one-shot callback. Only a matching display acknowledgement returns an ID to the allocator. A late keymap for a retired keyboard must still consume and close its descriptor.
+- Consecutive motion events collapse to the most recent position, never across button or focus transitions. The queue holds at most 16,384 events. `Frame.Events` is borrowed for one draw. On device loss, leave/blur events clear capture and focus at the next draw.
+- On shutdown the owner closes XKB state, unmaps presentation buffers and closes the socket and pending descriptors. Releasing a local mapping on disconnect is different from reusing a busy buffer during presentation.
+
 ## What to investigate next
 
 These are suggested priorities, not confirmed defects. The [manual checks](wayland-testing.md#desktop-checks) describe how to reproduce and record each case.
 
 1. **Window usability across compositors.** Check a desktop that supplies decorations and one that does not. Verify move, resize, close, cursor visibility and the task-switcher icon. Decide whether to implement a client-side title bar and cursor fallback based on those results.
-2. **Frame and resource lifetime.** Exercise continuous resize, minimize/restore, scale changes, close while buffers are busy and repeated `Run` calls. Add simulated compositor tests for callback/release ordering, stale IDs, disconnects and descriptor cleanup. Watch whether queued input grows while frames are suspended.
-3. **Everyday text editing.** Implement clipboard paste and repeat first. Repeat needs a timer that can wake the blocking socket loop and stop on release or focus loss. Clipboard reads must not stall compositor dispatch. Track compose sequences and IME separately from basic XKB translation.
+2. **Frame and resource lifetime.** Continue testing sustained resize, real minimize/restore, mixed-DPI transitions, physical device changes and repeated `Run` calls in one process. Compare descriptor and memory counts after warmup. Socket-pair tests cover ordering and error paths, not every compositor policy.
+3. **Everyday text editing.** Implement clipboard paste and repeat using the event loop's descriptor and timer support. Stop repeat on release, focus loss or keyboard removal. Track compose sequences and IME separately from basic XKB translation.
 4. **Scaling and performance.** Check mixed-DPI displays and older compositors. Measure frame time and memory before changing the rasterizer. A 3840×2160 frame uses about 32 MiB per full-size RGBA buffer; two shared buffers and the CPU image can occupy about 95 MiB before glyphs and geometry. Every drawn frame currently converts and damages the entire surface.
 5. **GPU feasibility.** Prove one accelerated frame, resize and shutdown while retaining the software path and cgo-free build. The current client owns wire object IDs, **not** `wl_display*` or `wl_surface*` pointers. A graphics API requiring those pointers needs an interoperability design; casting IDs to pointers is invalid. Resolve this before extending the window abstraction to other platforms.
 

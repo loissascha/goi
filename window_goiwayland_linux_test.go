@@ -1,0 +1,82 @@
+//go:build goiwayland && !sdl3
+
+package goi
+
+import (
+	"os"
+	"testing"
+
+	"github.com/loissascha/goi/internal/window"
+)
+
+// Opt in on a visible desktop. Opening a new process per run would hide
+// descriptors leaked by the previous window.
+func TestWaylandRepeatedRun(t *testing.T) {
+	if os.Getenv("GOI_WAYLAND_LIVE") != "1" {
+		t.Skip("set GOI_WAYLAND_LIVE=1 in a visible Wayland session")
+	}
+	var baseline int
+	for i := range 6 {
+		frames, closes := 0, 0
+		err := Run(Options{
+			Title: "Goi lifecycle check", Width: 320, Height: 180,
+			OnClose: func(*Renderer) { closes++ },
+		}, func(u *UI) {
+			u.Label("Window lifecycle check")
+			frames++
+			if frames == 4 {
+				u.Close()
+			}
+		})
+		if err != nil || frames != 4 || closes != 1 {
+			t.Fatalf("run %d: frames=%d closes=%d err=%v", i, frames, closes, err)
+		}
+		fds, err := os.ReadDir("/proc/self/fd")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			baseline = len(fds)
+		} else if len(fds) > baseline {
+			t.Fatalf("run %d: %d open descriptors after warmup, now %d", i, baseline, len(fds))
+		}
+	}
+}
+
+func TestWaylandInputSurvivesSkippedDraws(t *testing.T) {
+	cache, err := newTextCache(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cache.close()
+	clicks := 0
+	s := windowState{cache: cache, theme: Dark(), frame: func(u *UI) {
+		if u.Button("add", "Add") {
+			clicks++
+		}
+	}}
+	r := &Renderer{}
+	r.atlas.reset()
+	draw := func() {
+		r.begin(800, 400, 2)
+		if _, _, err := s.draw(r, 400, 200, 2); err != nil {
+			t.Fatal(err)
+		}
+	}
+	draw()
+	box := s.targets[0].box
+	// Target the bottom edge at 2x app zoom; using the raw coordinates
+	// would miss the widget. The entire click arrives between draws.
+	for _, e := range []window.Event{
+		{Kind: window.Motion, X: 2 * (box.X + 1), Y: 2 * (box.Y + box.H - 1)},
+		{Kind: window.Press}, {Kind: window.Release},
+		{Kind: window.Press}, {Kind: window.Leave}, {Kind: window.Blur},
+	} {
+		s.waylandEvent(e, 2, 200)
+	}
+	draw()
+	draw()
+	if clicks != 1 || s.capture != "" || s.focus != "" {
+		t.Fatalf("clicks=%d capture=%q focus=%q", clicks, s.capture, s.focus)
+	}
+}

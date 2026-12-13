@@ -18,7 +18,7 @@ func pair(t *testing.T) (*client, *wire) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &client{wire: &wire{fd: fds[0], next: 10}, shm: 2, top: 3, shell: 4, pointer: 5}
+	c := &client{wire: &wire{fd: fds[0], next: 10}, shm: 2, top: 3, shell: 4, pointer: 5, capabilities: hasPointer}
 	server := &wire{fd: fds[1]}
 	t.Cleanup(c.close)
 	t.Cleanup(server.close)
