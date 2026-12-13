@@ -4,14 +4,10 @@ Goi is an immediate-mode Go GUI library for desktop windows. Write a frame funct
 
 ## Run the demos
 
-Use the Go toolchain specified in `go.mod`. Both builds work with `CGO_ENABLED=0`; neither needs a C compiler, SDK or development headers.
-
-**Start with the widget gallery** to see every control in one window:
+**Start with the widget gallery** to see every control in one window. From the repository root, run:
 
 ```sh
-CGO_ENABLED=0 go run ./examples/showcase
-# Alternatively, with the SDL3 runtime installed:
-CGO_ENABLED=0 go run -tags sdl3 ./examples/showcase
+go run ./examples/showcase
 ```
 
 Change the palette, switch between bars and dots, and move the slider to see the waveform respond. Drag the marker on the grid, or resize the window to see the three columns stack. **Reset all** restores the starting view.
@@ -25,14 +21,13 @@ Goi's renderer uses GoGPU for OS windows and wgpu for device access. No SDL code
 From the clone on Linux/macOS:
 
 ```sh
-CGO_ENABLED=0 go run ./examples/todo
-CGO_ENABLED=0 go run ./examples/canvas
+go run ./examples/todo
+go run ./examples/canvas
 ```
 
 In PowerShell:
 
 ```powershell
-$env:CGO_ENABLED = "0"
 go build -o todo.exe ./examples/todo
 .\todo.exe
 ```
@@ -40,8 +35,8 @@ go build -o todo.exe ./examples/todo
 The TODO example lets you add tasks with Enter, toggle them, scroll the list and clear completed tasks. Tasks live in memory. The canvas example prints the build backend and actual graphics API, draws a draggable gradient triangle, and lets you change its height. Request a graphics API with `Options.Renderer` or the demo flag:
 
 ```sh
-CGO_ENABLED=0 go run ./examples/canvas -renderer vulkan -frames 4
-CGO_ENABLED=0 go run ./examples/canvas -renderer software -frames 4
+go run ./examples/canvas -renderer vulkan -frames 4
+go run ./examples/canvas -renderer software -frames 4
 ```
 
 ### SDL3 (optional fallback)
@@ -55,12 +50,17 @@ If you encounter a native backend bug, rebuild the same app with `-tags sdl3`. I
 | Windows | Extract the matching [SDL3 runtime](https://github.com/libsdl-org/SDL/releases) `SDL3.dll` beside your built `.exe`. |
 
 ```sh
-CGO_ENABLED=0 go run -tags sdl3 ./examples/todo
-CGO_ENABLED=0 go run -tags sdl3 ./examples/canvas -renderer software
-CGO_ENABLED=0 go build -tags sdl3 -o todo-sdl ./examples/todo
+go run -tags sdl3 ./examples/showcase
+go run -tags sdl3 ./examples/todo
+go run -tags sdl3 ./examples/canvas -renderer software
+go build -tags sdl3 -o todo-sdl ./examples/todo
 ```
 
-In PowerShell use `$env:CGO_ENABLED = "0"` and `go build -tags sdl3 -o todo-sdl.exe ./examples/todo`. For your own application replace `./examples/todo` with your main package (often `.`). The SDL build tries Vulkan first, then platform alternatives. The tag is a compile-time choice; `Options.Renderer` only selects a graphics API **within** the built backend. `goi.Backend` reports `"native"` or `"sdl3"`. Both sets of dependencies appear in `go.mod` because Go maintains one module for all build tags.
+In PowerShell use `go build -tags sdl3 -o todo-sdl.exe ./examples/todo`. For your own application replace `./examples/todo` with your main package (often `.`). The SDL build tries Vulkan first, then platform alternatives. The tag is a compile-time choice; `Options.Renderer` only selects a graphics API **within** the built backend. `goi.Backend` reports `"native"` or `"sdl3"`. Both sets of dependencies appear in `go.mod` because Go maintains one module for all build tags.
+
+### Optional: build without cgo
+
+Both backends support builds without a C compiler. The commands above use Go's default settings (`go env CGO_ENABLED`). To guarantee a cgo-free build, for example in CI, run `CGO_ENABLED=0 go build ./examples/showcase` on Linux/macOS, or set `$env:CGO_ENABLED = "0"` in PowerShell before building. This setting is independent of the `sdl3` tag.
 
 ## A complete app
 
