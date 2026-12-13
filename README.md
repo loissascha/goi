@@ -6,6 +6,18 @@ Goi is an immediate-mode Go GUI library for desktop windows. Write a frame funct
 
 Use the Go toolchain specified in `go.mod`. Both builds work with `CGO_ENABLED=0`; neither needs a C compiler, SDK or development headers.
 
+**Start with the widget gallery** to see every control in one window:
+
+```sh
+CGO_ENABLED=0 go run ./examples/showcase
+# Alternatively, with the SDL3 runtime installed:
+CGO_ENABLED=0 go run -tags sdl3 ./examples/showcase
+```
+
+Change the palette, switch between bars and dots, and move the slider to see the waveform respond. Drag the marker on the grid, or resize the window to see the three columns stack. **Reset all** restores the starting view.
+
+Read [main.go](examples/showcase/main.go) for the frame layout, nested rows, controls and local theme changes. [canvas.go](examples/showcase/canvas.go) shows how to draw custom content and handle pointer input.
+
 ### Native (default)
 
 Goi's renderer uses GoGPU for OS windows and wgpu for device access. No SDL code or binary is linked, embedded or extracted. Your machine still needs a desktop session and normal OS libraries/drivers. Linux uses X11 or Wayland (including system libraries such as libX11, libwayland-client and libxkbcommon as appropriate). Windows uses Win32 and macOS uses Cocoa. Graphics selection is automatic; options include Vulkan on Linux/Windows, Metal on macOS, Direct3D 12 on Windows, GLES and software where supported.
