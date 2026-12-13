@@ -1,0 +1,138 @@
+package goi
+
+import (
+	"image"
+	"math"
+
+	"github.com/Zyko0/go-sdl3/sdl"
+	"golang.org/x/image/font"
+	"golang.org/x/image/font/gofont/goregular"
+	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/math/fixed"
+)
+
+type glyph struct {
+	texture *sdl.Texture
+	bounds  image.Rectangle
+	advance fixed.Int26_6
+}
+
+type textCache struct {
+	font   *opentype.Font
+	face   font.Face
+	size   int
+	glyphs map[rune]glyph
+}
+
+func newTextCache(data []byte) (*textCache, error) {
+	if data == nil {
+		data = goregular.TTF
+	}
+	f, err := opentype.Parse(data)
+	return &textCache{font: f}, err
+}
+
+func (c *textCache) close() {
+	for _, g := range c.glyphs {
+		if g.texture != nil {
+			g.texture.Destroy()
+		}
+	}
+	if c.face != nil {
+		c.face.Close()
+		c.face = nil
+	}
+	c.glyphs = nil
+}
+
+func (c *textCache) resize(size float32) error {
+	pixels := max(1, int(math.Round(float64(size))))
+	if c.size == pixels && c.face != nil {
+		return nil
+	}
+	c.close()
+	var err error
+	c.face, err = opentype.NewFace(c.font, &opentype.FaceOptions{Size: float64(pixels), DPI: 72, Hinting: font.HintingFull})
+	c.size = pixels
+	c.glyphs = make(map[rune]glyph)
+	return err
+}
+
+func (c *textCache) glyph(r *sdl.Renderer, ch rune) (glyph, error) {
+	if g, ok := c.glyphs[ch]; ok {
+		return g, nil
+	}
+	b, mask, origin, adv, _ := c.face.Glyph(fixed.Point26_6{}, ch)
+	g := glyph{bounds: b, advance: adv}
+	if !b.Empty() && mask != nil {
+		w, h := b.Dx(), b.Dy()
+		pixels := make([]byte, 4*w*h)
+		for y := 0; y < h; y++ {
+			for x := 0; x < w; x++ {
+				_, _, _, a := mask.At(origin.X+x, origin.Y+y).RGBA()
+				n := 4 * (y*w + x)
+				pixels[n], pixels[n+1], pixels[n+2], pixels[n+3] = 255, 255, 255, uint8(a>>8)
+			}
+		}
+		t, err := r.CreateTexture(sdl.PIXELFORMAT_RGBA32, sdl.TEXTUREACCESS_STATIC, w, h)
+		if err != nil {
+			return glyph{}, err
+		}
+		if err = t.Update(nil, pixels, int32(4*w)); err == nil {
+			err = t.SetBlendMode(sdl.BLENDMODE_BLEND)
+		}
+		if err != nil {
+			t.Destroy()
+			return glyph{}, err
+		}
+		g.texture = t
+	}
+	c.glyphs[ch] = g
+	return g, nil
+}
+
+func (c *textCache) width(s string, scale float32) float32 {
+	return float32(font.MeasureString(c.face, s)) / (64 * scale)
+}
+
+func (c *textCache) draw(r *sdl.Renderer, b Rect, s string, col Color, scale, offset float32) error {
+	if s == "" {
+		return nil
+	}
+	clip := sdl.Rect{X: int32(b.X), Y: int32(b.Y), W: int32(math.Ceil(float64(b.W))), H: int32(math.Ceil(float64(b.H)))}
+	if err := r.SetClipRect(&clip); err != nil {
+		return err
+	}
+	defer r.SetClipRect(nil)
+	metrics := c.face.Metrics()
+	baseline := b.Y + b.H/2 + float32(metrics.Ascent-metrics.Descent)/(128*scale)
+	x := b.X - offset
+	var prev rune
+	for _, ch := range s {
+		if prev != 0 {
+			x += float32(c.face.Kern(prev, ch)) / (64 * scale)
+		}
+		if x > b.X+b.W {
+			break
+		}
+		g, err := c.glyph(r, ch)
+		if err != nil {
+			return err
+		}
+		dst := Rect{X: x + float32(g.bounds.Min.X)/scale, Y: baseline + float32(g.bounds.Min.Y)/scale, W: float32(g.bounds.Dx()) / scale, H: float32(g.bounds.Dy()) / scale}
+		if g.texture != nil && dst.X+dst.W > b.X {
+			if err := g.texture.SetColorMod(col.R, col.G, col.B); err != nil {
+				return err
+			}
+			if err := g.texture.SetAlphaMod(col.A); err != nil {
+				return err
+			}
+			if err := r.RenderTexture(g.texture, nil, &dst); err != nil {
+				return err
+			}
+		}
+		x += float32(g.advance) / (64 * scale)
+		prev = ch
+	}
+	return nil
+}
