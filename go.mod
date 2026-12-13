@@ -10,6 +10,7 @@ require (
 	github.com/gogpu/gputypes v0.9.2
 	github.com/gogpu/wgpu v0.35.6
 	golang.org/x/image v0.41.0
+	golang.org/x/sys v0.48.0
 )
 
 require (
@@ -17,6 +18,5 @@ require (
 	github.com/go-webgpu/goffi v0.6.8 // indirect
 	github.com/go-webgpu/webgpu v0.5.5 // indirect
 	github.com/gogpu/naga v0.22.7 // indirect
-	golang.org/x/sys v0.48.0 // indirect
 	golang.org/x/text v0.37.0 // indirect
 )

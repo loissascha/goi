@@ -6,10 +6,6 @@ import (
 	"fmt"
 	"image"
 	"math"
-
-	"github.com/gogpu/gogpu"
-	"github.com/gogpu/wgpu"
-	"github.com/gogpu/wgpu/hal"
 )
 
 type Rect struct{ X, Y, W, H float32 }
@@ -30,22 +26,15 @@ type batch struct {
 // Renderer collects triangles for the current frame. The GPU and software
 // paths consume the same clipped batches in declaration order.
 type Renderer struct {
-	ctx               *gogpu.Context
-	device            *wgpu.Device
+	renderBackend
 	bounds, clip      image.Rectangle
 	scale             float32
 	color, background FloatColor
 	vertices          []Vertex
 	batches           []batch
 	atlas             glyphAtlas
-	gpu               gpuPipeline
 	pixels            *image.RGBA
-	surface           *gogpu.Texture
 }
-
-// Device returns the borrowed wgpu device. Do not release it.
-func (r *Renderer) Device() *wgpu.Device  { return r.device }
-func (r *Renderer) Name() (string, error) { return r.ctx.Backend(), nil }
 
 func (r *Renderer) begin(w, h int, scale float32) {
 	r.bounds = image.Rect(0, 0, w, h)
@@ -53,18 +42,6 @@ func (r *Renderer) begin(w, h int, scale float32) {
 	r.scale = scale
 	r.vertices = r.vertices[:0]
 	r.batches = r.batches[:0]
-}
-func (r *Renderer) close() {
-	r.gpu.close()
-	if r.surface != nil {
-		r.surface.Destroy()
-	}
-}
-func (r *Renderer) present() error {
-	if r.device.HAL().Kind == hal.KindSoftware {
-		return r.software()
-	}
-	return r.renderGPU()
 }
 
 func (r *Renderer) SetClipRect(b *clipRect) error {

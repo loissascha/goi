@@ -1,0 +1,73 @@
+# Testing the Goi Wayland backend
+
+[Backend status and implementation map](wayland.md) · [Running the demos](../README.md#experimental-wayland-goiwayland)
+
+## Evidence so far
+
+| Check | Result | What it establishes |
+|---|---|---|
+| `go test` for default, SDL3 and cgo-disabled `goiwayland` builds | Passed | Shared tests and the selected backend's tests compile and run. |
+| `go vet -tags goiwayland ./...` | Passed | Static checks for the experimental build. |
+| Live Wayland canvas with `CGO_ENABLED=0`, 60 frames | Printed `goiwayland renderer: software` and exited normally | The compositor accepted the window and icon requests and delivered frames. It advertised `xdg_toplevel_icon_manager_v1`. |
+| Default and SDL3 software canvas, four frames each | Both exited normally | The original backends still ran after the shared renderer changes. |
+
+The live run covered one session. It did **not** establish visual icon placement, interactive input correctness, cross-desktop behavior, sustained performance or memory stability. Record those separately below.
+
+## Automated checks
+
+Run from the repository root. No running compositor is required for these tests.
+
+```sh
+go test ./...
+go test -tags sdl3 ./...
+CGO_ENABLED=0 go test -tags goiwayland ./...
+CGO_ENABLED=0 go vet -tags goiwayland ./...
+```
+
+[`internal/window/wayland_linux_test.go`](../internal/window/wayland_linux_test.go) uses a local socket pair. It checks that a peer can read the expected premultiplied pixel bytes through the transferred descriptor, and that resize state and pointer events survive until the correct configure acknowledgement. [`renderer_native_test.go`](../renderer_native_test.go) also runs under `goiwayland` and covers clipped translucent geometry and invalid indices.
+
+The default backend's `TestNativeInputSurvivesSkippedDraws` uses GoGPU input types. It does not exercise the Wayland adapter. A useful next test would deliver press and release between two frame callbacks and verify a single widget activation.
+
+To check dependency isolation, the following pipeline should print **no matches** (grep exit status 1):
+
+```sh
+CGO_ENABLED=0 go list -deps -tags goiwayland ./examples/canvas | grep -Ei 'github.com/(gogpu/|zyko0/go-sdl3)'
+```
+
+## Desktop checks
+
+Run from a terminal in the session being tested. Start with a visible, unobscured window; compositors may suspend frame callbacks when a window is hidden.
+
+```sh
+CGO_ENABLED=0 go run -tags goiwayland ./examples/canvas -frames 60
+CGO_ENABLED=0 go run -tags goiwayland ./examples/canvas
+CGO_ENABLED=0 go run -tags goiwayland ./examples/showcase
+CGO_ENABLED=0 go run -tags goiwayland ./examples/todo
+```
+
+Use the interactive commands one at a time. Repeat on desktops with different protocol support. The boxes below are a checklist for each run, not a record of past passes.
+
+| Check | Action and expected result |
+|---|---|
+| ☐ Identity | Launch canvas from the terminal. Check the task switcher and running-app list separately for the triangle. Record what each shows and whether the icon protocol is advertised. |
+| ☐ Window controls | Move, resize and close via the desktop. Note whether the compositor supplies a title bar and whether the pointer remains visible on entry. |
+| ☐ Input | Drag the canvas tip and slider. Release outside the control, then return. Hover should track the pointer and dragging should stop. A quick click should trigger one action. |
+| ☐ Layout | Resize showcase repeatedly across the column-to-stack breakpoint. Scroll a short window. Check for stale pixels, clipping and misplaced hit targets. |
+| ☐ Keyboard | In TODO, type text, edit with arrows and Backspace, submit with Enter, then navigate with Tab and Shift+Tab. Change keyboard layout and check printable characters. Key repeat and paste are currently unsupported. |
+| ☐ Focus | Switch applications during a drag or text edit and return. Check for stuck capture, unwanted typing or duplicate actions. |
+| ☐ Frame pacing | Minimize and restore, cover and uncover, then resize again. Drawing and interaction should resume. Closing should exit even while redraws are paused. |
+| ☐ DPI | Move between outputs with different scales. Check text clarity, clipping and pointer alignment. Record the compositor scale separately from `Options.Scale`. |
+| ☐ Resource use | Repeat resize and restore cycles. Inspect memory and open descriptors over time. Record continuing growth separately from the initial allocation of larger buffers. |
+
+## Diagnosing a failed run
+
+| Symptom | First check |
+|---|---|
+| Socket connection fails | Inspect `WAYLAND_DISPLAY` and `XDG_RUNTIME_DIR` in the launching shell. Relative display names resolve under the runtime directory. An X11 `DISPLAY` alone is insufficient. |
+| Unexpected backend or renderer | Check `goi.Backend`, remove `sdl3` from the build tags and leave `Options.Renderer` empty or use `"software"`. |
+| XKB load or keymap error | Check for the host's `libxkbcommon.so.0` and include the exact error and keyboard layout in the report. |
+| No icon, decorations or cursor | If available, use `wayland-info` to check `xdg_toplevel_icon_manager_v1`, `zxdg_decoration_manager_v1` and `wp_cursor_shape_manager_v1`. These extensions are independent. |
+| Window stops drawing | Restore visibility first. If still stuck, inspect configure acknowledgement, outstanding frame callback and both buffer release states in `internal/window/wayland_linux.go`. |
+| No `WAYLAND_DEBUG` output | The experimental client writes the wire protocol itself. The usual `libwayland-client` debug logger does not see those messages. Trace `wire.request`, `wire.receive` and `client.dispatch` when debugging locally. |
+
+For a reproducible report, include the revision, build command, Go version and architecture, compositor and version, display scales, relevant advertised protocols, demo, steps, expected behavior, observed behavior and terminal output. State whether the same steps work with the default backend.

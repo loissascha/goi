@@ -1,0 +1,76 @@
+# Goi Wayland backend
+
+**Status: experimental, Linux only, software rendering.** Use `-tags goiwayland` to opt in. The backend can run the existing demos, but desktop integration and input support are incomplete. The default build still uses GoGPU. `-tags sdl3` selects SDL3 and takes precedence if both tags are supplied.
+
+From a terminal inside a Wayland session:
+
+```sh
+CGO_ENABLED=0 go run -tags goiwayland ./examples/canvas
+```
+
+Look for `goiwayland renderer: software`. Drag the triangle tip, move the slider and inspect the task switcher for the triangle icon. See the [README](../README.md#experimental-wayland-goiwayland) for application setup and the [testing guide](wayland-testing.md) for verification results and repeatable checks.
+
+## What ships with the application
+
+The application builds without a C compiler. It connects directly to the compositor over a Unix socket and presents pixels through Linux shared memory. The executable contains no SDL, GoGPU or wgpu backend. It does **not** need `libwayland-client`.
+
+The host still provides:
+
+- A running Wayland compositor with `wl_compositor`, `wl_shm` and `xdg_wm_base`. Goi uses `WAYLAND_DISPLAY` (default `wayland-0`), resolving relative names under `XDG_RUNTIME_DIR`. It does not fall back to X11.
+- Linux `memfd_create` and shared mappings for pixel buffers.
+- `libxkbcommon.so.0` when the compositor sends a keyboard layout. Goi loads it through `purego`. If loading or compiling the keymap fails, `goi.Run` returns an error.
+
+## Support by feature
+
+| Area | Implemented | Limits and dependencies |
+|---|---|---|
+| Window | One resizable `xdg_toplevel`, initial title and size, compositor close request, `UI.Close()` | No multi-window API or client-drawn title bar. The compositor chooses the final size. |
+| Decorations and cursor | Requests server-side decorations and the default cursor shape when those protocols are advertised | No decoration or cursor-image fallback. Window controls and cursor appearance can vary by desktop. |
+| Identity | `Options.AppID` sets the Wayland app ID; defaults to the basename of `os.Args[0]` | Set a stable ID for launchers. Changing the binary name can change the default ID. |
+| Icon | `Options.Icon` supplies one square `image.Image` at startup through `xdg-toplevel-icon-v1` | Size 1–1024 pixels per side. Invalid sizes return an error when the protocol is available. Without it, the image is skipped. No automatic launcher installation or live icon changes. |
+| Rendering | Shared Goi widgets, glyphs, clipping, colored canvas triangles and `OnClose` after drawing starts | `Options.Renderer` accepts `""` or `"software"`. No `Renderer.Device()`, textured custom geometry or GPU presentation. `goi.Vulkan` returns `false` for `ok`. |
+| Scaling | `Options.Scale` and the preferred integer buffer scale from `wl_surface` v6 | Starts at 1×. No older-output scale tracking or fractional-scale protocol. |
+| Pointer | Motion, left click, dragging, vertical axis scrolling and leave handling | First seat only. No touch, horizontal scrolling, extra mouse buttons or full device hotplug handling. |
+| Keyboard | XKB layout and modifiers, printable runes, Tab/Shift+Tab, Escape, Enter, Space, Backspace, Delete, Left/Right, Home/End | No clipboard paste, held-key repeat, compose sequence handling or IME. Keyboard focus loss clears widget focus and capture. |
+
+### How icons reach the desktop
+
+`Options.Icon` is the running window's image. The [canvas demo](../examples/canvas/main.go) draws a 64×64 triangle and sets `AppID` to `io.github.loissascha.GoiCanvas`. A compositor can use that image without an installed launcher. Advertising the protocol does not guarantee that every shell surface displays the icon.
+
+For an installed application, match `AppID: "io.example.Sketch"` to `io.example.Sketch.desktop` and set `Icon=` in that entry. This supplies the launcher image and gives desktops without runtime icon support a way to identify the window. `Exec=` alone does not establish that match. The default and SDL3 backends currently ignore both new fields.
+
+## Implementation map
+
+The platform code lives in an internal package within Goi's Go module. It has no widget or renderer dependency. The root adapter translates window events into Goi actions and supplies rendered frames.
+
+| Source | Responsibility |
+|---|---|
+| [`window_goiwayland_linux.go`](../window_goiwayland_linux.go) | Build selection, renderer validation, scale conversion, widget input mapping, draw callback and cleanup |
+| [`internal/window/wayland_linux.go`](../internal/window/wayland_linux.go) | Registry discovery, optional protocols, surface creation, configure/close handling, frame scheduling |
+| [`internal/window/wire_linux.go`](../internal/window/wire_linux.go) | Socket I/O, message framing, descriptor passing and object ID reuse |
+| [`internal/window/buffer_linux.go`](../internal/window/buffer_linux.go) | Shared-memory allocation, resizing, pixel conversion and icon submission |
+| [`internal/window/input_linux.go`](../internal/window/input_linux.go) | Seat, pointer and keyboard events, XKB bindings and keymap lifetime |
+| [`window.go`](../window.go), [`input.go`](../input.go) | Shared frame lifecycle, focus, capture and action queues |
+| [`renderer_native.go`](../renderer_native.go), [`software_native.go`](../software_native.go) | Geometry batches, glyph atlas and CPU rasterizer shared with the default backend |
+
+Keep the experimental package behind `goiwayland && !sdl3` and Linux file suffixes. The shared software renderer builds with `!sdl3`. Files that import GoGPU or wgpu need `!sdl3 && !goiwayland`. Keep the XKB `purego` bindings out of the default backend: its `goffi` runtime conflicts with `purego` on Linux without cgo.
+
+### One frame, from configure to release
+
+1. **Open.** Discover globals, create the surface and toplevel, set identity and commit **without a buffer**. Wait for `xdg_surface.configure` before drawing. Apply the pending toplevel size at that boundary; a zero dimension leaves the choice to the client.
+2. **Collect events.** Keep input in arrival order while waiting for permission to draw. The adapter translates queued events before `windowState.draw`. Widgets must see each action once, even if several input events arrive between frames.
+3. **Convert coordinates.** Wayland reports surface-local coordinates. Divide pointer positions and logical window dimensions by `Options.Scale` for Goi layout. Multiply surface dimensions by the compositor's integer scale for the pixel buffer. The rasterizer uses the product of both scales.
+4. **Present.** Rasterize to `image.RGBA`, convert premultiplied pixels to `wl_shm` ARGB8888, request a frame callback, attach, damage the full surface and commit.
+5. **Wait for two independent signals.** The frame callback permits another draw. `wl_buffer.release` permits reuse of that particular buffer. Either may arrive first. Goi keeps up to two presentation buffers; resize only a free one. Object IDs are separately recycled after `wl_display.delete_id`.
+
+## What to investigate next
+
+These are suggested priorities, not confirmed defects. The [manual checks](wayland-testing.md#desktop-checks) describe how to reproduce and record each case.
+
+1. **Window usability across compositors.** Check a desktop that supplies decorations and one that does not. Verify move, resize, close, cursor visibility and the task-switcher icon. Decide whether to implement a client-side title bar and cursor fallback based on those results.
+2. **Frame and resource lifetime.** Exercise continuous resize, minimize/restore, scale changes, close while buffers are busy and repeated `Run` calls. Add simulated compositor tests for callback/release ordering, stale IDs, disconnects and descriptor cleanup. Watch whether queued input grows while frames are suspended.
+3. **Everyday text editing.** Implement clipboard paste and repeat first. Repeat needs a timer that can wake the blocking socket loop and stop on release or focus loss. Clipboard reads must not stall compositor dispatch. Track compose sequences and IME separately from basic XKB translation.
+4. **Scaling and performance.** Check mixed-DPI displays and older compositors. Measure frame time and memory before changing the rasterizer. A 3840×2160 frame uses about 32 MiB per full-size RGBA buffer; two shared buffers and the CPU image can occupy about 95 MiB before glyphs and geometry. Every drawn frame currently converts and damages the entire surface.
+5. **GPU feasibility.** Prove one accelerated frame, resize and shutdown while retaining the software path and cgo-free build. The current client owns wire object IDs, **not** `wl_display*` or `wl_surface*` pointers. A graphics API requiring those pointers needs an interoperability design; casting IDs to pointers is invalid. Resolve this before extending the window abstraction to other platforms.
+
+X11, Win32 and Cocoa are outside the current experiment. Their existing support remains in the other backends.

@@ -8,12 +8,8 @@ import (
 	"math"
 )
 
-func (r *Renderer) software() error {
+func (r *Renderer) rasterize() {
 	if r.pixels == nil || r.pixels.Bounds() != r.bounds {
-		if r.surface != nil {
-			r.surface.Destroy()
-			r.surface = nil
-		}
 		r.pixels = image.NewRGBA(r.bounds)
 	}
 	c := r.background
@@ -23,16 +19,6 @@ func (r *Renderer) software() error {
 			r.triangle(b.clip, r.vertices[i], r.vertices[i+1], r.vertices[i+2])
 		}
 	}
-	var err error
-	if r.surface == nil {
-		r.surface, err = r.ctx.Renderer().NewTextureFromRGBA(r.bounds.Dx(), r.bounds.Dy(), r.pixels.Pix)
-	} else {
-		err = r.surface.UpdateData(r.pixels.Pix)
-	}
-	if err != nil {
-		return err
-	}
-	return r.ctx.PresentTexture(r.surface)
 }
 
 func edge(a, b, p Point) float32 { return (b.X-a.X)*(p.Y-a.Y) - (b.Y-a.Y)*(p.X-a.X) }

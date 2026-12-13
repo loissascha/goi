@@ -1,4 +1,4 @@
-//go:build !sdl3
+//go:build !sdl3 && !goiwayland
 
 package goi
 
@@ -9,7 +9,46 @@ import (
 	"github.com/gogpu/gogpu"
 	gt "github.com/gogpu/gputypes"
 	"github.com/gogpu/wgpu"
+	"github.com/gogpu/wgpu/hal"
 )
+
+type renderBackend struct {
+	ctx     *gogpu.Context
+	device  *wgpu.Device
+	gpu     gpuPipeline
+	surface *gogpu.Texture
+}
+
+// Device returns the borrowed wgpu device. Do not release it.
+func (r *Renderer) Device() *wgpu.Device  { return r.device }
+func (r *Renderer) Name() (string, error) { return r.ctx.Backend(), nil }
+func (r *Renderer) close() {
+	r.gpu.close()
+	if r.surface != nil {
+		r.surface.Destroy()
+	}
+}
+
+func (r *Renderer) present() error {
+	if r.device.HAL().Kind != hal.KindSoftware {
+		return r.renderGPU()
+	}
+	if r.surface != nil && r.pixels.Bounds() != r.bounds {
+		r.surface.Destroy()
+		r.surface = nil
+	}
+	r.rasterize()
+	var err error
+	if r.surface == nil {
+		r.surface, err = r.ctx.Renderer().NewTextureFromRGBA(r.bounds.Dx(), r.bounds.Dy(), r.pixels.Pix)
+	} else {
+		err = r.surface.UpdateData(r.pixels.Pix)
+	}
+	if err != nil {
+		return err
+	}
+	return r.ctx.PresentTexture(r.surface)
+}
 
 const uiShader = `
 struct Output {

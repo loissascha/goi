@@ -1,6 +1,6 @@
 # Goi
 
-Goi is an immediate-mode Go GUI library for desktop windows. Write a frame function, keep your data in ordinary Go variables, and put an `if` around a button to handle its click. **The default build needs no SDL installation.** Rebuild with `-tags sdl3` to use the original SDL backend instead.
+Goi is an immediate-mode Go GUI library for desktop windows. Write a frame function, keep your data in ordinary Go variables, and put an `if` around a button to handle its click. **The default build needs no SDL installation.** Use `-tags sdl3` for the original SDL backend or `-tags goiwayland` for [Goi's experimental Linux Wayland backend](#experimental-wayland-goiwayland).
 
 ## Run the demos
 
@@ -39,6 +39,41 @@ go run ./examples/canvas -renderer vulkan -frames 4
 go run ./examples/canvas -renderer software -frames 4
 ```
 
+### Experimental Wayland (`goiwayland`)
+
+See the [backend status and priorities](docs/wayland.md) and [Wayland testing guide](docs/wayland-testing.md) for implementation details, known gaps and checks on different desktops.
+
+On a Linux Wayland desktop, run the same app with Goi's own window code:
+
+```sh
+CGO_ENABLED=0 go run -tags goiwayland ./examples/showcase
+CGO_ENABLED=0 go run -tags goiwayland ./examples/canvas -frames 60
+CGO_ENABLED=0 go build -tags goiwayland -o todo ./examples/todo
+./todo
+```
+
+For your own application, replace `./examples/todo` with your main package. The tag is a **build-time** choice; the resulting executable needs no flags or bundled SDL runtime. `goi.Backend` reports `"goiwayland"` and the canvas demo prints `goiwayland renderer: software`. Omit `-frames 60` to interact with the canvas.
+
+[`internal/window`](internal/window) talks directly to the Wayland socket (`WAYLAND_DISPLAY`, normally under `XDG_RUNTIME_DIR`). It uses Linux shared memory for pixels and loads the desktop's `libxkbcommon.so.0` for keyboard layouts. This build uses neither SDL nor GoGPU. It requires a running Wayland compositor with `xdg-shell` and `wl_shm`; there is no X11 fallback.
+
+**Supported:** one resizable window, compositor-paced software drawing, widgets, text, canvas triangles, pointer clicks and drags, vertical scrolling, basic keyboard input, Tab navigation, `Options.Scale`, compositor-preferred integer scaling on `wl_surface` v6, and `OnClose`. Leave `Options.Renderer` empty or set it to `"software"`.
+
+**Limitations:** no GPU device, clipboard paste, key repeat, IME, touch, or fractional-scale protocol. Goi asks for server-side window decorations where available. On desktops without them the window has no title bar; use the desktop's move, resize and close shortcuts. Use the default backend for other platforms.
+
+#### Runtime icons
+
+The [canvas example](examples/canvas/main.go) supplies a triangle icon. For your own app, pass a square `image.Image` (1–1024 pixels per side), for example a decoded PNG:
+
+```go
+opts := goi.Options{
+    Title: "Sketch",
+    AppID: "io.example.Sketch",
+    Icon: icon,
+}
+```
+
+These two fields currently apply only to `goiwayland`. `AppID` defaults to the executable name. A compositor supporting `xdg-toplevel-icon-v1` can show the supplied icon without a `.desktop` file. Otherwise Goi skips the image and the desktop can match the app ID to an installed launcher such as `io.example.Sketch.desktop`. For an installed launcher, set `Icon=` in that file too. The desktop decides where icons appear.
+
 ### SDL3 (optional fallback)
 
 If you encounter a native backend bug, rebuild the same app with `-tags sdl3`. Install the **SDL 3.4 runtime** matching the target architecture on machines running this variant:
@@ -56,11 +91,11 @@ go run -tags sdl3 ./examples/canvas -renderer software
 go build -tags sdl3 -o todo-sdl ./examples/todo
 ```
 
-In PowerShell use `go build -tags sdl3 -o todo-sdl.exe ./examples/todo`. For your own application replace `./examples/todo` with your main package (often `.`). The SDL build tries Vulkan first, then platform alternatives. The tag is a compile-time choice; `Options.Renderer` only selects a graphics API **within** the built backend. `goi.Backend` reports `"native"` or `"sdl3"`. Both sets of dependencies appear in `go.mod` because Go maintains one module for all build tags.
+In PowerShell use `go build -tags sdl3 -o todo-sdl.exe ./examples/todo`. For your own application replace `./examples/todo` with your main package (often `.`). The SDL build tries Vulkan first, then platform alternatives. `Options.Renderer` only selects a graphics API **within** the built backend. `goi.Backend` reports `"native"` by default, `"sdl3"` with the SDL tag, or `"goiwayland"` with the experimental tag. Use one backend tag at a time; `sdl3` takes precedence. All backends share one `go.mod`.
 
 ### Optional: build without cgo
 
-Both backends support builds without a C compiler. The commands above use Go's default settings (`go env CGO_ENABLED`). To guarantee a cgo-free build, for example in CI, run `CGO_ENABLED=0 go build ./examples/showcase` on Linux/macOS, or set `$env:CGO_ENABLED = "0"` in PowerShell before building. This setting is independent of the `sdl3` tag.
+All three backends support builds without a C compiler. To guarantee a cgo-free build, for example in CI, run `CGO_ENABLED=0 go build ./examples/showcase` on Linux/macOS, or set `$env:CGO_ENABLED = "0"` in PowerShell before building. This setting is independent of backend selection.
 
 ## A complete app
 
@@ -158,13 +193,13 @@ Use `Options.Scale` for an extra zoom factor. `Options.Font` accepts font bytes 
 
 ### Custom graphics
 
-`examples/canvas/main.go` builds unchanged with either tag. Use `*goi.Renderer` for canvas and `OnClose` callbacks, and `goi.Point`, `goi.Vertex`, `goi.FloatColor` and `goi.Rect` for portable geometry. `RenderGeometry(nil, vertices, indices)` draws colored triangles; nil indices select consecutive triples. `SetDrawColor` and `RenderFillRect` work in both builds. Coordinates are window-relative; `Pointer.X/Y` are canvas-relative.
+`examples/canvas/main.go` builds with all three backends. Use `*goi.Renderer` for canvas and `OnClose` callbacks, and `goi.Point`, `goi.Vertex`, `goi.FloatColor` and `goi.Rect` for portable geometry. `RenderGeometry(nil, vertices, indices)` draws colored triangles; nil indices select consecutive triples. `SetDrawColor` and `RenderFillRect` work in all builds. Coordinates are window-relative; `Pointer.X/Y` are canvas-relative.
 
-`goi.Vulkan(renderer)` returns borrowed Vulkan handles and `ok` in either build. On other graphics APIs `ok` is false. Keep backend-specific operations in separate files starting with `//go:build !sdl3` and `//go:build sdl3` (follow each with a blank line), like the canvas example.
+`goi.Vulkan(renderer)` returns borrowed Vulkan handles and `ok`. On other graphics APIs, including the experimental software backend, `ok` is false. Guard GoGPU-specific code with `//go:build !sdl3 && !goiwayland` and SDL-specific code with `//go:build sdl3` (follow each with a blank line).
 
 - **Native:** `renderer.Device()` exposes the borrowed wgpu device. Goi batches canvas geometry and widgets into a shared render pass. Direct GPU work must manage its own resources and synchronization. Native `RenderGeometry` currently supports untextured triangles. Avoid importing `ebitengine/purego` in this build: its no-CGO runtime conflicts with GoGPU's `goffi` on Linux.
 - **SDL3:** `goi.Renderer` aliases `sdl.Renderer`, so existing SDL callbacks work with the tag. SDL exposes additional texture operations and [renderer properties](https://wiki.libsdl.org/SDL3/SDL_GetRendererProperties). The tagged demo calls Vulkan through `vkGetInstanceProcAddr`.
 
 The backend owns presentation and the device. Native passes need their own viewport/scissor. When mixing APIs on SDL, flush queued SDL draws with `renderer.Flush()` and restore changed render state. Flushing does **not** mean GPU completion. Register `Options.OnClose` to release application GPU resources before the device is destroyed.
 
-See [STATUS.md](STATUS.md) for what has actually run, limitations and handoff notes, and [PLAN.md](PLAN.md) for the original plan.
+For work on the experimental backend, start with the [Wayland implementation map](docs/wayland.md#implementation-map).

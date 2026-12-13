@@ -3,6 +3,8 @@ package main
 import (
 	"flag"
 	"fmt"
+	"image"
+	"image/color"
 	"log"
 
 	"github.com/loissascha/goi"
@@ -14,7 +16,12 @@ func main() {
 	flag.Parse()
 	count := 0
 	height := float32(180)
-	err := goi.Run(goi.Options{Title: "GPU canvas", Renderer: *driver}, func(u *goi.UI) {
+	opts := goi.Options{Title: "GPU canvas", Renderer: *driver}
+	if goi.Backend == "goiwayland" {
+		opts.AppID = "io.github.loissascha.GoiCanvas"
+		opts.Icon = canvasIcon()
+	}
+	err := goi.Run(opts, func(u *goi.UI) {
 		u.Label("Drag the triangle tip. Adjust the canvas height below.")
 		u.InteractiveCanvas("preview", height, func(r *goi.Renderer, b goi.Rect, p goi.Pointer) error {
 			if count == 0 {
@@ -48,4 +55,19 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+}
+
+// A square runtime icon without an external asset or an installed desktop file.
+func canvasIcon() image.Image {
+	icon := image.NewRGBA(image.Rect(0, 0, 64, 64))
+	for y := 0; y < 64; y++ {
+		for x := 0; x < 64; x++ {
+			c := color.RGBA{24, 30, 46, 255}
+			if y < 54 && 2*x >= 72-y && 2*x <= 56+y {
+				c = color.RGBA{uint8(255 - y*4), 205, uint8(90 + x*2), 255}
+			}
+			icon.SetRGBA(x, y, c)
+		}
+	}
+	return icon
 }
