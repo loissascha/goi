@@ -10,7 +10,7 @@ Goi is an immediate-mode Go GUI library for desktop windows. Write a frame funct
 go run ./examples/showcase
 ```
 
-Change the palette, switch between bars and dots, and move the slider to see the waveform respond. Drag the marker on the grid, or resize the window to see the three columns stack. **Reset all** restores the starting view.
+Change the palette, switch between bars and dots, and move the slider to see the waveform respond. Drag the marker on the grid, or resize the window and watch the layout guide: `Fixed(160)` stays put while `Flex(1)` and `Flex(2)` divide the remaining width 1:2. The three main columns stack on narrow windows. **Reset all** restores the starting view.
 
 Read [main.go](examples/showcase/main.go) for nested columns, responsive layout, controls and local theme changes. [canvas.go](examples/showcase/canvas.go) shows how to draw custom content and handle pointer input.
 
@@ -140,7 +140,7 @@ if button.Button("add", "Add task") || submitted {
 - **Lifetime:** The next widget or layout group on the parent finishes its columns. Use the handles before that point and only in the current frame. No `EndRow` is needed.
 - **Input:** IDs are shared across regions. Keep IDs stable when rearranging widgets to preserve focus. Tab order follows declaration order.
 
-See the [TODO form](examples/todo/main.go) for `Split` and the [gallery header](examples/showcase/main.go) for nested `Columns`.
+See the [gallery](examples/showcase/main.go) for equal columns, nested header buttons and a live `Split` width comparison. The [TODO form](examples/todo/main.go) pairs a flexible text field with a fixed-width button.
 
 ### Style
 

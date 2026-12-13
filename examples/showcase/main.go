@@ -31,7 +31,7 @@ func defaults() gallery {
 
 func main() {
 	g := defaults()
-	options := goi.Options{Title: "Goi · Widget gallery", Width: 1000, Height: 590}
+	options := goi.Options{Title: "Goi · Widget gallery", Width: 1000, Height: 650}
 	if err := goi.Run(options, g.frame); err != nil {
 		log.Fatal(err)
 	}
@@ -56,6 +56,8 @@ func (g *gallery) frame(ui *goi.UI) {
 	}
 	// This separator resumes below the tallest column.
 	ui.Separator()
+	layoutGuide(ui)
+	ui.Separator()
 	if ui.Width >= 880 {
 		ui.Label(fmt.Sprintf("Backend: %s    /    Tab moves focus    /    Resize to stack columns", goi.Backend))
 	} else {
@@ -66,7 +68,8 @@ func (g *gallery) frame(ui *goi.UI) {
 func (g *gallery) header(ui *goi.UI) {
 	title, actions := ui, ui
 	if ui.Width >= 480 {
-		header := ui.Columns(2)
+		// Let the title grow while the two buttons keep a predictable width.
+		header := ui.Split(goi.Flex(1), goi.Fixed(240))
 		title, actions = header[0], header[1]
 	}
 	title.Label("Goi  /  Widget gallery")
@@ -78,6 +81,22 @@ func (g *gallery) header(ui *goi.UI) {
 	}
 	if buttons[1].Button("close", "Close") {
 		ui.Close()
+	}
+}
+
+// Resize the window: the first strip stays fixed, and the last gets twice
+// the space of the middle one. The numbers are live widths in logical units.
+func layoutGuide(ui *goi.UI) {
+	parts := ui.Split(goi.Fixed(160), goi.Flex(1), goi.Flex(2))
+	for i, name := range []string{"Fixed(160)", "Flex(1)", "Flex(2)"} {
+		part := parts[i]
+		part.Theme.Accent = accents[i]
+		part.Progress(1) // A full bar marks the exact extent of each region.
+		if part.Width >= 115 {
+			part.Label(fmt.Sprintf("%s  ·  %.0f", name, part.Width))
+		} else {
+			part.Label(name)
+		}
 	}
 }
 
