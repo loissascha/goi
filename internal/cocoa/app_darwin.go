@@ -84,6 +84,15 @@ func Start(name string) error {
 		// returning an event. End the suspended wait to resume drawing.
 		{Cmd: sel("applicationDidUnhide:"), Fn: func(id, objc.SEL, id) { Wake() }},
 		{Cmd: sel("windowDidDeminiaturize:"), Fn: func(id, objc.SEL, id) { Wake() }},
+		{Cmd: sel("windowDidResize:"), Fn: func(_ id, _ objc.SEL, note id) {
+			// Live resize runs a nested AppKit tracking loop, so the outer
+			// event pump may not get control back until mouse-up.
+			if w := activeWindow; w != nil && msg(note, "object") == w.obj && flag(w.view, "inLiveResize") {
+				w.resizeFrame()
+			}
+		}},
+		{Cmd: sel("windowDidEndLiveResize:"), Fn: func(id, objc.SEL, id) { Wake() }},
+		{Cmd: sel("windowDidChangeBackingProperties:"), Fn: func(id, objc.SEL, id) { Wake() }},
 		// Dock Quit and Cmd+Q must run the same teardown as an explicit
 		// App.Quit, instead of letting AppKit exit the process immediately.
 		{Cmd: sel("applicationShouldTerminate:"), Fn: func(id, objc.SEL, id) uintptr {

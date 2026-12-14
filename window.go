@@ -26,8 +26,8 @@ type Options struct {
 	Scale               float32         // multiplier for the OS display scale
 	Font                []byte          // optional TrueType/OpenType font
 	Renderer            string          // graphics API, e.g. "vulkan" or "software"
-	FrameInterval       time.Duration   // goiwayland: minimum time between frame starts
-	IdleInterval        time.Duration   // goiwayland: longer interval after unchanged frames until input
+	FrameInterval       time.Duration   // goiwayland, goicocoa: minimum time between frame starts
+	IdleInterval        time.Duration   // longer interval after unchanged frames; see backend defaults
 	Library             string          // SDL3 library path (only with -tags sdl3)
 	OnClose             func(*Renderer) // release resources before renderer destruction
 	OnDrop              func([]string)  // goiwayland and goicocoa: receive local file drops before the frame

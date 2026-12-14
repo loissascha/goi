@@ -6,6 +6,8 @@ import (
 	"context"
 	"fmt"
 	"image"
+	"image/color"
+	"image/draw"
 	"os"
 	"testing"
 	"time"
@@ -121,13 +123,13 @@ func exerciseWindow(t *testing.T, w *Window) error {
 	for _, width := range []int{320, 400} {
 		msg(w.obj, "setContentSize:", point{float64(width), 200})
 		drawn := false
-		closed, err := w.Step(time.Now(), nil, func(f Frame) (*image.RGBA, bool, error) {
+		closed, err := w.Step(time.Now(), nil, func(f Frame) (bool, error) {
 			if int(f.Width) != width || f.Height != 200 || f.Scale < 1 {
-				return nil, false, fmt.Errorf("unexpected geometry: %+v", f)
+				return false, fmt.Errorf("unexpected geometry: %+v", f)
 			}
 			t.Logf("%g × %g points at %g×", f.Width, f.Height, f.Scale)
 			drawn = true
-			return image.NewRGBA(image.Rect(0, 0, int(f.Width*f.Scale), int(f.Height*f.Scale))), false, nil
+			return false, exercisePresentation(w, f)
 		})
 		if err != nil {
 			return err
@@ -136,10 +138,55 @@ func exerciseWindow(t *testing.T, w *Window) error {
 			return fmt.Errorf("missing frame")
 		}
 	}
+	// Exercise the live-resize entry point while an outer event pump is
+	// suspended. A second resize from user code must not reenter draw.
+	calls := 0
+	w.draw = func(f Frame) (bool, error) {
+		calls++
+		if !f.LiveResize || f.Width != 400 {
+			return false, fmt.Errorf("wrong resize frame %+v", f)
+		}
+		if calls == 1 {
+			w.resizeFrame()
+		}
+		return false, nil
+	}
+	w.resizeFrame()
+	w.draw = nil
+	if calls != 1 || w.drawErr != nil {
+		return fmt.Errorf("resize: %d callbacks, %v", calls, w.drawErr)
+	}
 	msg(w.obj, "performClose:", 0)
-	closed, err := w.Step(time.Now(), nil, func(Frame) (*image.RGBA, bool, error) { return nil, false, fmt.Errorf("draw after native close") })
+	closed, err := w.Step(time.Now(), nil, func(Frame) (bool, error) { return false, fmt.Errorf("draw after native close") })
 	if !closed || err != nil {
 		return fmt.Errorf("close: %v, %v", closed, err)
+	}
+	return nil
+}
+
+// Read the view AppKit actually drew, not just the source bitmap. This
+// catches stale image caches, upside-down damage, and full-buffer copies.
+func exercisePresentation(w *Window, f Frame) error {
+	img := image.NewRGBA(image.Rect(0, 0, int(f.Width*f.Scale), int(f.Height*f.Scale)))
+	draw.Draw(img, img.Bounds(), image.NewUniform(color.RGBA{R: 255, A: 255}), image.Point{}, draw.Src)
+	if err := w.Present(f, img, img.Bounds()); err != nil {
+		return err
+	}
+	draw.Draw(img, img.Bounds(), image.NewUniform(color.RGBA{G: 255, A: 255}), image.Point{}, draw.Src)
+	if err := w.Present(f, img, image.Rect(0, 0, 80, 80)); err != nil {
+		return err
+	}
+	b := rect{W: f.Width, H: f.Height}
+	rep := msg(w.view, "bitmapImageRepForCachingDisplayInRect:", b)
+	msg(w.view, "cacheDisplayInRect:toBitmapImageRep:", b, rep)
+	for _, p := range []struct {
+		x, y    int
+		channel string
+	}{{20, 20, "greenComponent"}, {130, 20, "redComponent"}, {20, 130, "redComponent"}} {
+		col := msg(rep, "colorAtX:y:", p.x, p.y)
+		if v := objc.Send[float64](col, sel(p.channel)); v < .9 {
+			return fmt.Errorf("view pixel (%d,%d) %s is %f", p.x, p.y, p.channel, v)
+		}
 	}
 	return nil
 }

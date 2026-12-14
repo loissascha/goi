@@ -8,7 +8,9 @@ Work in a logged-in macOS graphical session. Cross-builds cannot validate AppKit
 
 ## 1. Prove a native window
 
-Call `Run` from the main goroutine. Cocoa pins the original thread, lays out in points and rasterizes at the window's backing scale. Changed frames are copied into an AppKit-owned `NSBitmapImageRep`. The native image view stretches the last frame during live resize; Goi redraws at the new size when AppKit returns control.
+Call `Run` from the main goroutine. Cocoa pins the original thread, lays out in points and rasterizes at the window's backing scale. The software renderer copies damaged rows into a retained AppKit-owned `NSBitmapImageRep`. Live resize callbacks draw the new layout inside AppKit's tracking loop, with a guard against reentering a frame.
+
+The default active cadence is 60 Hz. After eight consecutive unchanged frames the window backs off to 100 ms between callbacks. Input interrupts the idle wait. Set `FrameInterval` explicitly for a fixed minimum interval without automatic backoff, or set `IdleInterval` to choose a longer delay starting at the first unchanged frame. Hidden and minimized windows wait for native events or worker requests.
 
 Target smoke test:
 

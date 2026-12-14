@@ -4,7 +4,6 @@ package goi
 
 import (
 	"fmt"
-	"image"
 	"math"
 	"time"
 	"unicode"
@@ -85,14 +84,9 @@ func run(o Options, s *windowState) error {
 			o.OnClose(r)
 		}
 	}()
-	interval := o.FrameInterval
-	if interval <= 0 {
-		interval = time.Second / 60
-	}
-	earliest := time.Now()
-	next := earliest
+	clock := newCocoaClock(o)
 	var cursors []cocoa.CursorRect
-	draw := func(f cocoa.Frame) (*image.RGBA, bool, error) {
+	draw := func(f cocoa.Frame) (bool, error) {
 		if !f.Focused && s.window.Focused {
 			s.focus, s.capture = "", ""
 			bar.inside, bar.consumed, bar.pressed = false, false, 0
@@ -113,7 +107,7 @@ func run(o Options, s *windowState) error {
 			}
 			handled, closed, err := bar.input(e, s, o.Scale)
 			if closed || err != nil {
-				return nil, closed, err
+				return closed, err
 			}
 			if !handled {
 				e.Y -= top
@@ -122,13 +116,9 @@ func run(o Options, s *windowState) error {
 		}
 		// Native events interrupt an idle wait. Keep queued widget actions
 		// until the next permitted frame, even across several event batches.
-		now := time.Now()
-		if now.Before(earliest) {
-			next = earliest
-			return nil, false, nil
+		if !clock.begin(time.Now(), len(f.Events) > 0, f.LiveResize) {
+			return false, nil
 		}
-		earliest = now.Add(interval)
-		next = earliest
 		if r.atlas.img == nil || s.cache.size != max(1, int(math.Round(float64(s.theme.FontSize*scale)))) {
 			r.atlas.reset()
 		}
@@ -136,26 +126,70 @@ func run(o Options, s *windowState) error {
 		r.begin(int(math.Round(f.Width*f.Scale)), int(math.Round(f.Height*f.Scale))-topPixels, scale)
 		closed, _, err := s.draw(r, width, height, scale)
 		if err != nil || closed {
-			return nil, closed, err
+			return closed, err
 		}
 		if err := bar.paint(r, s, topPixels); err != nil {
-			return nil, false, err
+			return false, err
 		}
 		cursors = cocoaCursors(cursors[:0], s.targets, o.Scale, top, &bar)
 		w.SetCursors(cursors)
-		if r.history.render(r).Empty() {
-			if o.IdleInterval > interval {
-				next = time.Now().Add(o.IdleInterval)
-			}
-			return nil, false, nil
+		dirty := r.history.render(r)
+		if dirty.Empty() {
+			clock.unchanged()
+			return false, nil
 		}
-		return r.pixels, false, nil
+		clock.quiet = 0
+		return false, w.Present(f, r.pixels, dirty)
 	}
 	for {
-		closed, err := w.Step(next, dispatch, draw)
+		closed, err := w.Step(clock.next, dispatch, draw)
 		if err != nil || closed {
 			return err
 		}
+	}
+}
+
+type cocoaClock struct {
+	interval, idle time.Duration
+	earliest, next time.Time
+	quiet, grace   int
+	explicit       bool
+}
+
+func newCocoaClock(o Options) cocoaClock {
+	c := cocoaClock{interval: o.FrameInterval, idle: o.IdleInterval, next: time.Now(), explicit: o.FrameInterval > 0}
+	if !c.explicit {
+		c.interval = time.Second / 60
+		// Avoid reducing the rate of animations which occasionally
+		// produce identical frames. An explicit cadence always wins.
+		if c.idle == 0 {
+			c.idle = 100 * time.Millisecond
+			c.grace = 8
+		}
+	}
+	return c
+}
+
+func (c *cocoaClock) begin(now time.Time, input, live bool) bool {
+	if input || live {
+		c.quiet = 0
+	}
+	if now.Before(c.earliest) && (!live || c.explicit) {
+		c.next = c.earliest
+		return false
+	}
+	c.earliest = now.Add(c.interval)
+	c.next = c.earliest
+	return true
+}
+
+func (c *cocoaClock) unchanged() {
+	if c.quiet < c.grace {
+		c.quiet++
+		return
+	}
+	if c.idle > c.interval {
+		c.next = c.earliest.Add(c.idle - c.interval)
 	}
 }
 

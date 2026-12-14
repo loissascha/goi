@@ -8,7 +8,6 @@ import (
 	"image/draw"
 	"strconv"
 	"time"
-	"unsafe"
 
 	"github.com/ebitengine/purego/objc"
 )
@@ -24,12 +23,16 @@ type Window struct {
 	customIcon   bool
 	cursors      []CursorRect
 	dragArea     func(x, y float32) bool
+	draw         func(Frame) (bool, error)
+	drawErr      error
+	surface      surface
 }
 
 type Frame struct {
 	Width, Height, Scale           float64
 	Focused, Maximized, Fullscreen bool
 	Events                         []Event
+	LiveResize                     bool
 }
 
 type Options struct {
@@ -183,13 +186,18 @@ func (w *Window) Fullscreen(on bool) error {
 }
 
 // Step scopes autoreleased native objects to one event batch and frame.
-func (w *Window) Step(deadline time.Time, dispatch func() bool, draw func(Frame) (*image.RGBA, bool, error)) (bool, error) {
+func (w *Window) Step(deadline time.Time, dispatch func() bool, draw func(Frame) (bool, error)) (bool, error) {
 	defer pool()()
 	if !w.closed && (flag(w.obj, "isMiniaturized") || flag(app, "isHidden")) {
 		deadline = time.Time{}
 	}
 	if !w.closed {
+		w.draw = draw
 		pump(w, deadline)
+		w.draw = nil
+	}
+	if w.drawErr != nil {
+		return true, w.drawErr
 	}
 	if dispatch != nil && dispatch() {
 		return true, nil
@@ -200,23 +208,39 @@ func (w *Window) Step(deadline time.Time, dispatch func() bool, draw func(Frame)
 	if flag(w.obj, "isMiniaturized") || flag(app, "isHidden") {
 		return false, nil
 	}
+	return w.frame(draw, false)
+}
+
+func (w *Window) resizeFrame() {
+	if w.draw == nil || w.closed || w.drawErr != nil {
+		return
+	}
+	defer pool()()
+	// A frame may itself change window state. Don't recursively enter
+	// user code if that synchronously posts a second resize notification.
+	draw := w.draw
+	w.draw = nil
+	closed, err := w.frame(draw, true)
+	w.draw = draw
+	w.drawErr = err
+	w.closed = w.closed || closed
+	if w.closed || err != nil {
+		Wake()
+	}
+}
+
+func (w *Window) frame(draw func(Frame) (bool, error), live bool) (bool, error) {
 	b := objc.Send[rect](w.view, sel("bounds"))
 	if b.W < 1 || b.H < 1 {
 		return false, nil
 	}
-	f := Frame{Width: b.W, Height: b.H, Scale: objc.Send[float64](w.obj, sel("backingScaleFactor")),
+	f := Frame{Width: b.W, Height: b.H, Scale: objc.Send[float64](w.obj, sel("backingScaleFactor")), LiveResize: live,
 		Focused: flag(w.obj, "isKeyWindow"), Maximized: flag(w.obj, "isZoomed"), Fullscreen: w.fullscreen(), Events: w.events}
-	pixels, closed, err := draw(f)
-	clear(w.events)
-	w.events = w.events[:0]
-	if pixels != nil && !closed && err == nil {
-		img := bitmap(pixels, point{b.W, b.H})
-		if img == 0 {
-			return true, errors.New("goicocoa: bitmap allocation failed")
-		}
-		msg(w.view, "setImage:", img)
-		msg(img, "release")
-		msg(w.obj, "displayIfNeeded")
+	w.events = nil
+	closed, err := draw(f)
+	if len(w.events) == 0 {
+		clear(f.Events)
+		w.events = f.Events[:0]
 	}
 	return closed, err
 }
@@ -233,29 +257,9 @@ func iconImage(src image.Image, size float64) (id, error) {
 	}
 	rgba := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
 	draw.Draw(rgba, rgba.Bounds(), src, b.Min, draw.Src)
-	img := bitmap(rgba, point{size, size})
+	img, _ := bitmap(rgba, point{size, size})
 	if img == 0 {
 		return 0, errors.New("goicocoa: cannot create icon image")
 	}
 	return img, nil
-}
-
-// AppKit can retain the displayed frame after Go starts writing the next
-// one. Copy premultiplied RGBA into storage owned by NSBitmapImageRep.
-func bitmap(src *image.RGBA, size point) id {
-	width, height := src.Rect.Dx(), src.Rect.Dy()
-	rep := msg(msg(class("NSBitmapImageRep"), "alloc"), "initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bytesPerRow:bitsPerPixel:",
-		0, width, height, 8, 4, true, false, str("NSDeviceRGBColorSpace"), width*4, 32)
-	if rep == 0 {
-		return 0
-	}
-	defer msg(rep, "release")
-	data := objc.Send[*byte](rep, sel("bitmapData"))
-	if data == nil {
-		return 0
-	}
-	copy(unsafe.Slice(data, width*height*4), src.Pix)
-	img := msg(msg(class("NSImage"), "alloc"), "initWithSize:", size)
-	msg(img, "addRepresentation:", rep)
-	return img
 }
