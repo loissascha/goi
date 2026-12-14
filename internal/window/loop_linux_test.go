@@ -3,6 +3,7 @@
 package window
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"image"
@@ -12,6 +13,54 @@ import (
 
 	"golang.org/x/sys/unix"
 )
+
+func TestFrameIntervals(t *testing.T) {
+	c := client{geometry: Options{FrameInterval: 10 * time.Millisecond, IdleInterval: time.Second}}
+	last := time.Now()
+	if !c.nextFrame(time.Time{}).IsZero() {
+		t.Fatal("delayed first frame")
+	}
+	if c.nextFrame(last).Sub(last) != time.Second {
+		t.Fatal("unchanged frame not throttled")
+	}
+	c.frame.Events = []Event{{Kind: Motion}}
+	if c.nextFrame(last).Sub(last) != 10*time.Millisecond {
+		t.Fatal("input did not restore active rate")
+	}
+	c.frame.Events = nil
+	c.forcePresent = true
+	if c.nextFrame(last).Sub(last) != 10*time.Millisecond {
+		t.Fatal("configure delayed by idle interval")
+	}
+}
+
+func TestAlternatingBufferDamage(t *testing.T) {
+	for _, rgba := range []bool{false, true} {
+		var c client
+		src := image.NewRGBA(image.Rect(0, 0, 4, 2))
+		for i := range c.buffers {
+			c.buffers[i] = buffer{width: 4, height: 2, rgba: rgba, data: make([]byte, 32), stale: src.Bounds()}
+		}
+		for i := range 8 {
+			cur, other := &c.buffers[i%2], &c.buffers[1-i%2]
+			cur.busy, other.busy = false, true
+			prev := bytes.Clone(other.data)
+			copy(src.Pix[4*i:], []byte{1, 2, 3, 255})
+			x, y := i%4, i/4
+			c.updateBuffer(cur, src, image.Rect(x, y, x+1, y+1))
+			if !bytes.Equal(prev, other.data) {
+				t.Fatal("busy buffer modified")
+			}
+			pixel := []byte{3, 2, 1, 255}
+			if rgba {
+				pixel = []byte{1, 2, 3, 255}
+			}
+			if !bytes.Equal(cur.data[:4*(i+1)], bytes.Repeat(pixel, i+1)) {
+				t.Fatalf("frame %d: %v", i, cur.data)
+			}
+		}
+	}
+}
 
 func words(values ...uint32) message {
 	var m message

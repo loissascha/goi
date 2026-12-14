@@ -3,9 +3,54 @@
 package goi
 
 import (
+	"bytes"
 	"image"
 	"testing"
 )
+
+func TestSoftwareQuadCoverageAndGlyph(t *testing.T) {
+	var r Renderer
+	r.begin(9, 8, 1)
+	r.atlas.reset()
+	r.SetClipRect(&clipRect{X: 2, Y: 1, W: 5, H: 6})
+	r.SetDrawColor(255, 0, 0, 128)
+	r.RenderFillRect(&Rect{X: 1.5, Y: 1.5, W: 5, H: 4})
+	glyph, err := newGlyphTexture(&r, 3, 1, []byte{0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 255})
+	if err != nil {
+		t.Fatal(err)
+	}
+	glyph.tint = FloatColor{G: 1, A: 1}
+	r.RenderTexture(glyph, nil, &Rect{X: 1, Y: 5, W: 3, H: 1})
+	r.rasterize()
+	for y := range 8 {
+		for x := range 9 {
+			got := r.pixels.RGBAAt(x, y)
+			want := Color{A: 255}
+			if image.Pt(x, y).In(image.Rect(2, 1, 6, 5)) {
+				want.R = 128
+			}
+			if y == 5 && x == 2 {
+				want.G = 128
+			}
+			if y == 5 && x == 3 {
+				want.G = 255
+			}
+			if Color(got) != want {
+				t.Fatalf("(%d,%d) got %v want %v", x, y, got, want)
+			}
+		}
+	}
+	// Force the same geometry through individual triangles.
+	want := bytes.Clone(r.pixels.Pix)
+	r.batches = nil
+	for i := 0; i < len(r.vertices); i += 3 {
+		r.batches = append(r.batches, batch{r.clip, i, 3})
+	}
+	r.rasterize()
+	if !bytes.Equal(want, r.pixels.Pix) {
+		t.Fatal("quad and triangle coverage differ")
+	}
+}
 
 func TestNativeTranslucentQuad(t *testing.T) {
 	r := &Renderer{}

@@ -9,14 +9,31 @@ import (
 )
 
 func (r *Renderer) rasterize() {
+	r.rasterizeRegion(r.bounds)
+}
+
+func (r *Renderer) rasterizeRegion(region image.Rectangle) {
 	if r.pixels == nil || r.pixels.Bounds() != r.bounds {
 		r.pixels = image.NewRGBA(r.bounds)
+		region = r.bounds
+	}
+	if region.Empty() {
+		return
 	}
 	c := r.background
-	draw.Draw(r.pixels, r.bounds, image.NewUniform(Color{R: uint8(c.R * 255), G: uint8(c.G * 255), B: uint8(c.B * 255), A: 255}), image.Point{}, draw.Src)
+	draw.Draw(r.pixels, region, image.NewUniform(Color{R: uint8(c.R * 255), G: uint8(c.G * 255), B: uint8(c.B * 255), A: 255}), image.Point{}, draw.Src)
 	for _, b := range r.batches {
-		for i := b.first; i < b.first+b.count; i += 3 {
-			r.triangle(b.clip, r.vertices[i], r.vertices[i+1], r.vertices[i+2])
+		clip := region.Intersect(b.clip)
+		if clip.Empty() {
+			continue
+		}
+		for i, end := b.first, b.first+b.count; i < end; i += 3 {
+			v := r.vertices[i:end]
+			if len(v) >= 6 && r.softwareQuad(clip, v[:6]) {
+				i += 3
+				continue
+			}
+			r.triangle(clip, v[0], v[1], v[2])
 		}
 	}
 }
@@ -39,6 +56,13 @@ func (r *Renderer) triangle(clip image.Rectangle, a, b, c Vertex) {
 	x0, y0 := max(clip.Min.X, int(min(p.X, q.X, s.X))), max(clip.Min.Y, int(min(p.Y, q.Y, s.Y)))
 	x1 := min(clip.Max.X, int(math.Ceil(float64(max(p.X, q.X, s.X)))))
 	y1 := min(clip.Max.Y, int(math.Ceil(float64(max(p.Y, q.Y, s.Y)))))
+	if x1 <= x0 || y1 <= y0 {
+		return
+	}
+	if a.Color == b.Color && a.Color == c.Color && a.TexCoord == b.TexCoord && a.TexCoord == c.TexCoord && solidUV(a.TexCoord) {
+		r.solidTriangle(image.Rect(x0, y0, x1, y1), p, q, s, a.Color)
+		return
+	}
 	for y := y0; y < y1; y++ {
 		for x := x0; x < x1; x++ {
 			t := Point{float32(x) + 0.5, float32(y) + 0.5}

@@ -13,7 +13,7 @@ import (
 
 const Backend = "goiwayland"
 
-type renderBackend struct{}
+type renderBackend struct{ history frameHistory }
 
 func (*Renderer) Name() (string, error)      { return "software", nil }
 func Vulkan(*Renderer) (VulkanContext, bool) { return VulkanContext{}, false }
@@ -34,6 +34,7 @@ func run(o Options, s *windowState) error {
 		}
 	}()
 	opts := window.Options{Title: o.Title, AppID: o.AppID, Icon: o.Icon, Width: o.Width, Height: o.Height,
+		FrameInterval: o.FrameInterval, IdleInterval: o.IdleInterval,
 		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
 		ForceClient: o.Decorations == DecorationsClient, BarHeight: barHeight,
 		Maximized: o.Maximized, Fullscreen: o.Fullscreen}
@@ -74,7 +75,7 @@ func run(o Options, s *windowState) error {
 			if err := bar.paint(r, s, f.BarHeight*f.Scale); err != nil {
 				return nil, false, err
 			}
-			r.rasterize()
+			f.Damage(r.history.render(r))
 		}
 		return r.pixels, closed, err
 	})

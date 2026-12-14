@@ -79,6 +79,7 @@ The platform code lives in an internal package within Goi's Go module. It has no
 | [`edit.go`](../edit.go) | Shared UTF-8 selection, range replacement and pointer-to-caret mapping |
 | [`window.go`](../window.go), [`input.go`](../input.go) | Shared frame lifecycle, focus, capture and action queues |
 | [`renderer_native.go`](../renderer_native.go), [`software_native.go`](../software_native.go) | Geometry batches, glyph atlas and CPU rasterizer shared with the default backend |
+| [`software_spans.go`](../software_spans.go), [`damage_goiwayland_linux.go`](../damage_goiwayland_linux.go) | Solid fills and glyphs; Wayland display-list comparison and partial redraw |
 
 Keep the experimental package behind `goiwayland && !sdl3` and Linux file suffixes. The shared software renderer builds with `!sdl3`. Files that import GoGPU or wgpu need `!sdl3 && !goiwayland`. Keep the XKB `purego` bindings out of the default backend: its `goffi` runtime conflicts with `purego` on Linux without cgo.
 
@@ -87,8 +88,14 @@ Keep the experimental package behind `goiwayland && !sdl3` and Linux file suffix
 1. **Open.** Discover globals, create the surface and toplevel, set identity and commit **without a buffer**. Wait for `xdg_surface.configure` before drawing. Apply the pending toplevel size at that boundary; a zero dimension leaves the choice to the client.
 2. **Collect events.** Keep input in arrival order while waiting for permission to draw. The adapter translates queued events before `windowState.draw`. Widgets must see each action once, even if several input events arrive between frames.
 3. **Convert coordinates.** Wayland reports surface-local coordinates. Divide pointer positions and logical window dimensions by `Options.Scale` for Goi layout. Multiply surface dimensions by the compositor's integer scale for the pixel buffer. The rasterizer uses the product of both scales.
-4. **Present.** Rasterize to `image.RGBA`, convert premultiplied pixels to `wl_shm` ARGB8888, request a frame callback, attach, damage the full surface and commit.
+4. **Present.** Compare clipped triangles with the previous frame. Clear and replay the changed bounding rectangle into `image.RGBA`. Each free buffer catches up on changes since its last use. Copy RGBA bytes directly when `wl_shm` advertises ABGR8888, otherwise swap red and blue for ARGB8888. Report damage in logical coordinates rounded outward. An unchanged frame normally commits only a callback request, keeping animations alive without copying pixels.
 5. **Wait for two independent signals.** The frame callback permits another draw. `wl_buffer.release` permits reuse of that particular buffer. Either may arrive first. Goi keeps up to two presentation buffers; resize only a free one. Object IDs are separately recycled after `wl_display.delete_id`.
+
+### Frame pacing
+
+The compositor sets the default pace. To cap the frequency of application callbacks, set `Options.FrameInterval` (for example `time.Second / 60`). To reduce work on static screens, set `Options.IdleInterval` (for example `100 * time.Millisecond`). Both default to zero and apply only to `goiwayland`.
+
+The longer idle interval takes effect after a frame with no visual changes. Input and configure events restore the active rate. Background data changes and time-based animations may wait for the next idle callback, so leave the idle interval at zero when that delay matters. Neither option blocks event dispatch or overrides compositor readiness.
 
 ### Event loop and lifetime rules
 
@@ -102,6 +109,29 @@ Key repeat and the two clipboard pipes implement `eventSource`. `interest` retur
 - Consecutive motion events collapse to the most recent position, never across button or focus transitions. The queue holds at most 16,384 events. `Frame.Events` is borrowed for one draw. On device loss, leave/blur events clear capture and focus at the next draw.
 - On shutdown the owner closes XKB state, unmaps presentation buffers and closes the socket and pending descriptors. Releasing a local mapping on disconnect is different from reusing a busy buffer during presentation.
 
+## Software benchmarks
+
+Run without a desktop:
+
+```sh
+CGO_ENABLED=0 go test -p 1 -tags goiwayland -run '^$' \
+  -bench 'Benchmark(SoftwareFrame|WaylandFrame|CopyPixels)$' -benchmem -benchtime=2s . ./internal/window
+```
+
+Sample CPU times in milliseconds on a Ryzen 7 9800X3D, Linux/amd64. The scene has a label, progress bar and 20 text buttons at 1920×1080 logical pixels, with a warm glyph cache. Frame rows include layout and drawing but exclude presentation and compositor waits. Copy rows measure full-size in-memory transfers separately.
+
+| Work | 1080p (1×) | 4K (2×) |
+|---|---:|---:|
+| Full redraw before optimization | 27.21 | 106.59 |
+| Full redraw with solid spans and glyph masks | 1.08 | 3.61 |
+| Wayland, progress bar changing | 0.102 | 0.114 |
+| Wayland, unchanged | 0.088 | 0.091 |
+| ARGB8888 copy before optimization | 1.70 | 5.90 |
+| ARGB8888 copy with channel swap | 1.17 | 4.58 |
+| ABGR8888 direct copy | 0.12 | 0.46 |
+
+The original CPU profile attributed 99.6% of samples to triangle rasterization. Full redraws still allocate about 4.6 KB in 17 allocations per frame in this workload; the copy paths allocate nothing after setup. These figures do not predict desktop frame rates.
+
 ## What to investigate next
 
 These are suggested priorities, not confirmed defects. The [manual checks](wayland-testing.md#desktop-checks) describe how to reproduce and record each case.
@@ -109,7 +139,7 @@ These are suggested priorities, not confirmed defects. The [manual checks](wayla
 1. **Window usability across compositors.** Compare automatic and forced client mode on desktops with and without server decorations. Verify move, resize, close, cursor visibility and the task-switcher icon. Investigate cursor fallback on older desktops.
 2. **Frame and resource lifetime.** Continue testing sustained resize, real minimize/restore, mixed-DPI transitions, physical device changes and repeated `Run` calls in one process. Compare descriptor and memory counts after warmup. Socket-pair tests cover ordering and error paths, not every compositor policy.
 3. **Everyday text editing.** Test clipboard managers, different keyboard layouts and long selections. Editing currently moves by Unicode code point, not grapheme cluster. Track compose sequences and IME separately from basic XKB translation.
-4. **Scaling and performance.** Check mixed-DPI displays and older compositors. Measure frame time and memory before changing the rasterizer. A 3840×2160 frame uses about 32 MiB per full-size RGBA buffer; two shared buffers and the CPU image can occupy about 95 MiB before glyphs and geometry. Every drawn frame currently converts and damages the entire surface.
+4. **Scaling and performance.** Check mixed-DPI displays and older compositors. A 3840×2160 frame uses about 32 MiB per full-size RGBA buffer; two shared buffers and the CPU image can occupy about 95 MiB before glyphs and geometry. Profile scrolling and widely separated changes, which can still damage most of the window.
 5. **GPU feasibility.** Prove one accelerated frame, resize and shutdown while retaining the software path and cgo-free build. The current client owns wire object IDs, **not** `wl_display*` or `wl_surface*` pointers. A graphics API requiring those pointers needs an interoperability design; casting IDs to pointers is invalid. Resolve this before extending the window abstraction to other platforms.
 
 X11, Win32 and Cocoa are outside the current experiment. Their existing support remains in the other backends.

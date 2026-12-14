@@ -15,6 +15,14 @@ func TestWaylandRepeatedRun(t *testing.T) {
 	if os.Getenv("GOI_WAYLAND_LIVE") != "1" {
 		t.Skip("set GOI_WAYLAND_LIVE=1 in a visible Wayland session")
 	}
+	// Initialize Go's process-wide epoll/eventfd pair before measuring.
+	// Otherwise its lazy creation during a later run looks like a leak.
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader.Close()
+	writer.Close()
 	var baseline int
 	for i := range 6 {
 		frames, closes := 0, 0

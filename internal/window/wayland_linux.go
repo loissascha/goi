@@ -16,6 +16,7 @@ import (
 )
 
 type Options struct {
+	FrameInterval, IdleInterval              time.Duration
 	Title, AppID                             string
 	Width, Height                            int
 	MinWidth, MinHeight, MaxWidth, MaxHeight int
@@ -32,6 +33,7 @@ type Frame struct {
 	Window               Toplevel
 	// Window operations are valid only inside the draw callback.
 	SetCursor func(Cursor)
+	Damage    func(image.Rectangle) // changed physical pixels; defaults to full frame
 	Copy      func(string) bool
 	Paste     func(string)
 	// Events is borrowed for the duration of the draw callback only.
@@ -63,6 +65,9 @@ type client struct {
 	frame                                                            Frame
 	buffers                                                          [2]buffer
 	configured, closed                                               bool
+	rgba                                                             bool
+	damage                                                           image.Rectangle
+	forcePresent                                                     bool
 }
 
 // Run draws only when the compositor has configured the surface, completed
@@ -84,6 +89,7 @@ func Run(o Options, draw drawFrame) error {
 		return err
 	}
 	c.frame.SetCursor = c.setCursor
+	c.frame.Damage = func(rect image.Rectangle) { c.damage = rect }
 	c.frame.Copy = c.clipboard.copyText
 	c.frame.Paste = c.clipboard.paste
 	c.repeat.client = &c
@@ -107,6 +113,7 @@ const startupTimeout = 10 * time.Second
 func (c *client) loop(draw drawFrame, sources ...eventSource) error {
 	deadline := time.Now().Add(startupTimeout)
 	watches := newWatchSet(sources)
+	var lastFrame time.Time
 	for !c.closed {
 		drained := false
 		for range eventBatch {
@@ -124,12 +131,19 @@ func (c *client) loop(draw drawFrame, sources ...eventSource) error {
 		} else if !time.Now().Before(deadline) {
 			return errors.New("Wayland timed out waiting for initial xdg_surface.configure")
 		}
+		wake := deadline
 		if b := c.readyBuffer(); b != nil {
-			if err := c.present(b, draw); err != nil || c.closed {
+			// Only arm a timer when both compositor gates are open. Input
+			// cancels idle throttling, but still respects the frame limit.
+			at := c.nextFrame(lastFrame)
+			if now := time.Now(); now.Before(at) {
+				wake = at
+			} else if err := c.present(b, draw); err != nil || c.closed {
 				return err
+			} else {
+				lastFrame = now
 			}
 		}
-		wake := deadline
 		if !drained {
 			// More complete messages may already be buffered in userspace.
 			wake = time.Now()
@@ -139,6 +153,17 @@ func (c *client) loop(draw drawFrame, sources ...eventSource) error {
 		}
 	}
 	return nil
+}
+
+func (c *client) nextFrame(last time.Time) time.Time {
+	if last.IsZero() {
+		return last
+	}
+	interval := c.geometry.FrameInterval
+	if c.damage.Empty() && !c.forcePresent && len(c.frame.Events) == 0 {
+		interval = max(interval, c.geometry.IdleInterval)
+	}
+	return last.Add(interval)
 }
 
 func (c *client) nextEvent() error {
@@ -171,6 +196,8 @@ func (c *client) present(b *buffer, draw drawFrame) error {
 	if err := c.prepare(b); err != nil {
 		return err
 	}
+	full := image.Rect(0, 0, b.width, b.height)
+	c.damage = full
 	pixels, done, err := draw(c.frame)
 	if done {
 		c.closed = true
@@ -183,14 +210,37 @@ func (c *client) present(b *buffer, draw drawFrame) error {
 	if pixels == nil || pixels.Rect.Dx() != b.width || pixels.Rect.Dy() != b.height {
 		return errors.New("Wayland frame size does not match presentation buffer")
 	}
-	b.copyPixels(pixels)
 	c.callback = c.id()
-	c.send(c.surface, 3, c.callback)                          // frame
-	c.send(c.surface, 1, b.id, 0, 0)                          // attach
-	c.send(c.surface, 2, 0, 0, c.frame.Width, c.frame.Height) // damage
-	c.send(c.surface, 6)                                      // commit
-	b.busy = true
+	c.send(c.surface, 3, c.callback) // frame
+	dirty := c.damage.Intersect(full)
+	if c.forcePresent {
+		dirty = full
+		c.forcePresent = false
+	}
+	if !dirty.Empty() {
+		c.updateBuffer(b, pixels, dirty)
+		c.send(c.surface, 1, b.id, 0, 0) // attach
+		// wl_surface.damage takes logical coordinates, rounded outward.
+		scale := c.frame.Scale
+		x, y := dirty.Min.X/scale, dirty.Min.Y/scale
+		c.send(c.surface, 2, x, y, (dirty.Max.X+scale-1)/scale-x, (dirty.Max.Y+scale-1)/scale-y)
+		b.busy = true
+	}
+	c.send(c.surface, 6) // commit
 	return c.err
+}
+
+func (c *client) updateBuffer(b *buffer, pixels *image.RGBA, dirty image.Rectangle) {
+	// A released buffer may be several frames behind. Never write into a
+	// busy mapping: carry forward its missing pixels until it is selected.
+	for i := range c.buffers {
+		other := &c.buffers[i]
+		if other.width == b.width && other.height == b.height {
+			other.stale = other.stale.Union(dirty)
+		}
+	}
+	b.copyRegion(pixels, b.stale)
+	b.stale = image.Rectangle{}
 }
 
 func (c *client) open(o Options) error {
@@ -343,6 +393,10 @@ func (c *client) dispatch(id, op uint32, m message) error {
 				return c.removeSeat()
 			}
 		}
+	case c.shm:
+		if op == 0 && len(m) == 4 && m.word(0) == shmABGR8888 {
+			c.rgba = true
+		}
 	case c.wm:
 		if op == 0 {
 			if len(m) != 4 {
@@ -368,6 +422,7 @@ func (c *client) dispatch(id, op uint32, m message) error {
 				return io.ErrUnexpectedEOF
 			}
 			c.send(id, 4, m.word(0)) // ack_configure
+			c.forcePresent = true
 			c.applyConfigure()
 		}
 	case c.surface:
@@ -376,6 +431,7 @@ func (c *client) dispatch(id, op uint32, m message) error {
 				return errors.New("invalid preferred buffer scale")
 			}
 			c.pendingScale = int(m.word(0))
+			c.forcePresent = true
 		}
 	case c.callback:
 		if op != 0 || len(m) != 4 {
