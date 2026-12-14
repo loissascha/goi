@@ -1,0 +1,58 @@
+# Platform parity checklist
+
+Use `goiwayland` as the behavioral baseline for future Goi-owned backends. Copy the **Port** column for each new target, such as Cocoa or Win32. Record **pass**, **partial**, **missing** or **not applicable** with an OS version and test reference. An empty box means unverified. A cross-build alone is not a runtime pass. Existing GoGPU and SDL3 builds are separate implementations.
+
+Run the [showcase](../examples/showcase), [window](../examples/window), [canvas](../examples/canvas) and [TODO](../examples/todo) demos. See [Wayland support and limitations](wayland.md), [recorded tests](wayland-testing.md) and [desktop service checks](desktop.md#showcase-checks). Compare observable behavior; the new port need not reproduce Linux protocols.
+
+## Windows and lifetime
+
+| Port | Wayland baseline | Acceptance check |
+|---|---|---|
+| ☐ | `CGO_ENABLED=0`, one window per `Run`, independent platform package | Build without a C compiler, SDL or GoGPU. Run several windows sequentially; no growing descriptor or handle count. |
+| ☐ | App ID, title and optional square runtime icon | Check launch grouping, task switcher and title updates separately. A missing icon protocol must not prevent startup. |
+| ☐ | Logical initial size, minimum/maximum dimensions, fixed-size mode | Resize against limits. Client decoration height is outside the content area. |
+| ☐ | Start maximized or fullscreen; minimize, maximize, restore, toggle fullscreen and close at runtime | Use window demo and desktop controls. Verify state after the desktop responds, including restoration of normal size. |
+| ☐ | Frame-scoped `ui.Window()` and `State()` | Read title, focus, resizability, maximized, fullscreen and client-decoration state from root and columns. Check optional dialog parent handle. |
+| ☐ | Automatic server decoration preference, client fallback, forced client mode | Run window demo with `-auto`, `-standard` and no flags. Exactly one title bar outside fullscreen, none inside. |
+| ☐ | Custom bar and button paint callbacks; left/right groups, visibility, alignment, colors and geometry | Verify hover, press, inactive colors, custom text/art, and cancel by releasing off-button. |
+| ☐ | Title drag, double-click maximize/restore, edge and corner resize | Check resize cursors and hit areas; verify content input is offset correctly and fixed windows cannot be dragged larger. |
+| ☐ | Nonblocking dispatch and `OnClose` after drawing starts | Cover, minimize, restore and close under input load. Do not lose or replay input during skipped draws. Release resources once. |
+
+## Input and shared UI
+
+| Port | Wayland baseline | Acceptance check |
+|---|---|---|
+| ☐ | Pointer motion, left press/release, capture, enter/leave and focus loss | Drag slider or canvas outside bounds, release and re-enter. Switch apps during a drag. No stuck capture. |
+| ☐ | Vertical wheel steps, high-resolution wheel and smooth touchpad distances | Scroll a long form with each device. Avoid double scrolling and clamp at both ends. |
+| ☐ | Pointer, text, horizontal slider and directional resize cursors | Move between regions; unsupported shapes degrade without failing. |
+| ☐ | Keyboard layout, modifiers, key repeat and device capability changes | Change layouts, hold a printable key and Backspace, blur or disconnect input. Repeat stops when appropriate. |
+| ☐ | Tab/Shift+Tab, Enter, Space and Escape | Traverse controls, activate a focused button, submit a field, clear focus. Focused controls scroll into view. |
+| ☐ | Single-line UTF-8 editing by code point | Click to position, drag to select, extend with Shift+arrows/Home/End, type over a selection, delete in both directions. |
+| ☐ | Select all, copy, cut and asynchronous paste | Exchange Unicode with another app using platform shortcuts. Check newline handling, pending paste target and stalled peers. |
+| ☐ | Dark/light and local themes, custom fonts, rounded controls | Compare label, separator, button, checkbox, radio, slider, progress, text field, disclosure, select and dialog in showcase. |
+| ☐ | Vertical layout, `Row`, equal `Columns`, fixed/flexible `Split`, nesting and scrolling | Resize through breakpoints. Sibling order must not affect layout. Resume below the tallest child; share input and IDs. |
+| ☐ | `Canvas` and `InteractiveCanvas` | Check clipping and drag coordinates. Pointer coordinates are local; drawing adds the canvas origin. |
+
+## Rendering and presentation
+
+| Port | Wayland baseline | Acceptance check |
+|---|---|---|
+| ☐ | Display scale combined with `Options.Scale` | Compare text, hit testing, clips and decoration edges at 1× and 2× and after output changes. |
+| ☐ | Software default; optional offscreen GLES 3 | Verify renderer name, startup errors, resize and shutdown. A missing optional driver must not affect software. |
+| ☐ | Ordered clipped fills, solid and gradient triangles, alpha blending, glyph atlas | Run canvas and pixel tests. Check diagonal seams, glyph tint and clipping, especially after font size changes. |
+| ☐ | Partial redraws, retained CPU pixels, independent presentation buffer release | Move or remove translucent content. Compare with full redraws and check alternating buffers for stale pixels. |
+| ☐ | Compositor pacing, `FrameInterval` and `IdleInterval` | Verify unchanged frames skip pixel work, animations continue, input restores active rate, and suspended windows do not busy-loop. |
+| ☐ | Reproducible CPU and allocation benchmarks | Record full redraw, small update, idle, readback and presentation costs separately at 1080p and 4K. |
+
+## Desktop services
+
+| Port | Wayland baseline | Acceptance check |
+|---|---|---|
+| ☐ | Native open, multiple selection, folder and Save As | Verify local paths, canceled requests, suggested name and parent association. Save As does not write. |
+| ☐ | In-app message and confirmation | Test keyboard and pointer operation, both responses and background controls excluded while modal. |
+| ☐ | Incoming local file and folder drops | Opt in, drop multiple paths, verify clipboard still works. Without a handler, reject the drag. |
+| ☐ | Open web links and existing files | Check platform browser and associated application. Invalid URL or file returns an error. |
+| ☐ | Notifications | Check plain text and title, default timeout, suppression and missing-service behavior. |
+| ☐ | Optional tray image with primary activation | Verify registration, click, removal, shutdown and missing-host behavior without coupling to the window icon. |
+
+**Outside the current baseline:** multiple simultaneous windows, unminimize requests, IME/compose and grapheme editing, touch, horizontal scrolling, extra mouse buttons, fractional output scale protocol, rich clipboard data, outgoing drags, tray menus, direct GPU presentation and public GPU device access. Track these separately from parity work.

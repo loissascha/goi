@@ -23,10 +23,12 @@ type clipboard struct {
 	c                                *client
 	manager, version, device, serial uint32
 	selection, drag                  uint32
-	offers                           map[uint32]string
+	offers                           map[uint32]offer
 	sources                          map[uint32]string
-	read, write                      transfer
+	read, write, drop                transfer
 }
+
+type offer struct{ text, files string }
 
 func (b *clipboard) bind(c *client) {
 	if b.manager == 0 || c.seat == 0 || b.device != 0 {
@@ -34,7 +36,7 @@ func (b *clipboard) bind(c *client) {
 	}
 	b.c = c
 	b.device = c.id()
-	b.offers = make(map[uint32]string)
+	b.offers = make(map[uint32]offer)
 	if b.sources == nil {
 		b.sources = make(map[uint32]string)
 	}
@@ -44,6 +46,7 @@ func (b *clipboard) bind(c *client) {
 func (b *clipboard) close() {
 	b.read.close()
 	b.write.close()
+	b.drop.close()
 }
 
 func (b *clipboard) detach() {
@@ -85,13 +88,25 @@ func (b *clipboard) event(id, op uint32, m message) error {
 			if len(m) != 4 {
 				return io.ErrUnexpectedEOF
 			}
-			b.offers[m.word(0)] = ""
+			b.offers[m.word(0)] = offer{}
 		case 1: // enter: keep drag offers separate from the clipboard
 			if len(m) != 20 {
 				return io.ErrUnexpectedEOF
 			}
 			b.drag = m.word(4)
+			// With wl_data_device v1/v2 the drag action is implicitly
+			// copy. Only accept URI lists for applications that opt in.
+			if b.drag != 0 {
+				if files := b.offers[b.drag].files; b.c.geometry.FileDrops && files != "" && !b.drop.active {
+					b.c.send(b.drag, 0, m.word(0), files)
+				} else {
+					b.c.send(b.drag, 0, m.word(0), 0) // null MIME rejects the offer
+				}
+			}
 		case 2, 4: // leave or drop
+			if op == 4 && b.c.geometry.FileDrops {
+				b.receive(&b.drop, b.drag, b.offers[b.drag].files, Drop, "")
+			}
 			b.discard(b.drag)
 			b.drag = 0
 		case 5: // selection
@@ -103,19 +118,22 @@ func (b *clipboard) event(id, op uint32, m message) error {
 			}
 			b.selection = m.word(0)
 		}
-	} else if mime, ok := b.offers[id]; ok && op == 0 {
+	} else if formats, ok := b.offers[id]; ok && op == 0 {
 		name, err := m.str(0)
 		if err != nil {
 			return err
 		}
 		switch strings.ToLower(name) {
 		case utf8Text, "text/plain; charset=utf-8", "utf8_string":
-			b.offers[id] = name
+			formats.text = name
 		case plainText:
-			if mime == "" {
-				b.offers[id] = name
+			if formats.text == "" {
+				formats.text = name
 			}
+		case "text/uri-list":
+			formats.files = name
 		}
+		b.offers[id] = formats
 	} else if text, ok := b.sources[id]; ok {
 		switch op {
 		case 1: // send
@@ -153,8 +171,13 @@ func (b *clipboard) copyText(text string) bool {
 }
 
 func (b *clipboard) paste(target string) {
-	mime := b.offers[b.selection]
-	if target == "" || mime == "" || b.read.active {
+	if target != "" {
+		b.receive(&b.read, b.selection, b.offers[b.selection].text, Paste, target)
+	}
+}
+
+func (b *clipboard) receive(t *transfer, id uint32, mime string, kind Kind, target string) {
+	if mime == "" || t.active {
 		return
 	}
 	var pipe [2]int
@@ -166,13 +189,13 @@ func (b *clipboard) paste(target string) {
 		unix.Close(pipe[0])
 		return
 	}
-	b.c.request(pipe[1], b.selection, 1, mime)
-	b.read.begin(pipe[0], unix.POLLIN)
-	b.read.complete = func(data []byte) error {
+	b.c.request(pipe[1], id, 1, mime)
+	t.begin(pipe[0], unix.POLLIN)
+	t.complete = func(data []byte) error {
 		if len(data) == 0 || !utf8.Valid(data) {
 			return nil
 		}
-		return b.c.enqueue(Event{Kind: Paste, Target: target, Text: string(data)})
+		return b.c.enqueue(Event{Kind: kind, Target: target, Text: string(data)})
 	}
 }
 

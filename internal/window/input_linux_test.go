@@ -10,6 +10,67 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+func TestDropSeparateFromPaste(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		c, server := pair(t)
+		b := &c.clipboard
+		c.seat, b.manager = 6, 7
+		c.geometry.FileDrops = enabled
+		b.bind(c)
+		if _, _, _, err := server.receive(); err != nil {
+			t.Fatal(err)
+		}
+		const drag = uint32(0xff000003)
+		const selected = uint32(0xff000002)
+		server.send(b.device, 0, selected)
+		server.send(selected, 0, plainText)
+		server.send(b.device, 5, selected)
+		server.send(b.device, 0, drag)
+		server.send(drag, 0, "text/uri-list")
+		server.send(drag, 0, utf8Text)
+		server.send(b.device, 1, 123, c.surface, 0, 0, drag)
+		server.send(b.device, 4)
+		for range 8 {
+			if err := c.nextEvent(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		id, op, m, err := server.receive()
+		if err != nil || id != drag || op != 0 || m.word(0) != 123 {
+			t.Fatalf("bad accept: %d %d %v", id, op, err)
+		}
+		if enabled {
+			if mime, err := m.str(1); err != nil || mime != "text/uri-list" {
+				t.Fatalf("wrong format: %q %v", mime, err)
+			}
+			id, op, _, err = server.receive()
+			if err != nil || id != drag || op != 1 || len(server.fds) != 1 {
+				t.Fatal("missing receive pipe")
+			}
+			const data = "file:///tmp/a\r\n"
+			if _, err := unix.Write(server.fds[0], []byte(data)); err != nil {
+				t.Fatal(err)
+			}
+			unix.Close(server.fds[0])
+			server.fds = nil
+			for range 2 {
+				if err := b.drop.dispatchReady(unix.POLLIN, time.Now()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if len(c.frame.Events) != 1 || c.frame.Events[0] != (Event{Kind: Drop, Text: data}) {
+				t.Fatalf("bad drop: %v", c.frame.Events)
+			}
+		} else if m.word(1) != 0 || b.drop.active {
+			t.Fatal("received unwanted drop")
+		}
+		id, op, _, err = server.receive()
+		if err != nil || id != drag || op != 2 || b.selection != selected || b.read.active {
+			t.Fatal("drag cleanup disturbed clipboard")
+		}
+	}
+}
+
 func TestClipboardRoundTrip(t *testing.T) {
 	c, server := pair(t)
 	b := &c.clipboard

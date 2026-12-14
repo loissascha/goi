@@ -14,6 +14,8 @@ Change the palette, switch between bars and dots, and move the slider to see the
 
 Read [main.go](examples/showcase/main.go) for nested columns, responsive layout, controls and local theme changes. [canvas.go](examples/showcase/canvas.go) shows how to draw custom content and handle pointer input.
 
+Open **Desktop** in the showcase to try file and folder pickers, Save As, file and URL launching, notifications, messages, confirmations and an optional tray icon. With `-tags goiwayland`, drop files anywhere in the window. See the [desktop API and example](docs/desktop.md) and [platform parity checklist](docs/platform-parity.md).
+
 ### Native (default)
 
 Goi's renderer uses GoGPU for OS windows and wgpu for device access. No SDL code or binary is linked, embedded or extracted. Your machine still needs a desktop session and normal OS libraries/drivers. Linux uses X11 or Wayland (including system libraries such as libX11, libwayland-client and libxkbcommon as appropriate). Windows uses Win32 and macOS uses Cocoa. Graphics selection is automatic; options include Vulkan on Linux/Windows, Metal on macOS, Direct3D 12 on Windows, GLES and software where supported.
@@ -183,6 +185,7 @@ Call `Run` from `main`. The frame callback runs on the rendering thread; don't b
 |---|---|
 | `Label`, `Separator`, `Progress` | Display text, divide sections, show a fraction from 0 to 1. |
 | `Button` | Returns true on activation. |
+| `Dialog` | Draw a message or confirmation in place of the usual frame; returns pending, accepted or canceled. |
 | `Checkbox`, `Slider` | Pass a pointer to the application value. |
 | `Radio` | Pass the selected condition; assign your value on activation. |
 | `Select`, `Disclosure` | Inline option picker and collapsible section. You own the expanded flag. |

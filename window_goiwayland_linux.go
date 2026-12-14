@@ -8,6 +8,7 @@ import (
 	"math"
 	"unicode"
 
+	"github.com/loissascha/goi/internal/fileuri"
 	"github.com/loissascha/goi/internal/gles"
 	"github.com/loissascha/goi/internal/window"
 )
@@ -51,6 +52,7 @@ func run(o Options, s *windowState) error {
 		}
 	}()
 	opts := window.Options{Title: o.Title, AppID: o.AppID, Icon: o.Icon, Width: o.Width, Height: o.Height,
+		FileDrops:     o.OnDrop != nil,
 		FrameInterval: o.FrameInterval, IdleInterval: o.IdleInterval,
 		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
 		ForceClient: o.Decorations == DecorationsClient, BarHeight: barHeight,
@@ -61,11 +63,18 @@ func run(o Options, s *windowState) error {
 		}
 		s.window.Maximized, s.window.Fullscreen, s.window.Focused = f.State.Maximized, f.State.Fullscreen, f.State.Focused
 		s.window.ClientDecorated = f.BarHeight > 0
+		s.window.DesktopParent = f.DesktopParent
 		s.copyText = f.Copy
 		scale := float32(f.Scale) * o.Scale
 		width, height := float32(f.Width)/o.Scale, float32(f.Height-f.BarHeight)/o.Scale
 		bar.layout(width, float32(f.BarHeight)/o.Scale, s.window)
 		for _, e := range f.Events {
+			if e.Kind == window.Drop {
+				if paths := fileuri.List(e.Text); len(paths) > 0 && o.OnDrop != nil {
+					o.OnDrop(paths)
+				}
+				continue
+			}
 			handled, close, err := bar.input(e, f, s, o.Scale)
 			if err != nil || close {
 				return nil, close, err

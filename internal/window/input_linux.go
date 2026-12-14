@@ -23,6 +23,7 @@ const (
 	Blur
 	Key
 	Paste
+	Drop
 )
 
 type Event struct {

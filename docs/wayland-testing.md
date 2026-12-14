@@ -14,6 +14,9 @@
 | `TestWaylandRepeatedRun` under isolated Niri, cgo disabled | Passed six consecutive windows in one process | Each window delivered four draws and one `OnClose`. Open descriptor counts did not exceed the first run's baseline. |
 | Phase 2: TODO under isolated Niri, cgo disabled | Pasted `café` from `wl-copy`, typed `x`, selected all and copied `caféx` to `wl-paste`; cut and held-key repeat worked | Real keyboard events, XKB modifiers and Wayland selection transfers worked in this session. |
 | Window demo under isolated Niri, forced client mode | Updated title reported by compositor, fullscreen and back via UI, original size restored, custom close button exited normally | Exercised client painting, content input translation and state changes. Server negotiation and fallback are also covered by socket-pair tests. |
+| Showcase → Desktop under isolated Niri, GTK portal on a private session bus | Opened **Pick a file** via keyboard, appeared floating over the parent, dismissed with Escape, closed showcase | Live picker and `xdg-foreign` parenting. Other desktop services below use simulated peers. |
+| [Desktop D-Bus tests](../desktop/desktop_linux_test.go) | Private `dbus-daemon` with test services, skipped if the daemon is absent | Open, multi-select, folder, cancel, Save As, launcher file descriptor and URL, notification, tray image, activation and removal. Does not verify panel placement or actual handler launches. |
+| [Drop protocol tests](../internal/window/input_linux_test.go) and [URI tests](../internal/fileuri/fileuri_test.go) | Local sockets and file pipes | Acceptance and rejection, transfer, cleanup, clipboard isolation and local URL decoding. Check actual file managers separately. |
 
 The locked KDE session paused frame delivery after startup. A fixed-frame smoke test can time out in that situation. Repeat it with the window visible. Visual icon placement, interactive input correctness, sustained performance and memory stability still need separate checks.
 
@@ -66,6 +69,7 @@ Use the interactive commands one at a time. Repeat on desktops with different pr
 | ☐ Window controls | Compare automatic, standard client and custom client modes. Check for exactly one bar outside fullscreen. Edit the title, double-click the drag region, resize from corners and exit through the close button. Confirm that dragging off a pressed button cancels it. |
 | ☐ Input | Drag the canvas tip and slider. Release outside the control, then return. Hover should track the pointer and dragging should stop. A quick click should trigger one action. |
 | ☐ Layout | Resize showcase repeatedly across the column-to-stack breakpoint. Scroll a short window. Check for stale pixels, clipping and misplaced hit targets. |
+| ☐ Desktop | Follow the [showcase checks](desktop.md#showcase-checks) on each desktop. Record which portal implementation, notification service and tray host were present. |
 | ☐ Keyboard | In TODO, hold a letter or Backspace, release it and check that repeat stops. Submit with Enter, navigate with Tab and Shift+Tab, change layout and check printable characters. |
 | ☐ Selection and clipboard | Drag across a word, extend with Shift+Left, copy into another app, then cut and paste back. Try multi-line text, Unicode and switching fields while a paste is pending. |
 | ☐ Pointer feedback | Move from the background over a button, text field and slider. Check the cursor shape where supported. Compare one wheel notch against a slow touchpad scroll; look for doubled movement. |

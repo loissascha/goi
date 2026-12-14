@@ -23,6 +23,8 @@ The host still provides:
 
 ## Support by feature
 
+Use the [platform parity checklist](platform-parity.md) when bringing up another window system. The [desktop guide](desktop.md) covers native services, cancellation and the showcase.
+
 | Area | Implemented | Limits and dependencies |
 |---|---|---|
 | Window | One `xdg_toplevel`, size limits, fixed size, runtime title, minimize, maximize, restore, fullscreen and close | Size and state requests are subject to compositor policy. There is no unminimize request or minimized-state query. |
@@ -34,6 +36,9 @@ The host still provides:
 | Pointer | Motion, left click, dragging, vertical touchpad distances, wheel steps including high-resolution `axis_value120`, leave handling and capability loss/reconnect | One seat at a time. No touch, horizontal scrolling, extra mouse buttons or automatic failover to a previously advertised second seat. |
 | Keyboard | XKB layout and modifiers, held-key repeat, Tab/Shift+Tab, Escape, Enter, Space, Backspace, Delete, Left/Right, Home/End and Shift selection | No compose sequence handling or IME. Keyboard focus loss cancels repeat and clears widget focus and capture. |
 | Clipboard | Ctrl+A/C/X/V, asynchronous UTF-8 text transfers through `wl_data_device_manager` | One incoming and one outgoing transfer at a time, 1 MiB per transfer, five-second deadline. No primary selection, rich text or clipboard persistence service. |
+| File drops | `Options.OnDrop` opts into incoming local files and folders (`text/uri-list`), independently of clipboard reads | One asynchronous drop transfer, 1 MiB, five seconds. No drag source, remote URLs, per-widget targets or move operation. |
+| Dialogs | `ui.Dialog` for in-app messages and confirmations. Linux `desktop.OpenFiles` and `SaveFile` use the native portal. | `zxdg_exporter_v2` supplies `WindowState.DesktopParent` for `desktop.WithParent`; otherwise dialogs can open independently. |
+| Other desktop services | Open HTTP(S) links and local files, post notifications, register a tray image and receive clicks | Optional Linux [desktop package](../desktop), session D-Bus and individual services. No tray menu, automatic unminimize or background window mode. |
 
 ### Client decorations
 
@@ -102,7 +107,7 @@ The longer idle interval takes effect after a frame with no visual changes. Inpu
 
 Only the window loop changes protocol state. Reads and writes are nonblocking. Each turn handles up to 256 display messages, checks whether a frame can be drawn, then waits with `ppoll`. When the batch limit is reached, the poll has a zero timeout so locally buffered messages keep moving without starving other sources. Registry discovery and the initial configure each have a 10-second deadline. **There is no frame timeout**: a compositor can withhold callbacks indefinitely for hidden surfaces. Pings, close events and other I/O still run. The application's frame function itself must return promptly.
 
-Key repeat and the two clipboard pipes implement `eventSource`. `interest` returns a descriptor and an absolute deadline for the next turn. Use fd `-1` for timer-only work or a zero time for I/O only. `dispatchReady` runs on the loop goroutine; only perform nonblocking work and advance or clear fired deadlines. The source owns its descriptors. There is no public cross-thread callback API.
+Key repeat, clipboard reads and writes, and the incoming drop pipe implement `eventSource`. `interest` returns a descriptor and an absolute deadline for the next turn. Use fd `-1` for timer-only work or a zero time for I/O only. `dispatchReady` runs on the loop goroutine; only perform nonblocking work and advance or clear fired deadlines. The source owns its descriptors. There is no public cross-thread callback API.
 
 - `wire.receive` lends its message bytes until the next receive. Decode immediately. A partial message stays buffered across wakeups. Incoming file descriptors are queued separately in stream order.
 - An outgoing request takes its own duplicate of a descriptor until the first successful write. The sender can close the original immediately. Queue limits turn excessive backlog into a reported error instead of unbounded growth.

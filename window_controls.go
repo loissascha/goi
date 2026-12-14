@@ -6,6 +6,7 @@ import "fmt"
 // Window managers can delay or decline maximize and fullscreen requests.
 type WindowState struct {
 	Title                                     string
+	DesktopParent                             string // opaque parent for desktop.WithParent, empty when unavailable
 	Resizable, Maximized, Fullscreen, Focused bool
 	ClientDecorated                           bool // Goi is currently drawing the title bar
 }

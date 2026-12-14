@@ -13,6 +13,7 @@ import (
 // Keep application state outside the frame callback. Each control below has
 // a stable ID, even when its visible label or position changes.
 type gallery struct {
+	desktop        *desktopDemo
 	draft, title   string
 	grid, tipsOpen bool
 	dots           bool
@@ -31,13 +32,22 @@ func defaults() gallery {
 
 func main() {
 	g := defaults()
-	options := goi.Options{Title: "Goi · Widget gallery", Width: 1000, Height: 650}
-	if err := goi.Run(options, g.frame); err != nil {
+	g.desktop = newDesktopDemo()
+	options := goi.Options{Title: "Goi · Widget gallery", Width: 1000, Height: 650,
+		AppID: "io.github.loissascha.GoiShowcase", OnDrop: g.desktop.dropped}
+	err := goi.Run(options, g.frame)
+	g.desktop.close()
+	if err != nil {
 		log.Fatal(err)
 	}
 }
 
 func (g *gallery) frame(ui *goi.UI) {
+	g.desktop.poll()
+	if g.desktop.visible {
+		g.desktop.frame(ui)
+		return
+	}
 	g.header(ui)
 	ui.Separator()
 
@@ -68,18 +78,23 @@ func (g *gallery) frame(ui *goi.UI) {
 func (g *gallery) header(ui *goi.UI) {
 	title, actions := ui, ui
 	if ui.Width >= 480 {
-		// Let the title grow while the two buttons keep a predictable width.
-		header := ui.Split(goi.Flex(1), goi.Fixed(240))
+		// Let the title grow while the buttons keep a predictable width.
+		header := ui.Split(goi.Flex(1), goi.Fixed(320))
 		title, actions = header[0], header[1]
 	}
 	title.Label("Goi  /  Widget gallery")
 
 	// Nest a second group inside the right column, or below the title on narrow windows.
-	buttons := actions.Columns(2)
-	if buttons[0].Button("reset", "Reset all") {
-		*g = defaults()
+	buttons := actions.Columns(3)
+	if buttons[0].Button("desktop", "Desktop") {
+		g.desktop.visible = true
 	}
-	if buttons[1].Button("close", "Close") {
+	if buttons[1].Button("reset", "Reset all") {
+		d := g.desktop
+		*g = defaults()
+		g.desktop = d
+	}
+	if buttons[2].Button("close", "Close") {
 		ui.Close()
 	}
 }

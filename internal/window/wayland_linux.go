@@ -22,11 +22,13 @@ type Options struct {
 	MinWidth, MinHeight, MaxWidth, MaxHeight int
 	Maximized, Fullscreen                    bool
 	ForceClient                              bool
+	FileDrops                                bool
 	BarHeight                                int
 	Icon                                     image.Image
 }
 
 type Frame struct {
+	DesktopParent        string
 	Width, Height, Scale int
 	BarHeight            int // included in Height; zero for server decorations or fullscreen
 	State                State
@@ -46,6 +48,7 @@ type client struct {
 	*wire
 	registry, compositor, shm, wm, seat, decorations, icons, cursors uint32
 	surface, shell, top, callback                                    uint32
+	exporter, exported                                               uint32
 	pointer, keyboard, cursor                                        uint32
 	seatName, seatVersion, capabilities                              uint32
 	oldKeyboards                                                     map[uint32]bool
@@ -93,7 +96,7 @@ func Run(o Options, draw drawFrame) error {
 	c.frame.Copy = c.clipboard.copyText
 	c.frame.Paste = c.clipboard.paste
 	c.repeat.client = &c
-	return c.loop(draw, &c.repeat, &c.clipboard.read, &c.clipboard.write)
+	return c.loop(draw, &c.repeat, &c.clipboard.read, &c.clipboard.write, &c.clipboard.drop)
 }
 
 func (c *client) close() {
@@ -284,6 +287,10 @@ func (c *client) open(o Options) error {
 	c.send(c.top, 2, o.Title)
 	c.send(c.top, 3, o.AppID)
 	c.initToplevel(o)
+	if c.exporter != 0 {
+		c.exported = c.id()
+		c.send(c.exporter, 1, c.exported, c.surface) // export_toplevel
+	}
 	if o.Icon != nil && c.icons != 0 {
 		if err := c.setIcon(o.Icon); err != nil {
 			return err
@@ -324,6 +331,8 @@ func (c *client) bind(m message) error {
 		}
 	case "xdg_wm_base":
 		target = &c.wm
+	case "zxdg_exporter_v2":
+		target = &c.exporter
 	case "zxdg_decoration_manager_v1":
 		target = &c.decorations
 	case "xdg_toplevel_icon_manager_v1":
@@ -392,6 +401,14 @@ func (c *client) dispatch(id, op uint32, m message) error {
 			if c.seat != 0 && m.word(0) == c.seatName {
 				return c.removeSeat()
 			}
+		}
+	case c.exported:
+		if op == 0 {
+			handle, err := m.str(0)
+			if err != nil {
+				return err
+			}
+			c.frame.DesktopParent = "wayland:" + handle
 		}
 	case c.shm:
 		if op == 0 && len(m) == 4 && m.word(0) == shmABGR8888 {
