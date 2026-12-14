@@ -1,14 +1,16 @@
 # Desktop integrations
 
-Run `CGO_ENABLED=0 go run -tags goiwayland ./examples/showcase` and choose **Desktop**. The [showcase code](../examples/showcase/desktop.go) includes worker lifetime, cancellation, tray removal and error reporting.
+Run `CGO_ENABLED=0 go run -tags goicocoa ./examples/showcase` on macOS or `CGO_ENABLED=0 go run -tags goiwayland ./examples/showcase` on Linux and choose **Desktop**. The [showcase code](../examples/showcase/desktop.go) includes worker lifetime, cancellation, tray removal and error reporting.
 
 | API | Availability |
 |---|---|
 | `ui.Dialog` | All Goi backends. Drawn with the current theme and ordinary keyboard-accessible buttons. |
-| `goi.Options.OnDrop` | `goiwayland` only. Leave nil to reject drops. |
-| `github.com/loissascha/goi/desktop` | All three builds on Linux. Uses pure Go D-Bus; no GTK or Qt linkage. On other platforms service calls return `desktop.ErrUnsupported`. |
+| `goi.Options.OnDrop` | `goiwayland` and `goicocoa`. Leave nil to reject drops. |
+| `github.com/loissascha/goi/desktop` | All Linux builds via D-Bus, and `goicocoa` on macOS. Other builds return `desktop.ErrUnsupported`. |
 
-Desktop services are optional. A plain Goi window needs no session bus. File pickers and launching need `org.freedesktop.portal.Desktop` and a working portal backend, notifications need `org.freedesktop.Notifications`, and tray registration needs `org.kde.StatusNotifierWatcher`. Each service can fail independently. A missing Linux service returns its connection or D-Bus error.
+On Linux, a plain Goi window needs no session bus. File pickers and launching need `org.freedesktop.portal.Desktop` and a working portal backend, notifications need `org.freedesktop.Notifications`, and tray registration needs `org.kde.StatusNotifierWatcher`. Each service can fail independently. A missing Linux service returns its connection or D-Bus error.
+
+On macOS, file panels and tray registration require a running Cocoa loop. Request one panel at a time from a worker. `WithParent` presents it as a sheet on the current window; an expired handle returns an error. Closing the window cancels its pending picker. `NSWorkspace` launches URLs and regular files. Bundled applications request notification permission through UserNotifications. Unbundled executables such as `go run` use macOS’s `osascript display notification` command, so the sender and notification preferences may differ.
 
 ## Calling desktop services
 
@@ -51,7 +53,7 @@ err := goi.Run(goi.Options{}, func(ui *goi.UI) {
 |---|---|
 | `desktop.OpenFiles(ctx, desktop.FileDialog{Title: "Open"})` | Returns a slice of absolute local paths. `Multiple` enables multi-select; `Directory` selects folders. Remote or malformed results return an error. |
 | `desktop.SaveFile(ctx, "Save as", "draft.txt")` | Returns one path. The app decides what to write and handles write errors. |
-| `desktop.OpenFile(ctx, path)` | Passes a readable regular file descriptor to the portal. The desktop chooses the handler. |
+| `desktop.OpenFile(ctx, path)` | Opens an existing regular file with its associated application. |
 | `desktop.OpenURL(ctx, url)` | Asks the desktop to open an HTTP or HTTPS link. Success means the request was accepted. |
 | `desktop.Notify(ctx, app, title, body)` | Plain-text notification with the desktop's default timeout. A server may suppress display. |
 | `desktop.NewTray(ctx, desktop.TrayIcon{ID: "example", Title: "Example", Image: icon})` | Registers a square `image.Image` (1–1024 pixels per side). The context covers registration. After success, call `tray.Close()` on removal or shutdown. |
@@ -117,7 +119,7 @@ if confirming {
 }
 ```
 
-Set `Options.OnDrop: func(paths []string) { selected = paths }` to receive incoming files or folders before the next UI callback on the window goroutine. Goi accepts `text/uri-list` anywhere in the window, decodes local UTF-8 `file:` URLs and skips comments, remote entries and malformed paths. Empty results produce no callback. The transfer has its own nonblocking pipe, a 1 MiB limit and a five-second deadline. Paths are not opened automatically. Outgoing drags, per-widget destinations and move operations are not implemented.
+Set `Options.OnDrop: func(paths []string) { selected = paths }` to receive incoming files or folders before the next UI callback on the window goroutine. Cocoa reads `public.file-url` items from the drag pasteboard, independently of the clipboard. Wayland reads `text/uri-list` over a nonblocking pipe with a 1 MiB limit and a five-second deadline. Both decode local UTF-8 `file:` URLs and skip remote or malformed entries. Empty results produce no callback. Paths are not opened automatically. Outgoing drags, per-widget destinations and move operations are not implemented.
 
 ## Showcase checks
 

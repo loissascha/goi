@@ -21,12 +21,14 @@ func (*Renderer) Name() (string, error)      { return "software", nil }
 func Vulkan(*Renderer) (VulkanContext, bool) { return VulkanContext{}, false }
 
 func (a *App) startLoop() (wait, stop func(), err error) {
+	stopServices := func() {}
 	// Without a tray, defer connecting to the display until the first open.
 	if a.tray != nil {
 		if err := cocoa.Start(); err != nil {
 			return nil, nil, err
 		}
 		a.setWake(cocoa.Wake)
+		stopServices = cocoa.StartServices()
 	}
 	wait = func() {
 		// Once initialized, keep pumping AppKit between windows as well.
@@ -36,7 +38,7 @@ func (a *App) startLoop() (wait, stop func(), err error) {
 			<-a.wake
 		}
 	}
-	return wait, func() { a.setWake(nil) }, nil
+	return wait, func() { a.setWake(nil); stopServices() }, nil
 }
 
 func run(o Options, s *windowState) error {
@@ -47,12 +49,13 @@ func run(o Options, s *windowState) error {
 	w, err := cocoa.Open(cocoa.Options{
 		Title: o.Title, Width: o.Width, Height: o.Height, Fixed: o.FixedSize,
 		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
-		Maximized: o.Maximized, Fullscreen: o.Fullscreen,
+		Maximized: o.Maximized, Fullscreen: o.Fullscreen, FileDrops: o.OnDrop != nil,
 	})
 	if err != nil {
 		return err
 	}
 	defer w.Close()
+	s.window.DesktopParent = w.Parent
 	s.driver = windowDriver{title: w.Title, minimize: w.Minimize, maximize: w.Maximize, restore: w.Restore, fullscreen: w.Fullscreen}
 	s.copyText = cocoa.Copy
 	var dispatch func() bool
@@ -82,6 +85,10 @@ func run(o Options, s *windowState) error {
 		scale := float32(f.Scale) * o.Scale
 		width, height := float32(f.Width)/o.Scale, float32(f.Height)/o.Scale
 		for _, e := range f.Events {
+			if len(e.Paths) > 0 && o.OnDrop != nil {
+				o.OnDrop(e.Paths)
+				continue
+			}
 			s.cocoaEvent(e, o.Scale, height)
 		}
 		// Native events interrupt an idle wait. Keep queued widget actions

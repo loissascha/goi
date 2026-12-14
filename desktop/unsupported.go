@@ -1,4 +1,4 @@
-//go:build !linux
+//go:build !linux && (!darwin || !goicocoa || sdl3)
 
 package desktop
 

@@ -3,6 +3,7 @@
 package cocoa
 
 import (
+	"context"
 	"errors"
 	"image"
 	"image/draw"
@@ -27,10 +28,23 @@ func (t *Tray) bind(sender id, fn func()) {
 	msg(sender, "setAction:", sel("goiAction:"))
 }
 
-func NewTray(title string, icon image.Image, activate func(), build func(Menu)) (*Tray, error) {
-	if err := Start(); err != nil {
+func NewTray(ctx context.Context, title string, icon image.Image, activate func(), build func(Menu)) (*Tray, error) {
+	var t *Tray
+	err := onMain(ctx, func() error {
+		var err error
+		t, err = newTray(title, icon, activate, build)
+		if err == nil {
+			current.Load().trays[t] = true
+		}
+		return err
+	})
+	if err != nil {
 		return nil, err
 	}
+	return t, nil
+}
+
+func newTray(title string, icon image.Image, activate func(), build func(Menu)) (*Tray, error) {
 	defer pool()()
 	bar := msg(class("NSStatusBar"), "systemStatusBar")
 	item := msg(bar, "statusItemWithLength:", float64(-1))
@@ -43,14 +57,14 @@ func NewTray(title string, icon image.Image, activate func(), build func(Menu)) 
 	if icon != nil {
 		b := icon.Bounds()
 		if b.Empty() || b.Dx() != b.Dy() || b.Dx() > 1024 {
-			t.Close()
+			t.remove()
 			return nil, errors.New("goicocoa: invalid tray icon size")
 		}
 		rgba := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
 		draw.Draw(rgba, rgba.Bounds(), icon, b.Min, draw.Src)
 		img := bitmap(rgba, point{18, 18})
 		if img == 0 {
-			t.Close()
+			t.remove()
 			return nil, errors.New("goicocoa: cannot create tray image")
 		}
 		msg(button, "setImage:", img)
@@ -99,6 +113,17 @@ func (m Menu) Add(label string, disabled, checkable, checked bool, action func(b
 }
 
 func (t *Tray) Close() {
+	onMain(context.Background(), func() error {
+		trays := current.Load().trays
+		if trays[t] {
+			delete(trays, t)
+			t.remove()
+		}
+		return nil
+	})
+}
+
+func (t *Tray) remove() {
 	defer pool()()
 	for _, s := range t.senders {
 		delete(actions, s)

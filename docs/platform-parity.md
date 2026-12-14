@@ -16,7 +16,9 @@ Run the [showcase](../examples/showcase), [window](../examples/window), [canvas]
 | Pass | `GOI_TEST_COCOA=1` `TestAppKit`: native submenu toggle, two windows in sequence, resize from 320×200 to 400×200 points, bitmap presentation, native close and worker wakeup. |
 | Pass | Showcase `-tray-only` and `-tray` with a temporary test overlay driving `NSMenu`, `NSEvent` and `performClose:`: edited the draft to `é`, reopened via Pages → Widgets in the same process, checked the draft at both `OnClose` calls, toggled `goicocoa` in the title and quit while windowless. |
 | Partial | Visual icon placement, physical input and drag alignment, live resizing, clipboard interoperability, mixed-scale displays and long-run resource use still need manual verification. |
-| Missing | Native file panels, file drops, notifications, URL/file launching, client decorations and GPU rendering. |
+| Partial | `TestAppKit`: attached Open and Save sheets, multiple-folder configuration, suggested name, native dismissal, context cancellation and conversion of a new save URL. A synthetic drag on a private pasteboard delivered local paths in order and skipped a remote URL. Confirm selections and Finder drags manually using the [showcase checks](desktop.md#showcase-checks). |
+| Partial | A `go run` smoke check registered and removed a worker-created tray, rejected a non-web URL and a directory launch, and submitted a notification. Verify actual handler launches, banner visibility and bundled notification permissions separately. |
+| Missing | Client decorations and GPU rendering. |
 
 ## Windows and lifetime
 

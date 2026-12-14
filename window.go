@@ -30,7 +30,7 @@ type Options struct {
 	IdleInterval        time.Duration   // goiwayland: longer interval after unchanged frames until input
 	Library             string          // SDL3 library path (only with -tags sdl3)
 	OnClose             func(*Renderer) // release resources before renderer destruction
-	OnDrop              func([]string)  // goiwayland: opt into local file drops, delivered before the frame
+	OnDrop              func([]string)  // goiwayland and goicocoa: receive local file drops before the frame
 }
 
 type windowState struct {

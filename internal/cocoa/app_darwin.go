@@ -108,10 +108,11 @@ func pump(w *Window, deadline time.Time) {
 		if e == 0 || isWake(e) {
 			break
 		}
-		if w == nil || msg(e, "window") != w.obj || !w.input(e) {
+		if w == nil || activePanel != nil || msg(e, "window") != w.obj || !w.input(e) {
 			msg(app, "sendEvent:", e)
 		}
 		until = past
 	}
 	msg(app, "updateWindows")
+	serviceRequests()
 }

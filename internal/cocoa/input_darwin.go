@@ -5,6 +5,7 @@ package cocoa
 import "github.com/ebitengine/purego/objc"
 
 type Event struct {
+	Paths                           []string
 	Kind                            int
 	X, Y                            float32
 	Text                            string

@@ -9,7 +9,7 @@ import (
 	"github.com/loissascha/goi/internal/cocoa"
 )
 
-// NewTray and Close run on the AppKit thread. A menu takes precedence
+// NewTray and Close dispatch to the AppKit thread. A menu takes precedence
 // over primary activation, following NSStatusItem click behavior.
 func NewTray(ctx context.Context, icon TrayIcon) (*Tray, error) {
 	if err := ctx.Err(); err != nil {
@@ -50,7 +50,7 @@ func NewTray(ctx context.Context, icon TrayIcon) (*Tray, error) {
 			}
 		}
 	}
-	t, err := cocoa.NewTray(icon.Title, icon.Image, activate, build(icon.Menu))
+	t, err := cocoa.NewTray(ctx, icon.Title, icon.Image, activate, build(icon.Menu))
 	if err != nil {
 		return nil, err
 	}

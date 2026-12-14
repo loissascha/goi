@@ -14,7 +14,7 @@ Change the palette, switch between bars and dots, and move the slider to see the
 
 Read [main.go](examples/showcase/main.go) for nested columns, responsive layout, controls and local theme changes. [canvas.go](examples/showcase/canvas.go) shows how to draw custom content and handle pointer input.
 
-Open **Desktop** in the showcase to try file and folder pickers, Save As, file and URL launching, notifications, messages, confirmations and an optional tray icon. With `-tags goiwayland`, drop files anywhere in the window. See the [desktop API and example](docs/desktop.md) and [platform parity checklist](docs/platform-parity.md).
+Open **Desktop** in the showcase to try file and folder pickers, Save As, file and URL launching, notifications, messages, confirmations and an optional tray icon. With `-tags goiwayland` on Linux or `-tags goicocoa` on macOS, drop files or folders into the window. See the [desktop API and example](docs/desktop.md) and [platform parity checklist](docs/platform-parity.md).
 
 ### Close to tray or start without a window
 

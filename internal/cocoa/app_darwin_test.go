@@ -3,6 +3,7 @@
 package cocoa
 
 import (
+	"context"
 	"fmt"
 	"image"
 	"os"
@@ -36,8 +37,9 @@ func exerciseAppKit(t *testing.T) error {
 		return err
 	}
 	defer pool()()
+	defer StartServices()()
 	var checked bool
-	tray, err := NewTray("Goi", image.NewRGBA(image.Rect(0, 0, 16, 16)), nil, func(m Menu) {
+	tray, err := NewTray(context.Background(), "Goi", image.NewRGBA(image.Rect(0, 0, 16, 16)), nil, func(m Menu) {
 		m.Add("Pages", false, false, false, nil, func(sub Menu) {
 			sub.Add("Widgets", false, true, false, func(on bool) { checked = on }, nil)
 		})
@@ -51,12 +53,17 @@ func exerciseAppKit(t *testing.T) error {
 	if !checked || msg(msg(menu, "itemAtIndex:", 0), "state") != 1 {
 		return fmt.Errorf("native submenu action did not toggle")
 	}
-	for range 2 {
-		w, err := Open(Options{Title: "Goi", Width: 320, Height: 200})
+	for i := range 2 {
+		w, err := Open(Options{Title: "Goi", Width: 320, Height: 200, FileDrops: i == 0})
 		if err != nil {
 			return err
 		}
-		err = exerciseWindow(t, w)
+		if i == 0 {
+			err = exerciseDesktop(w, t.TempDir())
+		}
+		if err == nil {
+			err = exerciseWindow(t, w)
+		}
 		w.Close()
 		if err != nil {
 			return err

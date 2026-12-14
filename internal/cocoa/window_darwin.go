@@ -5,6 +5,7 @@ package cocoa
 import (
 	"errors"
 	"image"
+	"strconv"
 	"time"
 	"unsafe"
 
@@ -12,9 +13,11 @@ import (
 )
 
 type Window struct {
-	obj, view id
-	dragging  bool
-	events    []Event
+	Parent       string
+	stopServices func()
+	obj, view    id
+	dragging     bool
+	events       []Event
 }
 
 type Frame struct {
@@ -26,8 +29,11 @@ type Frame struct {
 type Options struct {
 	Title                                                   string
 	Width, Height, MinWidth, MinHeight, MaxWidth, MaxHeight int
-	Fixed, Maximized, Fullscreen                            bool
+	Fixed, Maximized, Fullscreen, FileDrops                 bool
 }
+
+var activeWindow *Window
+var windowSerial uint64
 
 func Open(o Options) (*Window, error) {
 	if err := Start(); err != nil {
@@ -56,11 +62,26 @@ func Open(o Options) (*Window, error) {
 		}
 		msg(obj, "setContentMaxSize:", point{float64(maxW), float64(maxH)})
 	}
-	view := msg(msg(class("NSImageView"), "alloc"), "initWithFrame:", bounds)
+	viewClass := class("NSImageView")
+	if o.FileDrops {
+		var err error
+		viewClass, err = dropViewClass()
+		if err != nil {
+			msg(obj, "release")
+			return nil, err
+		}
+	}
+	view := msg(msg(viewClass, "alloc"), "initWithFrame:", bounds)
 	msg(view, "setImageScaling:", 1) // stretch the previous frame during live resize
 	msg(obj, "setContentView:", view)
 	msg(view, "release")
-	w := &Window{obj: obj, view: view}
+	windowSerial++
+	w := &Window{obj: obj, view: view, Parent: "cocoa:" + strconv.FormatUint(windowSerial, 10), stopServices: StartServices()}
+	activeWindow = w
+	msg(view, "unregisterDraggedTypes")
+	if o.FileDrops {
+		msg(view, "registerForDraggedTypes:", msg(class("NSArray"), "arrayWithObject:", str("public.file-url")))
+	}
 	w.Title(o.Title)
 	msg(obj, "center")
 	msg(obj, "makeKeyAndOrderFront:", 0)
@@ -76,6 +97,9 @@ func Open(o Options) (*Window, error) {
 
 func (w *Window) Close() {
 	defer pool()()
+	cancelPanel()
+	activeWindow = nil
+	w.stopServices()
 	msg(w.obj, "close")
 	msg(w.obj, "release")
 }
