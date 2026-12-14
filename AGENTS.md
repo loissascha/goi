@@ -1,5 +1,7 @@
 # Goi
 
+For the Goi-owned macOS backend, start with [docs/macos-bringup.md](docs/macos-bringup.md) and the [platform parity checklist](docs/platform-parity.md).
+
 ## Backend checks
 
 - Run both `go test ./...` and `go test -tags sdl3 ./...` for shared changes. The first builds GoGPU/wgpu and runs native-only tests; the second compiles shared code against SDL type aliases. `Options.Renderer` selects a graphics API within the compiled backend.

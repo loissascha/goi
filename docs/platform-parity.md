@@ -1,5 +1,7 @@
 # Platform parity checklist
 
+Starting on the MacBook? Read the [macOS bring-up handoff](macos-bringup.md) first.
+
 Use `goiwayland` as the behavioral baseline for future Goi-owned backends. Copy the **Port** column for each new target, such as Cocoa or Win32. Record **pass**, **partial**, **missing** or **not applicable** with an OS version and test reference. An empty box means unverified. A cross-build alone is not a runtime pass. Existing GoGPU and SDL3 builds are separate implementations.
 
 Run the [showcase](../examples/showcase), [window](../examples/window), [canvas](../examples/canvas) and [TODO](../examples/todo) demos. See [Wayland support and limitations](wayland.md), [recorded tests](wayland-testing.md) and [desktop service checks](desktop.md#showcase-checks). Compare observable behavior; the new port need not reproduce Linux protocols.
