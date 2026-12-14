@@ -20,6 +20,8 @@ type result struct {
 }
 
 type desktopDemo struct {
+	app                 *goi.App
+	showBackend         bool
 	visible             bool
 	status, dialog      string
 	parent              string
@@ -176,12 +178,23 @@ func (d *desktopDemo) frame(ui *goi.UI) {
 	} else {
 		d.actions(ui)
 	}
-	tray := "Show tray icon"
-	if d.removeTray != nil {
-		tray = "Remove tray icon"
-	}
-	if ui.Button("tray", tray) {
-		d.toggleTray()
+	if d.app != nil {
+		buttons := ui.Columns(2)
+		if buttons[0].Button("hide", "Close to tray") {
+			ui.Close()
+		}
+		if buttons[1].Button("quit", "Quit application") {
+			d.app.Quit()
+		}
+	} else {
+		tray := "Show tray icon"
+		if d.removeTray != nil {
+			tray = "Remove tray icon"
+		}
+		if ui.Button("tray", tray) {
+			d.toggleTray()
+		}
+		ui.Label("Start with -tray or -tray-only to test menus and reopening.")
 	}
 	ui.Separator()
 	if goi.Backend == "goiwayland" {

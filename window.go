@@ -35,6 +35,7 @@ type Options struct {
 
 type windowState struct {
 	input
+	app           *App
 	window        WindowState
 	driver        windowDriver
 	theme         Theme
@@ -86,6 +87,10 @@ func validTitle(title string) bool { return utf8.ValidString(title) && !strings.
 
 // Run opens a native window. Call from main, one Run at a time.
 func Run(o Options, frame func(*UI)) error {
+	return runWindow(o, frame, nil)
+}
+
+func runWindow(o Options, frame func(*UI), app *App) error {
 	if err := o.configureWindow(); err != nil {
 		return err
 	}
@@ -103,7 +108,7 @@ func Run(o Options, frame func(*UI)) error {
 	if err != nil {
 		return err
 	}
-	return run(o, &windowState{theme: theme, cache: cache, frame: frame, window: WindowState{Title: o.Title, Resizable: !o.FixedSize}})
+	return run(o, &windowState{app: app, theme: theme, cache: cache, frame: frame, window: WindowState{Title: o.Title, Resizable: !o.FixedSize}})
 }
 
 func (s *windowState) scrollBy(dy float32) { s.scroll = min(s.limit, max(0, s.scroll+dy)) }

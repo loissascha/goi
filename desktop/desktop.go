@@ -48,13 +48,27 @@ func SaveFile(ctx context.Context, title, name string) (string, error) {
 type TrayIcon struct {
 	ID, Title string
 	Image     image.Image
+	Menu      []MenuItem
+}
+
+// MenuItem describes a tray menu entry. Submenus and separators have no
+// action. Checkable entries toggle before OnToggle is delivered.
+type MenuItem struct {
+	Label               string
+	Separator, Disabled bool
+	Checkable, Checked  bool
+	Action              func()
+	OnToggle            func(bool)
+	Submenu             []MenuItem
 }
 
 // Tray is an optional status icon. Activations coalesce while unread.
 type Tray struct {
 	Activated <-chan struct{}
-	Done      <-chan struct{}
-	close     func() error
+	// Execute menu callbacks on the application goroutine, never on D-Bus.
+	Actions <-chan func()
+	Done    <-chan struct{}
+	close   func() error
 }
 
 // Close removes the icon. Done closes when the connection ends.

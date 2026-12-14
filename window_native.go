@@ -162,6 +162,10 @@ func run(o Options, s *windowState) error {
 	var frameErr error
 	var lastFrame time.Time
 	app.OnUpdate(func(float64) {
+		if s.app != nil && s.app.dispatch() {
+			app.Quit()
+			return
+		}
 		if o.Maximized {
 			s.driver.maximize()
 			o.Maximized = false

@@ -57,6 +57,9 @@ func run(o Options, s *windowState) error {
 		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
 		ForceClient: o.Decorations == DecorationsClient, BarHeight: barHeight,
 		Maximized: o.Maximized, Fullscreen: o.Fullscreen}
+	if s.app != nil {
+		opts.SetWake, opts.Dispatch = s.app.setWake, s.app.dispatch
+	}
 	err = window.Run(opts, func(f window.Frame) (*image.RGBA, bool, error) {
 		if s.driver.title == nil {
 			s.driver = windowDriver{title: f.Window.SetTitle, minimize: f.Window.Minimize, maximize: f.Window.Maximize, restore: f.Window.Restore, fullscreen: f.Window.SetFullscreen}

@@ -17,6 +17,8 @@ Run the [showcase](../examples/showcase), [window](../examples/window), [canvas]
 | ☐ | Custom bar and button paint callbacks; left/right groups, visibility, alignment, colors and geometry | Verify hover, press, inactive colors, custom text/art, and cancel by releasing off-button. |
 | ☐ | Title drag, double-click maximize/restore, edge and corner resize | Check resize cursors and hit areas; verify content input is offset correctly and fixed windows cannot be dragged larger. |
 | ☐ | Nonblocking dispatch and `OnClose` after drawing starts | Cover, minimize, restore and close under input load. Do not lose or replay input during skipped draws. Release resources once. |
+| ☐ | App lifetime independent of its window, shared ID/name/icon defaults and per-window overrides | Start without a window, open, close to tray and reopen in the same process. Check one `OnClose` per rendered window and both last-window policies. |
+| ☐ | Explicit app quit and worker wakeups | Quit with no windows and while frame callbacks are suspended. App shutdown removes the tray and releases the active window. |
 
 ## Input and shared UI
 
@@ -54,5 +56,6 @@ Run the [showcase](../examples/showcase), [window](../examples/window), [canvas]
 | ☐ | Open web links and existing files | Check platform browser and associated application. Invalid URL or file returns an error. |
 | ☐ | Notifications | Check plain text and title, default timeout, suppression and missing-service behavior. |
 | ☐ | Optional tray image with primary activation | Verify registration, click, removal, shutdown and missing-host behavior without coupling to the window icon. |
+| ☐ | Tray actions, separators, disabled items, checkboxes and nested menus | Test `-tray-only` and `-tray`. Verify updated checkmarks, submenu actions and callbacks serialized with UI frames. |
 
-**Outside the current baseline:** multiple simultaneous windows, unminimize requests, IME/compose and grapheme editing, touch, horizontal scrolling, extra mouse buttons, fractional output scale protocol, rich clipboard data, outgoing drags, tray menus, direct GPU presentation and public GPU device access. Track these separately from parity work.
+**Outside the current baseline:** multiple simultaneous windows, unminimize requests, IME/compose and grapheme editing, touch, horizontal scrolling, extra mouse buttons, fractional output scale protocol, rich clipboard data, outgoing drags, dynamic tray menu replacement, direct GPU presentation and public GPU device access. Track these separately from parity work.

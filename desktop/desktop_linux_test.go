@@ -191,3 +191,75 @@ func TestDesktopServices(t *testing.T) {
 		t.Fatal("tray not removed")
 	}
 }
+
+func TestTrayMenuProtocol(t *testing.T) {
+	conn := privateBus(t)
+	mock := &fakeDesktop{conn, make(chan dbus.Sender, 1)}
+	if _, err := conn.RequestName(watcher, dbus.NameFlagDoNotQueue); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.Export(mock, "/StatusNotifierWatcher", watcher); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	var checked bool
+	tray, err := NewTray(ctx, TrayIcon{
+		ID: "test", Image: image.NewRGBA(image.Rect(0, 0, 2, 2)),
+		Menu: []MenuItem{
+			{Label: "Views", Submenu: []MenuItem{{Label: "Details", Checkable: true, OnToggle: func(on bool) { checked = on }}}},
+			{Separator: true},
+			{Label: "Disabled", Disabled: true, Action: func() { t.Error("disabled action executed") }},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tray.Close()
+	sender := string(<-mock.registered)
+	var path dbus.ObjectPath
+	if err := conn.Object(sender, itemPath).StoreProperty(itemInterface+".Menu", &path); err != nil {
+		t.Fatal(err)
+	}
+	obj := conn.Object(sender, path)
+	call := func(method string, args ...any) *dbus.Call {
+		return obj.CallWithContext(ctx, menuInterface+"."+method, 0, args...)
+	}
+	var rev uint32
+	var root, sub, check, divider, disabled layout
+	if err := call("GetLayout", int32(0), int32(-1), []string{}).Store(&rev, &root); err != nil {
+		t.Fatal(err)
+	}
+	if len(root.Children) != 3 {
+		t.Fatalf("root children: %v", root.Children)
+	}
+	for i, node := range []*layout{&sub, &divider, &disabled} {
+		if err := root.Children[i].Store(node); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if divider.Properties["type"].Value() != "separator" || disabled.Properties["enabled"].Value() != false || len(sub.Children) != 1 {
+		t.Fatal("menu structure lost")
+	}
+	if err := sub.Children[0].Store(&check); err != nil {
+		t.Fatal(err)
+	}
+	if check.Properties["toggle-state"].Value() != int32(0) {
+		t.Fatal("wrong initial state")
+	}
+	for _, id := range []int32{disabled.ID, check.ID} {
+		if err := call("Event", id, "clicked", dbus.MakeVariant(int32(0)), uint32(0)).Err; err != nil {
+			t.Fatal(err)
+		}
+	}
+	select {
+	case run := <-tray.Actions:
+		run()
+	case <-ctx.Done():
+		t.Fatal("missing menu callback")
+	}
+	var state dbus.Variant
+	if err := call("GetProperty", check.ID, "toggle-state").Store(&state); err != nil || state.Value() != int32(1) || !checked {
+		t.Fatalf("toggle: %v %v %v", state, checked, err)
+	}
+}

@@ -158,6 +158,9 @@ func run(o Options, state *windowState) error {
 	i := &state.input
 	i.copyText = func(text string) bool { return sdl.SetClipboardText(text) == nil }
 	for {
+		if state.app != nil && state.app.dispatch() {
+			return nil
+		}
 		start := time.Now()
 		ds, err := w.DisplayScale()
 		if err != nil {

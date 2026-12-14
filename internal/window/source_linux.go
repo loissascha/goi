@@ -3,10 +3,49 @@
 package window
 
 import (
+	"encoding/binary"
 	"time"
 
 	"golang.org/x/sys/unix"
 )
+
+// An eventfd wakes ppoll even if a hidden surface never gets another frame.
+// Only wake runs outside the window goroutine. Writes coalesce in the kernel.
+type appSource struct {
+	fd       int
+	c        *client
+	dispatch func() bool
+}
+
+func (s *appSource) wake() {
+	var buf [8]byte
+	binary.NativeEndian.PutUint64(buf[:], 1)
+	for {
+		if _, err := unix.Write(s.fd, buf[:]); err != unix.EINTR {
+			return
+		}
+	}
+}
+
+func (s *appSource) interest() (unix.PollFd, time.Time) {
+	return unix.PollFd{Fd: int32(s.fd), Events: unix.POLLIN}, time.Time{}
+}
+
+func (s *appSource) dispatchReady(_ int16, _ time.Time) error {
+	var buf [8]byte
+	if _, err := unix.Read(s.fd, buf[:]); err != nil {
+		if err == unix.EINTR || err == unix.EAGAIN {
+			return nil
+		}
+		return err
+	}
+	if s.dispatch() {
+		s.c.closed = true
+	}
+	// Resume active pacing for application changes without bypassing frame gates.
+	s.c.forcePresent = true
+	return nil
+}
 
 // An eventSource can change its interests on every turn, e.g. a keyboard
 // repeat deadline or a readable clipboard pipe. A negative fd disables I/O;

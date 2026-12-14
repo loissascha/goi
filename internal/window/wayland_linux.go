@@ -16,6 +16,8 @@ import (
 )
 
 type Options struct {
+	SetWake                                  func(func())
+	Dispatch                                 func() bool
 	FrameInterval, IdleInterval              time.Duration
 	Title, AppID                             string
 	Width, Height                            int
@@ -96,7 +98,19 @@ func Run(o Options, draw drawFrame) error {
 	c.frame.Copy = c.clipboard.copyText
 	c.frame.Paste = c.clipboard.paste
 	c.repeat.client = &c
-	return c.loop(draw, &c.repeat, &c.clipboard.read, &c.clipboard.write, &c.clipboard.drop)
+	sources := []eventSource{&c.repeat, &c.clipboard.read, &c.clipboard.write, &c.clipboard.drop}
+	if o.SetWake != nil {
+		fd, err := unix.Eventfd(0, unix.EFD_CLOEXEC|unix.EFD_NONBLOCK)
+		if err != nil {
+			return err
+		}
+		defer unix.Close(fd)
+		source := &appSource{fd: fd, c: &c, dispatch: o.Dispatch}
+		o.SetWake(source.wake)
+		defer o.SetWake(nil)
+		sources = append(sources, source)
+	}
+	return c.loop(draw, sources...)
 }
 
 func (c *client) close() {

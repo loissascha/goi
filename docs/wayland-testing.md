@@ -17,6 +17,8 @@
 | Showcase → Desktop under isolated Niri, GTK portal on a private session bus | Opened **Pick a file** via keyboard, appeared floating over the parent, dismissed with Escape, closed showcase | Live picker and `xdg-foreign` parenting. Other desktop services below use simulated peers. |
 | [Desktop D-Bus tests](../desktop/desktop_linux_test.go) | Private `dbus-daemon` with test services, skipped if the daemon is absent | Open, multi-select, folder, cancel, Save As, launcher file descriptor and URL, notification, tray image, activation and removal. Does not verify panel placement or actual handler launches. |
 | [Drop protocol tests](../internal/window/input_linux_test.go) and [URI tests](../internal/fileuri/fileuri_test.go) | Local sockets and file pipes | Acceptance and rejection, transfer, cleanup, clipboard isolation and local URL decoding. Check actual file managers separately. |
+| `-tray-only` showcase under isolated Niri with Waybar 0.16 and private D-Bus | Waybar registered the icon, no initial window. Menu Open, title checkbox, close, submenu reopen, compositor close, primary activation and Quit after switching workspaces passed. | Three windows in one process with the same app ID. Actions invoked over D-Bus, not by interacting with a particular panel's menu UI. |
+| `TestWaylandAppReopen` under Niri | Passed with `CGO_ENABLED=0` | A queued replacement opens after teardown, inherits app defaults or uses overrides, and exits on final close. |
 
 The locked KDE session paused frame delivery after startup. A fixed-frame smoke test can time out in that situation. Repeat it with the window visible. Visual icon placement, interactive input correctness, sustained performance and memory stability still need separate checks.
 
@@ -46,7 +48,7 @@ CGO_ENABLED=0 go list -deps -tags goiwayland ./examples/canvas | grep -Ei 'githu
 To exercise six consecutive `Run` calls in one Linux process, verify `OnClose` and compare `/proc/self/fd` counts after warmup, opt in explicitly:
 
 ```sh
-GOI_WAYLAND_LIVE=1 CGO_ENABLED=0 go test -count=1 -timeout 30s -tags goiwayland -run '^TestWaylandRepeatedRun$' .
+GOI_WAYLAND_LIVE=1 CGO_ENABLED=0 go test -count=1 -timeout 30s -tags goiwayland -run '^TestWayland(RepeatedRun|AppReopen)$' .
 ```
 
 Run from a terminal in the session being tested. Start with a visible, unobscured window; compositors may suspend frame callbacks when a window is hidden.

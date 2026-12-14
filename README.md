@@ -16,6 +16,17 @@ Read [main.go](examples/showcase/main.go) for nested columns, responsive layout,
 
 Open **Desktop** in the showcase to try file and folder pickers, Save As, file and URL launching, notifications, messages, confirmations and an optional tray icon. With `-tags goiwayland`, drop files anywhere in the window. See the [desktop API and example](docs/desktop.md) and [platform parity checklist](docs/platform-parity.md).
 
+### Close to tray or start without a window
+
+On Linux with a StatusNotifier tray host, try either startup mode:
+
+```sh
+CGO_ENABLED=0 go run -tags goiwayland ./examples/showcase -tray
+CGO_ENABLED=0 go run -tags goiwayland ./examples/showcase -tray-only
+```
+
+`-tray` opens the gallery immediately. `-tray-only` starts with just the mint tray icon. Choose **Open** or **Pages → Desktop** from the tray, close the window and reopen it. **Quit** exits the process. See [application lifetime and tray menus](docs/desktop.md#application-lifetime-and-tray-menus) for `goi.NewApp`, shared icon and app ID defaults, and the difference between closing and quitting.
+
 ### Native (default)
 
 Goi's renderer uses GoGPU for OS windows and wgpu for device access. No SDL code or binary is linked, embedded or extracted. Your machine still needs a desktop session and normal OS libraries/drivers. Linux uses X11 or Wayland (including system libraries such as libX11, libwayland-client and libxkbcommon as appropriate). Windows uses Win32 and macOS uses Cocoa. Graphics selection is automatic; options include Vulkan on Linux/Windows, Metal on macOS, Direct3D 12 on Windows, GLES and software where supported.

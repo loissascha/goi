@@ -3,6 +3,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"log"
 	"strings"
@@ -31,18 +32,70 @@ func defaults() gallery {
 }
 
 func main() {
+	tray := flag.Bool("tray", false, "keep running in the tray after the window closes")
+	hidden := flag.Bool("tray-only", false, "start in the tray without opening a window")
+	flag.Parse()
 	g := defaults()
 	g.desktop = newDesktopDemo()
 	options := goi.Options{Title: "Goi · Widget gallery", Width: 1000, Height: 650,
 		AppID: "io.github.loissascha.GoiShowcase", OnDrop: g.desktop.dropped}
-	err := goi.Run(options, g.frame)
+	var err error
+	if *tray || *hidden {
+		err = g.runInTray(options, *hidden)
+	} else {
+		err = goi.Run(options, g.frame)
+	}
 	g.desktop.close()
 	if err != nil {
 		log.Fatal(err)
 	}
 }
 
+// Keep the gallery, including its values, alive across window lifetimes.
+func (g *gallery) runInTray(o goi.Options, hidden bool) error {
+	app := goi.NewApp(goi.AppOptions{ID: o.AppID, Name: o.Title, Icon: trayImage()})
+	o.AppID, o.Title = "", "" // inherit the application identity
+	d := g.desktop
+	d.app = app
+	o.OnClose = func(*goi.Renderer) {
+		if d.cancel != nil {
+			d.cancel()
+		}
+	}
+	open := func() { app.OpenWindow(o, g.frame) }
+	page := func(desktop bool) func() {
+		return func() { d.visible = desktop; d.dialog = ""; open() }
+	}
+	err := app.SetTray(goi.TrayOptions{Activate: open, Menu: []goi.MenuItem{
+		{Label: "Open", Action: open},
+		{Label: "Pages", Submenu: []goi.MenuItem{
+			{Label: "Widgets", Action: page(false)},
+			{Label: "Desktop", Action: page(true)},
+		}},
+		{Label: "Show backend in title", Checkable: true, OnToggle: func(on bool) { d.showBackend = on }},
+		{Label: "Close window", Action: app.CloseWindow},
+		{Separator: true},
+		{Label: "Quit", Action: app.Quit},
+	}})
+	if err != nil {
+		return err
+	}
+	if !hidden {
+		open()
+	}
+	return app.Run()
+}
+
 func (g *gallery) frame(ui *goi.UI) {
+	if g.desktop.app != nil {
+		title := "Goi · Widget gallery"
+		if g.desktop.showBackend {
+			title += " · " + goi.Backend
+		}
+		if ui.Window().State().Title != title {
+			ui.Window().SetTitle(title)
+		}
+	}
 	g.desktop.poll()
 	if g.desktop.visible {
 		g.desktop.frame(ui)

@@ -9,6 +9,33 @@ import (
 	"github.com/loissascha/goi/internal/window"
 )
 
+func TestWaylandAppReopen(t *testing.T) {
+	if os.Getenv("GOI_WAYLAND_LIVE") != "1" {
+		t.Skip("requires a visible Wayland session")
+	}
+	a := NewApp(AppOptions{ID: "io.example.Goi", Name: "First", QuitOnLastWindowClose: true})
+	var closed int
+	onClose := func(*Renderer) { closed++ }
+	a.OpenWindow(Options{OnClose: onClose}, func(u *UI) {
+		if u.Window().State().Title != "First" {
+			t.Error("missing inherited title")
+		}
+		a.CloseWindow()
+		if !a.OpenWindow(Options{Title: "Second", OnClose: onClose}, func(u *UI) {
+			if closed != 1 || u.Window().State().Title != "Second" {
+				t.Error("replacement opened before teardown or without title override")
+			}
+			u.Close()
+		}) {
+			t.Error("replacement refused")
+			a.Quit()
+		}
+	})
+	if err := a.Run(); err != nil || closed != 2 {
+		t.Fatalf("closed=%d err=%v", closed, err)
+	}
+}
+
 // Opt in on a visible desktop. Opening a new process per run would hide
 // descriptors leaked by the previous window.
 func TestWaylandRepeatedRun(t *testing.T) {

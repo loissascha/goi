@@ -192,6 +192,25 @@ func TestSuspendedWindowServicesIOAndClose(t *testing.T) {
 	}
 }
 
+func TestApplicationWakesSuspendedWindow(t *testing.T) {
+	c, _ := pair(t)
+	c.callback, c.configured = 7, true
+	fd, err := unix.Eventfd(0, unix.EFD_CLOEXEC|unix.EFD_NONBLOCK)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(fd)
+	calls := 0
+	source := &appSource{fd: fd, c: c, dispatch: func() bool { calls++; return true }}
+	source.wake()
+	source.wake()
+	guard := &testSource{fd: -1, at: time.Now().Add(time.Second), ready: func(int16, time.Time) error { return errors.New("missed application wakeup") }}
+	err = c.loop(func(Frame) (*image.RGBA, bool, error) { return nil, false, errors.New("drew while suspended") }, source, guard)
+	if err != nil || calls != 1 || !c.closed {
+		t.Fatalf("calls=%d closed=%v err=%v", calls, c.closed, err)
+	}
+}
+
 func TestFragmentedStreamAndDisconnect(t *testing.T) {
 	c, server := pair(t)
 	data := words(c.pointer, 16<<16|4, 0, 0) // truncated axis payload

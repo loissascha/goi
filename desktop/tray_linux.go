@@ -54,14 +54,22 @@ func NewTray(ctx context.Context, icon TrayIcon) (*Tray, error) {
 		return nil, err
 	}
 	i := &item{clicks: make(chan struct{}, 1)}
-	if err = i.register(ctx, conn, icon, p); err != nil {
+	actions := make(chan func(), 32)
+	if err = i.register(ctx, conn, icon, p, actions); err != nil {
 		conn.Close()
 		return nil, err
 	}
-	return &Tray{Activated: i.clicks, Done: conn.Context().Done(), close: conn.Close}, nil
+	return &Tray{Activated: i.clicks, Actions: actions, Done: conn.Context().Done(), close: conn.Close}, nil
 }
 
-func (i *item) register(ctx context.Context, conn *dbus.Conn, icon TrayIcon, p pixmap) error {
+func (i *item) register(ctx context.Context, conn *dbus.Conn, icon TrayIcon, p pixmap, actions chan<- func()) error {
+	path := dbus.ObjectPath("/NO_DBUSMENU")
+	if len(icon.Menu) > 0 {
+		if err := exportMenu(conn, icon.Menu, actions); err != nil {
+			return err
+		}
+		path = menuPath
+	}
 	if err := conn.Export(i, itemPath, itemInterface); err != nil {
 		return err
 	}
@@ -69,7 +77,7 @@ func (i *item) register(ctx context.Context, conn *dbus.Conn, icon TrayIcon, p p
 		"Category": {Value: "ApplicationStatus"}, "Id": {Value: icon.ID}, "Title": {Value: icon.Title},
 		"Status": {Value: "Active"}, "WindowId": {Value: uint32(0)}, "IconName": {Value: ""},
 		"IconPixmap": {Value: []pixmap{p}}, "ItemIsMenu": {Value: false},
-		"Menu": {Value: dbus.ObjectPath("/NO_DBUSMENU")},
+		"Menu": {Value: path},
 	}})
 	if err != nil {
 		return err
