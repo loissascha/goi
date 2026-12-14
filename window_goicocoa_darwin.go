@@ -154,6 +154,7 @@ func run(o Options, s *windowState) (runErr error) {
 		}
 		cursors = cocoaCursors(cursors[:0], s.targets, o.Scale, top, &bar)
 		w.SetCursors(cursors)
+		w.SetEditor(s.focus != "" && s.focus == s.editor, s.selection.anchor != s.selection.cursor)
 		if r.gpu != nil {
 			changed, err := r.renderMetal(f.Scale)
 			if !changed {
@@ -250,6 +251,15 @@ var cocoaKeys = map[string]key{
 	"\uf728": keyDelete, "\uf702": keyLeft, "\uf703": keyRight, "\uf729": keyHome, "\uf72b": keyEnd,
 }
 
+var cocoaCommandKeys = map[string]key{
+	"a": keySelectAll, "c": keyCopy, "x": keyCut,
+	"\uf702": keyHome, "\uf703": keyEnd, "\x7f": keyDeleteToStart, "\uf728": keyDeleteToEnd,
+}
+
+var cocoaOptionKeys = map[string]key{
+	"\uf702": keyWordLeft, "\uf703": keyWordRight, "\x7f": keyDeleteWordLeft, "\uf728": keyDeleteWordRight,
+}
+
 func (s *windowState) cocoaEvent(e cocoa.Event, zoom, height float32) {
 	switch e.Kind {
 	case cocoa.Down, cocoa.Up:
@@ -265,16 +275,15 @@ func (s *windowState) cocoaEvent(e cocoa.Event, zoom, height float32) {
 		}
 	case cocoa.Key:
 		if e.Command {
-			switch e.Text {
-			case "a":
-				s.send(s.focus, action{key: keySelectAll})
-			case "c":
-				s.send(s.focus, action{key: keyCopy})
-			case "x":
-				s.send(s.focus, action{key: keyCut})
-			case "v":
+			if e.Text == "v" {
 				s.paste(cocoa.Paste)
+			} else if k := cocoaCommandKeys[e.Text]; k != keyNone {
+				s.send(s.focus, action{key: k, shift: e.Shift})
 			}
+			return
+		}
+		if k := cocoaOptionKeys[e.Text]; e.Option && k != keyNone {
+			s.send(s.focus, action{key: k, shift: e.Shift})
 			return
 		}
 		switch e.Text {

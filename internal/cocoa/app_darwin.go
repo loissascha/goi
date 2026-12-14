@@ -80,6 +80,11 @@ func Start(name string) error {
 		return nil
 	}
 	c, err := objc.RegisterClass("GoiActionTarget", objc.GetClass("NSObject"), nil, nil, []objc.MethodDef{
+		{Cmd: sel("cut:"), Fn: editAction},
+		{Cmd: sel("copy:"), Fn: editAction},
+		{Cmd: sel("paste:"), Fn: editAction},
+		{Cmd: sel("selectAll:"), Fn: editAction},
+		{Cmd: sel("validateMenuItem:"), Fn: validateMenuItem},
 		{Cmd: sel("goiAction:"), Fn: func(_ id, _ objc.SEL, sender id) {
 			if fn := actions[sender]; fn != nil {
 				fn()
@@ -152,6 +157,23 @@ func installMenu(name string) {
 	msg(menu, "addItem:", msg(class("NSMenuItem"), "separatorItem"))
 	msg(menu, "addItemWithTitle:action:keyEquivalent:", str("Quit "+name), sel("terminate:"), str("q"))
 	msg(item, "setSubmenu:", menu)
+	// Leave targets unset so panels and native text editors get first
+	// refusal through AppKit's responder chain.
+	addMenu := func(title string) id {
+		item := msg(bar, "addItemWithTitle:action:keyEquivalent:", str(title), 0, str(""))
+		sub := msg(msg(class("NSMenu"), "alloc"), "initWithTitle:", str(title))
+		msg(item, "setSubmenu:", sub)
+		msg(sub, "release")
+		return sub
+	}
+	edit := addMenu("Edit")
+	for _, entry := range editCommands {
+		msg(edit, "addItemWithTitle:action:keyEquivalent:", str(entry.title), sel(entry.action), str(entry.key))
+	}
+	window := addMenu("Window")
+	msg(window, "addItemWithTitle:action:keyEquivalent:", str("Minimize"), sel("performMiniaturize:"), str("m"))
+	msg(window, "addItemWithTitle:action:keyEquivalent:", str("Zoom"), sel("performZoom:"), str(""))
+	msg(window, "addItemWithTitle:action:keyEquivalent:", str("Close"), sel("performClose:"), str("w"))
 	msg(app, "setMainMenu:", bar)
 }
 

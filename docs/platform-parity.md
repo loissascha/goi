@@ -25,6 +25,7 @@ Run the [showcase](../examples/showcase), [window](../examples/window), [canvas]
 | Pass | `GOI_TEST_METAL=1` `TestMetal` with Metal API validation on Apple M4: offscreen BGRA readback checked clipping, blend factors, sampling and orientation. Seven direct drawable submissions exercised resize, atlas replacement and buffer reuse. |
 | Pass | `TestCocoaIdleWake` and `TestAppKit`: active display-link ticks, paused idle link, non-recursive resize entry and retained software image with partial updates verified through AppKit view readback. |
 | Pass | Temporary lifecycle harness alternated software and Metal through 12 windows, native and custom bars, with a persistent status item. Twelve `OnClose` calls and two Go goroutines at each sampling point. This is a short lifecycle test, not a long-term memory measurement. |
+| Pass | `TestCocoaEditing` covers Unicode word selection, deletion, line navigation and printable Option input. `TestAppKit` checks native modifier events and Edit → Copy validation and dispatch without altering the clipboard. |
 
 ## Windows and lifetime
 

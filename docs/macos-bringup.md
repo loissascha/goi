@@ -67,7 +67,11 @@ CGO_ENABLED=0 go run -tags goicocoa ./examples/showcase -tray-only
 2. Close the window using the native close button. Reopen via **Pages → Widgets**. Verify the value and process ID are unchanged. Toggle **Show backend in title** and confirm `goicocoa`.
 3. Close the window again. Choose **Quit** with no window open. Confirm the icon disappears and the process exits. Repeat with `-tray` to check visible startup.
 
-## 3. Record evidence and continue parity
+## 3. Keyboard and menus
+
+In a text field, try **Edit → Select All**, Cut, Copy and Paste. Option-Left/Right moves by word; Command-Left/Right moves to the start or end. Add Shift to extend a selection. Option-Delete removes a word and Command-Delete removes text back to the start. With a selection, either deletes just that selection. Word movement groups letters, numbers, combining marks and underscores. Use **Window** for Minimize (Command-M), Zoom and Close (Command-W).
+
+## 4. Record evidence and continue parity
 
 Run `go test ./...`, `go test -tags sdl3 ./...` and `CGO_ENABLED=0 go test -tags goicocoa ./...`. Record macOS version, architecture, display scale and observed results in the [platform parity checklist](platform-parity.md). Run Wayland regressions on Linux for shared changes.
 

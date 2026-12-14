@@ -5,7 +5,46 @@ package goi
 import (
 	"testing"
 	"time"
+
+	"github.com/loissascha/goi/internal/cocoa"
 )
+
+func TestCocoaEditing(t *testing.T) {
+	var s windowState
+	s.focus = "field"
+	text := "naïve, cafe\u0301 世界"
+	var cursor selection
+	press := func(chars string, command, option, shift bool) {
+		s.cocoaEvent(cocoa.Event{Kind: cocoa.Key, Text: chars, Command: command, Option: option, Shift: shift}, 1, 100)
+		for _, a := range s.actions[s.focus] {
+			cursor.apply(&text, a, nil)
+		}
+		clear(s.actions)
+	}
+	press("\uf703", true, false, false)
+	press("\uf702", false, true, true)
+	if text[cursor.cursor:cursor.anchor] != "世界" {
+		t.Fatal("word selection", cursor)
+	}
+	press("\x7f", false, true, false)
+	if text != "naïve, cafe\u0301 " {
+		t.Fatal("selection deletion", text)
+	}
+	press("\x7f", false, true, false)
+	if text != "naïve, " {
+		t.Fatal("word deletion", text)
+	}
+	press("\uf702", true, false, false)
+	press("\uf703", false, true, true)
+	press("ø", false, true, false)
+	if text != "ø, " {
+		t.Fatal("option character", text)
+	}
+	press("\x7f", true, false, false)
+	if text != ", " {
+		t.Fatal("delete to start", text)
+	}
+}
 
 func BenchmarkCocoaFrame(b *testing.B) { benchmarkIncrementalFrame(b) }
 

@@ -5,12 +5,12 @@ package cocoa
 import "github.com/ebitengine/purego/objc"
 
 type Event struct {
-	Paths                           []string
-	Kind                            int
-	X, Y                            float32
-	ScrollY                         float32
-	Text                            string
-	Shift, Command, Repeat, Precise bool
+	Paths                                   []string
+	Kind                                    int
+	X, Y                                    float32
+	ScrollY                                 float32
+	Text                                    string
+	Shift, Command, Option, Repeat, Precise bool
 }
 
 // NSEventType values.
@@ -60,15 +60,33 @@ func (w *Window) input(e id) bool {
 	case Key:
 		flags := msg(e, "modifierFlags")
 		ev.Shift, ev.Command = flags&(1<<17) != 0, flags&(1<<20) != 0
+		ev.Option = flags&(1<<19) != 0
 		ev.Repeat = flag(e, "isARepeat")
 		ev.Text = text(msg(e, "characters"))
+		if ev.Option || ev.Command {
+			// Option can change the character produced by Delete. Use
+			// virtual key codes only for these non-printing editing keys.
+			switch objc.Send[uint16](e, sel("keyCode")) {
+			case 51:
+				ev.Text = "\x7f"
+			case 117:
+				ev.Text = "\uf728"
+			case 123:
+				ev.Text = "\uf702"
+			case 124:
+				ev.Text = "\uf703"
+			default:
+				if ev.Command {
+					ev.Text = text(msg(e, "charactersIgnoringModifiers"))
+				}
+			}
+		}
 		if ev.Command {
-			ev.Text = text(msg(e, "charactersIgnoringModifiers"))
 			switch ev.Text {
 			case "w":
 				msg(w.obj, "performClose:", 0)
 				return true
-			case "a", "c", "x", "v":
+			case "a", "c", "x", "v", "\uf702", "\uf703", "\x7f", "\uf728":
 			default:
 				return false
 			}
@@ -79,6 +97,41 @@ func (w *Window) input(e id) bool {
 	w.events = append(w.events, ev)
 	// AppKit also needs mouse movement to manage native cursor rectangles.
 	return ev.Kind != Move
+}
+
+var editCommands = []struct{ title, action, key string }{
+	{"Cut", "cut:", "x"}, {"Copy", "copy:", "c"},
+	{"Paste", "paste:", "v"}, {"Select All", "selectAll:", "a"},
+}
+
+func (w *Window) SetEditor(focused, selected bool) {
+	w.editing, w.selected = focused, selected
+}
+
+func validateMenuItem(_ id, _ objc.SEL, item id) bool {
+	action := objc.Send[objc.SEL](item, sel("action"))
+	for _, entry := range editCommands {
+		if action == sel(entry.action) {
+			w := activeWindow
+			return w != nil && !w.closed && activePanel == nil && w.editing &&
+				(w.selected || entry.key == "v" || entry.key == "a")
+		}
+	}
+	return true
+}
+
+func editAction(_ id, action objc.SEL, _ id) {
+	w := activeWindow
+	if w == nil || w.closed || activePanel != nil || !w.editing {
+		return
+	}
+	for _, entry := range editCommands {
+		if action == sel(entry.action) {
+			w.events = append(w.events, Event{Kind: Key, Command: true, Text: entry.key})
+			Wake()
+			return
+		}
+	}
 }
 
 func Copy(s string) bool {

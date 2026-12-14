@@ -9,6 +9,7 @@ import (
 	"image/color"
 	"image/draw"
 	"os"
+	"runtime"
 	"testing"
 	"time"
 
@@ -155,6 +156,9 @@ func exerciseWindow(t *testing.T, w *Window) error {
 			return fmt.Errorf("idle display link still active")
 		}
 	}
+	if err := exerciseEditMenu(w); err != nil {
+		return err
+	}
 	// Exercise the live-resize entry point while an outer event pump is
 	// suspended. A second resize from user code must not reenter draw.
 	calls := 0
@@ -177,6 +181,54 @@ func exerciseWindow(t *testing.T, w *Window) error {
 	closed, err := w.Step(time.Now(), false, nil, func(Frame) (bool, error) { return false, fmt.Errorf("draw after native close") })
 	if !closed || err != nil {
 		return fmt.Errorf("close: %v, %v", closed, err)
+	}
+	return nil
+}
+
+func exerciseEditMenu(w *Window) error {
+	edit := msg(msg(msg(app, "mainMenu"), "itemWithTitle:", str("Edit")), "submenu")
+	copyItem := msg(edit, "itemWithTitle:", str("Copy"))
+	if copyItem == 0 {
+		return fmt.Errorf("missing Copy menu item")
+	}
+	w.SetEditor(true, false)
+	msg(edit, "update")
+	if flag(copyItem, "isEnabled") {
+		return fmt.Errorf("copy enabled without a selection")
+	}
+	w.SetEditor(true, true)
+	msg(edit, "update")
+	if !flag(copyItem, "isEnabled") {
+		return fmt.Errorf("copy disabled with selection")
+	}
+	n := len(w.events)
+	msg(edit, "performActionForItemAtIndex:", msg(edit, "indexOfItem:", copyItem))
+	if len(w.events) != n+1 || !w.events[n].Command || w.events[n].Text != "c" {
+		return fmt.Errorf("copy action not delivered: %+v", w.events[n:])
+	}
+	w.events = w.events[:n]
+	w.SetEditor(false, false)
+	for _, k := range []struct {
+		code, flags int
+		want        string
+	}{{51, 1 << 19, "\x7f"}, {123, 1<<20 | 1<<17, "\uf702"}, {31, 1 << 19, "ø"}} {
+		// Darwin arm64 packs the trailing BOOL and unsigned short into
+		// one stack slot. purego passes separate variadic words otherwise.
+		args := []any{Key, point{}, k.flags, float64(0), msg(w.obj, "windowNumber"), 0, str("ø"), str("o")}
+		if runtime.GOARCH == "arm64" {
+			args = append(args, uintptr(k.code)<<16)
+		} else {
+			args = append(args, false, uint16(k.code))
+		}
+		e := msg(class("NSEvent"), "keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:", args...)
+		if e == 0 || !w.input(e) || len(w.events) != n+1 {
+			return fmt.Errorf("key %d not delivered", k.code)
+		}
+		got := w.events[n]
+		if got.Text != k.want || got.Shift != (k.flags&(1<<17) != 0) || got.Option != (k.flags&(1<<19) != 0) || got.Command != (k.flags&(1<<20) != 0) {
+			return fmt.Errorf("key %d (native %d): %+v", k.code, objc.Send[uint16](e, sel("keyCode")), got)
+		}
+		w.events = w.events[:n]
 	}
 	return nil
 }

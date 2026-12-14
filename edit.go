@@ -24,6 +24,28 @@ func (s *selection) clamp(text string) {
 	s.anchor, s.cursor = boundary(s.anchor), boundary(s.cursor)
 }
 
+// Skip separators, then traverse one word in the requested direction.
+// Keep combining marks with their base letters and return a UTF-8 byte index.
+func wordBoundary(text string, pos int, forward bool) int {
+	inWord := false
+	for {
+		var r rune
+		var n int
+		if forward {
+			r, n = utf8.DecodeRuneInString(text[pos:])
+		} else {
+			r, n = utf8.DecodeLastRuneInString(text[:pos])
+			n = -n
+		}
+		word := unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r) || r == '_'
+		if n == 0 || inWord && !word {
+			return pos
+		}
+		inWord = word
+		pos += n
+	}
+}
+
 func (s *selection) apply(value *string, e action, copyText func(string) bool) {
 	text := *value
 	lo, hi := min(s.anchor, s.cursor), max(s.anchor, s.cursor)
@@ -64,6 +86,22 @@ func (s *selection) apply(value *string, e action, copyText func(string) bool) {
 	case keyEnd:
 		move(len(text))
 		return
+	case keyWordLeft, keyWordRight:
+		move(wordBoundary(text, s.cursor, e.key == keyWordRight))
+		return
+	case keyDeleteWordLeft, keyDeleteWordRight, keyDeleteToStart, keyDeleteToEnd:
+		if lo == hi {
+			switch e.key {
+			case keyDeleteWordLeft:
+				lo = wordBoundary(text, lo, false)
+			case keyDeleteWordRight:
+				hi = wordBoundary(text, hi, true)
+			case keyDeleteToStart:
+				lo = 0
+			case keyDeleteToEnd:
+				hi = len(text)
+			}
+		}
 	case keyBackspace:
 		if lo == hi {
 			lo -= prev

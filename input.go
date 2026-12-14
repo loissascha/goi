@@ -15,6 +15,12 @@ const (
 	keySelectAll
 	keyCopy
 	keyCut
+	keyWordLeft
+	keyWordRight
+	keyDeleteWordLeft
+	keyDeleteWordRight
+	keyDeleteToStart
+	keyDeleteToEnd
 )
 
 func contains(r Rect, x, y float32) bool {

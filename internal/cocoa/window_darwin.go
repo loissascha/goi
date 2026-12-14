@@ -13,21 +13,22 @@ import (
 )
 
 type Window struct {
-	Parent        string
-	stopServices  func()
-	obj, view     id
-	dragging      bool
-	events        []Event
-	closed        bool
-	quit          func()
-	customIcon    bool
-	cursors       []CursorRect
-	dragArea      func(x, y float32) bool
-	draw          func(Frame) (bool, error)
-	drawErr       error
-	surface       surface
-	link          id
-	syncing, tick bool
+	Parent            string
+	stopServices      func()
+	obj, view         id
+	dragging          bool
+	events            []Event
+	closed            bool
+	quit              func()
+	customIcon        bool
+	cursors           []CursorRect
+	dragArea          func(x, y float32) bool
+	draw              func(Frame) (bool, error)
+	drawErr           error
+	surface           surface
+	link              id
+	syncing, tick     bool
+	editing, selected bool
 }
 
 type Frame struct {
