@@ -6,7 +6,7 @@ Use `goiwayland` as the behavioral baseline for future Goi-owned backends. Copy 
 
 Run the [showcase](../examples/showcase), [window](../examples/window), [canvas](../examples/canvas) and [TODO](../examples/todo) demos. See [Wayland support and limitations](wayland.md), [recorded tests](wayland-testing.md) and [desktop service checks](desktop.md#showcase-checks). Compare observable behavior; the new port need not reproduce Linux protocols.
 
-## Cocoa first milestone
+## Cocoa progress
 
 2026-12-14 · macOS 27.0.1 (26A434), arm64, built-in Retina display, 2× backing scale. [Commands and manual checks](macos-bringup.md).
 
@@ -22,7 +22,9 @@ Run the [showcase](../examples/showcase), [window](../examples/window), [canvas]
 | Partial | A `go run` smoke check registered and removed a worker-created tray, rejected a non-web URL and a directory launch, and submitted a notification. Verify actual handler launches, banner visibility and bundled notification permissions separately. |
 | Pass | `TestTitleBarClip`, `TestCocoaTitleBarCapture`, `TestCocoaTitleBarCursorClip` and `TestAppKit` cover 2× clipping, capture, cursor placement and hidden native buttons. The window demo with synthetic events kept 540×340 content in all three modes, zoomed/restored on double-click and closed via custom controls. A separate 1.25× UI scale check hid the bar in fullscreen and restored the original content size. |
 | Partial | Check physical title dragging and edge resizing with `CGO_ENABLED=0 go run -tags goicocoa ./examples/window`. AppKit manages resize margins. |
-| Missing | GPU rendering. |
+| Pass | `GOI_TEST_METAL=1` `TestMetal` with Metal API validation on Apple M4: offscreen BGRA readback checked clipping, blend factors, sampling and orientation. Seven direct drawable submissions exercised resize, atlas replacement and buffer reuse. |
+| Pass | `TestCocoaIdleWake` and `TestAppKit`: active display-link ticks, paused idle link, non-recursive resize entry and retained software image with partial updates verified through AppKit view readback. |
+| Pass | Temporary lifecycle harness alternated software and Metal through 12 windows, native and custom bars, with a persistent status item. Twelve `OnClose` calls and two Go goroutines at each sampling point. This is a short lifecycle test, not a long-term memory measurement. |
 
 ## Windows and lifetime
 

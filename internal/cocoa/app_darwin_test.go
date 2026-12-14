@@ -65,7 +65,7 @@ func exerciseAppKit(t *testing.T) error {
 		if msg(app, "activationPolicy") != accessory {
 			return fmt.Errorf("windowless app still in Dock")
 		}
-		o := Options{Title: "Goi", Width: 320, Height: 200, FileDrops: i == 0}
+		o := Options{Title: "Goi", Width: 320, Height: 200, FileDrops: i == 0, DisplaySync: true}
 		if i == 0 {
 			o.Icon = image.NewRGBA(image.Rect(3, 5, 67, 69))
 		} else {
@@ -118,12 +118,26 @@ func exerciseAppKit(t *testing.T) error {
 }
 
 func exerciseWindow(t *testing.T, w *Window) error {
+	if w.link != 0 {
+		ticked := false
+		until := time.Now().Add(time.Second)
+		for !ticked && time.Now().Before(until) {
+			closed, err := w.Step(time.Now(), true, nil, func(f Frame) (bool, error) { ticked = f.DisplayTick; return false, nil })
+			if err != nil || closed {
+				return fmt.Errorf("display link: closed=%v err=%v", closed, err)
+			}
+		}
+		if !ticked && msg(w.obj, "occlusionState")&2 != 0 {
+			return fmt.Errorf("visible window never received a display tick")
+		}
+		t.Logf("display tick: %v", ticked)
+	}
 	w.SetCursors([]CursorRect{{0, 0, 50, 20, Pointer}, {50, 0, 50, 20, Text}, {100, 0, 50, 20, ResizeHorizontal}})
 	msg(w.obj, "resetCursorRects")
 	for _, width := range []int{320, 400} {
 		msg(w.obj, "setContentSize:", point{float64(width), 200})
 		drawn := false
-		closed, err := w.Step(time.Now(), nil, func(f Frame) (bool, error) {
+		closed, err := w.Step(time.Now(), false, nil, func(f Frame) (bool, error) {
 			if int(f.Width) != width || f.Height != 200 || f.Scale < 1 {
 				return false, fmt.Errorf("unexpected geometry: %+v", f)
 			}
@@ -136,6 +150,9 @@ func exerciseWindow(t *testing.T, w *Window) error {
 		}
 		if closed || !drawn || msg(w.view, "image") == 0 {
 			return fmt.Errorf("missing frame")
+		}
+		if w.link != 0 && !flag(w.link, "isPaused") {
+			return fmt.Errorf("idle display link still active")
 		}
 	}
 	// Exercise the live-resize entry point while an outer event pump is
@@ -157,7 +174,7 @@ func exerciseWindow(t *testing.T, w *Window) error {
 		return fmt.Errorf("resize: %d callbacks, %v", calls, w.drawErr)
 	}
 	msg(w.obj, "performClose:", 0)
-	closed, err := w.Step(time.Now(), nil, func(Frame) (bool, error) { return false, fmt.Errorf("draw after native close") })
+	closed, err := w.Step(time.Now(), false, nil, func(Frame) (bool, error) { return false, fmt.Errorf("draw after native close") })
 	if !closed || err != nil {
 		return fmt.Errorf("close: %v, %v", closed, err)
 	}

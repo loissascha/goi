@@ -1,16 +1,16 @@
-# macOS backend: first milestone
+# macOS backend: running and testing Cocoa
 
-**Goal:** run the existing showcase on the MacBook with a native menu-bar item, no initial window, and one resizable software-rendered window that can close and reopen in the same process.
+The Cocoa backend supports one resizable window at a time, optional menu-bar-only startup, sequential windows and software or Metal rendering.
 
 Work in a logged-in macOS graphical session. Cross-builds cannot validate AppKit thread ownership, Retina scaling or menu events.
 
-**Status:** `goicocoa` selects the experimental software-only backend on Darwin. The [root adapter](../window_goicocoa_darwin.go) connects Goi to [AppKit via purego](../internal/cocoa). Untagged builds use GoGPU; `sdl3` still takes precedence. Verify the backend name at runtime before counting any test as a pass.
+**Status:** `goicocoa` selects the experimental backend on Darwin. The [root adapter](../window_goicocoa_darwin.go) connects Goi to [AppKit via purego](../internal/cocoa). Untagged builds use GoGPU; `sdl3` still takes precedence. Verify the backend name at runtime before counting any test as a pass.
 
 ## 1. Prove a native window
 
 Call `Run` from the main goroutine. Cocoa pins the original thread, lays out in points and rasterizes at the window's backing scale. The software renderer copies damaged rows into a retained AppKit-owned `NSBitmapImageRep`. Live resize callbacks draw the new layout inside AppKit's tracking loop, with a guard against reentering a frame.
 
-The default active cadence is 60 Hz. After eight consecutive unchanged frames the window backs off to 100 ms between callbacks. Input interrupts the idle wait. Set `FrameInterval` explicitly for a fixed minimum interval without automatic backoff, or set `IdleInterval` to choose a longer delay starting at the first unchanged frame. Hidden and minimized windows wait for native events or worker requests.
+On macOS 14+ a view-specific `CADisplayLink` follows the screen during active rendering. Older systems use a 60 Hz timer. After eight consecutive unchanged frames the window pauses the display link and backs off to 100 ms between callbacks. Input interrupts the idle wait. Set `FrameInterval` explicitly for a fixed minimum interval without automatic backoff, or set `IdleInterval` to choose a longer delay starting at the first unchanged frame. Hidden and minimized windows wait for native events or worker requests.
 
 Target smoke test:
 
@@ -20,6 +20,36 @@ GOI_TEST_COCOA=1 CGO_ENABLED=0 go test -count=1 -tags goicocoa -v ./internal/coc
 ```
 
 Expect `goicocoa renderer: software` and a clean exit. Rerun without `-frames 4` to inspect resizing and pointer alignment. Check that the selected build excludes GoGPU, wgpu and SDL3 with `CGO_ENABLED=0 go list -deps -tags goicocoa ./examples/canvas`.
+
+### Direct Metal presentation
+
+```sh
+CGO_ENABLED=0 go run -tags goicocoa ./examples/canvas -renderer metal -frames 4
+MTL_DEBUG_LAYER=1 GOI_TEST_METAL=1 CGO_ENABLED=0 go test -count=1 -tags goicocoa -v ./internal/cocoa
+```
+
+`Options.Renderer: "metal"` compiles [embedded shaders](../internal/cocoa/goi.metal) with the system Metal framework. The [renderer](../internal/cocoa/metal_darwin.go) copies Goi's packed vertices into three rotating buffers. Commands retain their atlas until completion. Each changed frame redraws every clipped batch into a new `CAMetalLayer` drawable. Identical frames skip drawable acquisition. Only the pixel test reads GPU data back to the CPU.
+
+An explicit Metal request reports device and shader initialization errors. Omit the renderer or select `"software"` for CPU rendering. The software path does not create a Metal device. Neither path requires Xcode's offline shader compiler.
+
+### Rendering benchmarks
+
+```sh
+GOI_TEST_COCOA=1 GOI_TEST_METAL=1 CGO_ENABLED=0 go test -p 1 -tags goicocoa -run '^$' -bench 'Benchmark(CocoaPixelUpload|MetalPass|CocoaFrame|SoftwareFrame)$' -benchmem . ./internal/cocoa
+```
+
+Apple M4, arm64, 2026-12-14, microseconds per operation:
+
+| Workload | 1080p | 2160p |
+|---|---:|---:|
+| Full software frame | 1106 | 4025 |
+| Incremental software frame, progress change | 82 | 97 |
+| Incremental software frame, unchanged | 73 | 74 |
+| Copy entire bitmap into AppKit storage | 131 | 737 |
+| Copy 256×64 pixels into AppKit storage | 1.44 | 1.51 |
+| Offscreen Metal clear and two small clipped draws, including completion wait | 446 | 494 |
+
+These are separate workloads. The copy excludes AppKit compositing; the Metal pass excludes display pacing and uses a smaller scene than the software frame. They do not measure end-to-end frame rates.
 
 ## 2. Keep the menu bar alive without a window
 
@@ -41,4 +71,4 @@ CGO_ENABLED=0 go run -tags goicocoa ./examples/showcase -tray-only
 
 Run `go test ./...`, `go test -tags sdl3 ./...` and `CGO_ENABLED=0 go test -tags goicocoa ./...`. Record macOS version, architecture, display scale and observed results in the [platform parity checklist](platform-parity.md). Run Wayland regressions on Linux for shared changes.
 
-Use the [desktop showcase checks](desktop.md#showcase-checks) for native open/save panels, Finder drops, launching, notifications and tray registration. Continue with Retina transitions, Command shortcuts, text input and clipboard interoperability. Test packaging separately: `AppOptions.ID` is the logical identity; a packaged `.app` should use the matching `CFBundleIdentifier` in `Info.plist`. `go run` does not verify bundle identity. Defer Linux default changes, simultaneous windows and GPU work until separate milestones.
+Use the [desktop showcase checks](desktop.md#showcase-checks) for native open/save panels, Finder drops, launching, notifications and tray registration. Continue with Retina transitions, Command shortcuts, text input and clipboard interoperability. Test packaging separately: `AppOptions.ID` is the logical identity; a packaged `.app` should use the matching `CFBundleIdentifier` in `Info.plist`. `go run` does not verify bundle identity.

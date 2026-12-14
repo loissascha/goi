@@ -1,6 +1,7 @@
 package main
 
 import (
+	"flag"
 	"log"
 	"strconv"
 	"strings"
@@ -14,10 +15,12 @@ type task struct {
 }
 
 func main() {
+	renderer := flag.String("renderer", "", "renderer supported by the selected backend")
+	flag.Parse()
 	items := []task{{"0", "Try the checkbox", false}, {"1", "Resize the window", false}}
 	next := 2
 	draft := ""
-	err := goi.Run(goi.Options{Title: "Tasks", Width: 540, Height: 500}, func(u *goi.UI) {
+	err := goi.Run(goi.Options{Title: "Tasks", Width: 540, Height: 500, Renderer: *renderer}, func(u *goi.UI) {
 		u.Label("My tasks")
 		field, button := u, u
 		if u.Width >= 420 {

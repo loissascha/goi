@@ -78,6 +78,8 @@ func TestWaylandRepeatedRun(t *testing.T) {
 	}
 }
 
+func BenchmarkWaylandFrame(b *testing.B) { benchmarkIncrementalFrame(b) }
+
 func TestWaylandInputSurvivesSkippedDraws(t *testing.T) {
 	cache, err := newTextCache(nil)
 	if err != nil {

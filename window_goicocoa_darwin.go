@@ -14,9 +14,18 @@ import (
 
 const Backend = "goicocoa"
 
-type renderBackend struct{ history frameHistory }
+type renderBackend struct {
+	history  frameHistory
+	gpu      *cocoa.Metal
+	commands []cocoa.MetalBatch
+}
 
-func (*Renderer) Name() (string, error)      { return "software", nil }
+func (r *Renderer) Name() (string, error) {
+	if r.gpu != nil {
+		return "metal: " + r.gpu.Name(), nil
+	}
+	return "software", nil
+}
 func Vulkan(*Renderer) (VulkanContext, bool) { return VulkanContext{}, false }
 
 func (a *App) startLoop() (wait, stop func(), err error) {
@@ -40,17 +49,18 @@ func (a *App) startLoop() (wait, stop func(), err error) {
 	return wait, func() { a.setWake(nil); stopServices() }, nil
 }
 
-func run(o Options, s *windowState) error {
+func run(o Options, s *windowState) (runErr error) {
 	defer s.cache.close()
-	if o.Renderer != "" && o.Renderer != "software" {
-		return fmt.Errorf("goi: goicocoa supports software, got %q", o.Renderer)
+	if o.Renderer != "" && o.Renderer != "software" && o.Renderer != "metal" {
+		return fmt.Errorf("goi: goicocoa supports software or metal, got %q", o.Renderer)
 	}
 	bar, barHeight, err := newTitleBar(o, s.theme)
 	if err != nil {
 		return err
 	}
 	opts := cocoa.Options{
-		Title: o.Title, Icon: o.Icon, Width: o.Width, Height: o.Height, Fixed: o.FixedSize,
+		DisplaySync: o.FrameInterval <= 0,
+		Title:       o.Title, Icon: o.Icon, Width: o.Width, Height: o.Height, Fixed: o.FixedSize,
 		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
 		Maximized: o.Maximized, Fullscreen: o.Fullscreen, FileDrops: o.OnDrop != nil,
 	}
@@ -79,6 +89,17 @@ func run(o Options, s *windowState) error {
 		}
 	}
 	r := &Renderer{}
+	if o.Renderer == "metal" {
+		r.gpu, err = w.NewMetal()
+		if err != nil {
+			return err
+		}
+		defer func() {
+			if err := r.gpu.Close(); runErr == nil {
+				runErr = err
+			}
+		}()
+	}
 	defer func() {
 		if r.atlas.img != nil && o.OnClose != nil {
 			o.OnClose(r)
@@ -116,7 +137,7 @@ func run(o Options, s *windowState) error {
 		}
 		// Native events interrupt an idle wait. Keep queued widget actions
 		// until the next permitted frame, even across several event batches.
-		if !clock.begin(time.Now(), len(f.Events) > 0, f.LiveResize) {
+		if !clock.begin(time.Now(), len(f.Events) > 0 || f.LiveResize, f.LiveResize || f.DisplayTick) {
 			return false, nil
 		}
 		if r.atlas.img == nil || s.cache.size != max(1, int(math.Round(float64(s.theme.FontSize*scale)))) {
@@ -133,6 +154,15 @@ func run(o Options, s *windowState) error {
 		}
 		cursors = cocoaCursors(cursors[:0], s.targets, o.Scale, top, &bar)
 		w.SetCursors(cursors)
+		if r.gpu != nil {
+			changed, err := r.renderMetal(f.Scale)
+			if !changed {
+				clock.unchanged()
+			} else {
+				clock.quiet = 0
+			}
+			return false, err
+		}
 		dirty := r.history.render(r)
 		if dirty.Empty() {
 			clock.unchanged()
@@ -142,7 +172,7 @@ func run(o Options, s *windowState) error {
 		return false, w.Present(f, r.pixels, dirty)
 	}
 	for {
-		closed, err := w.Step(clock.next, dispatch, draw)
+		closed, err := w.Step(clock.next, clock.next == clock.earliest, dispatch, draw)
 		if err != nil || closed {
 			return err
 		}
@@ -170,11 +200,11 @@ func newCocoaClock(o Options) cocoaClock {
 	return c
 }
 
-func (c *cocoaClock) begin(now time.Time, input, live bool) bool {
-	if input || live {
+func (c *cocoaClock) begin(now time.Time, input, nativeFrame bool) bool {
+	if input {
 		c.quiet = 0
 	}
-	if now.Before(c.earliest) && (!live || c.explicit) {
+	if now.Before(c.earliest) && (!nativeFrame || c.explicit) {
 		c.next = c.earliest
 		return false
 	}

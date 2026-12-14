@@ -11,13 +11,14 @@ import (
 )
 
 func main() {
+	renderer := flag.String("renderer", "", "renderer supported by the selected backend")
 	auto := flag.Bool("auto", false, "prefer the desktop's decorations")
 	standard := flag.Bool("standard", false, "use the built-in title bar style")
 	flag.Parse()
 	theme := goi.Dark()
 	theme.Background = goi.Color{R: 21, G: 24, B: 38, A: 255}
 	theme.Accent = goi.Color{R: 140, G: 224, B: 205, A: 255}
-	opts := goi.Options{Title: "Soundings", Width: 540, Height: 340, MinWidth: 340, MinHeight: 260, Theme: &theme}
+	opts := goi.Options{Title: "Soundings", Width: 540, Height: 340, MinWidth: 340, MinHeight: 260, Theme: &theme, Renderer: *renderer}
 	if !*auto {
 		opts.Decorations = goi.DecorationsClient
 	}

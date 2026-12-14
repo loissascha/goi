@@ -32,12 +32,13 @@ func defaults() gallery {
 }
 
 func main() {
+	renderer := flag.String("renderer", "", "renderer supported by the selected backend")
 	tray := flag.Bool("tray", false, "keep running in the tray after the window closes")
 	hidden := flag.Bool("tray-only", false, "start in the tray without opening a window")
 	flag.Parse()
 	g := defaults()
 	g.desktop = newDesktopDemo()
-	options := goi.Options{Title: "Goi · Widget gallery", Width: 1000, Height: 650,
+	options := goi.Options{Title: "Goi · Widget gallery", Width: 1000, Height: 650, Renderer: *renderer,
 		AppID: "io.github.loissascha.GoiShowcase", OnDrop: g.desktop.dropped}
 	var err error
 	if *tray || *hidden {

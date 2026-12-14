@@ -19,7 +19,18 @@ type id = objc.ID
 type point struct{ X, Y float64 }
 type rect struct{ X, Y, W, H float64 }
 
-var sel = objc.RegisterName
+// Selector names are backend constants. Avoid taking the Objective-C
+// runtime's global registration lock for every draw call and input event.
+var selectors sync.Map
+
+func sel(name string) objc.SEL {
+	if s, ok := selectors.Load(name); ok {
+		return s.(objc.SEL)
+	}
+	s := objc.RegisterName(name)
+	selectors.Store(name, s)
+	return s
+}
 
 func class(name string) id                  { return id(objc.GetClass(name)) }
 func msg(o id, name string, args ...any) id { return o.Send(sel(name), args...) }
@@ -93,6 +104,14 @@ func Start(name string) error {
 		}},
 		{Cmd: sel("windowDidEndLiveResize:"), Fn: func(id, objc.SEL, id) { Wake() }},
 		{Cmd: sel("windowDidChangeBackingProperties:"), Fn: func(id, objc.SEL, id) { Wake() }},
+		{Cmd: sel("goiDisplayTick:"), Fn: func(_ id, _ objc.SEL, link id) {
+			// A display link fires inside nextEventMatchingMask:. Only
+			// wake the pump; never enter a widget callback recursively.
+			if w := activeWindow; w != nil && w.link == link && w.syncing && !w.tick {
+				w.tick = true
+				msg(app, "postEvent:atStart:", wakeEvent, false)
+			}
+		}},
 		// Dock Quit and Cmd+Q must run the same teardown as an explicit
 		// App.Quit, instead of letting AppKit exit the process immediately.
 		{Cmd: sel("applicationShouldTerminate:"), Fn: func(id, objc.SEL, id) uintptr {

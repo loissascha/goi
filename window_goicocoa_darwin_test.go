@@ -7,6 +7,8 @@ import (
 	"time"
 )
 
+func BenchmarkCocoaFrame(b *testing.B) { benchmarkIncrementalFrame(b) }
+
 func TestCocoaIdleWake(t *testing.T) {
 	c := newCocoaClock(Options{})
 	for range 12 {

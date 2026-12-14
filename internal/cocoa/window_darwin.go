@@ -13,32 +13,35 @@ import (
 )
 
 type Window struct {
-	Parent       string
-	stopServices func()
-	obj, view    id
-	dragging     bool
-	events       []Event
-	closed       bool
-	quit         func()
-	customIcon   bool
-	cursors      []CursorRect
-	dragArea     func(x, y float32) bool
-	draw         func(Frame) (bool, error)
-	drawErr      error
-	surface      surface
+	Parent        string
+	stopServices  func()
+	obj, view     id
+	dragging      bool
+	events        []Event
+	closed        bool
+	quit          func()
+	customIcon    bool
+	cursors       []CursorRect
+	dragArea      func(x, y float32) bool
+	draw          func(Frame) (bool, error)
+	drawErr       error
+	surface       surface
+	link          id
+	syncing, tick bool
 }
 
 type Frame struct {
 	Width, Height, Scale           float64
 	Focused, Maximized, Fullscreen bool
 	Events                         []Event
-	LiveResize                     bool
+	LiveResize, DisplayTick        bool
 }
 
 type Options struct {
-	AppName string
-	Icon    image.Image
-	Quit    func()
+	AppName     string
+	Icon        image.Image
+	Quit        func()
+	DisplaySync bool
 	// DragArea is set only for a Goi-drawn title bar. Coordinates are
 	// top-left points in the full window, including the bar.
 	DragArea                                                func(x, y float32) bool
@@ -125,6 +128,13 @@ func Open(o Options) (*Window, error) {
 		stopServices: StartServices(), quit: o.Quit, customIcon: icon != 0, dragArea: o.DragArea,
 	}
 	activeWindow = w
+	if o.DisplaySync && objc.Send[bool](view, sel("respondsToSelector:"), sel("displayLinkWithTarget:selector:")) {
+		// NSView's link automatically follows the window between screens
+		// on macOS 14+. Older systems retain timer-based scheduling.
+		w.link = msg(msg(view, "displayLinkWithTarget:selector:", target, sel("goiDisplayTick:")), "retain")
+		msg(w.link, "setPaused:", true)
+		msg(w.link, "addToRunLoop:forMode:", msg(class("NSRunLoop"), "mainRunLoop"), mode)
+	}
 	msg(obj, "setDelegate:", target)
 	msg(view, "unregisterDraggedTypes")
 	if o.FileDrops {
@@ -150,6 +160,10 @@ func (w *Window) Close() {
 	defer pool()()
 	cancelPanel()
 	activeWindow = nil
+	if w.link != 0 {
+		msg(w.link, "invalidate")
+		msg(w.link, "release")
+	}
 	w.stopServices()
 	msg(w.obj, "setDelegate:", 0)
 	msg(w.obj, "close")
@@ -186,10 +200,20 @@ func (w *Window) Fullscreen(on bool) error {
 }
 
 // Step scopes autoreleased native objects to one event batch and frame.
-func (w *Window) Step(deadline time.Time, dispatch func() bool, draw func(Frame) (bool, error)) (bool, error) {
+func (w *Window) Step(deadline time.Time, syncFrame bool, dispatch func() bool, draw func(Frame) (bool, error)) (bool, error) {
 	defer pool()()
 	if !w.closed && (flag(w.obj, "isMiniaturized") || flag(app, "isHidden")) {
 		deadline = time.Time{}
+	}
+	syncFrame = syncFrame && w.link != 0 && !deadline.IsZero() && !w.closed
+	if syncFrame != w.syncing {
+		w.syncing, w.tick = syncFrame, false
+		msg(w.link, "setPaused:", !syncFrame)
+	}
+	if syncFrame {
+		// Occluded views can stop receiving display ticks. Keep a
+		// bounded fallback for timers and application-owned work.
+		deadline = deadline.Add(80 * time.Millisecond)
 	}
 	if !w.closed {
 		w.draw = draw
@@ -206,6 +230,9 @@ func (w *Window) Step(deadline time.Time, dispatch func() bool, draw func(Frame)
 		return true, nil
 	}
 	if flag(w.obj, "isMiniaturized") || flag(app, "isHidden") {
+		return false, nil
+	}
+	if syncFrame && !w.tick && time.Now().Before(deadline) {
 		return false, nil
 	}
 	return w.frame(draw, false)
@@ -234,9 +261,10 @@ func (w *Window) frame(draw func(Frame) (bool, error), live bool) (bool, error) 
 	if b.W < 1 || b.H < 1 {
 		return false, nil
 	}
-	f := Frame{Width: b.W, Height: b.H, Scale: objc.Send[float64](w.obj, sel("backingScaleFactor")), LiveResize: live,
+	f := Frame{Width: b.W, Height: b.H, Scale: objc.Send[float64](w.obj, sel("backingScaleFactor")), LiveResize: live, DisplayTick: w.tick,
 		Focused: flag(w.obj, "isKeyWindow"), Maximized: flag(w.obj, "isZoomed"), Fullscreen: w.fullscreen(), Events: w.events}
 	w.events = nil
+	w.tick = false
 	closed, err := draw(f)
 	if len(w.events) == 0 {
 		clear(f.Events)

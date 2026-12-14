@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func BenchmarkWaylandFrame(b *testing.B) {
+func benchmarkIncrementalFrame(b *testing.B) {
 	render := func(_ *testing.B, r *Renderer) { r.history.render(r) }
 	b.Run("progress", func(b *testing.B) { benchmarkFrames(b, render, true) })
 	b.Run("unchanged", func(b *testing.B) { benchmarkFrames(b, render, false) })

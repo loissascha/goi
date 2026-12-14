@@ -1,6 +1,6 @@
 # Goi
 
-Goi is an immediate-mode Go GUI library for desktop windows. Write a frame function, keep your data in ordinary Go variables, and put an `if` around a button to handle its click. **The default build needs no SDL installation.** Use `-tags sdl3` for the original SDL backend or `-tags goiwayland` for [Goi's experimental Linux Wayland backend](#experimental-wayland-goiwayland).
+Goi is an immediate-mode Go GUI library for desktop windows. Write a frame function, keep your data in ordinary Go variables, and put an `if` around a button to handle its click. **The default build needs no SDL installation.** Optional backends include the original `sdl3`, [macOS Cocoa](#experimental-macos-goicocoa) and [Linux Wayland](#experimental-wayland-goiwayland).
 
 ## Run the demos
 
@@ -61,6 +61,18 @@ go run ./examples/canvas -renderer vulkan -frames 4
 go run ./examples/canvas -renderer software -frames 4
 ```
 
+### Experimental macOS (`goicocoa`)
+
+Build against AppKit without cgo, SDL or GoGPU. Software rendering is the default. Set `Options.Renderer: "metal"` to draw directly into a Metal layer. All four demos accept `-renderer`.
+
+```sh
+CGO_ENABLED=0 go run -tags goicocoa ./examples/showcase -renderer metal -tray
+CGO_ENABLED=0 go run -tags goicocoa ./examples/window -renderer metal
+CGO_ENABLED=0 go run -tags goicocoa ./examples/canvas -renderer software -frames 4
+```
+
+Call `goi.Run` or `App.Run` from the main goroutine. Windows follow the display’s backing scale and, on macOS 14+, its refresh cadence. By default unchanged windows slow down to 10 callbacks per second after a short grace period. Set a positive `FrameInterval` for a fixed minimum interval and `IdleInterval` for an explicit idle policy. See [Cocoa implementation and tests](docs/macos-bringup.md).
+
 ### Experimental Wayland (`goiwayland`)
 
 See the [backend status and priorities](docs/wayland.md) and [Wayland testing guide](docs/wayland-testing.md) for implementation details, known gaps and checks on different desktops.
@@ -101,7 +113,7 @@ go run -tags sdl3 ./examples/canvas -renderer software
 go build -tags sdl3 -o todo-sdl ./examples/todo
 ```
 
-In PowerShell use `go build -tags sdl3 -o todo-sdl.exe ./examples/todo`. For your own application replace `./examples/todo` with your main package (often `.`). The SDL build tries Vulkan first, then platform alternatives. `Options.Renderer` only selects a graphics API **within** the built backend. `goi.Backend` reports `"native"` by default, `"sdl3"` with the SDL tag, or `"goiwayland"` with the experimental tag. Use one backend tag at a time; `sdl3` takes precedence. All backends share one `go.mod`.
+In PowerShell use `go build -tags sdl3 -o todo-sdl.exe ./examples/todo`. For your own application replace `./examples/todo` with your main package (often `.`). The SDL build tries Vulkan first, then platform alternatives. `Options.Renderer` only selects a graphics API **within** the built backend. `goi.Backend` reports `"native"` by default, or `"sdl3"`, `"goicocoa"` or `"goiwayland"` with the corresponding tag. Use one backend tag at a time; `sdl3` takes precedence. All backends share one `go.mod`.
 
 ### Optional: build without cgo
 
