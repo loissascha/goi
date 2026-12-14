@@ -86,7 +86,7 @@ The platform code lives in an internal package within Goi's Go module. It has no
 | [`edit.go`](../edit.go) | Shared UTF-8 selection, range replacement and pointer-to-caret mapping |
 | [`window.go`](../window.go), [`input.go`](../input.go) | Shared frame lifecycle, focus, capture and action queues |
 | [`renderer_native.go`](../renderer_native.go), [`software_native.go`](../software_native.go) | Geometry batches, glyph atlas and CPU rasterizer shared with the default backend |
-| [`software_spans.go`](../software_spans.go), [`damage_goiwayland_linux.go`](../damage_goiwayland_linux.go) | Solid fills and glyphs; Wayland display-list comparison and partial redraw |
+| [`software_spans.go`](../software_spans.go), [`damage_software.go`](../damage_software.go) | Solid fills and glyphs; display-list comparison and partial redraw |
 
 Keep the experimental package behind `goiwayland && !sdl3` and Linux file suffixes. The shared software renderer builds with `!sdl3`. Files that import GoGPU or wgpu need `!sdl3 && !goiwayland`. Keep the XKB `purego` bindings out of the default backend: its `goffi` runtime conflicts with `purego` on Linux without cgo.
 

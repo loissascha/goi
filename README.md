@@ -25,6 +25,13 @@ CGO_ENABLED=0 go run -tags goiwayland ./examples/showcase -tray
 CGO_ENABLED=0 go run -tags goiwayland ./examples/showcase -tray-only
 ```
 
+On macOS, try the [experimental AppKit backend](docs/macos-bringup.md) with software rendering:
+
+```sh
+CGO_ENABLED=0 go run -tags goicocoa ./examples/showcase -tray
+CGO_ENABLED=0 go run -tags goicocoa ./examples/showcase -tray-only
+```
+
 `-tray` opens the gallery immediately. `-tray-only` starts with just the mint tray icon. Choose **Open** or **Pages → Desktop** from the tray, close the window and reopen it. **Quit** exits the process. See [application lifetime and tray menus](docs/desktop.md#application-lifetime-and-tray-menus) for `goi.NewApp`, shared icon and app ID defaults, and the difference between closing and quitting.
 
 ### Native (default)

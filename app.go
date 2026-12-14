@@ -80,8 +80,8 @@ func (a *App) SetTray(t TrayOptions) error {
 	return nil
 }
 
-// signalLocked wakes either the windowless loop or a suspended Wayland
-// window. Hold mu so the backend cannot close its wake descriptor mid-write.
+// signalLocked wakes the application or window loop. Hold mu so the
+// backend cannot release its wake resources mid-call.
 func (a *App) signalLocked() {
 	if a.wakeWindow != nil {
 		a.wakeWindow()
@@ -199,6 +199,11 @@ func (a *App) Run() error {
 	if a.ctx.Err() != nil {
 		return nil
 	}
+	wait, stop, err := a.startLoop()
+	if err != nil {
+		return err
+	}
+	defer stop()
 	if t := a.tray; t != nil {
 		tray, err := desktop.NewTray(a.ctx, desktop.TrayIcon{ID: a.options.ID, Title: t.Title, Image: t.Icon, Menu: t.Menu})
 		if err != nil {
@@ -224,7 +229,7 @@ func (a *App) Run() error {
 		a.active = req != nil
 		a.mu.Unlock()
 		if req == nil {
-			<-a.wake
+			wait()
 			continue
 		}
 		err := runWindow(req.options, req.frame, a)

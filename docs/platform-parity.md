@@ -6,6 +6,18 @@ Use `goiwayland` as the behavioral baseline for future Goi-owned backends. Copy 
 
 Run the [showcase](../examples/showcase), [window](../examples/window), [canvas](../examples/canvas) and [TODO](../examples/todo) demos. See [Wayland support and limitations](wayland.md), [recorded tests](wayland-testing.md) and [desktop service checks](desktop.md#showcase-checks). Compare observable behavior; the new port need not reproduce Linux protocols.
 
+## Cocoa first milestone
+
+2026-12-14 · macOS 27.0.1 (26A434), arm64, built-in Retina display, 2× backing scale. [Commands and manual checks](macos-bringup.md).
+
+| Status | Evidence |
+|---|---|
+| Pass | Four-frame canvas printed `goicocoa renderer: software` and exited. The cgo-free dependency list excluded GoGPU, wgpu and SDL3. |
+| Pass | `GOI_TEST_COCOA=1` `TestAppKit`: native submenu toggle, two windows in sequence, resize from 320×200 to 400×200 points, bitmap presentation, native close and worker wakeup. |
+| Pass | Showcase `-tray-only` and `-tray` with a temporary test overlay driving `NSMenu`, `NSEvent` and `performClose:`: edited the draft to `é`, reopened via Pages → Widgets in the same process, checked the draft at both `OnClose` calls, toggled `goicocoa` in the title and quit while windowless. |
+| Partial | Visual icon placement, physical input and drag alignment, live resizing, clipboard interoperability, mixed-scale displays and long-run resource use still need manual verification. |
+| Missing | Native file panels, file drops, notifications, URL/file launching, client decorations and GPU rendering. |
+
 ## Windows and lifetime
 
 | Port | Wayland baseline | Acceptance check |

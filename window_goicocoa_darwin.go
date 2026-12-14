@@ -1,0 +1,166 @@
+//go:build goicocoa && !sdl3
+
+package goi
+
+import (
+	"fmt"
+	"image"
+	"math"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/loissascha/goi/internal/cocoa"
+)
+
+const Backend = "goicocoa"
+
+type renderBackend struct{ history frameHistory }
+
+func (*Renderer) Name() (string, error)      { return "software", nil }
+func Vulkan(*Renderer) (VulkanContext, bool) { return VulkanContext{}, false }
+
+func (a *App) startLoop() (wait, stop func(), err error) {
+	// Without a tray, defer connecting to the display until the first open.
+	if a.tray != nil {
+		if err := cocoa.Start(); err != nil {
+			return nil, nil, err
+		}
+		a.setWake(cocoa.Wake)
+	}
+	wait = func() {
+		// Once initialized, keep pumping AppKit between windows as well.
+		if a.wakeWindow != nil {
+			cocoa.Wait()
+		} else {
+			<-a.wake
+		}
+	}
+	return wait, func() { a.setWake(nil) }, nil
+}
+
+func run(o Options, s *windowState) error {
+	defer s.cache.close()
+	if o.Renderer != "" && o.Renderer != "software" {
+		return fmt.Errorf("goi: goicocoa supports software, got %q", o.Renderer)
+	}
+	w, err := cocoa.Open(cocoa.Options{
+		Title: o.Title, Width: o.Width, Height: o.Height, Fixed: o.FixedSize,
+		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
+		Maximized: o.Maximized, Fullscreen: o.Fullscreen,
+	})
+	if err != nil {
+		return err
+	}
+	defer w.Close()
+	s.driver = windowDriver{title: w.Title, minimize: w.Minimize, maximize: w.Maximize, restore: w.Restore, fullscreen: w.Fullscreen}
+	s.copyText = cocoa.Copy
+	var dispatch func() bool
+	if s.app != nil {
+		dispatch = s.app.dispatch
+		if s.app.wakeWindow == nil {
+			s.app.setWake(cocoa.Wake)
+		}
+	}
+	r := &Renderer{}
+	defer func() {
+		if r.atlas.img != nil && o.OnClose != nil {
+			o.OnClose(r)
+		}
+	}()
+	interval := o.FrameInterval
+	if interval <= 0 {
+		interval = time.Second / 60
+	}
+	earliest := time.Now()
+	next := earliest
+	draw := func(f cocoa.Frame) (*image.RGBA, bool, error) {
+		if !f.Focused && s.window.Focused {
+			s.focus, s.capture = "", ""
+		}
+		s.window.Focused, s.window.Maximized, s.window.Fullscreen = f.Focused, f.Maximized, f.Fullscreen
+		scale := float32(f.Scale) * o.Scale
+		width, height := float32(f.Width)/o.Scale, float32(f.Height)/o.Scale
+		for _, e := range f.Events {
+			s.cocoaEvent(e, o.Scale, height)
+		}
+		// Native events interrupt an idle wait. Keep queued widget actions
+		// until the next permitted frame, even across several event batches.
+		now := time.Now()
+		if now.Before(earliest) {
+			next = earliest
+			return nil, false, nil
+		}
+		earliest = now.Add(interval)
+		next = earliest
+		if r.atlas.img == nil || s.cache.size != max(1, int(math.Round(float64(s.theme.FontSize*scale)))) {
+			r.atlas.reset()
+		}
+		r.begin(int(math.Round(f.Width*f.Scale)), int(math.Round(f.Height*f.Scale)), scale)
+		closed, _, err := s.draw(r, width, height, scale)
+		if err != nil || closed {
+			return nil, closed, err
+		}
+		if r.history.render(r).Empty() {
+			if o.IdleInterval > interval {
+				next = time.Now().Add(o.IdleInterval)
+			}
+			return nil, false, nil
+		}
+		return r.pixels, false, nil
+	}
+	for {
+		closed, err := w.Step(next, dispatch, draw)
+		if err != nil || closed {
+			return err
+		}
+	}
+}
+
+var cocoaKeys = map[string]key{
+	"\r": keyEnter, "\x03": keyEnter, " ": keySpace, "\x7f": keyBackspace,
+	"\uf728": keyDelete, "\uf702": keyLeft, "\uf703": keyRight, "\uf729": keyHome, "\uf72b": keyEnd,
+}
+
+func (s *windowState) cocoaEvent(e cocoa.Event, zoom, height float32) {
+	switch e.Kind {
+	case cocoa.Down, cocoa.Up:
+		s.button(e.X/zoom, e.Y/zoom, e.Kind == cocoa.Down)
+	case cocoa.Move, cocoa.Drag:
+		s.x, s.y = e.X/zoom, e.Y/zoom
+		s.send(s.capture, action{drag: true, x: s.x})
+	case cocoa.Scroll:
+		if e.Precise {
+			s.scrollBy(e.Y / zoom)
+		} else {
+			s.scrollBy(e.Y * s.theme.Height)
+		}
+	case cocoa.Key:
+		if e.Command {
+			switch e.Text {
+			case "a":
+				s.send(s.focus, action{key: keySelectAll})
+			case "c":
+				s.send(s.focus, action{key: keyCopy})
+			case "x":
+				s.send(s.focus, action{key: keyCut})
+			case "v":
+				s.paste(cocoa.Paste)
+			}
+			return
+		}
+		switch e.Text {
+		case "\t", "\x19":
+			s.tab(e.Shift, height)
+		case "\x1b":
+			s.focus, s.capture = "", ""
+		default:
+			if k := cocoaKeys[e.Text]; k != keyNone && !(e.Repeat && k == keySpace) {
+				s.send(s.focus, action{key: k, shift: e.Shift})
+			}
+			if ch, _ := utf8.DecodeRuneInString(e.Text); e.Text != "" && unicode.IsPrint(ch) {
+				s.send(s.focus, action{text: e.Text})
+			}
+		}
+	}
+}

@@ -1,0 +1,117 @@
+//go:build goicocoa && !sdl3
+
+// Package cocoa owns AppKit objects on the original process thread.
+package cocoa
+
+import (
+	"errors"
+	"runtime"
+	"sync"
+	"time"
+
+	"github.com/ebitengine/purego"
+	"github.com/ebitengine/purego/objc"
+)
+
+func init() { runtime.LockOSThread() }
+
+type id = objc.ID
+type point struct{ X, Y float64 }
+type rect struct{ X, Y, W, H float64 }
+
+var sel = objc.RegisterName
+
+func class(name string) id                  { return id(objc.GetClass(name)) }
+func msg(o id, name string, args ...any) id { return o.Send(sel(name), args...) }
+func flag(o id, name string) bool           { return objc.Send[bool](o, sel(name)) }
+func str(s string) id                       { return msg(class("NSString"), "stringWithUTF8String:", s) }
+func text(o id) string {
+	if o == 0 {
+		return ""
+	}
+	return objc.Send[string](o, sel("UTF8String"))
+}
+func pool() func() {
+	p := msg(class("NSAutoreleasePool"), "new")
+	return func() { msg(p, "drain") }
+}
+
+var app, mode, wakeEvent, target id
+
+// AppKit can copy a posted event, so identify it by subtype, not address.
+const wakeSubtype = 0x474f
+
+func isWake(e id) bool { return msg(e, "type") == 15 && msg(e, "subtype") == wakeSubtype }
+
+var loadAppKit = sync.OnceValue(func() error {
+	_, err := purego.Dlopen("/System/Library/Frameworks/AppKit.framework/AppKit", purego.RTLD_NOW|purego.RTLD_GLOBAL)
+	return err
+})
+
+// Start initializes the process-wide application once, including across Run calls.
+func Start() error {
+	if err := loadAppKit(); err != nil {
+		return err
+	}
+	if !flag(class("NSThread"), "isMainThread") {
+		return errors.New("goicocoa: call Run on the main goroutine")
+	}
+	if app != 0 {
+		return nil
+	}
+	defer pool()()
+	c, err := objc.RegisterClass("GoiActionTarget", objc.GetClass("NSObject"), nil, nil, []objc.MethodDef{
+		{Cmd: sel("goiAction:"), Fn: func(_ id, _ objc.SEL, sender id) {
+			if fn := actions[sender]; fn != nil {
+				fn()
+			}
+		}},
+	})
+	if err != nil {
+		return err
+	}
+	target = msg(id(c), "new")
+	app = msg(class("NSApplication"), "sharedApplication")
+	msg(app, "setActivationPolicy:", 1) // accessory: allow windowless startup
+	msg(app, "finishLaunching")
+	mode = msg(str("kCFRunLoopDefaultMode"), "retain")
+	// NSApplicationDefined. postEvent:atStart: is safe on worker threads.
+	wakeEvent = msg(msg(class("NSEvent"), "otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:", 15, point{}, 0, float64(0), 0, 0, wakeSubtype, 0, 0), "retain")
+	return nil
+}
+
+func Wake() {
+	// A worker must drain the pool on the same thread that created it.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	defer pool()()
+	msg(app, "postEvent:atStart:", wakeEvent, false)
+}
+
+func Wait() {
+	defer pool()()
+	pump(nil, time.Time{})
+}
+
+// A zero deadline blocks until an event. Drain a bounded batch so that
+// continuous pointer motion cannot starve application actions or drawing.
+func pump(w *Window, deadline time.Time) {
+	past := msg(class("NSDate"), "distantPast")
+	until := past
+	if deadline.IsZero() {
+		until = msg(class("NSDate"), "distantFuture")
+	} else if d := time.Until(deadline); d > 0 {
+		until = msg(class("NSDate"), "dateWithTimeIntervalSinceNow:", d.Seconds())
+	}
+	for range 64 {
+		e := msg(app, "nextEventMatchingMask:untilDate:inMode:dequeue:", ^uintptr(0), until, mode, true)
+		if e == 0 || isWake(e) {
+			break
+		}
+		if w == nil || msg(e, "window") != w.obj || !w.input(e) {
+			msg(app, "sendEvent:", e)
+		}
+		until = past
+	}
+	msg(app, "updateWindows")
+}
