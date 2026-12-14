@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"image"
-	"image/draw"
 )
 
 // The target is process-wide. Only the AppKit thread accesses this table.
@@ -55,17 +54,10 @@ func newTray(title string, icon image.Image, activate func(), build func(Menu)) 
 	button := msg(item, "button")
 	msg(button, "setToolTip:", str(title))
 	if icon != nil {
-		b := icon.Bounds()
-		if b.Empty() || b.Dx() != b.Dy() || b.Dx() > 1024 {
+		img, err := iconImage(icon, 18)
+		if err != nil {
 			t.remove()
-			return nil, errors.New("goicocoa: invalid tray icon size")
-		}
-		rgba := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
-		draw.Draw(rgba, rgba.Bounds(), icon, b.Min, draw.Src)
-		img := bitmap(rgba, point{18, 18})
-		if img == 0 {
-			t.remove()
-			return nil, errors.New("goicocoa: cannot create tray image")
+			return nil, err
 		}
 		msg(button, "setImage:", img)
 		msg(img, "release")

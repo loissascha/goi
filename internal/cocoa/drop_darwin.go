@@ -32,7 +32,11 @@ var dropViewClass = sync.OnceValues(func() (id, error) {
 		}
 		return uintptr(msg(sender, "draggingSourceOperationMask")) & copyOperation
 	}
-	c, err := objc.RegisterClass("GoiDropView", objc.GetClass("NSImageView"), nil, nil, []objc.MethodDef{
+	base, err := contentViewClass()
+	if err != nil {
+		return 0, err
+	}
+	c, err := objc.RegisterClass("GoiDropView", objc.Class(base), nil, nil, []objc.MethodDef{
 		{Cmd: sel("draggingEntered:"), Fn: operation},
 		{Cmd: sel("draggingUpdated:"), Fn: operation},
 		{Cmd: sel("prepareForDragOperation:"), Fn: func(view id, cmd objc.SEL, sender id) bool {

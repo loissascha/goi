@@ -13,6 +13,8 @@ Run the [showcase](../examples/showcase), [window](../examples/window), [canvas]
 | Status | Evidence |
 |---|---|
 | Pass | Four-frame canvas printed `goicocoa renderer: software` and exited. The cgo-free dependency list excluded GoGPU, wgpu and SDL3. |
+| Pass | `TestAppKit` checks accessory/regular activation changes and runtime icon size. A temporary showcase overlay verified regular policy while minimized and hidden, accessory after closing, regular after reopening, then application-menu Quit. |
+| Partial | AppKit cursor rectangles for buttons, text fields and sliders are exercised by `TestAppKit`. Check physical hover alignment after zooming, scrolling and resizing. |
 | Pass | `GOI_TEST_COCOA=1` `TestAppKit`: native submenu toggle, two windows in sequence, resize from 320×200 to 400×200 points, bitmap presentation, native close and worker wakeup. |
 | Pass | Showcase `-tray-only` and `-tray` with a temporary test overlay driving `NSMenu`, `NSEvent` and `performClose:`: edited the draft to `é`, reopened via Pages → Widgets in the same process, checked the draft at both `OnClose` calls, toggled `goicocoa` in the title and quit while windowless. |
 | Partial | Visual icon placement, physical input and drag alignment, live resizing, clipboard interoperability, mixed-scale displays and long-run resource use still need manual verification. |

@@ -9,6 +9,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"github.com/ebitengine/purego/objc"
 )
 
 // AppKit cannot run on the testing package's worker goroutines.
@@ -33,7 +35,7 @@ func TestAppKit(t *testing.T) {
 }
 
 func exerciseAppKit(t *testing.T) error {
-	if err := Start(); err != nil {
+	if err := Start("Goi"); err != nil {
 		return err
 	}
 	defer pool()()
@@ -53,18 +55,40 @@ func exerciseAppKit(t *testing.T) error {
 	if !checked || msg(msg(menu, "itemAtIndex:", 0), "state") != 1 {
 		return fmt.Errorf("native submenu action did not toggle")
 	}
+	if w, err := Open(Options{Icon: image.NewRGBA(image.Rect(0, 0, 10, 20))}); err == nil {
+		w.Close()
+		return fmt.Errorf("accepted a non-square Dock icon")
+	}
 	for i := range 2 {
-		w, err := Open(Options{Title: "Goi", Width: 320, Height: 200, FileDrops: i == 0})
+		if msg(app, "activationPolicy") != accessory {
+			return fmt.Errorf("windowless app still in Dock")
+		}
+		o := Options{Title: "Goi", Width: 320, Height: 200, FileDrops: i == 0}
+		if i == 0 {
+			o.Icon = image.NewRGBA(image.Rect(3, 5, 67, 69))
+		}
+		w, err := Open(o)
 		if err != nil {
 			return err
 		}
+		if msg(app, "activationPolicy") != regular {
+			w.Close()
+			return fmt.Errorf("window opened without Dock presence")
+		}
 		if i == 0 {
+			if size := objc.Send[point](msg(app, "applicationIconImage"), sel("size")); size != (point{64, 64}) {
+				w.Close()
+				return fmt.Errorf("unexpected Dock image size %+v", size)
+			}
 			err = exerciseDesktop(w, t.TempDir())
 		}
 		if err == nil {
 			err = exerciseWindow(t, w)
 		}
 		w.Close()
+		if msg(app, "activationPolicy") != accessory {
+			return fmt.Errorf("closing did not restore tray-only mode")
+		}
 		if err != nil {
 			return err
 		}
@@ -84,6 +108,8 @@ func exerciseAppKit(t *testing.T) error {
 }
 
 func exerciseWindow(t *testing.T, w *Window) error {
+	w.SetCursors([]CursorRect{{0, 0, 50, 20, Pointer}, {50, 0, 50, 20, Text}, {100, 0, 50, 20, ResizeHorizontal}})
+	msg(w.obj, "resetCursorRects")
 	for _, width := range []int{320, 400} {
 		msg(w.obj, "setContentSize:", point{float64(width), 200})
 		drawn := false

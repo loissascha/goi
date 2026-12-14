@@ -61,7 +61,8 @@ func (w *Window) input(e id) bool {
 		return false
 	}
 	w.events = append(w.events, ev)
-	return true
+	// AppKit also needs mouse movement to manage native cursor rectangles.
+	return ev.Kind != Move
 }
 
 func Copy(s string) bool {

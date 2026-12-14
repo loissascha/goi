@@ -24,7 +24,7 @@ func (a *App) startLoop() (wait, stop func(), err error) {
 	stopServices := func() {}
 	// Without a tray, defer connecting to the display until the first open.
 	if a.tray != nil {
-		if err := cocoa.Start(); err != nil {
+		if err := cocoa.Start(a.options.Name); err != nil {
 			return nil, nil, err
 		}
 		a.setWake(cocoa.Wake)
@@ -46,11 +46,16 @@ func run(o Options, s *windowState) error {
 	if o.Renderer != "" && o.Renderer != "software" {
 		return fmt.Errorf("goi: goicocoa supports software, got %q", o.Renderer)
 	}
-	w, err := cocoa.Open(cocoa.Options{
-		Title: o.Title, Width: o.Width, Height: o.Height, Fixed: o.FixedSize,
+	opts := cocoa.Options{
+		Title: o.Title, Icon: o.Icon, Width: o.Width, Height: o.Height, Fixed: o.FixedSize,
 		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
 		Maximized: o.Maximized, Fullscreen: o.Fullscreen, FileDrops: o.OnDrop != nil,
-	})
+	}
+	if s.app != nil {
+		opts.AppName = s.app.options.Name
+		opts.Quit = s.app.Quit
+	}
+	w, err := cocoa.Open(opts)
 	if err != nil {
 		return err
 	}
@@ -77,6 +82,7 @@ func run(o Options, s *windowState) error {
 	}
 	earliest := time.Now()
 	next := earliest
+	var cursors []cocoa.CursorRect
 	draw := func(f cocoa.Frame) (*image.RGBA, bool, error) {
 		if !f.Focused && s.window.Focused {
 			s.focus, s.capture = "", ""
@@ -108,6 +114,8 @@ func run(o Options, s *windowState) error {
 		if err != nil || closed {
 			return nil, closed, err
 		}
+		cursors = cocoaCursors(cursors[:0], s.targets, o.Scale)
+		w.SetCursors(cursors)
 		if r.history.render(r).Empty() {
 			if o.IdleInterval > interval {
 				next = time.Now().Add(o.IdleInterval)
@@ -122,6 +130,20 @@ func run(o Options, s *windowState) error {
 			return err
 		}
 	}
+}
+
+func cocoaCursors(dst []cocoa.CursorRect, targets []target, zoom float32) []cocoa.CursorRect {
+	for _, t := range targets {
+		shape := cocoa.Pointer
+		if t.edit {
+			shape = cocoa.Text
+		} else if t.slider {
+			shape = cocoa.ResizeHorizontal
+		}
+		b := t.box
+		dst = append(dst, cocoa.CursorRect{X: float64(b.X * zoom), Y: float64(b.Y * zoom), W: float64(b.W * zoom), H: float64(b.H * zoom), Shape: shape})
+	}
+	return dst
 }
 
 var cocoaKeys = map[string]key{

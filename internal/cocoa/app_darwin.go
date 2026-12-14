@@ -38,6 +38,11 @@ func pool() func() {
 
 var app, mode, wakeEvent, target id
 
+const (
+	regular   = 0 // Dock and application switcher
+	accessory = 1 // menu bar only
+)
+
 // AppKit can copy a posted event, so identify it by subtype, not address.
 const wakeSubtype = 0x474f
 
@@ -49,22 +54,47 @@ var loadAppKit = sync.OnceValue(func() error {
 })
 
 // Start initializes the process-wide application once, including across Run calls.
-func Start() error {
+func Start(name string) error {
 	if err := loadAppKit(); err != nil {
 		return err
 	}
 	if !flag(class("NSThread"), "isMainThread") {
 		return errors.New("goicocoa: call Run on the main goroutine")
 	}
+	defer pool()()
+	if name != "" {
+		msg(msg(class("NSProcessInfo"), "processInfo"), "setProcessName:", str(name))
+	}
 	if app != 0 {
 		return nil
 	}
-	defer pool()()
 	c, err := objc.RegisterClass("GoiActionTarget", objc.GetClass("NSObject"), nil, nil, []objc.MethodDef{
 		{Cmd: sel("goiAction:"), Fn: func(_ id, _ objc.SEL, sender id) {
 			if fn := actions[sender]; fn != nil {
 				fn()
 			}
+		}},
+		{Cmd: sel("windowWillClose:"), Fn: func(_ id, _ objc.SEL, note id) {
+			if w := activeWindow; w != nil && msg(note, "object") == w.obj {
+				w.closed = true
+				Wake()
+			}
+		}},
+		// Native actions can run inside nextEventMatchingMask: without
+		// returning an event. End the suspended wait to resume drawing.
+		{Cmd: sel("applicationDidUnhide:"), Fn: func(id, objc.SEL, id) { Wake() }},
+		{Cmd: sel("windowDidDeminiaturize:"), Fn: func(id, objc.SEL, id) { Wake() }},
+		// Dock Quit and Cmd+Q must run the same teardown as an explicit
+		// App.Quit, instead of letting AppKit exit the process immediately.
+		{Cmd: sel("applicationShouldTerminate:"), Fn: func(id, objc.SEL, id) uintptr {
+			if w := activeWindow; w != nil {
+				w.closed = true
+				if w.quit != nil {
+					w.quit()
+				}
+				Wake()
+			}
+			return 0 // NSTerminateCancel; Goi unwinds its own event loop.
 		}},
 	})
 	if err != nil {
@@ -72,12 +102,29 @@ func Start() error {
 	}
 	target = msg(id(c), "new")
 	app = msg(class("NSApplication"), "sharedApplication")
-	msg(app, "setActivationPolicy:", 1) // accessory: allow windowless startup
+	msg(app, "setDelegate:", target)
+	msg(app, "setActivationPolicy:", accessory)
 	msg(app, "finishLaunching")
 	mode = msg(str("kCFRunLoopDefaultMode"), "retain")
 	// NSApplicationDefined. postEvent:atStart: is safe on worker threads.
 	wakeEvent = msg(msg(class("NSEvent"), "otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:", 15, point{}, 0, float64(0), 0, 0, wakeSubtype, 0, 0), "retain")
 	return nil
+}
+
+func installMenu(name string) {
+	if name == "" {
+		name = text(msg(msg(class("NSProcessInfo"), "processInfo"), "processName"))
+	}
+	bar := msg(class("NSMenu"), "new")
+	defer msg(bar, "release")
+	item := msg(bar, "addItemWithTitle:action:keyEquivalent:", str(name), 0, str(""))
+	menu := msg(msg(class("NSMenu"), "alloc"), "initWithTitle:", str(name))
+	defer msg(menu, "release")
+	msg(menu, "addItemWithTitle:action:keyEquivalent:", str("Hide "+name), sel("hide:"), str("h"))
+	msg(menu, "addItem:", msg(class("NSMenuItem"), "separatorItem"))
+	msg(menu, "addItemWithTitle:action:keyEquivalent:", str("Quit "+name), sel("terminate:"), str("q"))
+	msg(item, "setSubmenu:", menu)
+	msg(app, "setMainMenu:", bar)
 }
 
 func Wake() {

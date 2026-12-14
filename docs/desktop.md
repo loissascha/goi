@@ -64,6 +64,8 @@ Tray registration is independent of window and launcher icons. With the lower-le
 
 `goi.Run` still returns when its single window closes. Use `goi.NewApp` when the process should own the tray and outlive its windows. This example starts without a window. Pass a square `image.Image` to `runApp` from `main`.
 
+On `goicocoa`, opening a window makes the app visible in the Dock and Cmd+Tab. Minimizing the window or hiding the app (Cmd+H) keeps it there. Closing the window removes the Dock icon while the menu-bar item stays available. Dock **Quit** and Cmd+Q quit the whole app. `AppOptions.Name` labels the application menu; the installed name and Finder icon come from the `.app` bundle.
+
 ```go
 func runApp(icon image.Image) error {
     app := goi.NewApp(goi.AppOptions{
