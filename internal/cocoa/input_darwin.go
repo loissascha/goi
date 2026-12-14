@@ -5,6 +5,7 @@ package cocoa
 import "github.com/ebitengine/purego/objc"
 
 type Event struct {
+	Target                                  string
 	Paths                                   []string
 	Kind                                    int
 	X, Y                                    float32
@@ -22,6 +23,27 @@ const (
 	Key    = 10
 	Scroll = 22
 )
+
+// Synthetic event kinds outside the NSEventType range.
+const (
+	Leave = 100 + iota
+	Blur
+	Paste
+)
+
+func trackPointer(_ id, action objc.SEL, e id) {
+	w := activeWindow
+	if w == nil || w.closed || msg(e, "window") != w.obj || activePanel != nil {
+		return
+	}
+	if action == sel("mouseExited:") {
+		w.events = append(w.events, Event{Kind: Leave})
+		return
+	}
+	p := objc.Send[point](e, sel("locationInWindow"))
+	b := objc.Send[rect](w.view, sel("bounds"))
+	w.events = append(w.events, Event{Kind: Move, X: float32(p.X), Y: float32(b.H - p.Y)})
+}
 
 func (w *Window) input(e id) bool {
 	ev := Event{Kind: int(msg(e, "type"))}
@@ -138,9 +160,4 @@ func Copy(s string) bool {
 	p := msg(class("NSPasteboard"), "generalPasteboard")
 	msg(p, "clearContents")
 	return objc.Send[bool](p, sel("setString:forType:"), str(s), str("public.utf8-plain-text"))
-}
-
-func Paste() (string, error) {
-	p := msg(class("NSPasteboard"), "generalPasteboard")
-	return text(msg(p, "stringForType:", str("public.utf8-plain-text"))), nil
 }

@@ -2,6 +2,8 @@
 
 The Cocoa backend supports one resizable window at a time, optional menu-bar-only startup, sequential windows and software or Metal rendering.
 
+[Build and sign a macOS application](macos-packaging.md) · [Recorded parity checks](platform-parity.md) · [Remaining Wayland gaps](wayland.md#remaining-gaps-compared-with-cocoa)
+
 Work in a logged-in macOS graphical session. Cross-builds cannot validate AppKit thread ownership, Retina scaling or menu events.
 
 **Status:** `goicocoa` selects the experimental backend on Darwin. The [root adapter](../window_goicocoa_darwin.go) connects Goi to [AppKit via purego](../internal/cocoa). Untagged builds use GoGPU; `sdl3` still takes precedence. Verify the backend name at runtime before counting any test as a pass.
@@ -71,8 +73,20 @@ CGO_ENABLED=0 go run -tags goicocoa ./examples/showcase -tray-only
 
 In a text field, try **Edit → Select All**, Cut, Copy and Paste. Option-Left/Right moves by word; Command-Left/Right moves to the start or end. Add Shift to extend a selection. Option-Delete removes a word and Command-Delete removes text back to the start. With a selection, either deletes just that selection. Word movement groups letters, numbers, combining marks and underscores. Use **Window** for Minimize (Command-M), Zoom and Close (Command-W).
 
-## 4. Record evidence and continue parity
+Paste runs on a worker because a pasteboard owner can provide its text lazily. Goi accepts up to 1 MiB of UTF-8 text and discards results that arrive after five seconds, after the window loses focus or when a different field is focused. Only one native read can be in flight. A timeout does not cancel the underlying AppKit call; new requests are ignored while it is outstanding. `TestAppKit` uses a private pasteboard so it leaves the system clipboard untouched.
+
+## 4. Stress window lifetimes and scaling
+
+```sh
+GOI_COCOA_WINDOWS=40 CGO_ENABLED=0 go test -tags goicocoa -count=1 -timeout 4m -run '^TestCocoaLifetime$' -v ./internal/cocoa
+```
+
+This opens visible windows in sequence, alternating software and Metal, and renders 60 frames per window. It switches backing buffers from 1× to 2× and back at a fixed point size, checks cleanup, and reports descriptors, goroutines, live Go heap and peak resident memory. Increase the window count and timeout together for a longer run.
+
+For a physical display check, connect screens with different backing scales. Run `CGO_ENABLED=0 go run -tags goicocoa ./examples/canvas -renderer metal` and move the window fully onto each screen and back. Check text sharpness, triangle clipping, pointer alignment and slider capture during an outside drag. Repeat with `-renderer software` and with `./examples/window` for custom decorations. The synthetic scale test cannot verify AppKit's screen-change notifications or display-link migration.
+
+## 5. Record evidence and continue parity
 
 Run `go test ./...`, `go test -tags sdl3 ./...` and `CGO_ENABLED=0 go test -tags goicocoa ./...`. Record macOS version, architecture, display scale and observed results in the [platform parity checklist](platform-parity.md). Run Wayland regressions on Linux for shared changes.
 
-Use the [desktop showcase checks](desktop.md#showcase-checks) for native open/save panels, Finder drops, launching, notifications and tray registration. Continue with Retina transitions, Command shortcuts, text input and clipboard interoperability. Test packaging separately: `AppOptions.ID` is the logical identity; a packaged `.app` should use the matching `CFBundleIdentifier` in `Info.plist`. `go run` does not verify bundle identity.
+Use the [desktop showcase checks](desktop.md#showcase-checks) for native open/save panels, Finder drops, launching, notifications and tray registration. Follow the [packaging tutorial](macos-packaging.md) for bundled notification permission and identity checks. `go run` does not verify bundle identity.

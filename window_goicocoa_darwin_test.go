@@ -48,6 +48,26 @@ func TestCocoaEditing(t *testing.T) {
 
 func BenchmarkCocoaFrame(b *testing.B) { benchmarkIncrementalFrame(b) }
 
+func TestCocoaLeaveBlurAndPaste(t *testing.T) {
+	var s windowState
+	s.targets = []target{{id: "field", edit: true}, {id: "other", edit: true}}
+	s.focus, s.capture = "field", "field"
+	s.cocoaEvent(cocoa.Event{Kind: cocoa.Leave}, 1, 100)
+	if s.x >= 0 || s.y >= 0 || s.capture != "field" {
+		t.Fatal("leave lost drag or retained hover")
+	}
+	s.cocoaEvent(cocoa.Event{Kind: cocoa.Blur}, 1, 100)
+	if s.focus != "" || s.capture != "" {
+		t.Fatal("blur kept focus or capture")
+	}
+	s.focus = "other"
+	s.cocoaEvent(cocoa.Event{Kind: cocoa.Paste, Target: "field", Text: "wrong"}, 1, 100)
+	s.cocoaEvent(cocoa.Event{Kind: cocoa.Paste, Target: "other", Text: "right"}, 1, 100)
+	if len(s.actions["field"]) != 0 || len(s.actions["other"]) != 1 || s.actions["other"][0].text != "right" {
+		t.Fatal(s.actions)
+	}
+}
+
 func TestCocoaIdleWake(t *testing.T) {
 	c := newCocoaClock(Options{})
 	for range 12 {

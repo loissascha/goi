@@ -41,6 +41,17 @@ Use the [platform parity checklist](platform-parity.md) when bringing up another
 | Other desktop services | Open HTTP(S) links and local files, post notifications, register a tray image and receive clicks | Optional Linux [desktop package](../desktop), session D-Bus and individual services. |
 | [App lifetime](desktop.md#application-lifetime-and-tray-menus) | Start windowless, close to tray, reopen, explicit quit, identity defaults, tray actions, separators, disabled and checkable items, submenus | One active window. No automatic unminimize. Tray menus require a compatible StatusNotifier host. |
 
+### Remaining gaps compared with Cocoa
+
+| Area | Current Wayland behavior | Cocoa comparison |
+|---|---|---|
+| Direct GPU presentation | GLES renders offscreen and reads pixels back for `wl_shm` presentation. Direct submission of GPU buffers to the compositor is missing. | Metal presents `CAMetalLayer` drawables without CPU readback. |
+| Automatic idle pacing | Compositor callbacks pace active frames. Unchanged frames skip pixel work, but applications must set `IdleInterval` to reduce callback frequency. | The default Cocoa clock backs off to 100 ms after a short run of identical frames. |
+| Text editing | Ctrl+A/C/X/V and character movement work. Ctrl+Arrow word movement and Ctrl+Backspace/Delete word deletion are missing. | Option moves or deletes by word and Command handles line boundaries. |
+| Menus and installation | Tray menus work. Goi has no Linux application-menu integration or installer for a `.desktop` entry and launcher icon. | AppKit supplies application, Edit and Window menus. [`goi-bundle`](macos-packaging.md) creates a signed `.app`. |
+
+Some differences are platform-specific: Linux desktops vary in global menu and tray support. A client cannot force the compositor to provide a particular task-switcher or Dock policy. Both backends still lack simultaneous windows, IME composition, grapheme-aware editing and outgoing drag-and-drop. See [platform parity](platform-parity.md).
+
 ### Client decorations
 
 `Options.Decorations` defaults to `DecorationsAuto`. When `zxdg_decoration_manager_v1` is available, Goi requests server decorations and applies the returned mode together with the next `xdg_surface.configure`. Without the manager, or if the compositor chooses client mode, Goi draws the title bar. `DecorationsClient` skips negotiation. It is also possible to supply `Options.TitleBar` in automatic mode: the style is only used when Goi draws the bar.
@@ -100,7 +111,7 @@ Keep the experimental package behind `goiwayland && !sdl3` and Linux file suffix
 
 ### Frame pacing
 
-The compositor sets the default pace. To cap the frequency of application callbacks, set `Options.FrameInterval` (for example `time.Second / 60`). To reduce work on static screens, set `Options.IdleInterval` (for example `100 * time.Millisecond`). Both default to zero and apply only to `goiwayland`.
+The compositor sets the default pace. To cap the frequency of application callbacks, set `Options.FrameInterval` (for example `time.Second / 60`). To reduce work on static screens, set `Options.IdleInterval` (for example `100 * time.Millisecond`). Both default to zero on Wayland. [Cocoa](macos-bringup.md) also supports these options with different defaults.
 
 The longer idle interval takes effect after a frame with no visual changes. Input and configure events restore the active rate. Background data changes and time-based animations may wait for the next idle callback, so leave the idle interval at zero when that delay matters. Neither option blocks event dispatch or overrides compositor readiness.
 

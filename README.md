@@ -73,7 +73,18 @@ CGO_ENABLED=0 go run -tags goicocoa ./examples/canvas -renderer software -frames
 
 Call `goi.Run` or `App.Run` from the main goroutine. Windows follow the display’s backing scale and, on macOS 14+, its refresh cadence. By default unchanged windows slow down to 10 callbacks per second after a short grace period. Set a positive `FrameInterval` for a fixed minimum interval and `IdleInterval` for an explicit idle policy. See [Cocoa implementation and tests](docs/macos-bringup.md).
 
+Build a locally signed Finder application:
+
+```sh
+go run ./cmd/goi-bundle -name "Goi Showcase" -id io.github.loissascha.GoiShowcase ./examples/showcase
+open "dist/Goi Showcase.app"
+```
+
+See the [macOS packaging tutorial](docs/macos-packaging.md) for your own project, PNG or ICNS icons, universal builds, signing and notarization.
+
 ### Experimental Wayland (`goiwayland`)
+
+See [remaining Wayland gaps compared with Cocoa](docs/wayland.md#remaining-gaps-compared-with-cocoa) for direct GPU presentation, idle pacing, editing and packaging.
 
 See the [backend status and priorities](docs/wayland.md) and [Wayland testing guide](docs/wayland-testing.md) for implementation details, known gaps and checks on different desktops.
 
@@ -117,7 +128,7 @@ In PowerShell use `go build -tags sdl3 -o todo-sdl.exe ./examples/todo`. For you
 
 ### Optional: build without cgo
 
-All three backends support builds without a C compiler. To guarantee a cgo-free build, for example in CI, run `CGO_ENABLED=0 go build ./examples/showcase` on Linux/macOS, or set `$env:CGO_ENABLED = "0"` in PowerShell before building. This setting is independent of backend selection.
+All four backends support builds without a C compiler. To guarantee a cgo-free build, for example in CI, run `CGO_ENABLED=0 go build ./examples/showcase` on Linux/macOS, or set `$env:CGO_ENABLED = "0"` in PowerShell before building. This setting is independent of backend selection.
 
 ## Window controls
 

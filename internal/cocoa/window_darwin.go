@@ -13,6 +13,7 @@ import (
 )
 
 type Window struct {
+	paste             chan Event
 	Parent            string
 	stopServices      func()
 	obj, view         id
@@ -137,6 +138,11 @@ func Open(o Options) (*Window, error) {
 		msg(w.link, "addToRunLoop:forMode:", msg(class("NSRunLoop"), "mainRunLoop"), mode)
 	}
 	msg(obj, "setDelegate:", target)
+	// Enter/exit, active in key window, visible rect, including drags.
+	// AppKit resizes the tracking area with the view.
+	area := msg(msg(class("NSTrackingArea"), "alloc"), "initWithRect:options:owner:userInfo:", rect{}, 0x01|0x20|0x200|0x400, target, 0)
+	msg(view, "addTrackingArea:", area)
+	msg(area, "release")
 	msg(view, "unregisterDraggedTypes")
 	if o.FileDrops {
 		msg(view, "registerForDraggedTypes:", msg(class("NSArray"), "arrayWithObject:", str("public.file-url")))
@@ -261,6 +267,14 @@ func (w *Window) frame(draw func(Frame) (bool, error), live bool) (bool, error) 
 	b := objc.Send[rect](w.view, sel("bounds"))
 	if b.W < 1 || b.H < 1 {
 		return false, nil
+	}
+	select {
+	case e := <-w.paste:
+		w.paste = nil
+		if e.Text != "" {
+			w.events = append(w.events, e)
+		}
+	default:
 	}
 	f := Frame{Width: b.W, Height: b.H, Scale: objc.Send[float64](w.obj, sel("backingScaleFactor")), LiveResize: live, DisplayTick: w.tick,
 		Focused: flag(w.obj, "isKeyWindow"), Maximized: flag(w.obj, "isZoomed"), Fullscreen: w.fullscreen(), Events: w.events}

@@ -41,7 +41,7 @@ func (a *App) startLoop() (wait, stop func(), err error) {
 	wait = func() {
 		// Once initialized, keep pumping AppKit between windows as well.
 		if a.wakeWindow != nil {
-			cocoa.Wait()
+			cocoa.Wait(a.Quit)
 		} else {
 			<-a.wake
 		}
@@ -122,6 +122,18 @@ func run(o Options, s *windowState) (runErr error) {
 		width, height := float32(f.Width)/o.Scale, (float32(f.Height)-top)/o.Scale
 		bar.layout(width, top/o.Scale, s.window)
 		for _, e := range f.Events {
+			if e.Kind == cocoa.Blur || e.Kind == cocoa.Leave {
+				bar.inside = false
+				if e.Kind == cocoa.Blur {
+					bar.consumed, bar.pressed = false, 0
+				}
+			}
+			if e.Kind == cocoa.Key && e.Command && e.Text == "v" {
+				if f.Focused && s.editing() {
+					w.Paste(s.focus)
+				}
+				continue
+			}
 			if len(e.Paths) > 0 && o.OnDrop != nil {
 				o.OnDrop(e.Paths)
 				continue
@@ -262,6 +274,16 @@ var cocoaOptionKeys = map[string]key{
 
 func (s *windowState) cocoaEvent(e cocoa.Event, zoom, height float32) {
 	switch e.Kind {
+	case cocoa.Leave, cocoa.Blur:
+		// A drag may continue outside the view until mouse-up.
+		s.x, s.y = -1, -1
+		if e.Kind == cocoa.Blur {
+			s.focus, s.capture = "", ""
+		}
+	case cocoa.Paste:
+		if s.focus == e.Target && s.editing() {
+			s.send(s.focus, action{text: e.Text})
+		}
 	case cocoa.Down, cocoa.Up:
 		s.button(e.X/zoom, e.Y/zoom, e.Kind == cocoa.Down)
 	case cocoa.Move, cocoa.Drag:
@@ -275,9 +297,7 @@ func (s *windowState) cocoaEvent(e cocoa.Event, zoom, height float32) {
 		}
 	case cocoa.Key:
 		if e.Command {
-			if e.Text == "v" {
-				s.paste(cocoa.Paste)
-			} else if k := cocoaCommandKeys[e.Text]; k != keyNone {
+			if k := cocoaCommandKeys[e.Text]; k != keyNone {
 				s.send(s.focus, action{key: k, shift: e.Shift})
 			}
 			return

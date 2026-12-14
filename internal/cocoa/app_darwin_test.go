@@ -159,6 +159,9 @@ func exerciseWindow(t *testing.T, w *Window) error {
 	if err := exerciseEditMenu(w); err != nil {
 		return err
 	}
+	if err := exerciseTracking(w); err != nil {
+		return err
+	}
 	// Exercise the live-resize entry point while an outer event pump is
 	// suspended. A second resize from user code must not reenter draw.
 	calls := 0
@@ -182,6 +185,33 @@ func exerciseWindow(t *testing.T, w *Window) error {
 	if !closed || err != nil {
 		return fmt.Errorf("close: %v, %v", closed, err)
 	}
+	return nil
+}
+
+func exerciseTracking(w *Window) error {
+	areas := msg(w.view, "trackingAreas")
+	var owner id
+	for i := range int(msg(areas, "count")) {
+		area := msg(areas, "objectAtIndex:", i)
+		if msg(area, "owner") == target {
+			owner = target
+			break
+		}
+	}
+	if owner == 0 {
+		return fmt.Errorf("missing pointer tracking area")
+	}
+	n := len(w.events)
+	for i, action := range []string{"mouseEntered:", "mouseExited:"} {
+		event := msg(class("NSEvent"), "enterExitEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:trackingNumber:userData:",
+			8+i, point{20, 150}, 0, float64(0), msg(w.obj, "windowNumber"), 0, 1, 1, 0)
+		msg(owner, action, event)
+	}
+	got := w.events[n:]
+	if len(got) != 2 || got[0].Kind != Move || got[0].X != 20 || got[0].Y != 50 || got[1].Kind != Leave {
+		return fmt.Errorf("tracking events: %+v", got)
+	}
+	w.events = w.events[:n]
 	return nil
 }
 

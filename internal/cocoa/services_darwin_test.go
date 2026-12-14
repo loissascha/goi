@@ -16,6 +16,9 @@ import (
 )
 
 func exerciseDesktop(w *Window, dir string) error {
+	if err := exercisePaste(w); err != nil {
+		return err
+	}
 	// A save URL can refer to a file which does not exist yet.
 	want := filepath.Join(dir, "café #1.txt")
 	path, err := panelPath(msg(class("NSURL"), "fileURLWithPath:", str(want)))
@@ -35,6 +38,38 @@ func exerciseDesktop(w *Window, dir string) error {
 	} {
 		if err := exercisePanel(w, o); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+func exercisePaste(w *Window) error {
+	p := msg(class("NSPasteboard"), "pasteboardWithUniqueName")
+	defer msg(p, "releaseGlobally")
+	name := text(msg(p, "name"))
+	const sample = "café 世界"
+	msg(p, "setString:forType:", str(sample), str("public.utf8-plain-text"))
+	for _, expired := range []bool{false, true} {
+		until := time.Now().Add(2 * time.Second)
+		deadline := until
+		if expired {
+			deadline = time.Now().Add(-time.Second)
+		}
+		w.readPasteboard("field", name, deadline)
+		var got string
+		for w.paste != nil && time.Now().Before(until) {
+			pump(w, time.Now().Add(10*time.Millisecond))
+			w.frame(func(f Frame) (bool, error) {
+				for _, e := range f.Events {
+					if e.Kind == Paste && e.Target == "field" {
+						got = e.Text
+					}
+				}
+				return false, nil
+			}, false)
+		}
+		if w.paste != nil || expired && got != "" || !expired && got != sample {
+			return fmt.Errorf("private pasteboard expired=%v got %q", expired, got)
 		}
 	}
 	return nil

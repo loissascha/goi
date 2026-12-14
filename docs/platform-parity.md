@@ -1,6 +1,6 @@
 # Platform parity checklist
 
-Starting on the MacBook? Read the [macOS bring-up handoff](macos-bringup.md) first.
+See the [macOS checks](macos-bringup.md), [packaging tutorial](macos-packaging.md) and [remaining Wayland gaps compared with Cocoa](wayland.md#remaining-gaps-compared-with-cocoa).
 
 Use `goiwayland` as the behavioral baseline for future Goi-owned backends. Copy the **Port** column for each new target, such as Cocoa or Win32. Record **pass**, **partial**, **missing** or **not applicable** with an OS version and test reference. An empty box means unverified. A cross-build alone is not a runtime pass. Existing GoGPU and SDL3 builds are separate implementations.
 
@@ -26,6 +26,9 @@ Run the [showcase](../examples/showcase), [window](../examples/window), [canvas]
 | Pass | `TestCocoaIdleWake` and `TestAppKit`: active display-link ticks, paused idle link, non-recursive resize entry and retained software image with partial updates verified through AppKit view readback. |
 | Pass | Temporary lifecycle harness alternated software and Metal through 12 windows, native and custom bars, with a persistent status item. Twelve `OnClose` calls and two Go goroutines at each sampling point. This is a short lifecycle test, not a long-term memory measurement. |
 | Pass | `TestCocoaEditing` covers Unicode word selection, deletion, line navigation and printable Option input. `TestAppKit` checks native modifier events and Edit → Copy validation and dispatch without altering the clipboard. |
+| Pass | `TestAppKit` delivered native enter/exit events after resize and read Unicode from a private pasteboard, discarding an expired result. `TestCocoaLeaveBlurAndPaste` covers capture, hover, focus and paste targeting. |
+| Pass | `TestCocoaLifetime`: 40 sequential windows, 2,400 frames alternating software and Metal, synthetic 1× → 2× → 1×. From window 4 through 40, samples stayed at 9 file descriptors, 3 goroutines, 0.3 MiB live Go heap and 116 MiB peak RSS. Physical screen transitions and longer sessions remain manual checks. |
+| Pass | `TestBundle` built an ad hoc signed universal app with PNG → ICNS conversion, checked Foundation’s bundle identifier and the compiled backend, and detected a modified resource. Launch Services opened the packaged canvas on Metal. `NSWorkspace` launched the showcase with `-tray` and `-tray-only`; both honored system Quit with the expected Dock policy. Intel execution, Developer ID signing, notarization and notification permission UI remain unverified. |
 
 ## Windows and lifetime
 

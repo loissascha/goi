@@ -48,6 +48,7 @@ func pool() func() {
 }
 
 var app, mode, wakeEvent, target id
+var quitWhileWaiting func()
 
 const (
 	regular   = 0 // Dock and application switcher
@@ -85,6 +86,16 @@ func Start(name string) error {
 		{Cmd: sel("paste:"), Fn: editAction},
 		{Cmd: sel("selectAll:"), Fn: editAction},
 		{Cmd: sel("validateMenuItem:"), Fn: validateMenuItem},
+		{Cmd: sel("mouseEntered:"), Fn: trackPointer},
+		{Cmd: sel("mouseExited:"), Fn: trackPointer},
+		{Cmd: sel("windowDidResignKey:"), Fn: func(_ id, _ objc.SEL, note id) {
+			if w := activeWindow; w != nil && msg(note, "object") == w.obj {
+				w.dragging = false
+				w.paste = nil
+				w.events = append(w.events, Event{Kind: Blur})
+				Wake()
+			}
+		}},
 		{Cmd: sel("goiAction:"), Fn: func(_ id, _ objc.SEL, sender id) {
 			if fn := actions[sender]; fn != nil {
 				fn()
@@ -126,6 +137,8 @@ func Start(name string) error {
 					w.quit()
 				}
 				Wake()
+			} else if quitWhileWaiting != nil {
+				quitWhileWaiting()
 			}
 			return 0 // NSTerminateCancel; Goi unwinds its own event loop.
 		}},
@@ -185,8 +198,11 @@ func Wake() {
 	msg(app, "postEvent:atStart:", wakeEvent, false)
 }
 
-func Wait() {
+func Wait(quit func()) {
 	defer pool()()
+	// System Quit can arrive between windows or at menu-bar-only startup.
+	quitWhileWaiting = quit
+	defer func() { quitWhileWaiting = nil }()
 	pump(nil, time.Time{})
 }
 
