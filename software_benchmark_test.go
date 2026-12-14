@@ -10,10 +10,10 @@ import (
 // Keep the logical workload identical at 1x and 2x. Include the frame
 // callback and text/layout work, but not compositor waits or presentation.
 func BenchmarkSoftwareFrame(b *testing.B) {
-	benchmarkFrames(b, (*Renderer).rasterize, true)
+	benchmarkFrames(b, func(_ *testing.B, r *Renderer) { r.rasterize() }, true)
 }
 
-func benchmarkFrames(b *testing.B, render func(*Renderer), animate bool) {
+func benchmarkFrames(b *testing.B, render func(*testing.B, *Renderer), animate bool) {
 	for _, scale := range []int{1, 2} {
 		b.Run(fmt.Sprintf("%dp", 1080*scale), func(b *testing.B) {
 			cache, err := newTextCache(nil)
@@ -40,7 +40,7 @@ func benchmarkFrames(b *testing.B, render func(*Renderer), animate bool) {
 				if _, _, err := s.draw(r, 1920, 1080, float32(scale)); err != nil {
 					b.Fatal(err)
 				}
-				render(r)
+				render(b, r)
 			}
 			frame()
 			b.ReportAllocs()

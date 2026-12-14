@@ -20,10 +20,14 @@ type frameHistory struct {
 func (h *frameHistory) render(r *Renderer) image.Rectangle {
 	region := h.damage(r)
 	r.rasterizeRegion(region)
+	h.save(r)
+	return region
+}
+
+func (h *frameHistory) save(r *Renderer) {
 	h.bounds, h.background, h.atlas = r.bounds, r.background, r.atlas.img
 	h.vertices, r.vertices = r.vertices, h.vertices[:0]
 	h.batches, r.batches = r.batches, h.batches[:0]
-	return region
 }
 
 func (h *frameHistory) damage(r *Renderer) image.Rectangle {

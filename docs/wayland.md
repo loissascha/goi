@@ -1,6 +1,6 @@
 # Goi Wayland backend
 
-**Status: experimental, Linux only, software rendering.** Use `-tags goiwayland` to opt in. The backend can run the existing demos, but desktop integration and input support are incomplete. The default build still uses GoGPU. `-tags sdl3` selects SDL3 and takes precedence if both tags are supplied.
+**Status: experimental, Linux only, software by default with opt-in OpenGL ES.** Use `-tags goiwayland` to opt in. The backend can run the existing demos, but desktop integration and input support are incomplete. The default build still uses GoGPU. `-tags sdl3` selects SDL3 and takes precedence if both tags are supplied.
 
 From a terminal inside a Wayland session:
 
@@ -19,6 +19,7 @@ The host still provides:
 - A running Wayland compositor with `wl_compositor`, `wl_shm` and `xdg_wm_base`. Goi uses `WAYLAND_DISPLAY` (default `wayland-0`), resolving relative names under `XDG_RUNTIME_DIR`. It does not fall back to X11.
 - Linux `memfd_create` and shared mappings for pixel buffers.
 - `libxkbcommon.so.0` when the compositor sends a keyboard layout. Goi loads it through `purego`. If loading or compiling the keymap fails, `goi.Run` returns an error.
+- Only for `"gles"`: `libEGL.so.1`, `libGLESv2.so.2` and a driver supporting `eglGetPlatformDisplay`, `EGL_MESA_platform_surfaceless` and ES 3 RGBA8 pbuffers.
 
 ## Support by feature
 
@@ -28,7 +29,7 @@ The host still provides:
 | Decorations and cursor | Server preference with client fallback, or forced client. Cursor shapes include text, pointer and directional resize handles. | Shapes require `wp_cursor_shape_manager_v1`. No cursor-image fallback. |
 | Identity | `Options.AppID` sets the Wayland app ID; defaults to the basename of `os.Args[0]` | Set a stable ID for launchers. Changing the binary name can change the default ID. |
 | Icon | `Options.Icon` supplies one square `image.Image` at startup through `xdg-toplevel-icon-v1` | Size 1–1024 pixels per side. Invalid sizes return an error when the protocol is available. Without it, the image is skipped. No automatic launcher installation or live icon changes. |
-| Rendering | Shared Goi widgets, glyphs, clipping, colored canvas triangles and `OnClose` after drawing starts | `Options.Renderer` accepts `""` or `"software"`. No `Renderer.Device()`, textured custom geometry or GPU presentation. `goi.Vulkan` returns `false` for `ok`. |
+| Rendering | Shared Goi widgets, glyphs, clipping, colored canvas triangles and `OnClose` after drawing starts | `Options.Renderer` accepts `""`, `"software"` or `"gles"`. No `Renderer.Device()`, textured custom geometry or direct GPU presentation. `goi.Vulkan` returns `false` for `ok`. |
 | Scaling | `Options.Scale` and the preferred integer buffer scale from `wl_surface` v6 | Starts at 1×. No older-output scale tracking or fractional-scale protocol. |
 | Pointer | Motion, left click, dragging, vertical touchpad distances, wheel steps including high-resolution `axis_value120`, leave handling and capability loss/reconnect | One seat at a time. No touch, horizontal scrolling, extra mouse buttons or automatic failover to a previously advertised second seat. |
 | Keyboard | XKB layout and modifiers, held-key repeat, Tab/Shift+Tab, Escape, Enter, Space, Backspace, Delete, Left/Right, Home/End and Shift selection | No compose sequence handling or IME. Keyboard focus loss cancels repeat and clears widget focus and capture. |
@@ -132,6 +133,30 @@ Sample CPU times in milliseconds on a Ryzen 7 9800X3D, Linux/amd64. The scene ha
 
 The original CPU profile attributed 99.6% of samples to triangle rasterization. Full redraws still allocate about 4.6 KB in 17 allocations per frame in this workload; the copy paths allocate nothing after setup. These figures do not predict desktop frame rates.
 
+## Offscreen OpenGL ES
+
+```sh
+CGO_ENABLED=0 go run -tags goiwayland ./examples/canvas -renderer gles -frames 120
+GOI_GLES_LIVE=1 CGO_ENABLED=0 go test -tags goiwayland -run '^TestGLESReadback$' \
+  -bench '^BenchmarkGLES(Frame|Readback)$' -benchmem -count=1 -v .
+```
+
+Only the canvas requires a compositor. Check the renderer name: `llvmpipe` means the driver is using software. An explicit GLES request returns an error if initialization fails.
+
+[`internal/gles`](../internal/gles) pins the window goroutine to one OS thread and creates a private EGL context. Resizing replaces its offscreen surface while retaining the context, shaders and glyph texture. The [adapter](../gles_goiwayland_linux.go) sends the same clipped triangles as software, reads the changed rectangle into the CPU image with `glReadPixels`, and reuses the normal Wayland buffer and damage handling. Unchanged frames skip GL. No Wayland objects are passed to EGL.
+
+The cgo-free canvas ran for 120 callbacks under isolated Niri on AMD integrated graphics (`radeonsi`), including a fullscreen resize from 616×768 to 1280×800 and clean shutdown. Timings below use the same scene as the software benchmarks, excluding shared-memory presentation:
+
+| CPU wall time in ms | 1080p | 4K |
+|---|---:|---:|
+| Software full redraw | 1.08 | 3.59 |
+| GLES full redraw including readback | 0.99 | 3.46 |
+| Software progress update | 0.100 | 0.114 |
+| GLES progress update including readback | 0.164 | 0.170 |
+| Repeated read of an already-rendered EGL surface | 0.118 | 0.451 |
+
+The last row excludes waiting for new GPU work. GLES also incurred 515 Go allocations per full frame versus 17 for software. The small full-frame gain and slower incremental updates favor keeping software as the default.
+
 ## What to investigate next
 
 These are suggested priorities, not confirmed defects. The [manual checks](wayland-testing.md#desktop-checks) describe how to reproduce and record each case.
@@ -140,6 +165,6 @@ These are suggested priorities, not confirmed defects. The [manual checks](wayla
 2. **Frame and resource lifetime.** Continue testing sustained resize, real minimize/restore, mixed-DPI transitions, physical device changes and repeated `Run` calls in one process. Compare descriptor and memory counts after warmup. Socket-pair tests cover ordering and error paths, not every compositor policy.
 3. **Everyday text editing.** Test clipboard managers, different keyboard layouts and long selections. Editing currently moves by Unicode code point, not grapheme cluster. Track compose sequences and IME separately from basic XKB translation.
 4. **Scaling and performance.** Check mixed-DPI displays and older compositors. A 3840×2160 frame uses about 32 MiB per full-size RGBA buffer; two shared buffers and the CPU image can occupy about 95 MiB before glyphs and geometry. Profile scrolling and widely separated changes, which can still damage most of the window.
-5. **GPU feasibility.** Prove one accelerated frame, resize and shutdown while retaining the software path and cgo-free build. The current client owns wire object IDs, **not** `wl_display*` or `wl_surface*` pointers. A graphics API requiring those pointers needs an interoperability design; casting IDs to pointers is invalid. Resolve this before extending the window abstraction to other platforms.
+5. **GPU presentation.** Measure GL call overhead and investigate exporting GPU buffers via Linux DMA-BUF, including format/modifier negotiation, synchronization and release before reuse. Keep `wl_shm` as a fallback. The client owns wire object IDs, not `wl_display*` or `wl_surface*` pointers; casting IDs to pointers is invalid.
 
 X11, Win32 and Cocoa are outside the current experiment. Their existing support remains in the other backends.

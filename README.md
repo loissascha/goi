@@ -58,7 +58,9 @@ For your own application, replace `./examples/todo` with your main package. The 
 
 **Supported:** one resizable window, compositor-paced software drawing, widgets, canvas triangles, pointer clicks and drags, wheel and touchpad scrolling, context-sensitive cursors, keyboard repeat, text selection and clipboard shortcuts, Tab navigation, `Options.Scale`, compositor-preferred integer scaling on `wl_surface` v6, and `OnClose`. Leave `Options.Renderer` empty or set it to `"software"`.
 
-**Limitations:** no GPU device, IME, touchscreen input or fractional-scale protocol. Clipboard transfers require `wl_data_device_manager` and accept up to 1 MiB of UTF-8 text. Cursor shapes require `wp_cursor_shape_manager_v1`. Goi prefers server decorations and [draws its own title bar](#wayland-title-bars) when necessary. Use the default backend for other platforms.
+For [experimental GPU drawing](docs/wayland.md#offscreen-opengl-es), set `Options.Renderer` to `"gles"` or run `CGO_ENABLED=0 go run -tags goiwayland ./examples/canvas -renderer gles`. This uses surfaceless EGL and OpenGL ES 3, then reads changed pixels back for shared-memory presentation.
+
+**Limitations:** no public GPU device, IME, touchscreen input or fractional-scale protocol. Clipboard transfers require `wl_data_device_manager` and accept up to 1 MiB of UTF-8 text. Cursor shapes require `wp_cursor_shape_manager_v1`. Goi prefers server decorations and [draws its own title bar](#wayland-title-bars) when necessary. Use the default backend for other platforms.
 
 ### SDL3 (optional fallback)
 

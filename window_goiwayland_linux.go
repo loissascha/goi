@@ -8,26 +8,43 @@ import (
 	"math"
 	"unicode"
 
+	"github.com/loissascha/goi/internal/gles"
 	"github.com/loissascha/goi/internal/window"
 )
 
 const Backend = "goiwayland"
 
-type renderBackend struct{ history frameHistory }
+type renderBackend struct {
+	history frameHistory
+	gpu     *gles.Device
+}
 
-func (*Renderer) Name() (string, error)      { return "software", nil }
+func (r *Renderer) Name() (string, error) {
+	if r.gpu != nil {
+		return "gles: " + r.gpu.Name(), nil
+	}
+	return "software", nil
+}
 func Vulkan(*Renderer) (VulkanContext, bool) { return VulkanContext{}, false }
 
 func run(o Options, s *windowState) error {
 	defer s.cache.close()
-	if o.Renderer != "" && o.Renderer != "software" {
-		return fmt.Errorf("goi: goiwayland supports only software rendering, got %q", o.Renderer)
-	}
 	bar, barHeight, err := newTitleBar(o, s.theme)
 	if err != nil {
 		return err
 	}
 	r := &Renderer{}
+	switch o.Renderer {
+	case "", "software":
+	case "gles":
+		r.gpu, err = gles.Open()
+		if err != nil {
+			return fmt.Errorf("goi: goiwayland gles: %w", err)
+		}
+		defer r.gpu.Close()
+	default:
+		return fmt.Errorf("goi: goiwayland supports software or gles, got %q", o.Renderer)
+	}
 	defer func() {
 		if r.atlas.img != nil && o.OnClose != nil {
 			o.OnClose(r)
@@ -75,7 +92,15 @@ func run(o Options, s *windowState) error {
 			if err := bar.paint(r, s, f.BarHeight*f.Scale); err != nil {
 				return nil, false, err
 			}
-			f.Damage(r.history.render(r))
+			if r.gpu != nil {
+				dirty, err := r.renderGLES()
+				if err != nil {
+					return nil, false, err
+				}
+				f.Damage(dirty)
+			} else {
+				f.Damage(r.history.render(r))
+			}
 		}
 		return r.pixels, closed, err
 	})
