@@ -20,7 +20,9 @@ Run the [showcase](../examples/showcase), [window](../examples/window), [canvas]
 | Partial | Visual icon placement, physical input and drag alignment, live resizing, clipboard interoperability, mixed-scale displays and long-run resource use still need manual verification. |
 | Partial | `TestAppKit`: attached Open and Save sheets, multiple-folder configuration, suggested name, native dismissal, context cancellation and conversion of a new save URL. A synthetic drag on a private pasteboard delivered local paths in order and skipped a remote URL. Confirm selections and Finder drags manually using the [showcase checks](desktop.md#showcase-checks). |
 | Partial | A `go run` smoke check registered and removed a worker-created tray, rejected a non-web URL and a directory launch, and submitted a notification. Verify actual handler launches, banner visibility and bundled notification permissions separately. |
-| Missing | Client decorations and GPU rendering. |
+| Pass | `TestTitleBarClip`, `TestCocoaTitleBarCapture`, `TestCocoaTitleBarCursorClip` and `TestAppKit` cover 2× clipping, capture, cursor placement and hidden native buttons. The window demo with synthetic events kept 540×340 content in all three modes, zoomed/restored on double-click and closed via custom controls. A separate 1.25× UI scale check hid the bar in fullscreen and restored the original content size. |
+| Partial | Check physical title dragging and edge resizing with `CGO_ENABLED=0 go run -tags goicocoa ./examples/window`. AppKit manages resize margins. |
+| Missing | GPU rendering. |
 
 ## Windows and lifetime
 

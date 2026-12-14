@@ -66,6 +66,8 @@ func exerciseAppKit(t *testing.T) error {
 		o := Options{Title: "Goi", Width: 320, Height: 200, FileDrops: i == 0}
 		if i == 0 {
 			o.Icon = image.NewRGBA(image.Rect(3, 5, 67, 69))
+		} else {
+			o.DragArea = func(x, y float32) bool { return y < 40 }
 		}
 		w, err := Open(o)
 		if err != nil {
@@ -81,6 +83,12 @@ func exerciseAppKit(t *testing.T) error {
 				return fmt.Errorf("unexpected Dock image size %+v", size)
 			}
 			err = exerciseDesktop(w, t.TempDir())
+		} else {
+			for button := range 3 {
+				if !flag(msg(w.obj, "standardWindowButton:", button), "isHidden") {
+					err = fmt.Errorf("native button %d overlaps client title bar", button)
+				}
+			}
 		}
 		if err == nil {
 			err = exerciseWindow(t, w)

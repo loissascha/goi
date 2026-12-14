@@ -1,4 +1,4 @@
-//go:build goiwayland && !sdl3
+//go:build !sdl3 && ((linux && goiwayland) || (darwin && goicocoa))
 
 package goi
 

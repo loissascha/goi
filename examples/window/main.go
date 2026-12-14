@@ -1,4 +1,4 @@
-// Command window demonstrates window state and custom Goi Wayland decorations.
+// Command window demonstrates window state and custom Goi decorations.
 package main
 
 import (

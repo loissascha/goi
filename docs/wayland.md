@@ -76,7 +76,7 @@ The platform code lives in an internal package within Goi's Go module. It has no
 | [`window_goiwayland_linux.go`](../window_goiwayland_linux.go) | Build selection, renderer validation, scale conversion, widget input mapping, draw callback and cleanup |
 | [`internal/window/wayland_linux.go`](../internal/window/wayland_linux.go) | Registry discovery, optional protocols, surface creation, configure/close handling, frame scheduling |
 | [`internal/window/toplevel_linux.go`](../internal/window/toplevel_linux.go) | Toplevel requests, size limits, decoration negotiation and confirmed desktop state |
-| [`titlebar.go`](../titlebar.go), [layout and input](../titlebar_goiwayland_linux.go), [painting](../titlebar_paint_linux.go) | Style API, client-side hit testing, capture and clipped rendering |
+| [`titlebar.go`](../titlebar.go), [layout](../titlebar_layout.go), [input](../titlebar_goiwayland_linux.go), [painting](../titlebar_paint.go) | Style API, client-side hit testing, capture and clipped rendering |
 | [`internal/window/wire_linux.go`](../internal/window/wire_linux.go) | Socket I/O, message framing, descriptor passing and object ID reuse |
 | [`internal/window/source_linux.go`](../internal/window/source_linux.go) | Combine display readiness, optional file descriptors and timer deadlines in one wait |
 | [`internal/window/buffer_linux.go`](../internal/window/buffer_linux.go) | Shared-memory allocation, resizing, pixel conversion and icon submission |

@@ -46,6 +46,10 @@ func run(o Options, s *windowState) error {
 	if o.Renderer != "" && o.Renderer != "software" {
 		return fmt.Errorf("goi: goicocoa supports software, got %q", o.Renderer)
 	}
+	bar, barHeight, err := newTitleBar(o, s.theme)
+	if err != nil {
+		return err
+	}
 	opts := cocoa.Options{
 		Title: o.Title, Icon: o.Icon, Width: o.Width, Height: o.Height, Fixed: o.FixedSize,
 		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
@@ -54,6 +58,11 @@ func run(o Options, s *windowState) error {
 	if s.app != nil {
 		opts.AppName = s.app.options.Name
 		opts.Quit = s.app.Quit
+	}
+	if o.Decorations == DecorationsClient {
+		bar.configure(&opts, barHeight, o.Scale, s.window)
+	} else {
+		barHeight = 0
 	}
 	w, err := cocoa.Open(opts)
 	if err != nil {
@@ -86,16 +95,30 @@ func run(o Options, s *windowState) error {
 	draw := func(f cocoa.Frame) (*image.RGBA, bool, error) {
 		if !f.Focused && s.window.Focused {
 			s.focus, s.capture = "", ""
+			bar.inside, bar.consumed, bar.pressed = false, false, 0
 		}
 		s.window.Focused, s.window.Maximized, s.window.Fullscreen = f.Focused, f.Maximized, f.Fullscreen
+		top := float32(barHeight)
+		if f.Fullscreen {
+			top = 0
+		}
+		s.window.ClientDecorated = top > 0
 		scale := float32(f.Scale) * o.Scale
-		width, height := float32(f.Width)/o.Scale, float32(f.Height)/o.Scale
+		width, height := float32(f.Width)/o.Scale, (float32(f.Height)-top)/o.Scale
+		bar.layout(width, top/o.Scale, s.window)
 		for _, e := range f.Events {
 			if len(e.Paths) > 0 && o.OnDrop != nil {
 				o.OnDrop(e.Paths)
 				continue
 			}
-			s.cocoaEvent(e, o.Scale, height)
+			handled, closed, err := bar.input(e, s, o.Scale)
+			if closed || err != nil {
+				return nil, closed, err
+			}
+			if !handled {
+				e.Y -= top
+				s.cocoaEvent(e, o.Scale, height)
+			}
 		}
 		// Native events interrupt an idle wait. Keep queued widget actions
 		// until the next permitted frame, even across several event batches.
@@ -109,12 +132,16 @@ func run(o Options, s *windowState) error {
 		if r.atlas.img == nil || s.cache.size != max(1, int(math.Round(float64(s.theme.FontSize*scale)))) {
 			r.atlas.reset()
 		}
-		r.begin(int(math.Round(f.Width*f.Scale)), int(math.Round(f.Height*f.Scale)), scale)
+		topPixels := int(math.Round(float64(top) * f.Scale))
+		r.begin(int(math.Round(f.Width*f.Scale)), int(math.Round(f.Height*f.Scale))-topPixels, scale)
 		closed, _, err := s.draw(r, width, height, scale)
 		if err != nil || closed {
 			return nil, closed, err
 		}
-		cursors = cocoaCursors(cursors[:0], s.targets, o.Scale)
+		if err := bar.paint(r, s, topPixels); err != nil {
+			return nil, false, err
+		}
+		cursors = cocoaCursors(cursors[:0], s.targets, o.Scale, top, &bar)
 		w.SetCursors(cursors)
 		if r.history.render(r).Empty() {
 			if o.IdleInterval > interval {
@@ -132,7 +159,11 @@ func run(o Options, s *windowState) error {
 	}
 }
 
-func cocoaCursors(dst []cocoa.CursorRect, targets []target, zoom float32) []cocoa.CursorRect {
+func cocoaCursors(dst []cocoa.CursorRect, targets []target, zoom, top float32, bar *titleBar) []cocoa.CursorRect {
+	for _, button := range bar.buttons[:bar.count] {
+		b := button.Bounds
+		dst = append(dst, cocoa.CursorRect{X: float64(b.X * zoom), Y: float64(b.Y * zoom), W: float64(b.W * zoom), H: float64(b.H * zoom), Shape: cocoa.Pointer})
+	}
 	for _, t := range targets {
 		shape := cocoa.Pointer
 		if t.edit {
@@ -141,7 +172,11 @@ func cocoaCursors(dst []cocoa.CursorRect, targets []target, zoom float32) []coco
 			shape = cocoa.ResizeHorizontal
 		}
 		b := t.box
-		dst = append(dst, cocoa.CursorRect{X: float64(b.X * zoom), Y: float64(b.Y * zoom), W: float64(b.W * zoom), H: float64(b.H * zoom), Shape: shape})
+		// A scrolled widget must not install a cursor over the title bar.
+		y := max(0, b.Y)
+		if h := b.Y + b.H - y; h > 0 {
+			dst = append(dst, cocoa.CursorRect{X: float64(b.X * zoom), Y: float64(top + y*zoom), W: float64(b.W * zoom), H: float64(h * zoom), Shape: shape})
+		}
 	}
 	return dst
 }
@@ -160,9 +195,9 @@ func (s *windowState) cocoaEvent(e cocoa.Event, zoom, height float32) {
 		s.send(s.capture, action{drag: true, x: s.x})
 	case cocoa.Scroll:
 		if e.Precise {
-			s.scrollBy(e.Y / zoom)
+			s.scrollBy(e.ScrollY / zoom)
 		} else {
-			s.scrollBy(e.Y * s.theme.Height)
+			s.scrollBy(e.ScrollY * s.theme.Height)
 		}
 	case cocoa.Key:
 		if e.Command {

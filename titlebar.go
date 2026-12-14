@@ -1,10 +1,10 @@
 package goi
 
-// DecorationMode selects the decoration policy of the goiwayland backend.
+// DecorationMode selects the decoration policy for goiwayland and goicocoa.
 type DecorationMode uint8
 
 const (
-	// DecorationsAuto prefers server decorations and falls back to Goi.
+	// DecorationsAuto prefers native decorations and falls back to Goi on Wayland.
 	DecorationsAuto DecorationMode = iota
 	// DecorationsClient always uses Goi's title bar outside fullscreen.
 	DecorationsClient
@@ -22,6 +22,7 @@ const (
 // override the desired fields. Dimensions use the same units as UI widgets.
 // Both button groups are listed from left to right. Omit a button to hide it.
 type TitleBarStyle struct {
+	// ResizeMargin is used on Wayland; AppKit owns resize edges on macOS.
 	Height, Padding, ResizeMargin                      float32
 	ButtonWidth, ButtonHeight, ButtonGap, ButtonRadius float32
 	Left, Right                                        []WindowButton

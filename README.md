@@ -82,7 +82,7 @@ For your own application, replace `./examples/todo` with your main package. The 
 
 For [experimental GPU drawing](docs/wayland.md#offscreen-opengl-es), set `Options.Renderer` to `"gles"` or run `CGO_ENABLED=0 go run -tags goiwayland ./examples/canvas -renderer gles`. This uses surfaceless EGL and OpenGL ES 3, then reads changed pixels back for shared-memory presentation.
 
-**Limitations:** no public GPU device, IME, touchscreen input or fractional-scale protocol. Clipboard transfers require `wl_data_device_manager` and accept up to 1 MiB of UTF-8 text. Cursor shapes require `wp_cursor_shape_manager_v1`. Goi prefers server decorations and [draws its own title bar](#wayland-title-bars) when necessary. Use the default backend for other platforms.
+**Limitations:** no public GPU device, IME, touchscreen input or fractional-scale protocol. Clipboard transfers require `wl_data_device_manager` and accept up to 1 MiB of UTF-8 text. Cursor shapes require `wp_cursor_shape_manager_v1`. Goi prefers server decorations and [draws its own title bar](#wayland-and-cocoa-title-bars) when necessary. Use the default backend for other platforms.
 
 ### SDL3 (optional fallback)
 
@@ -124,16 +124,16 @@ if ui.Button("save", "Save") {
 
 `ui.Window()` is valid during the frame callback, including in columns. `State()` reports `Title`, `Resizable`, `Focused`, `Maximized` and `Fullscreen`. Desktop state changes are asynchronous. Call `Minimize()`, `Maximize()` or `Restore()` on user actions. `Restore()` requests normal windowed mode. Wayland has no minimized-state query or unminimize request; reopen a minimized window from the desktop.
 
-### Wayland title bars
+### Wayland and Cocoa title bars
 
-The `goiwayland` backend supports two policies. `goi.DecorationsAuto` (the zero value) asks the compositor for server decorations, falling back to Goi if unavailable or declined. `goi.DecorationsClient` always lets Goi draw the title bar outside fullscreen. The default GoGPU and SDL3 builds keep their platform decorations.
+`goi.DecorationsAuto` (the zero value) uses the native title bar on `goicocoa`. On `goiwayland` it asks the compositor for server decorations, falling back to Goi if unavailable or declined. `goi.DecorationsClient` lets Goi draw the title bar outside fullscreen on either backend. The default GoGPU and SDL3 builds keep their platform decorations.
 
-Try the [window demo](examples/window/main.go) with a custom gradient bar and left-hand controls, the standard Goi style, or desktop negotiation:
+Try the [window demo](examples/window/main.go) with a custom gradient bar and left-hand controls, the standard Goi style, or automatic decorations. On Linux replace `goicocoa` with `goiwayland`.
 
 ```sh
-CGO_ENABLED=0 go run -tags goiwayland ./examples/window
-CGO_ENABLED=0 go run -tags goiwayland ./examples/window -standard
-CGO_ENABLED=0 go run -tags goiwayland ./examples/window -auto
+CGO_ENABLED=0 go run -tags goicocoa ./examples/window
+CGO_ENABLED=0 go run -tags goicocoa ./examples/window -standard
+CGO_ENABLED=0 go run -tags goicocoa ./examples/window -auto
 ```
 
 ```go
@@ -149,7 +149,7 @@ opts := goi.Options{
 }
 ```
 
-Use `ui.Window().State().ClientDecorated` to see which mode is active. The title bar sits above the content: `ui.Height`, canvas coordinates and pointer positions stay content-relative. See [custom drawing and behavior](docs/wayland.md#client-decorations) for paint callbacks and layout details.
+Use `ui.Window().State().ClientDecorated` to see which mode is active. The title bar sits above the content: `ui.Height`, canvas coordinates and pointer positions stay content-relative. On macOS, drag the bar to move the window or double-click to zoom and restore. AppKit controls edge resizing, so `ResizeMargin` only applies to Wayland. See [custom drawing and behavior](docs/wayland.md#client-decorations) for paint callbacks and layout details.
 
 ## Runtime icons
 

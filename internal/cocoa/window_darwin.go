@@ -23,6 +23,7 @@ type Window struct {
 	quit         func()
 	customIcon   bool
 	cursors      []CursorRect
+	dragArea     func(x, y float32) bool
 }
 
 type Frame struct {
@@ -32,9 +33,12 @@ type Frame struct {
 }
 
 type Options struct {
-	AppName                                                 string
-	Icon                                                    image.Image
-	Quit                                                    func()
+	AppName string
+	Icon    image.Image
+	Quit    func()
+	// DragArea is set only for a Goi-drawn title bar. Coordinates are
+	// top-left points in the full window, including the bar.
+	DragArea                                                func(x, y float32) bool
 	Title                                                   string
 	Width, Height, MinWidth, MinHeight, MaxWidth, MaxHeight int
 	Fixed, Maximized, Fullscreen, FileDrops                 bool
@@ -69,6 +73,10 @@ func Open(o Options) (*Window, error) {
 	if !o.Fixed {
 		style |= 8
 	}
+	if o.DragArea != nil {
+		// Full-size content keeps native resizing, shadows and fullscreen.
+		style |= 1 << 15 // NSWindowStyleMaskFullSizeContentView
+	}
 	bounds := rect{W: float64(o.Width), H: float64(o.Height)}
 	obj := msg(msg(class("NSWindow"), "alloc"), "initWithContentRect:styleMask:backing:defer:", bounds, style, 2, false)
 	if obj == 0 {
@@ -76,6 +84,13 @@ func Open(o Options) (*Window, error) {
 	}
 	msg(obj, "setReleasedWhenClosed:", false)
 	msg(obj, "setAcceptsMouseMovedEvents:", true)
+	if o.DragArea != nil {
+		msg(obj, "setTitleVisibility:", 1) // NSWindowTitleHidden
+		msg(obj, "setTitlebarAppearsTransparent:", true)
+		for button := range 3 {
+			msg(msg(obj, "standardWindowButton:", button), "setHidden:", true)
+		}
+	}
 	msg(obj, "setContentMinSize:", point{float64(o.MinWidth), float64(o.MinHeight)})
 	maxW, maxH := o.MaxWidth, o.MaxHeight
 	if maxW != 0 || maxH != 0 {
@@ -104,7 +119,7 @@ func Open(o Options) (*Window, error) {
 	windowSerial++
 	w := &Window{
 		obj: obj, view: view, Parent: "cocoa:" + strconv.FormatUint(windowSerial, 10),
-		stopServices: StartServices(), quit: o.Quit, customIcon: icon != 0,
+		stopServices: StartServices(), quit: o.Quit, customIcon: icon != 0, dragArea: o.DragArea,
 	}
 	activeWindow = w
 	msg(obj, "setDelegate:", target)
@@ -151,6 +166,9 @@ func (w *Window) Maximize() error {
 	return nil
 }
 func (w *Window) Restore() error {
+	if w.fullscreen() {
+		return w.Fullscreen(false)
+	}
 	if flag(w.obj, "isZoomed") {
 		msg(w.obj, "zoom:", 0)
 	}
