@@ -8,10 +8,11 @@ Give each interactive widget a unique, stable string ID. IDs are shared across c
 
 | Task | Reference |
 |---|---|
-| Display | [Label](label.md), [Separator](separator.md), [Progress](progress.md) |
+| Display | [Label](label.md), [Separator](separator.md), [Progress](progress.md), [Spinner](spinner.md), [Toast](toast.md) |
 | Actions and help | [Button](button.md), [Dialog](dialog.md), [Tooltip](tooltip.md) |
 | Choices | [Checkbox](checkbox.md), [Toggle](toggle.md), [Radio](radio.md), [Select](select.md), [Slider](slider.md) |
 | Input | [TextField](text-field.md), [TextArea](text-area.md), [NumberField](number-field.md) |
+| Pickers | [ColorPicker](color-picker.md), [DatePicker](date-picker.md) |
 | Menus | [MenuBar](menu-bar.md), [ContextMenu](context-menu.md) |
 | Navigation | [Tabs](tabs.md), [Disclosure](disclosure.md), [ScrollArea](scroll-area.md) |
 | Data | [ListView](list-view.md), [Table](table.md), [TreeView](tree-view.md) |

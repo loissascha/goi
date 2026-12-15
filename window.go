@@ -45,6 +45,8 @@ type windowState struct {
 	hoverID        string
 	hoverX, hoverY float32
 	hoverSince     time.Time
+	toast          string
+	toastUntil     time.Time
 }
 
 func (o *Options) configureWindow() error {
@@ -171,6 +173,9 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	u.finishColumns()
 	s.views = u.views
 	s.targets = u.targets
+	if s.toast != "" {
+		u.drawToast(time.Now())
+	}
 	if s.popup != nil && s.focus == s.popup.owner && len(u.menuItems) > 0 {
 		u.drawPopup()
 		s.hoverID = ""
