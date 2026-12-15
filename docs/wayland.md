@@ -8,7 +8,7 @@ From a terminal inside a Wayland session:
 CGO_ENABLED=0 go run -tags goiwayland ./examples/canvas
 ```
 
-Look for `goiwayland renderer: software`. Drag the triangle tip, move the slider and inspect the task switcher for the triangle icon. See the [README](../README.md#experimental-wayland-goiwayland) for application setup and the [testing guide](wayland-testing.md) for verification results and repeatable checks.
+Look for `goiwayland renderer: software`. Drag the triangle tip, move the slider and inspect the task switcher for the triangle icon. See the [guide](guide.md#experimental-wayland-goiwayland) for application setup and the [testing guide](wayland-testing.md) for verification results and repeatable checks.
 
 ## What ships with the application
 
@@ -76,7 +76,7 @@ Paint callbacks run after content layout, first the bar then each visible button
 
 `Options.Icon` is the running window's image. The [canvas demo](../examples/canvas/main.go) draws a 64×64 triangle and sets `AppID` to `io.github.loissascha.GoiCanvas`. A compositor can use that image without an installed launcher. Advertising the protocol does not guarantee that every shell surface displays the icon.
 
-For an installed application, match `AppID: "io.example.Sketch"` to `io.example.Sketch.desktop` and set `Icon=` in that entry. This supplies the launcher image and gives desktops without runtime icon support a way to identify the window. `Exec=` alone does not establish that match. Only `goiwayland` uses `Options.AppID`. See [runtime icon support](../README.md#runtime-icons) for `Options.Icon` on all three backends.
+For an installed application, match `AppID: "io.example.Sketch"` to `io.example.Sketch.desktop` and set `Icon=` in that entry. This supplies the launcher image and gives desktops without runtime icon support a way to identify the window. `Exec=` alone does not establish that match. Only `goiwayland` uses `Options.AppID`. See [runtime icon support](guide.md#runtime-icons) for `Options.Icon` on all three backends.
 
 ## Implementation map
 
