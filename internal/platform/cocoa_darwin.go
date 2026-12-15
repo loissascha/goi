@@ -1,75 +1,78 @@
 //go:build goicocoa && !sdl3
 
-package goi
+package platform
 
 import (
 	"fmt"
 	"math"
 	"time"
 
+	"github.com/loissascha/goi/internal/backend"
 	"github.com/loissascha/goi/internal/backend/cocoa"
 	"github.com/loissascha/goi/internal/render"
 	"github.com/loissascha/goi/internal/render/metal"
 	"github.com/loissascha/goi/internal/render/software"
+	"github.com/loissascha/goi/internal/titlebar"
 )
 
 const Backend = "goicocoa"
 
-type renderBackend struct {
+const ClientBars = true
+
+type Graphics struct {
 	history render.History
 	gpu     *cocoa.Metal
 }
 
-func (r *Renderer) Name() (string, error) {
+func (r *Graphics) Name() (string, error) {
 	if r.gpu != nil {
 		return "metal: " + r.gpu.Name(), nil
 	}
 	return "software", nil
 }
-func Vulkan(*Renderer) (VulkanContext, bool) { return VulkanContext{}, false }
 
-func (a *App) startLoop() (wait, stop func(), err error) {
+func Vulkan(*Graphics) (VulkanContext, bool) { return VulkanContext{}, false }
+
+func (a *App) StartLoop() (wait, stop func(), err error) {
 	stopServices := func() {}
 	// Without a tray, defer connecting to the display until the first open.
-	if a.tray != nil {
-		if err := cocoa.Start(a.options.Name); err != nil {
+	if a.Tray {
+		if err := cocoa.Start(a.Name); err != nil {
 			return nil, nil, err
 		}
-		a.setWake(cocoa.Wake)
+		a.SetWake(cocoa.Wake)
 		stopServices = cocoa.StartServices()
 	}
 	wait = func() {
 		// Once initialized, keep pumping AppKit between windows as well.
-		if a.wakeWindow != nil {
+		if a.HasWake() {
 			cocoa.Wait(a.Quit)
 		} else {
-			<-a.wake
+			<-a.Wake
 		}
 	}
-	return wait, func() { a.setWake(nil); stopServices() }, nil
+	return wait, func() { a.SetWake(nil); stopServices() }, nil
 }
 
-func run(o Options, s *windowState) (runErr error) {
-	defer s.cache.close()
+func Run(o *Window) (runErr error) {
+
 	if o.Renderer != "" && o.Renderer != "software" && o.Renderer != "metal" {
 		return fmt.Errorf("goi: goicocoa supports software or metal, got %q", o.Renderer)
 	}
-	bar, barHeight, err := newTitleBar(o, s.theme)
-	if err != nil {
-		return err
-	}
+	bar, barHeight := o.Bar, o.BarHeight
+
 	opts := cocoa.Options{
 		DisplaySync: o.FrameInterval <= 0,
 		Title:       o.Title, Icon: o.Icon, Width: o.Width, Height: o.Height, Fixed: o.FixedSize,
 		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
 		Maximized: o.Maximized, Fullscreen: o.Fullscreen, FileDrops: o.OnDrop != nil,
 	}
-	if s.app != nil {
-		opts.AppName = s.app.options.Name
-		opts.Quit = s.app.Quit
+	if o.App != nil {
+		opts.AppName = o.App.Name
+		opts.Quit = o.App.Quit
 	}
-	if o.Decorations == DecorationsClient {
-		bar.Configure(&opts, barHeight, o.Scale, s.window.Resizable, s.window.Maximized)
+	if o.ClientDecorations {
+		bar.Configure(&opts, barHeight, o.Scale, !o.FixedSize, false)
 	} else {
 		barHeight = 0
 	}
@@ -78,18 +81,18 @@ func run(o Options, s *windowState) (runErr error) {
 		return err
 	}
 	defer w.Close()
-	s.window.DesktopParent = w.Parent
-	s.driver = windowDriver{Title: w.Title, Minimize: w.Minimize, Maximize: w.Maximize, Restore: w.Restore, Fullscreen: w.Fullscreen}
-	s.copyText = cocoa.Copy
+
+	driver := backend.Driver{Title: w.Title, Minimize: w.Minimize, Maximize: w.Maximize, Restore: w.Restore, Fullscreen: w.Fullscreen}
+	o.Open(driver, cocoa.Copy)
 	var dispatch func() bool
-	if s.app != nil {
-		dispatch = s.app.dispatch
-		if s.app.wakeWindow == nil {
-			s.app.setWake(cocoa.Wake)
+	if o.App != nil {
+		dispatch = o.Dispatch
+		if !o.App.HasWake() {
+			o.App.SetWake(cocoa.Wake)
 		}
 	}
-	in := s.backendInput()
-	r := &Renderer{}
+	in := &o.Input
+	r := o.Graphics
 	if o.Renderer == "metal" {
 		r.gpu, err = w.NewMetal()
 		if err != nil {
@@ -102,34 +105,35 @@ func run(o Options, s *windowState) (runErr error) {
 		}()
 	}
 	defer func() {
-		if r.frame.Atlas != nil && o.OnClose != nil {
-			o.OnClose(r)
+		if o.Frame.Atlas != nil {
+			o.Close()
 		}
 	}()
 	clock := cocoa.NewClock(o.FrameInterval, o.IdleInterval)
 	var cursors []cocoa.CursorRect
+	var focused bool
 	draw := func(f cocoa.Frame) (bool, error) {
-		if !f.Focused && s.window.Focused {
-			s.focus = ""
-			s.cancelDrag()
+		if !f.Focused && focused {
+			in.Blur()
 			bar.Leave(true)
 		}
-		s.window.Focused, s.window.Maximized, s.window.Fullscreen = f.Focused, f.Maximized, f.Fullscreen
+		focused = f.Focused
+		o.State(f.Maximized, f.Fullscreen, f.Focused)
 		top := float32(barHeight)
 		if f.Fullscreen {
 			top = 0
 		}
-		s.window.ClientDecorated = top > 0
+		o.DecorationState(w.Parent, top > 0)
 		scale := float32(f.Scale) * o.Scale
 		width, height := float32(f.Width)/o.Scale, (float32(f.Height)-top)/o.Scale
-		bar.Layout(width, top/o.Scale, s.window.Resizable, s.window.Maximized)
+		bar.Layout(width, top/o.Scale, !o.FixedSize, f.Maximized)
 		for _, e := range f.Events {
 			if e.Kind == cocoa.Blur || e.Kind == cocoa.Leave {
 				bar.Leave(e.Kind == cocoa.Blur)
 			}
 			if e.Kind == cocoa.Key && e.Command && e.Text == "v" {
-				if f.Focused && s.editing() {
-					w.Paste(s.focus)
+				if id := o.PasteTarget(); f.Focused && id != "" {
+					w.Paste(id)
 				}
 				continue
 			}
@@ -137,17 +141,17 @@ func run(o Options, s *windowState) (runErr error) {
 				o.OnDrop(e.Paths)
 				continue
 			}
-			handled, closed, err := bar.Input(e, s.driver, s.capture != "", o.Scale)
+			handled, closed, err := bar.Input(e, driver, o.Captured(), o.Scale)
 			if closed || err != nil {
 				return closed, err
 			}
 			if handled {
-				s.x, s.y = -1, -1
+				in.SetPosition(-1, -1)
 				continue
 			}
 
 			e.Y -= top
-			cocoa.Deliver(&in, e, o.Scale, height)
+			cocoa.Deliver(in, e, o.Scale, height)
 		}
 		// Native events interrupt an idle wait. Keep queued widget actions
 		// until the next permitted frame, even across several event batches.
@@ -155,19 +159,18 @@ func run(o Options, s *windowState) (runErr error) {
 			return false, nil
 		}
 		topPixels := int(math.Round(float64(top) * f.Scale))
-		s.beginFrame(r, int(math.Round(f.Width*f.Scale)), int(math.Round(f.Height*f.Scale))-topPixels, scale)
-		closed, _, err := s.draw(r, width, height, scale)
+		closed, err := o.Draw(int(math.Round(f.Width*f.Scale)), int(math.Round(f.Height*f.Scale))-topPixels, width, height, scale)
 		if err != nil || closed {
 			return closed, err
 		}
-		if err := bar.paint(r, s, topPixels); err != nil {
+		if err := o.PaintBar(topPixels); err != nil {
 			return false, err
 		}
-		cursors = cocoaCursors(cursors[:0], s.targets, o.Scale, top, &bar)
+		cursors = cocoaCursors(cursors[:0], o.Target, o.Scale, top, bar)
 		w.SetCursors(cursors)
-		w.SetEditor(s.focus != "" && s.focus == s.editor, s.selection.anchor != s.selection.cursor)
+		w.SetEditor(o.Editor())
 		if r.gpu != nil {
-			changed, err := metal.Present(r.gpu, &r.frame, &r.history, f.Scale)
+			changed, err := metal.Present(r.gpu, o.Frame, &r.history, f.Scale)
 			if !changed {
 				clock.Unchanged()
 			} else {
@@ -175,13 +178,13 @@ func run(o Options, s *windowState) (runErr error) {
 			}
 			return false, err
 		}
-		dirty := software.Redraw(&r.frame, &r.history)
+		dirty := software.Redraw(o.Frame, &r.history)
 		if dirty.Empty() {
 			clock.Unchanged()
 			return false, nil
 		}
 		clock.Changed()
-		return false, w.Present(f, r.frame.Pixels, dirty)
+		return false, w.Present(f, o.Frame.Pixels, dirty)
 	}
 	for {
 		closed, err := clock.Step(w, dispatch, draw)
@@ -191,19 +194,23 @@ func run(o Options, s *windowState) (runErr error) {
 	}
 }
 
-func cocoaCursors(dst []cocoa.CursorRect, targets []target, zoom, top float32, bar *titleBar) []cocoa.CursorRect {
+func cocoaCursors(dst []cocoa.CursorRect, target func(int) (Target, bool), zoom, top float32, bar *titlebar.Bar) []cocoa.CursorRect {
 	for _, button := range bar.Buttons[:bar.Count] {
 		b := button.Bounds
 		dst = append(dst, cocoa.CursorRect{X: float64(b.X * zoom), Y: float64(b.Y * zoom), W: float64(b.W * zoom), H: float64(b.H * zoom), Shape: cocoa.Pointer})
 	}
-	for _, t := range targets {
+	for i := 0; ; i++ {
+		t, ok := target(i)
+		if !ok {
+			break
+		}
 		shape := cocoa.Pointer
-		if t.edit {
+		if t.Cursor == Text {
 			shape = cocoa.Text
-		} else if t.slider {
+		} else if t.Cursor == ResizeHorizontal {
 			shape = cocoa.ResizeHorizontal
 		}
-		b := t.box
+		b := t.Box
 		// A scrolled widget must not install a cursor over the title bar.
 		y := max(0, b.Y)
 		if h := b.Y + b.H - y; h > 0 {

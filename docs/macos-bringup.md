@@ -6,7 +6,7 @@ The Cocoa backend supports one resizable window at a time, optional menu-bar-onl
 
 Work in a logged-in macOS graphical session. Cross-builds cannot validate AppKit thread ownership, Retina scaling or menu events.
 
-**Status:** `goicocoa` selects the experimental backend on Darwin. The [root adapter](../backend_cocoa_darwin.go) connects Goi to [AppKit via purego](../internal/backend/cocoa). Untagged builds use GoGPU; `sdl3` still takes precedence. Verify the backend name at runtime before counting any test as a pass.
+**Status:** `goicocoa` selects the experimental backend on Darwin. The [platform adapter](../internal/platform/cocoa_darwin.go) connects Goi to [AppKit via purego](../internal/backend/cocoa). Untagged builds use GoGPU; `sdl3` still takes precedence. Verify the backend name at runtime before counting any test as a pass.
 
 ## 1. Prove a native window
 

@@ -6,13 +6,14 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/loissascha/goi/internal/render"
 	"github.com/loissascha/goi/internal/render/software"
 )
 
 // Keep the logical workload identical at 1x and 2x. Include the frame
 // callback and text/layout work, but not compositor waits or presentation.
 func BenchmarkSoftwareFrame(b *testing.B) {
-	benchmarkFrames(b, func(_ *testing.B, r *Renderer) { software.Rasterize(&r.frame) }, true)
+	benchmarkFrames(b, func(_ *testing.B, r *Renderer) { software.Rasterize(&r.commands.Frame) }, true)
 }
 
 func benchmarkFrames(b *testing.B, render func(*testing.B, *Renderer), animate bool) {
@@ -36,9 +37,9 @@ func benchmarkFrames(b *testing.B, render func(*testing.B, *Renderer), animate b
 				}
 			}}
 			r := &Renderer{}
-			r.resetAtlas()
+			r.commands.ResetAtlas()
 			frame := func() {
-				r.begin(1920*scale, 1080*scale, float32(scale))
+				r.commands.Begin(1920*scale, 1080*scale, float32(scale))
 				if _, _, err := s.draw(r, 1920, 1080, float32(scale)); err != nil {
 					b.Fatal(err)
 				}
@@ -57,4 +58,11 @@ func benchmarkFrames(b *testing.B, render func(*testing.B, *Renderer), animate b
 			}
 		})
 	}
+}
+
+func benchmarkIncrementalFrame(b *testing.B) {
+	var history render.History
+	draw := func(_ *testing.B, r *Renderer) { software.Redraw(&r.commands.Frame, &history) }
+	b.Run("progress", func(b *testing.B) { benchmarkFrames(b, draw, true) })
+	b.Run("unchanged", func(b *testing.B) { benchmarkFrames(b, draw, false) })
 }

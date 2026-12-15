@@ -33,9 +33,9 @@ CGO_ENABLED=0 go test -tags goiwayland ./...
 CGO_ENABLED=0 go vet -tags goiwayland ./...
 ```
 
-[`internal/backend/wayland/wayland_linux_test.go`](../internal/backend/wayland/wayland_linux_test.go) uses a local socket pair. It checks that a peer can read the expected premultiplied pixel bytes through the transferred descriptor, and that resize state and pointer events survive until the correct configure acknowledgement. [`renderer_native_test.go`](../renderer_native_test.go) also runs under `goiwayland` and covers clipped translucent geometry and invalid indices.
+[`internal/backend/wayland/wayland_linux_test.go`](../internal/backend/wayland/wayland_linux_test.go) uses a local socket pair. It checks that a peer can read the expected premultiplied pixel bytes through the transferred descriptor, and that resize state and pointer events survive until the correct configure acknowledgement. [Software rendering tests](../internal/render/software/rasterize_test.go) cover clipped translucent geometry; [renderer integration tests](../renderer_native_test.go) check invalid indices.
 
-[`loop_linux_test.go`](../internal/backend/wayland/loop_linux_test.go) checks both callback/release orders, resize with busy buffers, object ID reuse, paused frame delivery with timer and pipe wakeups, socket fragmentation, descriptor transfer under backpressure and input device removal. [`TestWaylandInputSurvivesSkippedDraws`](../backend_wayland_linux_test.go) checks a complete click at 2× zoom followed by lost capture, with no replay on the next draw.
+[`loop_linux_test.go`](../internal/backend/wayland/loop_linux_test.go) checks both callback/release orders, resize with busy buffers, object ID reuse, paused frame delivery with timer and pipe wakeups, socket fragmentation, descriptor transfer under backpressure and input device removal. [`TestWaylandInputSurvivesSkippedDraws`](../window_linux_test.go) checks a complete click at 2× zoom followed by lost capture, with no replay on the next draw.
 
 To check dependency isolation, the following pipeline should print **no matches** (grep exit status 1):
 
@@ -48,7 +48,7 @@ CGO_ENABLED=0 go list -deps -tags goiwayland ./examples/canvas | grep -Ei 'githu
 To exercise six consecutive `Run` calls in one Linux process, verify `OnClose` and compare `/proc/self/fd` counts after warmup, opt in explicitly:
 
 ```sh
-GOI_WAYLAND_LIVE=1 CGO_ENABLED=0 go test -count=1 -timeout 30s -tags goiwayland -run '^TestWayland(RepeatedRun|AppReopen)$' .
+GOI_WAYLAND_LIVE=1 CGO_ENABLED=0 go test -count=1 -timeout 30s -tags goiwayland -run '^TestWayland(RepeatedRun|AppReopen)$' ./internal/platform
 ```
 
 Run from a terminal in the session being tested. Start with a visible, unobscured window; compositors may suspend frame callbacks when a window is hidden.

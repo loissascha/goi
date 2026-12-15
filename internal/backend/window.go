@@ -9,7 +9,7 @@ type Driver struct {
 	Fullscreen                  func(bool) error
 }
 
-// Config is the common window setup used by GoGPU and SDL.
+// Config carries shared window options and the UI callbacks for one window.
 type Config struct {
 	Title, Renderer                  string
 	Icon                             image.Image

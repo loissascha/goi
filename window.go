@@ -7,7 +7,12 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/loissascha/goi/internal/platform"
 )
+
+// Backend identifies the platform selected by the build tags.
+const Backend = platform.Backend
 
 // Options configures one window. Zero values select defaults.
 type Options struct {

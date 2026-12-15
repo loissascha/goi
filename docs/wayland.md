@@ -80,11 +80,11 @@ For an installed application, match `AppID: "io.example.Sketch"` to `io.example.
 
 ## Implementation map
 
-The platform code lives in an internal package within Goi's Go module. It has no widget or renderer dependency. The root adapter translates window events into Goi actions and supplies rendered frames.
+The platform code lives in an internal package within Goi's Go module. It has no widget or renderer dependency. The platform adapter translates window events into Goi actions and supplies rendered frames.
 
 | Source | Responsibility |
 |---|---|
-| [`backend_wayland_linux.go`](../backend_wayland_linux.go) | Build selection, renderer validation, scale conversion, [widget input mapping](../internal/backend/wayland/events_linux.go), draw callback and cleanup |
+| [`internal/platform/wayland_linux.go`](../internal/platform/wayland_linux.go) | Build selection, renderer validation, scale conversion, [widget input mapping](../internal/backend/wayland/events_linux.go), draw callback and cleanup |
 | [`internal/backend/wayland/wayland_linux.go`](../internal/backend/wayland/wayland_linux.go) | Registry discovery, optional protocols, surface creation, configure/close handling, frame scheduling |
 | [`internal/backend/wayland/toplevel_linux.go`](../internal/backend/wayland/toplevel_linux.go) | Toplevel requests, size limits, decoration negotiation and confirmed desktop state |
 | [`titlebar.go`](../titlebar.go), [layout](../internal/titlebar/layout.go), [input](../internal/titlebar/wayland_linux.go), [painting](../titlebar_paint.go) | Style API, client-side hit testing, capture and clipped rendering |
@@ -96,7 +96,7 @@ The platform code lives in an internal package within Goi's Go module. It has no
 | [`internal/backend/wayland/clipboard_linux.go`](../internal/backend/wayland/clipboard_linux.go) | Data device, selection offers, source lifetime and nonblocking clipboard pipes |
 | [`edit.go`](../edit.go) | Shared UTF-8 selection, range replacement and pointer-to-caret mapping |
 | [`window.go`](../window.go), [`input.go`](../input.go) | Shared frame lifecycle, focus, capture and action queues |
-| [`renderer_native.go`](../renderer_native.go), [`internal/render/software/rasterize.go`](../internal/render/software/rasterize.go) | Geometry batches, glyph atlas and CPU rasterizer shared with the default backend |
+| [`internal/render/encoder.go`](../internal/render/encoder.go), [`internal/render/software/rasterize.go`](../internal/render/software/rasterize.go) | Geometry batches, glyph atlas and CPU rasterizer shared with the default backend |
 | [`internal/render/software/spans.go`](../internal/render/software/spans.go), [`internal/render/history.go`](../internal/render/history.go) | Solid fills and glyphs; display-list comparison and partial redraw |
 
 Keep the experimental package behind `goiwayland && !sdl3` and Linux file suffixes. The shared software renderer builds with `!sdl3`. Files that import GoGPU or wgpu need `!sdl3 && !goiwayland`. Keep the XKB `purego` bindings out of the default backend: its `goffi` runtime conflicts with `purego` on Linux without cgo.
@@ -155,7 +155,7 @@ The original CPU profile attributed 99.6% of samples to triangle rasterization. 
 ```sh
 CGO_ENABLED=0 go run -tags goiwayland ./examples/canvas -renderer gles -frames 120
 GOI_GLES_LIVE=1 CGO_ENABLED=0 go test -tags goiwayland -run '^TestGLESReadback$' \
-  -bench '^BenchmarkGLES(Frame|Readback)$' -benchmem -count=1 -v .
+  -bench '^BenchmarkGLES(Frame|Readback)$' -benchmem -count=1 -v . ./internal/render/gles
 ```
 
 Only the canvas requires a compositor. Check the renderer name: `llvmpipe` means the driver is using software. An explicit GLES request returns an error if initialization fails.

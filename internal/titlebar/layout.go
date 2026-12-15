@@ -1,4 +1,4 @@
-//go:build !sdl3 && ((linux && goiwayland) || (darwin && goicocoa))
+//go:build !sdl3
 
 // Package titlebar owns the geometry and pointer capture for client decorations.
 package titlebar

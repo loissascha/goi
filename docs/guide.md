@@ -140,9 +140,9 @@ All four backends support builds without a C compiler. To guarantee a cgo-free b
 
 ## Where the backend code lives
 
-Applications import `github.com/loissascha/goi` for every backend. Build tags select one `backend_*.go` adapter in the root package. The adapter connects the UI's frame callback, input queues and window state to the selected platform.
+Applications import `github.com/loissascha/goi` for every backend. Build tags select one adapter in [`internal/platform`](../internal/platform). The adapter connects the UI's frame callback, input queues and window state to the selected platform.
 
-- [`internal/backend`](../internal/backend) contains Cocoa, Wayland, GoGPU and SDL3 window and event handling. The adapters create the input callbacks once per window. Widgets consume queued actions when the UI draws.
+- [`internal/backend`](../internal/backend) contains Cocoa, Wayland, GoGPU and SDL3 window and event handling. The UI supplies input callbacks once per window. Widgets consume queued actions when the UI draws.
 - [`internal/render`](../internal/render) holds the native display list, damage tracking and the software, wgpu, GLES and Metal rendering paths. Cocoa owns the Metal drawable and AppKit integration. SDL3 uses SDL's renderer directly.
 - [`internal/titlebar`](../internal/titlebar) lays out client decorations and handles their gestures. The root package paints them using the public style callbacks.
 

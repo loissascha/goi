@@ -1,0 +1,151 @@
+//go:build !sdl3
+
+package render
+
+import (
+	"fmt"
+	"image"
+	"math"
+)
+
+type Rect struct{ X, Y, W, H float32 }
+
+type ClipRect struct{ X, Y, W, H int32 }
+
+// Encoder records a display list. The frame and atlas storage survive Begin.
+type Encoder struct {
+	Frame Frame
+	Clip  image.Rectangle
+	Scale float32
+	color FloatColor
+	atlas glyphAtlas
+}
+
+func (r *Encoder) Begin(w, h int, scale float32) {
+	r.Frame.Bounds = image.Rect(0, 0, w, h)
+	r.Clip = r.Frame.Bounds
+	r.Scale = scale
+	r.Frame.Vertices = r.Frame.Vertices[:0]
+	r.Frame.Batches = r.Frame.Batches[:0]
+}
+
+func (r *Encoder) SetClipRect(b *ClipRect) error {
+	r.Clip = r.Frame.Bounds
+	if b != nil {
+		px := func(i int32) int { return int(math.Round(float64(float32(i) * r.Scale))) }
+		r.Clip = r.Frame.Bounds.Intersect(image.Rect(px(b.X), px(b.Y), px(b.X+b.W), px(b.Y+b.H)))
+	}
+	return nil
+}
+
+func (r *Encoder) SetDrawColor(red, green, blue, alpha uint8) error {
+	r.color = FloatColor{float32(red) / 255, float32(green) / 255, float32(blue) / 255, float32(alpha) / 255}
+	return nil
+}
+
+func (r *Encoder) Clear() error {
+	r.Frame.Vertices = r.Frame.Vertices[:0]
+	r.Frame.Batches = r.Frame.Batches[:0]
+	r.Frame.Background = r.color
+	return nil
+}
+
+func (r *Encoder) RenderFillRect(b *Rect) error {
+	return r.quad(*b, r.color, Rect{})
+}
+
+func (r *Encoder) quad(b Rect, c FloatColor, uv Rect) error {
+	if r.Clip.Empty() {
+		return nil
+	}
+	if uv.W == 0 {
+		uv = Rect{X: 0.5 / AtlasSize, Y: 0.5 / AtlasSize}
+	}
+	x0, y0 := b.X*r.Scale, b.Y*r.Scale
+	x1, y1 := (b.X+b.W)*r.Scale, (b.Y+b.H)*r.Scale
+	a := Vertex{Point{x0, y0}, c, Point{uv.X, uv.Y}}
+	bottom := Vertex{Point{x1, y1}, c, Point{uv.X + uv.W, uv.Y + uv.H}}
+	r.Frame.Vertices = append(r.Frame.Vertices, a,
+		Vertex{Point{x1, y0}, c, Point{uv.X + uv.W, uv.Y}}, bottom,
+		a, bottom, Vertex{Point{x0, y1}, c, Point{uv.X, uv.Y + uv.H}})
+	r.batch(6)
+	return nil
+}
+
+// Geometry validates the complete index stream before committing a batch.
+func (r *Encoder) Geometry(n int, indices []int32, vertexAt func(int) Vertex) error {
+	vertices := n
+	if len(indices) > 0 {
+		n = len(indices)
+	}
+	if n%3 != 0 {
+		return fmt.Errorf("goi: incomplete triangle")
+	}
+	if n == 0 || r.Clip.Empty() {
+		return nil
+	}
+	first := len(r.Frame.Vertices)
+	for j := 0; j < n; j++ {
+		i := j
+		if len(indices) > 0 {
+			i = int(indices[j])
+		}
+		if i < 0 || i >= vertices {
+			r.Frame.Vertices = r.Frame.Vertices[:first]
+			return fmt.Errorf("goi: vertex index %d out of bounds", i)
+		}
+		vertex := vertexAt(i)
+		vertex.Position.X *= r.Scale
+		vertex.Position.Y *= r.Scale
+		vertex.TexCoord = Point{0.5 / AtlasSize, 0.5 / AtlasSize}
+		r.Frame.Vertices = append(r.Frame.Vertices, vertex)
+	}
+	r.batch(n)
+	return nil
+}
+
+func (r *Encoder) batch(n int) {
+	if l := len(r.Frame.Batches); l > 0 && r.Frame.Batches[l-1].Clip == r.Clip {
+		r.Frame.Batches[l-1].Count += n
+	} else {
+		r.Frame.Batches = append(r.Frame.Batches, Batch{Clip: r.Clip, First: len(r.Frame.Vertices) - n, Count: n})
+	}
+}
+
+// Glyphs share a texture. The top-left pixel is opaque white for solid fills.
+type glyphAtlas struct{ x, y, bottom int }
+
+func (r *Encoder) ResetAtlas() {
+	a := &r.atlas
+	r.Frame.Atlas = image.NewRGBA(image.Rect(0, 0, AtlasSize, AtlasSize))
+	copy(r.Frame.Atlas.Pix, []byte{255, 255, 255, 255})
+	a.x, a.y, a.bottom = 1, 2, 2
+	r.Frame.AtlasDirty = true
+}
+
+func (r *Encoder) Glyph(w, h int, pixels []byte) (Rect, error) {
+	a := &r.atlas
+	if a.x+w >= AtlasSize {
+		a.x = 1
+		a.y = a.bottom
+	}
+	if a.y+h >= AtlasSize || w >= AtlasSize-1 {
+		return Rect{}, fmt.Errorf("goi: glyph atlas full (%dx%d)", AtlasSize, AtlasSize)
+	}
+	for row := 0; row < h; row++ {
+		start := r.Frame.Atlas.PixOffset(a.x, a.y+row)
+		copy(r.Frame.Atlas.Pix[start:start+w*4], pixels[row*w*4:])
+	}
+	uv := Rect{float32(a.x) / AtlasSize, float32(a.y) / AtlasSize, float32(w) / AtlasSize, float32(h) / AtlasSize}
+	a.bottom = max(a.bottom, a.y+h+1)
+	a.x += w + 1
+	r.Frame.AtlasDirty = true
+	return uv, nil
+}
+
+func (r *Encoder) DrawGlyph(uv Rect, tint FloatColor, b Rect) error {
+	dst := b
+	dst.X = float32(math.Round(float64(b.X*r.Scale))) / r.Scale
+	dst.Y = float32(math.Round(float64(b.Y*r.Scale))) / r.Scale
+	return r.quad(dst, tint, uv)
+}

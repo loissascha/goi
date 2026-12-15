@@ -11,8 +11,10 @@ import (
 
 type testEvents []gc.InputEvent
 
-func (*testEvents) Size() (int, int)               { return 400, 200 }
+func (*testEvents) Size() (int, int) { return 400, 200 }
+
 func (*testEvents) ClipboardRead() (string, error) { return "", nil }
+
 func (q *testEvents) PollInputEvent() (gc.InputEvent, bool) {
 	if len(*q) == 0 {
 		return nil, false
@@ -35,9 +37,9 @@ func TestNativeInputSurvivesSkippedDraws(t *testing.T) {
 		u.Checkbox("check", "Check", &checked)
 	}}
 	r := &Renderer{}
-	r.resetAtlas()
+	r.commands.ResetAtlas()
 	draw := func() {
-		r.begin(400, 200, 1)
+		r.commands.Begin(400, 200, 1)
 		if _, _, err := s.draw(r, 400, 200, 1); err != nil {
 			t.Fatal(err)
 		}
@@ -64,45 +66,5 @@ func TestNativeInputSurvivesSkippedDraws(t *testing.T) {
 	draw()
 	if text != "axb" || !checked {
 		t.Fatalf("replayed input: text=%q checked=%v", text, checked)
-	}
-}
-
-func TestResponsiveColumnsKeepFocusAndScrollExtent(t *testing.T) {
-	cache, err := newTextCache(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer cache.close()
-	var text string
-	s := windowState{cache: cache, theme: Dark(), frame: func(ui *UI) {
-		left, right := ui, ui
-		if ui.Width > 300 {
-			cols := ui.Columns(2)
-			left, right = cols[0], cols[1]
-		}
-		left.Label("Name")
-		right.TextField("name", "", &text)
-		right.Label("Details")
-	}}
-	r := &Renderer{}
-	r.resetAtlas()
-	draw := func(width int) {
-		r.begin(width, 100, 1)
-		if _, _, err := s.draw(r, float32(width), 100, 1); err != nil {
-			t.Fatal(err)
-		}
-	}
-	draw(400)
-	// No footer: the frame itself must finish the open columns for scrolling.
-	if s.limit != 24 {
-		t.Fatalf("scroll limit %v, want 24", s.limit)
-	}
-	s.button(225, 35, true)
-	s.button(225, 35, false)
-	draw(250)
-	s.send(s.focus, action{text: "a"})
-	draw(400)
-	if s.focus != "name" || text != "a" {
-		t.Fatalf("focus=%q text=%q", s.focus, text)
 	}
 }

@@ -16,10 +16,10 @@ func widgetFrames(t *testing.T, frame func(*UI)) (*windowState, func()) {
 	t.Cleanup(cache.close)
 	s := &windowState{cache: cache, theme: Dark(), frame: frame}
 	r := &Renderer{}
-	r.resetAtlas()
+	r.commands.ResetAtlas()
 	draw := func() {
 		t.Helper()
-		r.begin(400, 300, 1)
+		r.commands.Begin(400, 300, 1)
 		if _, _, err := s.draw(r, 400, 300, 1); err != nil {
 			t.Fatal(err)
 		}
@@ -146,5 +146,45 @@ func TestTextAreaMultilineSelectionAndPaste(t *testing.T) {
 	draw()
 	if text != "!ab\nX界" {
 		t.Fatalf("click inserted at wrong line: %q", text)
+	}
+}
+
+func TestResponsiveColumnsKeepFocusAndScrollExtent(t *testing.T) {
+	cache, err := newTextCache(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cache.close()
+	var text string
+	s := windowState{cache: cache, theme: Dark(), frame: func(ui *UI) {
+		left, right := ui, ui
+		if ui.Width > 300 {
+			cols := ui.Columns(2)
+			left, right = cols[0], cols[1]
+		}
+		left.Label("Name")
+		right.TextField("name", "", &text)
+		right.Label("Details")
+	}}
+	r := &Renderer{}
+	r.commands.ResetAtlas()
+	draw := func(width int) {
+		r.commands.Begin(width, 100, 1)
+		if _, _, err := s.draw(r, float32(width), 100, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	draw(400)
+	// No footer: the frame itself must finish the open columns for scrolling.
+	if s.limit != 24 {
+		t.Fatalf("scroll limit %v, want 24", s.limit)
+	}
+	s.button(225, 35, true)
+	s.button(225, 35, false)
+	draw(250)
+	s.send(s.focus, action{text: "a"})
+	draw(400)
+	if s.focus != "name" || text != "a" {
+		t.Fatalf("focus=%q text=%q", s.focus, text)
 	}
 }

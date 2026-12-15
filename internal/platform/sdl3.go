@@ -1,9 +1,10 @@
 //go:build sdl3
 
-package goi
+package platform
 
 import (
 	"github.com/Zyko0/go-sdl3/sdl"
+	"github.com/loissascha/goi/internal/backend"
 	"github.com/loissascha/goi/internal/backend/sdl3"
 )
 
@@ -15,9 +16,9 @@ type Vertex = sdl.Vertex
 type Point = sdl.FPoint
 type FloatColor = sdl.FColor
 type Rect = sdl.FRect
-type clipRect = sdl.Rect
+type ClipRect = sdl.Rect
 
-func newGlyphTexture(r *Renderer, w, h int, pixels []byte) (*Texture, error) {
+func NewGlyphTexture(r *Renderer, w, h int, pixels []byte) (*Texture, error) {
 	t, err := r.CreateTexture(sdl.PIXELFORMAT_RGBA32, sdl.TEXTUREACCESS_STATIC, w, h)
 	if err != nil {
 		return nil, err
@@ -47,11 +48,6 @@ func Vulkan(r *Renderer) (ctx VulkanContext, ok bool) {
 	return ctx, err == nil && family >= 0 && ctx.Instance != 0 && ctx.PhysicalDevice != 0
 }
 
-func run(o Options, s *windowState) error {
-	return sdl3.Run(s.backendConfig(o), o.Library, s.draw, func(r *Renderer) {
-		s.cache.close()
-		if o.OnClose != nil {
-			o.OnClose(r)
-		}
-	})
+func Run(config backend.Config, library string, draw func(*Renderer, float32, float32, float32) (bool, bool, error), closeFrame func(*Renderer)) error {
+	return sdl3.Run(config, library, draw, closeFrame)
 }

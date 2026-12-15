@@ -1,4 +1,4 @@
-//go:build !sdl3 && ((linux && goiwayland) || (darwin && goicocoa))
+//go:build !sdl3
 
 package goi
 
@@ -44,27 +44,27 @@ func (b *titleBar) paint(r *Renderer, s *windowState, top int) error {
 	if top == 0 {
 		return nil
 	}
-	content := r.frame.Bounds
-	for i := range r.frame.Vertices {
-		r.frame.Vertices[i].Position.Y += float32(top)
+	content := r.commands.Frame.Bounds
+	for i := range r.commands.Frame.Vertices {
+		r.commands.Frame.Vertices[i].Position.Y += float32(top)
 	}
-	for i := range r.frame.Batches {
-		r.frame.Batches[i].Clip = r.frame.Batches[i].Clip.Add(image.Pt(0, top))
+	for i := range r.commands.Frame.Batches {
+		r.commands.Frame.Batches[i].Clip = r.commands.Frame.Batches[i].Clip.Add(image.Pt(0, top))
 	}
-	r.frame.Bounds = image.Rect(0, 0, content.Dx(), top)
-	r.clip = r.frame.Bounds
+	r.commands.Frame.Bounds = image.Rect(0, 0, content.Dx(), top)
+	r.commands.Clip = r.commands.Frame.Bounds
 	defer func() {
-		r.frame.Bounds = image.Rect(0, 0, content.Dx(), content.Dy()+top)
-		r.clip = r.frame.Bounds
+		r.commands.Frame.Bounds = image.Rect(0, 0, content.Dx(), content.Dy()+top)
+		r.commands.Clip = r.commands.Frame.Bounds
 	}()
 	bounds, contentRect := Rect(b.Bounds), Rect(b.Content)
-	u := &UI{Width: bounds.W, Height: bounds.H, frameState: &frameState{r: r, font: s.cache, scale: r.scale}}
+	u := &UI{Width: bounds.W, Height: bounds.H, frameState: &frameState{r: r, font: s.cache, scale: r.commands.Scale}}
 	ctx := TitleBarContext{Renderer: r, Bounds: bounds, Content: contentRect, State: s.window,
 		DrawText: func(rect Rect, text string, color Color) error {
 			if rect.W <= 0 || rect.H <= 0 {
 				return nil
 			}
-			return s.cache.draw(r, rect, rect, text, color, r.scale, 0)
+			return s.cache.draw(r, rect, rect, text, color, r.commands.Scale, 0)
 		}}
 	style := b.style
 	bg, fg := style.Background, style.Foreground
@@ -95,7 +95,7 @@ func (b *titleBar) paint(r *Renderer, s *windowState, top int) error {
 			Button: WindowButton(c.Button), Bounds: Rect(c.Bounds),
 			Hovered: hover == c.Button, Pressed: b.Pressed == c.Button,
 		}
-		r.clip = r.frame.Bounds
+		r.commands.Clip = r.commands.Frame.Bounds
 		if style.DrawButton != nil {
 			u.check(style.DrawButton(ctx, button))
 			continue

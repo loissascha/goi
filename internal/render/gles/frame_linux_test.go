@@ -1,15 +1,15 @@
 //go:build goiwayland && !sdl3
 
-package goi
+package gles
 
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"os"
 	"testing"
 
 	"github.com/loissascha/goi/internal/render"
-	"github.com/loissascha/goi/internal/render/gles"
 )
 
 // Measure repeated reads of an already-rendered image. This excludes the
@@ -37,12 +37,12 @@ func BenchmarkGLESReadback(b *testing.B) {
 	}
 }
 
-func openTestGPU(t testing.TB) *gles.Device {
+func openTestGPU(t testing.TB) *Device {
 	t.Helper()
 	if os.Getenv("GOI_GLES_LIVE") != "1" {
 		t.Skip("set GOI_GLES_LIVE=1 to exercise the local EGL driver")
 	}
-	d, err := gles.Open()
+	d, err := Open()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,27 +53,27 @@ func openTestGPU(t testing.TB) *gles.Device {
 func TestGLESReadback(t *testing.T) {
 	d := openTestGPU(t)
 	defer d.Close()
-	var r Renderer
-	r.gpu = d
-	r.resetAtlas()
-	glyph, err := newGlyphTexture(&r, 2, 1, []byte{255, 255, 255, 0, 255, 255, 255, 255})
+	var r render.Encoder
+	var history render.History
+	r.ResetAtlas()
+	glyph, err := r.Glyph(2, 1, []byte{255, 255, 255, 0, 255, 255, 255, 255})
 	if err != nil {
 		t.Fatal(err)
 	}
-	glyph.tint = FloatColor{G: 1, A: 1}
+	tint := render.FloatColor{G: 1, A: 1}
 	for i, width := range []int{32, 32, 32, 57, 32} {
-		r.begin(width, 16, 1)
+		r.Begin(width, 16, 1)
 		r.SetDrawColor(0, 0, 255, 255)
 		r.Clear()
-		r.SetClipRect(&clipRect{X: 4, Y: 2, W: 10, H: 8})
+		r.SetClipRect(&render.ClipRect{X: 4, Y: 2, W: 10, H: 8})
 		r.SetDrawColor(255, 0, 0, 128)
 		x := float32(2)
 		if i > 0 {
 			x = 6
 		}
-		r.RenderFillRect(&Rect{X: x, Y: 1, W: 6, H: 4})
-		r.RenderTexture(glyph, nil, &Rect{X: 8, Y: 7, W: 2, H: 1})
-		dirty, err := r.gpu.Render(&r.frame, &r.history)
+		r.RenderFillRect(&render.Rect{X: x, Y: 1, W: 6, H: 4})
+		r.DrawGlyph(glyph, tint, render.Rect{X: 8, Y: 7, W: 2, H: 1})
+		dirty, err := d.Render(&r.Frame, &history)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -82,36 +82,17 @@ func TestGLESReadback(t *testing.T) {
 		}
 		for y := range 16 {
 			for col := range width {
-				want := Color{B: 255, A: 255}
+				want := color.NRGBA{B: 255, A: 255}
 				if image.Pt(col, y).In(image.Rect(max(4, int(x)), 2, int(x)+6, 5)) {
-					want = Color{R: 128, B: 127, A: 255}
+					want = color.NRGBA{R: 128, B: 127, A: 255}
 				}
 				if col == 9 && y == 7 {
-					want = Color{G: 255, A: 255}
+					want = color.NRGBA{G: 255, A: 255}
 				}
-				if got := Color(r.frame.Pixels.RGBAAt(col, y)); got != want {
+				if got := color.NRGBA(r.Frame.Pixels.RGBAAt(col, y)); got != want {
 					t.Fatalf("frame %d pixel (%d,%d) got %v want %v", i, col, y, got, want)
 				}
 			}
 		}
-	}
-}
-
-func BenchmarkGLESFrame(b *testing.B) {
-	for _, mode := range []string{"full", "progress"} {
-		b.Run(mode, func(b *testing.B) {
-			benchmarkFrames(b, func(b *testing.B, r *Renderer) {
-				if r.gpu == nil {
-					r.gpu = openTestGPU(b)
-					b.Cleanup(r.gpu.Close)
-				}
-				if mode == "full" {
-					r.history = render.History{}
-				}
-				if _, err := r.gpu.Render(&r.frame, &r.history); err != nil {
-					b.Fatal(err)
-				}
-			}, true)
-		})
 	}
 }

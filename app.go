@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/loissascha/goi/desktop"
+	"github.com/loissascha/goi/internal/platform"
 )
 
 // AppOptions supplies defaults for windows and the optional tray. By default
@@ -199,7 +200,7 @@ func (a *App) Run() error {
 	if a.ctx.Err() != nil {
 		return nil
 	}
-	wait, stop, err := a.startLoop()
+	wait, stop, err := a.platformApp().StartLoop()
 	if err != nil {
 		return err
 	}
@@ -243,5 +244,14 @@ func (a *App) Run() error {
 		if last {
 			return nil
 		}
+	}
+}
+
+func (a *App) platformApp() *platform.App {
+	if a == nil {
+		return nil
+	}
+	return &platform.App{Name: a.options.Name, Tray: a.tray != nil, Wake: a.wake, SetWake: a.setWake, Quit: a.Quit,
+		HasWake: func() bool { a.mu.Lock(); defer a.mu.Unlock(); return a.wakeWindow != nil },
 	}
 }
