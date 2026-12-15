@@ -289,6 +289,8 @@ func (s *windowState) cocoaEvent(e cocoa.Event, zoom, height float32) {
 		}
 	case cocoa.Down, cocoa.Up:
 		s.button(e.X/zoom, e.Y/zoom, e.Kind == cocoa.Down)
+	case cocoa.RightDown:
+		s.contextClick(e.X/zoom, e.Y/zoom)
 	case cocoa.Move, cocoa.Drag:
 		s.motion(e.X/zoom, e.Y/zoom)
 	case cocoa.Scroll:
@@ -313,8 +315,7 @@ func (s *windowState) cocoaEvent(e cocoa.Event, zoom, height float32) {
 		case "\t", "\x19":
 			s.tab(e.Shift, height)
 		case "\x1b":
-			s.focus = ""
-			s.cancelDrag()
+			s.escape()
 		default:
 			if k := cocoaKeys[e.Text]; k != keyNone && !(e.Repeat && k == keySpace) {
 				s.send(s.focus, action{key: k, shift: e.Shift})

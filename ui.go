@@ -56,6 +56,7 @@ type UI struct {
 
 // All regions contribute to one ordered list of targets and one ID namespace.
 type frameState struct {
+	menuItems      []MenuItem
 	views          []*viewport
 	tipID, tipText string
 	window         *windowState
@@ -241,6 +242,10 @@ func (u *UI) Radio(id, label string, selected bool) bool {
 
 // TextField edits a single line. Enter returns true for submission.
 func (u *UI) TextField(id, placeholder string, value *string) bool {
+	return u.textField(id, placeholder, value, false)
+}
+
+func (u *UI) textField(id, placeholder string, value *string, number bool) bool {
 	b := u.next(u.Theme.Height)
 	submit := false
 	events := u.control(id, b, true)
@@ -262,7 +267,13 @@ func (u *UI) TextField(id, placeholder string, value *string) bool {
 		} else if e.key == keyEnter {
 			submit = true
 		} else {
+			old, prev := *value, sel
 			sel.apply(value, e, u.input.copyText)
+			if number && *value != "" && *value != "-" {
+				if _, err := strconv.Atoi(*value); err != nil {
+					*value, sel = old, prev
+				}
+			}
 		}
 	}
 	s, c := *value, u.Theme.Text

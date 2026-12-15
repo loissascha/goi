@@ -147,6 +147,8 @@ func (s *windowState) waylandEvent(e window.Event, zoom, height float32) {
 		s.motion(e.X/zoom, e.Y/zoom)
 	case window.Press, window.Release:
 		s.button(s.x, s.y, e.Kind == window.Press)
+	case window.RightPress:
+		s.contextClick(s.x, s.y)
 	case window.Scroll:
 		s.wheel(e.Y/zoom + e.Lines*s.theme.Height)
 	case window.Paste:
@@ -175,8 +177,7 @@ func (s *windowState) waylandEvent(e window.Event, zoom, height float32) {
 		case 0xff09, 0xfe20: // Tab, ISO_Left_Tab
 			s.tab(e.Sym == 0xfe20, height)
 		case 0xff1b:
-			s.focus = ""
-			s.cancelDrag()
+			s.escape()
 		default:
 			if k := waylandKeys[e.Sym]; k != keyNone && !(e.Repeat && k == keySpace) {
 				s.send(s.focus, action{key: k, shift: e.Shift})

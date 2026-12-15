@@ -13,11 +13,13 @@ type dataDemo struct {
 	selected int
 }
 
+var stationNames = []string{
+	"North Pier", "Beacon Hill", "Pine Ridge", "Old Harbor", "West Lake", "East Bank",
+	"Windmill", "Summit", "South Gate", "River Bend", "Hilltop", "Lighthouse",
+}
+
 func newDataDemo() dataDemo {
-	d := dataDemo{stations: []string{
-		"North Pier", "Beacon Hill", "Pine Ridge", "Old Harbor", "West Lake", "East Bank",
-		"Windmill", "Summit", "South Gate", "River Bend", "Hilltop", "Lighthouse",
-	}}
+	d := dataDemo{stations: stationNames}
 	for j, name := range d.stations {
 		d.rows = append(d.rows, []string{name, fmt.Sprintf("%.1f MHz", 88.1+float64(j)*1.6), fmt.Sprintf("%d%%", 95-j*4)})
 		d.notes = append(d.notes, "")

@@ -16,12 +16,13 @@ type Event struct {
 
 // NSEventType values.
 const (
-	Down   = 1
-	Up     = 2
-	Move   = 5
-	Drag   = 6
-	Key    = 10
-	Scroll = 22
+	Down      = 1
+	Up        = 2
+	RightDown = 3
+	Move      = 5
+	Drag      = 6
+	Key       = 10
+	Scroll    = 22
 )
 
 // Synthetic event kinds outside the NSEventType range.
@@ -48,7 +49,7 @@ func trackPointer(_ id, action objc.SEL, e id) {
 func (w *Window) input(e id) bool {
 	ev := Event{Kind: int(msg(e, "type"))}
 	switch ev.Kind {
-	case Down, Up, Move, Drag, Scroll:
+	case Down, Up, RightDown, Move, Drag, Scroll:
 		p := objc.Send[point](e, sel("locationInWindow"))
 		b := objc.Send[rect](w.view, sel("bounds"))
 		if !w.dragging && (p.X < 0 || p.Y < 0 || p.X >= b.W || p.Y >= b.H) {

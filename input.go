@@ -30,12 +30,13 @@ func contains(r Rect, x, y float32) bool {
 }
 
 type target struct {
-	parent *viewport
-	full   Rect
-	id     string
-	box    Rect
-	edit   bool
-	slider bool
+	context bool
+	parent  *viewport
+	full    Rect
+	id      string
+	box     Rect
+	edit    bool
+	slider  bool
 }
 
 type action struct {
@@ -47,16 +48,19 @@ type action struct {
 }
 
 type input struct {
-	views          []*viewport
-	scrollDrag     string
-	grab           float32
-	targets        []target
-	actions        map[string][]action
-	focus, capture string
-	x, y           float32
-	editor         string
-	selection      selection
-	copyText       func(string) bool
+	popup                 *popup
+	numberID, numberDraft string
+	numberValue           int
+	views                 []*viewport
+	scrollDrag            string
+	grab                  float32
+	targets               []target
+	actions               map[string][]action
+	focus, capture        string
+	x, y                  float32
+	editor                string
+	selection             selection
+	copyText              func(string) bool
 }
 
 func (i *input) hit(x, y float32) string {
@@ -70,6 +74,10 @@ func (i *input) hit(x, y float32) string {
 }
 
 func (i *input) send(id string, a action) {
+	if m := i.popup; m != nil && id == m.owner && !a.drag {
+		m.events = append(m.events, a)
+		return
+	}
 	if id != "" {
 		if i.actions == nil {
 			i.actions = make(map[string][]action)
@@ -80,6 +88,26 @@ func (i *input) send(id string, a action) {
 
 func (i *input) button(x, y float32, down bool) {
 	i.x, i.y = x, y
+	if m := i.popup; m != nil {
+		if down {
+			if contains(m.box, x, y) {
+				m.pressed = true
+				return
+			}
+			i.popup = nil
+			if m.context || contains(m.heading, x, y) || i.hit(x, y) != m.owner {
+				return
+			}
+		} else if m.pressed {
+			m.pressed = false
+			if contains(m.box, x, y) {
+				m.events = append(m.events, action{click: true, x: x, y: y})
+			} else {
+				i.popup = nil
+			}
+			return
+		}
+	}
 	if down {
 		i.scrollDrag = ""
 		for _, v := range i.views {
@@ -130,6 +158,7 @@ func (i *input) cancelDrag() {
 }
 
 func (i *input) tab(reverse bool) {
+	i.popup = nil
 	if len(i.targets) == 0 {
 		return
 	}

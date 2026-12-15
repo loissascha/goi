@@ -24,6 +24,7 @@ const (
 	Key
 	Paste
 	Drop
+	RightPress
 )
 
 type Event struct {
@@ -213,6 +214,10 @@ func (c *client) input(id, op uint32, m message) error {
 		case 3:
 			if len(m) < 16 {
 				return io.ErrUnexpectedEOF
+			}
+			if m.word(2) == 0x111 && m.word(3) != 0 { // BTN_RIGHT
+				e.Kind = RightPress
+				break
 			}
 			if m.word(2) != 0x110 {
 				return nil

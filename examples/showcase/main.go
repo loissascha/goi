@@ -14,18 +14,21 @@ import (
 const (
 	widgetsPage = iota
 	dataPage
+	workspacePage
 	desktopPage
+	pageCount
 )
 
-var pages = []string{"Widgets", "Data", "Desktop"}
+var pages = []string{"Widgets", "Data", "Workspace", "Desktop"}
 
 // Keep application state outside the frame callback. Each control below has
 // a stable ID, even when its visible label or position changes.
 type gallery struct {
 	desktop        *desktopDemo
 	page           int
-	offsets        [3]float32
+	offsets        [pageCount]float32
 	data           dataDemo
+	workspace      workspaceDemo
 	draft, title   string
 	grid, tipsOpen bool
 	dots           bool
@@ -37,8 +40,9 @@ type gallery struct {
 
 func defaults() gallery {
 	return gallery{
-		data:  newDataDemo(),
-		title: "Morning signal", grid: true, tipsOpen: true, pickerOpen: true,
+		data:      newDataDemo(),
+		workspace: newWorkspace(),
+		title:     "Morning signal", grid: true, tipsOpen: true, pickerOpen: true,
 		level: 65, x: 0.65, y: 0.35,
 	}
 }
@@ -125,6 +129,8 @@ func (g *gallery) frame(ui *goi.UI) {
 			g.widgets(page)
 		case dataPage:
 			g.data.frame(page)
+		case workspacePage:
+			g.workspace.frame(page)
 		case desktopPage:
 			g.desktop.frame(page)
 		}
@@ -171,9 +177,9 @@ func (g *gallery) header(ui *goi.UI) {
 	// Nest a second group inside the right column, or below the title on narrow windows.
 	buttons := actions.Columns(2)
 	if buttons[0].Button("reset", "Reset all") {
-		d, data := g.desktop, g.data
+		d, data, workspace := g.desktop, g.data, g.workspace
 		*g = defaults()
-		g.desktop, g.data = d, data
+		g.desktop, g.data, g.workspace = d, data, workspace
 	}
 	buttons[0].Tooltip("reset", "Restore widget settings")
 	if buttons[1].Button("close", "Close") {

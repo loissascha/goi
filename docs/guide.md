@@ -18,6 +18,8 @@ Read [main.go](../examples/showcase/main.go) for nested columns, responsive layo
 
 On the **Data** tab, select a station in the list or table and edit its multiline notes. Hover over the views for tooltips. Scroll each view independently, or resize the window to see the page scroll beneath the tabs. See [data.go](../examples/showcase/data.go).
 
+On **Workspace**, open **View → Expand all**, select a station in the tree and drag the divider. The receiver group contains a toggle and a numeric gain field. Right-click the output button to open the same presets as the **Receiver** menu. On narrow windows the panes stack. See [workspace.go](../examples/showcase/workspace.go).
+
 Open **Desktop** in the showcase to try file and folder pickers, Save As, file and URL launching, notifications, messages, confirmations and an optional tray icon. With `-tags goiwayland` on Linux or `-tags goicocoa` on macOS, drop files or folders into the window. See the [desktop API and example](desktop.md) and [platform parity checklist](platform-parity.md).
 
 ### Close to tray or start without a window

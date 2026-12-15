@@ -195,6 +195,8 @@ func run(o Options, state *windowState) error {
 					i.motion(m.X, m.Y)
 				} else if m := e.MouseButtonEvent(); m.Button == uint8(sdl.BUTTON_LEFT) {
 					i.button(m.X, m.Y, m.Down)
+				} else if m.Button == uint8(sdl.BUTTON_RIGHT) && m.Down {
+					i.contextClick(m.X, m.Y)
 				}
 			case sdl.EVENT_MOUSE_WHEEL:
 				m := e.MouseWheelEvent()
@@ -224,7 +226,7 @@ func run(o Options, state *windowState) error {
 				case sdl.K_TAB:
 					state.tab(k.Mod&sdl.KMOD_SHIFT != 0, height)
 				case sdl.K_ESCAPE:
-					i.focus = ""
+					i.escape()
 				default:
 					i.send(i.focus, action{key: sdlKeys[k.Key], shift: k.Mod&sdl.KMOD_SHIFT != 0})
 				}

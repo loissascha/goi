@@ -21,6 +21,12 @@ func (u *UI) visible(b Rect) Rect {
 
 func (s *windowState) wheel(dy float32) {
 	s.hoverID = ""
+	if m := s.popup; m != nil {
+		if contains(m.box, s.x, s.y) {
+			m.scroll += dy
+		}
+		return
+	}
 	// Children are registered after parents. Pass excess motion up at edges.
 	for j := len(s.views) - 1; j >= 0 && dy != 0; j-- {
 		v := s.views[j]

@@ -10,10 +10,11 @@ Give each interactive widget a unique, stable string ID. IDs are shared across c
 |---|---|
 | Display | [Label](label.md), [Separator](separator.md), [Progress](progress.md) |
 | Actions and help | [Button](button.md), [Dialog](dialog.md), [Tooltip](tooltip.md) |
-| Choices | [Checkbox](checkbox.md), [Radio](radio.md), [Select](select.md), [Slider](slider.md) |
-| Text input | [TextField](text-field.md), [TextArea](text-area.md) |
+| Choices | [Checkbox](checkbox.md), [Toggle](toggle.md), [Radio](radio.md), [Select](select.md), [Slider](slider.md) |
+| Input | [TextField](text-field.md), [TextArea](text-area.md), [NumberField](number-field.md) |
+| Menus | [MenuBar](menu-bar.md), [ContextMenu](context-menu.md) |
 | Navigation | [Tabs](tabs.md), [Disclosure](disclosure.md), [ScrollArea](scroll-area.md) |
-| Data | [ListView](list-view.md), [Table](table.md) |
-| Layout | [Columns](columns.md), [Split](split.md), [Row](row.md) |
+| Data | [ListView](list-view.md), [Table](table.md), [TreeView](tree-view.md) |
+| Layout | [GroupBox](group-box.md), [Columns](columns.md), [Split](split.md), [Splitter](splitter.md), [Row](row.md) |
 | Drawing | [Canvas](canvas.md), [InteractiveCanvas](interactive-canvas.md) |
 | Window | [Window and Close](window.md), [title bars](../guide.md#wayland-and-cocoa-title-bars), [themes](../guide.md#style) |

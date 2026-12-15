@@ -41,7 +41,27 @@ func (u *UI) rows(id string, height float32, selected *int, headers []string, co
 	v := u.beginView(id, b, nil)
 	v.measure(float32(count) * h)
 	before := *selected
-	if before < 0 || before >= count {
+	v.selectRow(events, count, h, selected)
+	// Only visit rows that intersect the viewport.
+	body := *u
+	body.view = v
+	for j := int(v.offset / h); j < count; j++ {
+		y := b.Y + float32(j)*h - v.offset
+		if y >= b.Y+b.H {
+			break
+		}
+		body.rowBackground(b, y, j == *selected)
+		for k := range cols {
+			body.label(column(k, y), cell(j, k), u.Theme.Text, 0)
+		}
+	}
+	u.scrollbar(v)
+	return before != *selected
+}
+
+func (v *viewport) selectRow(events []action, count int, h float32, selected *int) {
+	b := v.box
+	if *selected < 0 || *selected >= count {
 		*selected = -1
 	}
 	if *selected >= 0 && *selected != v.selected {
@@ -73,27 +93,17 @@ func (u *UI) rows(id string, height float32, selected *int, headers []string, co
 		}
 	}
 	v.selected = *selected
-	// Only visit rows that intersect the viewport.
-	body := *u
-	body.view = v
-	for j := int(v.offset / h); j < count; j++ {
-		y := b.Y + float32(j)*h - v.offset
-		if y >= b.Y+b.H {
-			break
-		}
-		row := Rect{X: b.X + 5, Y: y, W: b.W - gutter - 5, H: h}
-		if j == *selected {
-			c := u.Theme.Accent
-			c.A = 65
-			body.fill(row, c)
-			body.fill(Rect{X: row.X, Y: y, W: 3, H: h}, u.Theme.Accent)
-		} else if contains(body.visible(row), u.input.x, u.input.y) {
-			body.fill(row, u.Theme.Surface)
-		}
-		for k := range cols {
-			body.label(column(k, y), cell(j, k), u.Theme.Text, 0)
-		}
+}
+
+func (body *UI) rowBackground(b Rect, y float32, selected bool) {
+	h := body.Theme.Height
+	row := Rect{X: b.X + 5, Y: y, W: b.W - gutter - 5, H: h}
+	if selected {
+		c := body.Theme.Accent
+		c.A = 65
+		body.fill(row, c)
+		body.fill(Rect{X: row.X, Y: y, W: 3, H: h}, body.Theme.Accent)
+	} else if contains(body.visible(row), body.input.x, body.input.y) {
+		body.fill(row, body.Theme.Surface)
 	}
-	u.scrollbar(v)
-	return before != *selected
 }

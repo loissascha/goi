@@ -48,6 +48,8 @@ func (s *windowState) events(app nativeInput, zoom float32) {
 			case gc.PointerDown, gc.PointerUp:
 				if e.Button == gc.ButtonLeft {
 					s.button(x, y, e.Type == gc.PointerDown)
+				} else if e.Button == gc.ButtonRight && e.Type == gc.PointerDown {
+					s.contextClick(x, y)
 				}
 			case gc.PointerMove:
 				s.motion(x, y)
@@ -84,7 +86,7 @@ func (s *windowState) events(app nativeInput, zoom float32) {
 			case gc.KeyTab:
 				s.tab(e.Mods&gc.ModShift != 0, height)
 			case gc.KeyEscape:
-				s.focus = ""
+				s.escape()
 			default:
 				s.send(s.focus, action{key: nativeKeys[e.Key], shift: e.Mods&gc.ModShift != 0})
 			}

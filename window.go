@@ -171,11 +171,20 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	u.finishColumns()
 	s.views = u.views
 	s.targets = u.targets
-	u.drawTooltip()
+	if s.popup != nil && s.focus == s.popup.owner && len(u.menuItems) > 0 {
+		u.drawPopup()
+		s.hoverID = ""
+	} else {
+		s.popup = nil
+		u.drawTooltip()
+	}
 	u.ended = true
 	// A compositor can allow several input updates before one draw (Wayland).
 	// Consume queued actions only after widgets have seen them, exactly once.
 	clear(s.actions)
+	if s.focus != s.numberID {
+		s.numberID = ""
+	}
 	s.limit = max(0, u.y+s.scroll+t.Padding-t.Gap-height)
 	s.scroll = min(s.scroll, s.limit)
 	if !u.seen[s.focus] {
