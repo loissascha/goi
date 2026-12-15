@@ -28,6 +28,38 @@ func widgetFrames(t *testing.T, frame func(*UI)) (*windowState, func()) {
 	return s, draw
 }
 
+func TestIconWidgets(t *testing.T) {
+	icon, err := NewSVGIcon([]byte(`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8 L14 8"/></svg>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var quick, save bool
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.Icon(icon, 24)
+		u.IconLabel(icon, "File")
+		u.Theme.Text = u.Theme.Accent
+		quick = u.IconButton("quick", icon, "")
+		save = u.IconButton("save", icon, "Save")
+	})
+	if len(s.targets) != 2 || s.targets[0].box.Y != 20+24+8+38+8 {
+		t.Fatalf("unexpected icon layout: %+v", s.targets)
+	}
+	texture := s.cache.icons[iconKey{icon, 16}]
+	if texture == nil || texture.tint.R != float32(Dark().Accent.R)/255 {
+		t.Fatal("button did not tint the label mask")
+	}
+	s.button(30, 110, true)
+	s.button(30, 110, false)
+	s.send("save", action{key: keySpace})
+	draw()
+	if !quick || !save {
+		t.Fatal("expected pointer and keyboard activation")
+	}
+	if len(s.cache.icons) != 2 || s.cache.icons[iconKey{icon, 16}] != texture {
+		t.Fatal("expected one cached mask per size across frames")
+	}
+}
+
 func TestTabsFocusAndTooltip(t *testing.T) {
 	page := 0
 	s, draw := widgetFrames(t, func(u *UI) {

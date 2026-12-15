@@ -21,6 +21,7 @@ type textCache struct {
 	face   font.Face
 	size   int
 	glyphs map[rune]glyph
+	icons  map[iconKey]*Texture
 }
 
 func newTextCache(data []byte) (*textCache, error) {
@@ -32,6 +33,10 @@ func newTextCache(data []byte) (*textCache, error) {
 }
 
 func (c *textCache) close() {
+	for _, t := range c.icons {
+		t.Destroy()
+	}
+	c.icons = nil
 	for _, g := range c.glyphs {
 		if g.texture != nil {
 			g.texture.Destroy()
@@ -91,6 +96,16 @@ func renderClip(b Rect) *clipRect {
 	return &clipRect{X: int32(b.X), Y: int32(b.Y), W: int32(math.Ceil(float64(b.W))), H: int32(math.Ceil(float64(b.H)))}
 }
 
+func drawMask(r *Renderer, t *Texture, dst Rect, col Color) error {
+	if err := t.SetColorMod(col.R, col.G, col.B); err != nil {
+		return err
+	}
+	if err := t.SetAlphaMod(col.A); err != nil {
+		return err
+	}
+	return r.RenderTexture(t, nil, &dst)
+}
+
 func (c *textCache) draw(r *Renderer, b, visible Rect, s string, col Color, scale, offset float32) error {
 	if s == "" {
 		return nil
@@ -116,13 +131,7 @@ func (c *textCache) draw(r *Renderer, b, visible Rect, s string, col Color, scal
 		}
 		dst := Rect{X: x + float32(g.bounds.Min.X)/scale, Y: baseline + float32(g.bounds.Min.Y)/scale, W: float32(g.bounds.Dx()) / scale, H: float32(g.bounds.Dy()) / scale}
 		if g.texture != nil && dst.X+dst.W > b.X {
-			if err := g.texture.SetColorMod(col.R, col.G, col.B); err != nil {
-				return err
-			}
-			if err := g.texture.SetAlphaMod(col.A); err != nil {
-				return err
-			}
-			if err := r.RenderTexture(g.texture, nil, &dst); err != nil {
+			if err := drawMask(r, g.texture, dst, col); err != nil {
 				return err
 			}
 		}

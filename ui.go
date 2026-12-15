@@ -207,10 +207,7 @@ func activated(events []action) bool {
 }
 
 func (u *UI) Button(id, label string) bool {
-	b := u.next(u.Theme.Height)
-	events := u.control(id, b, false)
-	u.label(inset(b, 12), label, u.Theme.Text, 0)
-	return activated(events)
+	return u.IconButton(id, nil, label)
 }
 
 func (u *UI) choice(id, label string, selected *bool, radio bool) bool {

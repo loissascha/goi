@@ -3,6 +3,7 @@
 package main
 
 import (
+	_ "embed"
 	"flag"
 	"fmt"
 	"log"
@@ -21,6 +22,17 @@ const (
 )
 
 var pages = []string{"Widgets", "Data", "Workspace", "Pickers", "Desktop"}
+
+//go:embed check.svg
+var checkSVG []byte
+
+var checkIcon = func() *goi.Icon {
+	icon, err := goi.NewSVGIcon(checkSVG)
+	if err != nil {
+		panic(err)
+	}
+	return icon
+}()
 
 // Keep application state outside the frame callback. Each control below has
 // a stable ID, even when its visible label or position changes.
@@ -228,13 +240,13 @@ func (g *gallery) inputs(ui *goi.UI) {
 	heading(ui, "01   /   Text field & button")
 	submit := ui.TextField("title", "Name your signal...", &g.draft)
 	// Always declare the button, even on a frame where Enter was pressed.
-	if ui.Button("apply", "Apply title") || submit {
+	if ui.IconButton("apply", checkIcon, "Apply title") || submit {
 		if name := strings.TrimSpace(g.draft); name != "" {
 			g.title = name
 			g.draft = ""
 		}
 	}
-	ui.Label("Label: " + g.title)
+	ui.IconLabel(checkIcon, "Label: "+g.title)
 	ui.Separator()
 
 	heading(ui, "Checkbox & radio buttons")
