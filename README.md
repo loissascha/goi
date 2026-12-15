@@ -2,7 +2,7 @@
 
 Goi is an immediate-mode GUI library for desktop Go applications. Keep state in ordinary Go variables and declare controls in a frame callback. The default backend needs no SDL installation.
 
-**[Widgets and layout](docs/widgets/README.md)** · [Application guide](docs/guide.md) · [Desktop services](docs/desktop.md)
+**[Widgets and layout](docs/widgets/README.md)** · [Application guide](docs/guide.md) · [Desktop services](docs/desktop.md) · [Sound](docs/guide.md#sound-playback)
 
 ## Hello, world
 
