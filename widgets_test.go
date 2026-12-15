@@ -1,0 +1,150 @@
+//go:build !sdl3
+
+package goi
+
+import (
+	"testing"
+	"time"
+)
+
+func widgetFrames(t *testing.T, frame func(*UI)) (*windowState, func()) {
+	t.Helper()
+	cache, err := newTextCache(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(cache.close)
+	s := &windowState{cache: cache, theme: Dark(), frame: frame}
+	r := &Renderer{}
+	r.atlas.reset()
+	draw := func() {
+		t.Helper()
+		r.begin(400, 300, 1)
+		if _, _, err := s.draw(r, 400, 300, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	draw()
+	return s, draw
+}
+
+func TestTabsFocusAndTooltip(t *testing.T) {
+	page := 0
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.Tabs("pages", []string{"One", "Two", "Three"}, &page)
+		u.Tooltip("pages", "Choose a page")
+		u.Button("next", "Next")
+	})
+	s.button(360, 30, true)
+	s.button(360, 30, false)
+	draw()
+	if page != 2 || s.hoverID != "pages" {
+		t.Fatalf("page %d, hover %q", page, s.hoverID)
+	}
+	s.hoverSince = time.Now().Add(-time.Second)
+	s.motion(350, 30)
+	draw()
+	if time.Since(s.hoverSince) >= time.Second {
+		t.Fatal("moving over the strip should restart the tooltip delay")
+	}
+	s.hoverSince = time.Now().Add(-time.Second)
+	s.send("pages", action{key: keyRight})
+	draw()
+	s.tab(false, 300)
+	if page != 0 || s.focus != "next" || len(s.targets) != 2 {
+		t.Fatalf("page %d, focus %q", page, s.focus)
+	}
+}
+
+func TestNestedScrollingClipsAndRevealsFocus(t *testing.T) {
+	var offset float32
+	selected := -1
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.ScrollArea("outer", 100, &offset, func(child *UI) {
+			cols := child.Columns(2)
+			cols[0].ListView("list", []string{"a", "b", "c", "d"}, &selected, 76)
+			cols[0].Button("middle", "Middle")
+			cols[0].Button("last", "Last")
+		})
+		u.Button("footer", "Footer")
+	})
+	if s.hit(35, 135) != "footer" || s.hit(35, 124) != "" {
+		t.Fatal("clipped controls intercepted a click")
+	}
+	s.motion(35, 30)
+	s.wheel(50)
+	s.wheel(40)
+	draw()
+	if offset != 14 || s.scroll != 0 {
+		t.Fatalf("outer %v, window %v", offset, s.scroll)
+	}
+	s.button(35, 30, true)
+	s.button(35, 30, false)
+	draw()
+	if selected != 2 {
+		t.Fatalf("scrolled click selected %d", selected)
+	}
+	s.tab(false, 300)
+	s.tab(false, 300)
+	draw()
+	if s.focus != "last" || s.hit(35, 110) != "last" || offset != 68 {
+		t.Fatalf("focus %q, offset %v", s.focus, offset)
+	}
+	s.button(374, 110, true)
+	s.motion(374, -20)
+	s.button(374, -20, false)
+	draw()
+	if offset != 0 || s.focus != "last" {
+		t.Fatalf("drag offset %v, focus %q", offset, s.focus)
+	}
+}
+
+func TestTableHeaderAndKeyboard(t *testing.T) {
+	selected := -1
+	rows := [][]string{{"one", "a"}, {"two"}, {"three", "c"}}
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.Table("table", []string{"Name", "Value"}, rows, &selected, 76)
+	})
+	s.button(30, 40, true)
+	s.button(30, 40, false)
+	draw()
+	if selected != -1 {
+		t.Fatal("header selected a row")
+	}
+	s.send("table", action{key: keyEnd})
+	draw()
+	if selected != 2 || s.views[0].offset != 76 {
+		t.Fatal("last row not revealed")
+	}
+	rows = rows[:1]
+	draw()
+	if selected != -1 || s.views[0].offset != 0 {
+		t.Fatal("stale selection or scroll after shrinking table")
+	}
+}
+
+func TestTextAreaMultilineSelectionAndPaste(t *testing.T) {
+	text := "ab"
+	s, draw := widgetFrames(t, func(u *UI) { u.TextArea("notes", "", &text, 56) })
+	s.focus = "notes"
+	s.send("notes", action{key: keyEnter})
+	s.send("notes", action{text: "é\r\n界"})
+	draw()
+	if text != "ab\né\n界" || s.views[0].offset != 24 {
+		t.Fatalf("text %q, offset %v", text, s.views[0].offset)
+	}
+	s.send("notes", action{key: keyHome})
+	s.send("notes", action{key: keyUp, shift: true})
+	s.send("notes", action{text: "X"})
+	draw()
+	if text != "ab\nX界" {
+		t.Fatalf("multiline replace %q", text)
+	}
+	s.button(32, 26, true)
+	s.button(32, 26, false)
+	s.send("notes", action{text: "!"})
+	draw()
+	if text != "!ab\nX界" {
+		t.Fatalf("click inserted at wrong line: %q", text)
+	}
+}

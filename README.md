@@ -14,6 +14,8 @@ Change the palette, switch between bars and dots, and move the slider to see the
 
 Read [main.go](examples/showcase/main.go) for nested columns, responsive layout, controls and local theme changes. [canvas.go](examples/showcase/canvas.go) shows how to draw custom content and handle pointer input.
 
+On the **Data** tab, select a station in the list or table and edit its multiline notes. Hover over the views for tooltips. Scroll each view independently, or resize the window to see the page scroll beneath the tabs. See [data.go](examples/showcase/data.go).
+
 Open **Desktop** in the showcase to try file and folder pickers, Save As, file and URL launching, notifications, messages, confirmations and an optional tray icon. With `-tags goiwayland` on Linux or `-tags goicocoa` on macOS, drop files or folders into the window. See the [desktop API and example](docs/desktop.md) and [platform parity checklist](docs/platform-parity.md).
 
 ### Close to tray or start without a window
@@ -234,6 +236,12 @@ Call `Run` from `main`. The frame callback runs on the rendering thread; don't b
 | `Radio` | Pass the selected condition; assign your value on activation. |
 | `Select`, `Disclosure` | Inline option picker and collapsible section. You own the expanded flag. |
 | `TextField` | Single-line UTF-8 input with selection, clipboard shortcuts, Home/End and Delete/Backspace. Returns true on Enter. |
+| `TextArea(id, placeholder, &text, height)` | Multiline editor with soft wrapping. Enter inserts a newline. Returns true on edits. |
+| `Tabs(id, labels, &page)` | One focus stop. Left/Right switch pages; Home/End jump to the first/last tab. Returns true on change. |
+| `ScrollArea(id, height, &offset, layout)` | Clipped vertical stack with a draggable scrollbar. Pass `nil` for automatic offset storage while visible. |
+| `ListView(id, labels, &index, height)` | Scrollable list with Up/Down and Home/End navigation. Use `-1` for no selection. Returns true on change. |
+| `Table(id, headers, rows, &index, height)` | Fixed header and equal-width columns, with the same selection behavior as `ListView`. Rows are `[][]string`. |
+| `Tooltip(id, text)` | Add hover help after declaring the interactive control with this ID. |
 | `Columns(n)` | Create `n` equal-width regions. Each is a `*goi.UI` with its own vertical stack. |
 | `Split` | Mix `goi.Fixed(width)` and `goi.Flex(weight)` for custom column widths. |
 | `Row` | Original callback-based layout, still supported. |
@@ -241,7 +249,28 @@ Call `Run` from `main`. The frame callback runs on the rendering thread; don't b
 
 The first string on each interactive control is its **ID**. Give each control a unique, stable ID independent of its display label. For reorderable lists use a record key, not the current index. Duplicate or empty IDs cause `Run` to return an error. Tab and Shift-Tab move focus in declaration order. Mouse-wheel scrolling is automatic when the page outgrows the window.
 
-In a text field, click to place the caret or drag to select. Hold Shift with Left, Right, Home or End to extend the selection. Use Ctrl+A/C/X/V to select all, copy, cut and paste (Command on macOS). Typing or pasting replaces the selection. Newlines are removed from pasted text.
+In a text field, click to place the caret or drag to select. Hold Shift with Left, Right, Home or End to extend the selection. Use Ctrl+A/C/X/V to select all, copy, cut and paste (Command on macOS). Typing or pasting replaces the selection. `TextField` strips pasted newlines; `TextArea` preserves them.
+
+Keep the page and its values outside the frame callback. Here the tabs stay above a scrollable stack, with a separate scroll position for each page:
+
+```go
+var page int
+var offsets [2]float32
+var notes string
+
+func frame(ui *goi.UI) {
+    ui.Tabs("pages", []string{"Notes", "About"}, &page)
+    ui.ScrollArea("content", 240, &offsets[page], func(body *goi.UI) {
+        switch page {
+        case 0:
+            body.TextArea("notes", "Write here…", &notes, 160)
+            body.Tooltip("notes", "Enter starts a new line")
+        case 1:
+            body.Label("About this app")
+        }
+    })
+}
+```
 
 ### Columns and responsive layouts
 

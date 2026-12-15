@@ -98,7 +98,7 @@ func (u *UI) split(n int, sizes []ColumnSize) []*UI {
 			width = float32(float64(sizes[i].value) * factor)
 		}
 		u.children[i] = UI{Theme: u.Theme, Width: width, Height: u.Height, x: x, y: u.y, w: width,
-			frameState: u.frameState, finished: !valid}
+			frameState: u.frameState, view: u.view, finished: !valid}
 		cols[i] = &u.children[i]
 		x += width + gap
 	}

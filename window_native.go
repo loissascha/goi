@@ -21,6 +21,7 @@ const Backend = "native"
 func init() { runtime.LockOSThread() }
 
 var nativeKeys = map[gc.Key]key{
+	gc.KeyUp: keyUp, gc.KeyDown: keyDown,
 	gc.KeyEnter: keyEnter, gc.KeySpace: keySpace, gc.KeyLeft: keyLeft, gc.KeyRight: keyRight,
 	gc.KeyHome: keyHome, gc.KeyEnd: keyEnd, gc.KeyDelete: keyDelete, gc.KeyBackspace: keyBackspace,
 }
@@ -39,7 +40,7 @@ func (s *windowState) events(app nativeInput, zoom float32) {
 		case gc.FocusEvent:
 			if !e.Focused {
 				s.focus = ""
-				s.capture = ""
+				s.cancelDrag()
 			}
 		case gc.PointerEvent:
 			x, y := float32(e.X)/zoom, float32(e.Y)/zoom
@@ -49,10 +50,9 @@ func (s *windowState) events(app nativeInput, zoom float32) {
 					s.button(x, y, e.Type == gc.PointerDown)
 				}
 			case gc.PointerMove:
-				s.x, s.y = x, y
-				s.send(s.capture, action{drag: true, x: x})
+				s.motion(x, y)
 			case gc.PointerCancel:
-				s.capture = ""
+				s.cancelDrag()
 			}
 		case gc.ScrollEvent:
 			unit := 1 / zoom
@@ -62,7 +62,7 @@ func (s *windowState) events(app nativeInput, zoom float32) {
 			case gc.ScrollDeltaPage:
 				unit = height
 			}
-			s.scrollBy(float32(e.DeltaY) * unit)
+			s.wheel(float32(e.DeltaY) * unit)
 		case gc.KeyEvent:
 			if !e.Pressed {
 				continue

@@ -32,7 +32,7 @@ func (b *titleBar) paint(r *Renderer, s *windowState, top int) error {
 			if rect.W <= 0 || rect.H <= 0 {
 				return nil
 			}
-			return s.cache.draw(r, rect, text, color, r.scale, 0)
+			return s.cache.draw(r, rect, rect, text, color, r.scale, 0)
 		}}
 	style := b.style
 	bg, fg := style.Background, style.Foreground

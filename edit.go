@@ -47,6 +47,10 @@ func wordBoundary(text string, pos int, forward bool) int {
 }
 
 func (s *selection) apply(value *string, e action, copyText func(string) bool) {
+	s.edit(value, e, copyText, false)
+}
+
+func (s *selection) edit(value *string, e action, copyText func(string) bool, multiline bool) {
 	text := *value
 	lo, hi := min(s.anchor, s.cursor), max(s.anchor, s.cursor)
 	_, prev := utf8.DecodeLastRuneInString(text[:s.cursor])
@@ -98,8 +102,16 @@ func (s *selection) apply(value *string, e action, copyText func(string) bool) {
 				hi = wordBoundary(text, hi, true)
 			case keyDeleteToStart:
 				lo = 0
+				if multiline {
+					lo = strings.LastIndexByte(text[:s.cursor], '\n') + 1
+				}
 			case keyDeleteToEnd:
 				hi = len(text)
+				if multiline {
+					if n := strings.IndexByte(text[s.cursor:], '\n'); n >= 0 {
+						hi = s.cursor + n
+					}
+				}
 			}
 		}
 	case keyBackspace:
@@ -111,7 +123,13 @@ func (s *selection) apply(value *string, e action, copyText func(string) bool) {
 			hi += next
 		}
 	default:
+		if multiline {
+			e.text = strings.ReplaceAll(strings.ReplaceAll(e.text, "\r\n", "\n"), "\r", "\n")
+		}
 		insert = strings.Map(func(r rune) rune {
+			if multiline && (r == '\n' || r == '\u2028' || r == '\u2029') {
+				return '\n'
+			}
 			if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
 				return -1
 			}
@@ -128,6 +146,11 @@ func (s *selection) apply(value *string, e action, copyText func(string) bool) {
 
 // Match the glyph advances and kerning used in textCache.draw.
 func (c *textCache) indexAt(text string, x, scale float32) int {
+	return c.advanceTo(text, x, scale, 0.5)
+}
+
+// Hit testing uses the glyph midpoint; wrapping requires the whole advance.
+func (c *textCache) advanceTo(text string, x, scale, fraction float32) int {
 	var prev rune
 	var pos float32
 	for i, r := range text {
@@ -136,7 +159,7 @@ func (c *textCache) indexAt(text string, x, scale float32) int {
 		}
 		advance, _ := c.face.GlyphAdvance(r)
 		width := float32(advance) / (64 * scale)
-		if x < pos+width/2 {
+		if x < pos+width*fraction {
 			return i
 		}
 		pos += width

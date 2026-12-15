@@ -49,22 +49,25 @@ type UI struct {
 	Width, Height float32
 	x, y, w       float32
 	children      []UI
+	view          *viewport
 	finished      bool
 	*frameState
 }
 
 // All regions contribute to one ordered list of targets and one ID namespace.
 type frameState struct {
-	window  *windowState
-	r       *Renderer
-	input   *input
-	font    *textCache
-	scale   float32
-	targets []target
-	seen    map[string]bool
-	err     error
-	closed  bool
-	ended   bool
+	views          []*viewport
+	tipID, tipText string
+	window         *windowState
+	r              *Renderer
+	input          *input
+	font           *textCache
+	scale          float32
+	targets        []target
+	seen           map[string]bool
+	err            error
+	closed         bool
+	ended          bool
 }
 
 func (u *UI) check(err error) {
@@ -88,6 +91,7 @@ func (u *UI) next(h float32) Rect {
 }
 
 func (u *UI) fill(b Rect, c Color) {
+	b = u.visible(b)
 	if b.W <= 0 || b.H <= 0 || b.Y+b.H <= 0 || b.Y >= u.Height {
 		return
 	}
@@ -111,7 +115,8 @@ var cornerVectors, fanIndices = func() ([20]Point, [60]int32) {
 }()
 
 func (u *UI) rounded(b Rect, radius float32, c Color) {
-	if b.W <= 0 || b.H <= 0 || b.Y+b.H <= 0 || b.Y >= u.Height {
+	visible := u.visible(b)
+	if visible.W <= 0 || visible.H <= 0 || b.Y+b.H <= 0 || b.Y >= u.Height {
 		return
 	}
 	radius = min(radius, b.W/2, b.H/2)
@@ -130,32 +135,45 @@ func (u *UI) rounded(b Rect, radius float32, c Color) {
 		center := corners[i/5]
 		vertices[i+1] = Vertex{Position: Point{X: center.X + radius*v.X, Y: center.Y + radius*v.Y}, Color: tint}
 	}
+	if visible != b {
+		u.check(u.r.SetClipRect(renderClip(visible)))
+		defer u.r.SetClipRect(nil)
+	}
 	u.check(u.r.RenderGeometry(nil, vertices[:], fanIndices[:]))
 }
 
 func (u *UI) label(b Rect, s string, c Color, offset float32) {
-	if b.Y+b.H <= 0 || b.Y >= u.Height || b.W <= 0 {
+	visible := u.visible(b)
+	if b.Y+b.H <= 0 || b.Y >= u.Height || visible.W <= 0 || visible.H <= 0 {
 		return
 	}
-	u.check(u.font.draw(u.r, b, s, c, u.scale, offset))
+	u.check(u.font.draw(u.r, b, visible, s, c, u.scale, offset))
 }
 
 func (u *UI) Label(text string) {
 	u.label(u.next(u.Theme.Height), text, u.Theme.Text, 0)
 }
 
-func (u *UI) control(id string, b Rect, edit bool) []action {
+func (u *UI) reserve(id string) bool {
 	if u.finished {
-		return nil
+		return false
 	}
 	if id == "" || u.seen[id] {
 		u.check(fmt.Errorf("goi: empty or duplicate widget ID %q", id))
-		return nil
+		return false
 	}
 	u.seen[id] = true
-	u.targets = append(u.targets, target{id: id, box: b, edit: edit})
+	return true
+}
+
+func (u *UI) control(id string, b Rect, edit bool) []action {
+	if !u.reserve(id) {
+		return nil
+	}
+	box := u.visible(b)
+	u.targets = append(u.targets, target{id: id, box: box, edit: edit, full: b, parent: u.view})
 	c := u.Theme.Surface
-	if contains(b, u.input.x, u.input.y) || u.input.capture == id {
+	if contains(box, u.input.x, u.input.y) || u.input.capture == id {
 		c = u.Theme.Hover
 	}
 	u.rounded(b, u.Theme.Radius, c)
@@ -361,7 +379,7 @@ type Pointer struct {
 func (u *UI) InteractiveCanvas(id string, height float32, draw func(*Renderer, Rect, Pointer) error) {
 	b := u.next(height)
 	events := u.control(id, b, false)
-	p := Pointer{u.input.x - b.X, u.input.y - b.Y, contains(b, u.input.x, u.input.y), u.input.capture == id, activated(events)}
+	p := Pointer{u.input.x - b.X, u.input.y - b.Y, contains(u.visible(b), u.input.x, u.input.y), u.input.capture == id, activated(events)}
 	u.canvas(b, func(r *Renderer, b Rect) error { return draw(r, b, p) })
 }
 
@@ -372,10 +390,11 @@ func (u *UI) Canvas(height float32, draw func(*Renderer, Rect) error) {
 }
 
 func (u *UI) canvas(b Rect, draw func(*Renderer, Rect) error) {
-	if b.W <= 0 || b.H <= 0 || b.Y+b.H <= 0 || b.Y >= u.Height {
+	visible := u.visible(b)
+	if visible.W <= 0 || visible.H <= 0 || b.Y+b.H <= 0 || b.Y >= u.Height {
 		return
 	}
-	u.check(u.r.SetClipRect(&clipRect{X: int32(b.X), Y: int32(b.Y), W: int32(b.W), H: int32(b.H)}))
+	u.check(u.r.SetClipRect(renderClip(visible)))
 	u.check(draw(u.r, b))
 	u.check(u.r.SetClipRect(nil))
 }

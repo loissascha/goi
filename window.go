@@ -35,13 +35,16 @@ type Options struct {
 
 type windowState struct {
 	input
-	app           *App
-	window        WindowState
-	driver        windowDriver
-	theme         Theme
-	cache         *textCache
-	frame         func(*UI)
-	scroll, limit float32
+	app            *App
+	window         WindowState
+	driver         windowDriver
+	theme          Theme
+	cache          *textCache
+	frame          func(*UI)
+	scroll, limit  float32
+	hoverID        string
+	hoverX, hoverY float32
+	hoverSince     time.Time
 }
 
 func (o *Options) configureWindow() error {
@@ -119,9 +122,17 @@ func (s *windowState) tab(reverse bool, height float32) {
 		if t.id != s.focus {
 			continue
 		}
-		if t.box.Y < 0 {
-			s.scrollBy(t.box.Y)
-		} else if bottom := t.box.Y + t.box.H; bottom > height {
+		b := t.box
+		if t.parent != nil {
+			b = t.full
+			for v := t.parent; v != nil; v = v.parent {
+				v.reveal(b.Y-v.box.Y+v.start, b.H)
+				b = v.box
+			}
+		}
+		if b.Y < 0 {
+			s.scrollBy(b.Y)
+		} else if bottom := b.Y + b.H; bottom > height {
 			s.scrollBy(bottom - height)
 		}
 		break
@@ -158,18 +169,23 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	u.check(r.Clear())
 	s.frame(&u)
 	u.finishColumns()
+	s.views = u.views
+	s.targets = u.targets
+	u.drawTooltip()
 	u.ended = true
 	// A compositor can allow several input updates before one draw (Wayland).
 	// Consume queued actions only after widgets have seen them, exactly once.
 	clear(s.actions)
 	s.limit = max(0, u.y+s.scroll+t.Padding-t.Gap-height)
 	s.scroll = min(s.scroll, s.limit)
-	s.targets = u.targets
 	if !u.seen[s.focus] {
 		s.focus = ""
 	}
 	if !u.seen[s.capture] {
 		s.capture = ""
+	}
+	if !u.seen[s.scrollDrag] {
+		s.scrollDrag = ""
 	}
 	for _, target := range s.targets {
 		if target.id == s.focus {

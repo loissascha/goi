@@ -184,7 +184,7 @@ func run(o Options, state *windowState) error {
 			case sdl.EVENT_QUIT, sdl.EVENT_WINDOW_CLOSE_REQUESTED:
 				return nil
 			case sdl.EVENT_WINDOW_FOCUS_LOST:
-				i.capture = ""
+				i.cancelDrag()
 				i.focus = ""
 			case sdl.EVENT_MOUSE_MOTION, sdl.EVENT_MOUSE_BUTTON_DOWN, sdl.EVENT_MOUSE_BUTTON_UP:
 				if err = r.ConvertEventToRenderCoordinates(&e); err != nil {
@@ -192,8 +192,7 @@ func run(o Options, state *windowState) error {
 				}
 				if e.Type == sdl.EVENT_MOUSE_MOTION {
 					m := e.MouseMotionEvent()
-					i.x, i.y = m.X, m.Y
-					i.send(i.capture, action{drag: true, x: m.X})
+					i.motion(m.X, m.Y)
 				} else if m := e.MouseButtonEvent(); m.Button == uint8(sdl.BUTTON_LEFT) {
 					i.button(m.X, m.Y, m.Down)
 				}
@@ -203,7 +202,7 @@ func run(o Options, state *windowState) error {
 				if m.Direction == sdl.MOUSEWHEEL_FLIPPED {
 					dy = -dy
 				}
-				state.scrollBy(-dy * state.theme.Height)
+				state.wheel(-dy * state.theme.Height)
 			case sdl.EVENT_TEXT_INPUT:
 				i.send(i.focus, action{text: e.TextInputEvent().Text})
 			case sdl.EVENT_KEY_DOWN:
@@ -260,6 +259,7 @@ func run(o Options, state *windowState) error {
 }
 
 var sdlKeys = map[sdl.Keycode]key{
+	sdl.K_UP: keyUp, sdl.K_DOWN: keyDown,
 	sdl.K_RETURN: keyEnter, sdl.K_SPACE: keySpace, sdl.K_LEFT: keyLeft, sdl.K_RIGHT: keyRight,
 	sdl.K_BACKSPACE: keyBackspace, sdl.K_DELETE: keyDelete, sdl.K_HOME: keyHome, sdl.K_END: keyEnd,
 }

@@ -22,7 +22,7 @@ type result struct {
 type desktopDemo struct {
 	app                 *goi.App
 	showBackend         bool
-	visible             bool
+	showPage            bool
 	status, dialog      string
 	parent              string
 	paths               []string
@@ -46,7 +46,7 @@ func (d *desktopDemo) close() {
 }
 
 func (d *desktopDemo) dropped(paths []string) {
-	d.visible = true
+	d.showPage = true
 	d.paths = paths
 	d.status = fmt.Sprintf("Dropped %d item(s)", len(paths))
 }
@@ -74,7 +74,7 @@ func (d *desktopDemo) poll() {
 			d.removeTray()
 			d.removeTray = nil
 		}
-		d.visible = true
+		d.showPage = true
 	default:
 		return
 	}
@@ -164,11 +164,7 @@ func (d *desktopDemo) frame(ui *goi.UI) {
 		}
 		return
 	}
-	header := ui.Split(goi.Flex(1), goi.Fixed(150))
-	heading(header[0], "Goi  /  Desktop  /  "+goi.Backend)
-	if header[1].Button("back", "Widgets") {
-		d.visible = false
-	}
+	heading(ui, "Goi  /  Desktop  /  "+goi.Backend)
 	ui.Separator()
 	ui.Label(d.status)
 	if d.cancel != nil {

@@ -11,10 +11,21 @@ import (
 	"github.com/loissascha/goi"
 )
 
+const (
+	widgetsPage = iota
+	dataPage
+	desktopPage
+)
+
+var pages = []string{"Widgets", "Data", "Desktop"}
+
 // Keep application state outside the frame callback. Each control below has
 // a stable ID, even when its visible label or position changes.
 type gallery struct {
 	desktop        *desktopDemo
+	page           int
+	offsets        [3]float32
+	data           dataDemo
 	draft, title   string
 	grid, tipsOpen bool
 	dots           bool
@@ -26,6 +37,7 @@ type gallery struct {
 
 func defaults() gallery {
 	return gallery{
+		data:  newDataDemo(),
 		title: "Morning signal", grid: true, tipsOpen: true, pickerOpen: true,
 		level: 65, x: 0.65, y: 0.35,
 	}
@@ -64,15 +76,13 @@ func (g *gallery) runInTray(o goi.Options, hidden bool) error {
 		}
 	}
 	open := func() { app.OpenWindow(o, g.frame) }
-	page := func(desktop bool) func() {
-		return func() { d.visible = desktop; d.dialog = ""; open() }
+	var menu []goi.MenuItem
+	for index, label := range pages {
+		menu = append(menu, goi.MenuItem{Label: label, Action: func() { g.page = index; d.dialog = ""; open() }})
 	}
 	err := app.SetTray(goi.TrayOptions{Activate: open, Menu: []goi.MenuItem{
 		{Label: "Open", Action: open},
-		{Label: "Pages", Submenu: []goi.MenuItem{
-			{Label: "Widgets", Action: page(false)},
-			{Label: "Desktop", Action: page(true)},
-		}},
+		{Label: "Pages", Submenu: menu},
 		{Label: "Show backend in title", Checkable: true, OnToggle: func(on bool) { d.showBackend = on }},
 		{Label: "Close window", Action: app.CloseWindow},
 		{Separator: true},
@@ -98,10 +108,30 @@ func (g *gallery) frame(ui *goi.UI) {
 		}
 	}
 	g.desktop.poll()
-	if g.desktop.visible {
+	if g.desktop.showPage {
+		g.page = desktopPage
+		g.desktop.showPage = false
+	}
+	if g.desktop.dialog != "" {
 		g.desktop.frame(ui)
 		return
 	}
+	ui.Tabs("pages", pages, &g.page)
+	ui.Tooltip("pages", "Use Left and Right to switch pages")
+	height := max(ui.Theme.Height, ui.Height-2*ui.Theme.Padding-ui.Theme.Height-ui.Theme.Gap)
+	ui.ScrollArea("page/"+pages[g.page], height, &g.offsets[g.page], func(page *goi.UI) {
+		switch g.page {
+		case widgetsPage:
+			g.widgets(page)
+		case dataPage:
+			g.data.frame(page)
+		case desktopPage:
+			g.desktop.frame(page)
+		}
+	})
+}
+
+func (g *gallery) widgets(ui *goi.UI) {
 	g.header(ui)
 	ui.Separator()
 
@@ -133,22 +163,20 @@ func (g *gallery) header(ui *goi.UI) {
 	title, actions := ui, ui
 	if ui.Width >= 480 {
 		// Let the title grow while the buttons keep a predictable width.
-		header := ui.Split(goi.Flex(1), goi.Fixed(320))
+		header := ui.Split(goi.Flex(1), goi.Fixed(215))
 		title, actions = header[0], header[1]
 	}
 	title.Label("Goi  /  Widget gallery")
 
 	// Nest a second group inside the right column, or below the title on narrow windows.
-	buttons := actions.Columns(3)
-	if buttons[0].Button("desktop", "Desktop") {
-		g.desktop.visible = true
-	}
-	if buttons[1].Button("reset", "Reset all") {
-		d := g.desktop
+	buttons := actions.Columns(2)
+	if buttons[0].Button("reset", "Reset all") {
+		d, data := g.desktop, g.data
 		*g = defaults()
-		g.desktop = d
+		g.desktop, g.data = d, data
 	}
-	if buttons[2].Button("close", "Close") {
+	buttons[0].Tooltip("reset", "Restore widget settings")
+	if buttons[1].Button("close", "Close") {
 		ui.Close()
 	}
 }

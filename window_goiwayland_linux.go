@@ -144,21 +144,21 @@ func (s *windowState) waylandCursor() window.Cursor {
 func (s *windowState) waylandEvent(e window.Event, zoom, height float32) {
 	switch e.Kind {
 	case window.Motion:
-		s.x, s.y = e.X/zoom, e.Y/zoom
-		s.send(s.capture, action{drag: true, x: s.x})
+		s.motion(e.X/zoom, e.Y/zoom)
 	case window.Press, window.Release:
 		s.button(s.x, s.y, e.Kind == window.Press)
 	case window.Scroll:
-		s.scrollBy(e.Y/zoom + e.Lines*s.theme.Height)
+		s.wheel(e.Y/zoom + e.Lines*s.theme.Height)
 	case window.Paste:
 		if s.focus == e.Target && s.editing() {
 			s.send(s.focus, action{text: e.Text})
 		}
 	case window.Leave:
 		s.x, s.y = -1, -1
-		s.capture = ""
+		s.cancelDrag()
 	case window.Blur:
-		s.focus, s.capture = "", ""
+		s.focus = ""
+		s.cancelDrag()
 	case window.Key:
 		if e.Ctrl {
 			switch e.Sym {
@@ -175,7 +175,8 @@ func (s *windowState) waylandEvent(e window.Event, zoom, height float32) {
 		case 0xff09, 0xfe20: // Tab, ISO_Left_Tab
 			s.tab(e.Sym == 0xfe20, height)
 		case 0xff1b:
-			s.focus, s.capture = "", ""
+			s.focus = ""
+			s.cancelDrag()
 		default:
 			if k := waylandKeys[e.Sym]; k != keyNone && !(e.Repeat && k == keySpace) {
 				s.send(s.focus, action{key: k, shift: e.Shift})
@@ -189,6 +190,7 @@ func (s *windowState) waylandEvent(e window.Event, zoom, height float32) {
 
 // XKB keysyms independent of the physical keyboard layout.
 var waylandKeys = map[uint32]key{
+	0xff52: keyUp, 0xff54: keyDown,
 	0xff0d: keyEnter, 0xff8d: keyEnter, 0x20: keySpace, 0xff08: keyBackspace,
 	0xffff: keyDelete, 0xff51: keyLeft, 0xff53: keyRight, 0xff50: keyHome, 0xff57: keyEnd,
 }

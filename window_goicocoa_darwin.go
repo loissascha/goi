@@ -109,7 +109,8 @@ func run(o Options, s *windowState) (runErr error) {
 	var cursors []cocoa.CursorRect
 	draw := func(f cocoa.Frame) (bool, error) {
 		if !f.Focused && s.window.Focused {
-			s.focus, s.capture = "", ""
+			s.focus = ""
+			s.cancelDrag()
 			bar.inside, bar.consumed, bar.pressed = false, false, 0
 		}
 		s.window.Focused, s.window.Maximized, s.window.Fullscreen = f.Focused, f.Maximized, f.Fullscreen
@@ -259,6 +260,7 @@ func cocoaCursors(dst []cocoa.CursorRect, targets []target, zoom, top float32, b
 }
 
 var cocoaKeys = map[string]key{
+	"\uf700": keyUp, "\uf701": keyDown,
 	"\r": keyEnter, "\x03": keyEnter, " ": keySpace, "\x7f": keyBackspace,
 	"\uf728": keyDelete, "\uf702": keyLeft, "\uf703": keyRight, "\uf729": keyHome, "\uf72b": keyEnd,
 }
@@ -278,7 +280,8 @@ func (s *windowState) cocoaEvent(e cocoa.Event, zoom, height float32) {
 		// A drag may continue outside the view until mouse-up.
 		s.x, s.y = -1, -1
 		if e.Kind == cocoa.Blur {
-			s.focus, s.capture = "", ""
+			s.focus = ""
+			s.cancelDrag()
 		}
 	case cocoa.Paste:
 		if s.focus == e.Target && s.editing() {
@@ -287,13 +290,13 @@ func (s *windowState) cocoaEvent(e cocoa.Event, zoom, height float32) {
 	case cocoa.Down, cocoa.Up:
 		s.button(e.X/zoom, e.Y/zoom, e.Kind == cocoa.Down)
 	case cocoa.Move, cocoa.Drag:
-		s.x, s.y = e.X/zoom, e.Y/zoom
-		s.send(s.capture, action{drag: true, x: s.x})
+		s.motion(e.X/zoom, e.Y/zoom)
 	case cocoa.Scroll:
+		s.x, s.y = e.X/zoom, e.Y/zoom
 		if e.Precise {
-			s.scrollBy(e.ScrollY / zoom)
+			s.wheel(e.ScrollY / zoom)
 		} else {
-			s.scrollBy(e.ScrollY * s.theme.Height)
+			s.wheel(e.ScrollY * s.theme.Height)
 		}
 	case cocoa.Key:
 		if e.Command {
@@ -310,7 +313,8 @@ func (s *windowState) cocoaEvent(e cocoa.Event, zoom, height float32) {
 		case "\t", "\x19":
 			s.tab(e.Shift, height)
 		case "\x1b":
-			s.focus, s.capture = "", ""
+			s.focus = ""
+			s.cancelDrag()
 		default:
 			if k := cocoaKeys[e.Text]; k != keyNone && !(e.Repeat && k == keySpace) {
 				s.send(s.focus, action{key: k, shift: e.Shift})

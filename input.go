@@ -10,6 +10,8 @@ const (
 	keyDelete
 	keyLeft
 	keyRight
+	keyUp
+	keyDown
 	keyHome
 	keyEnd
 	keySelectAll
@@ -28,6 +30,8 @@ func contains(r Rect, x, y float32) bool {
 }
 
 type target struct {
+	parent *viewport
+	full   Rect
 	id     string
 	box    Rect
 	edit   bool
@@ -39,10 +43,13 @@ type action struct {
 	text         string
 	click, drag  bool
 	press, shift bool
-	x            float32
+	x, y         float32
 }
 
 type input struct {
+	views          []*viewport
+	scrollDrag     string
+	grab           float32
 	targets        []target
 	actions        map[string][]action
 	focus, capture string
@@ -73,14 +80,53 @@ func (i *input) send(id string, a action) {
 
 func (i *input) button(x, y float32, down bool) {
 	i.x, i.y = x, y
+	if down {
+		i.scrollDrag = ""
+		for _, v := range i.views {
+			if v.limit > 0 && contains(v.clip, x, y) && contains(v.track(), x, y) {
+				i.scrollDrag = v.id
+				thumb := v.thumb()
+				i.grab = y - thumb.Y
+				if !contains(thumb, x, y) {
+					i.grab = thumb.H / 2
+					i.motion(x, y)
+				}
+				return
+			}
+		}
+	} else if i.scrollDrag != "" {
+		i.motion(x, y)
+		i.scrollDrag = ""
+		return
+	}
 	id := i.hit(x, y)
 	if down {
 		i.capture, i.focus = id, id
-		i.send(id, action{drag: true, press: true, x: x})
+		i.send(id, action{drag: true, press: true, x: x, y: y})
 		return
 	}
-	i.send(i.capture, action{drag: true, x: x, click: id == i.capture})
+	i.send(i.capture, action{drag: true, x: x, y: y, click: id == i.capture})
 	i.capture = ""
+}
+
+func (i *input) motion(x, y float32) {
+	i.x, i.y = x, y
+	if i.scrollDrag != "" {
+		for _, v := range i.views {
+			if v.id == i.scrollDrag {
+				if travel := v.box.H - v.thumb().H; travel > 0 {
+					v.offset = min(v.limit, max(0, (y-v.box.Y-i.grab)*v.limit/travel))
+				}
+				return
+			}
+		}
+		return
+	}
+	i.send(i.capture, action{drag: true, x: x, y: y})
+}
+
+func (i *input) cancelDrag() {
+	i.capture, i.scrollDrag = "", ""
 }
 
 func (i *input) tab(reverse bool) {

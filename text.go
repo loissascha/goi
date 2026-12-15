@@ -87,12 +87,15 @@ func (c *textCache) width(s string, scale float32) float32 {
 	return float32(font.MeasureString(c.face, s)) / (64 * scale)
 }
 
-func (c *textCache) draw(r *Renderer, b Rect, s string, col Color, scale, offset float32) error {
+func renderClip(b Rect) *clipRect {
+	return &clipRect{X: int32(b.X), Y: int32(b.Y), W: int32(math.Ceil(float64(b.W))), H: int32(math.Ceil(float64(b.H)))}
+}
+
+func (c *textCache) draw(r *Renderer, b, visible Rect, s string, col Color, scale, offset float32) error {
 	if s == "" {
 		return nil
 	}
-	clip := clipRect{X: int32(b.X), Y: int32(b.Y), W: int32(math.Ceil(float64(b.W))), H: int32(math.Ceil(float64(b.H)))}
-	if err := r.SetClipRect(&clip); err != nil {
+	if err := r.SetClipRect(renderClip(visible)); err != nil {
 		return err
 	}
 	defer r.SetClipRect(nil)
