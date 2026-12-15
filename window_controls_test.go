@@ -20,7 +20,7 @@ func TestWindowLimits(t *testing.T) {
 func TestFrameWindowLifetime(t *testing.T) {
 	var calls int
 	s := &windowState{window: WindowState{Title: "First"}}
-	s.driver.title = func(title string) error { calls++; return nil }
+	s.driver.Title = func(title string) error { calls++; return nil }
 	u := UI{frameState: &frameState{window: s}}
 	w := u.Window()
 	w.SetTitle("Second")

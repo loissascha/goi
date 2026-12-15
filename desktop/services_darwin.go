@@ -9,7 +9,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/loissascha/goi/internal/cocoa"
+	"github.com/loissascha/goi/internal/backend/cocoa"
 )
 
 func pick(ctx context.Context, o FileDialog, save bool, name string) ([]string, error) {

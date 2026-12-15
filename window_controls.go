@@ -1,6 +1,10 @@
 package goi
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/loissascha/goi/internal/backend"
+)
 
 // WindowState reports the title and the most recent state from the desktop.
 // Window managers can delay or decline maximize and fullscreen requests.
@@ -11,10 +15,20 @@ type WindowState struct {
 	ClientDecorated                           bool // Goi is currently drawing the title bar
 }
 
-type windowDriver struct {
-	title                       func(string) error
-	minimize, maximize, restore func() error
-	fullscreen                  func(bool) error
+type windowDriver = backend.Driver
+
+func (s *windowState) backendConfig(o Options) backend.Config {
+	return backend.Config{
+		Title: o.Title, Renderer: o.Renderer, Icon: o.Icon, Width: o.Width, Height: o.Height,
+		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
+		FixedSize: o.FixedSize, Maximized: o.Maximized, Fullscreen: o.Fullscreen, Scale: o.Scale,
+		Input:    s.backendInput(),
+		Open:     func(d backend.Driver, copyText func(string) bool) { s.driver, s.copyText = d, copyText },
+		Dispatch: func() bool { return s.app != nil && s.app.dispatch() },
+		State: func(maximized, fullscreen, focused bool) {
+			s.window.Maximized, s.window.Fullscreen, s.window.Focused = maximized, fullscreen, focused
+		},
+	}
 }
 
 // Window is a frame-scoped handle. Use it on the Goi frame goroutine only.
@@ -54,7 +68,7 @@ func (w Window) SetTitle(title string) {
 		w.check(fmt.Errorf("invalid title"))
 		return
 	}
-	if err := s.driver.title(title); err != nil {
+	if err := s.driver.Title(title); err != nil {
 		w.check(err)
 		return
 	}
@@ -64,27 +78,27 @@ func (w Window) SetTitle(title string) {
 // Minimize requests minimization. Wayland leaves reopening to the user.
 func (w Window) Minimize() {
 	if s := w.current(); s != nil {
-		w.check(s.driver.minimize())
+		w.check(s.driver.Minimize())
 	}
 }
 
 // Maximize requests maximization of a resizable window.
 func (w Window) Maximize() {
 	if s := w.current(); s != nil && s.window.Resizable && !s.window.Maximized && !s.window.Fullscreen {
-		w.check(s.driver.maximize())
+		w.check(s.driver.Maximize())
 	}
 }
 
 // Restore returns to normal windowed mode.
 func (w Window) Restore() {
 	if s := w.current(); s != nil {
-		w.check(s.driver.restore())
+		w.check(s.driver.Restore())
 	}
 }
 
 // SetFullscreen requests entry to or exit from fullscreen.
 func (w Window) SetFullscreen(enabled bool) {
 	if s := w.current(); s != nil && s.window.Fullscreen != enabled {
-		w.check(s.driver.fullscreen(enabled))
+		w.check(s.driver.Fullscreen(enabled))
 	}
 }

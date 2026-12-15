@@ -16,7 +16,7 @@
 | Window demo under isolated Niri, forced client mode | Updated title reported by compositor, fullscreen and back via UI, original size restored, custom close button exited normally | Exercised client painting, content input translation and state changes. Server negotiation and fallback are also covered by socket-pair tests. |
 | Showcase → Desktop under isolated Niri, GTK portal on a private session bus | Opened **Pick a file** via keyboard, appeared floating over the parent, dismissed with Escape, closed showcase | Live picker and `xdg-foreign` parenting. Other desktop services below use simulated peers. |
 | [Desktop D-Bus tests](../desktop/desktop_linux_test.go) | Private `dbus-daemon` with test services, skipped if the daemon is absent | Open, multi-select, folder, cancel, Save As, launcher file descriptor and URL, notification, tray image, activation and removal. Does not verify panel placement or actual handler launches. |
-| [Drop protocol tests](../internal/window/input_linux_test.go) and [URI tests](../internal/fileuri/fileuri_test.go) | Local sockets and file pipes | Acceptance and rejection, transfer, cleanup, clipboard isolation and local URL decoding. Check actual file managers separately. |
+| [Drop protocol tests](../internal/backend/wayland/input_linux_test.go) and [URI tests](../internal/fileuri/fileuri_test.go) | Local sockets and file pipes | Acceptance and rejection, transfer, cleanup, clipboard isolation and local URL decoding. Check actual file managers separately. |
 | `-tray-only` showcase under isolated Niri with Waybar 0.16 and private D-Bus | Waybar registered the icon, no initial window. Menu Open, title checkbox, close, submenu reopen, compositor close, primary activation and Quit after switching workspaces passed. | Three windows in one process with the same app ID. Actions invoked over D-Bus, not by interacting with a particular panel's menu UI. |
 | `TestWaylandAppReopen` under Niri | Passed with `CGO_ENABLED=0` | A queued replacement opens after teardown, inherits app defaults or uses overrides, and exits on final close. |
 
@@ -33,9 +33,9 @@ CGO_ENABLED=0 go test -tags goiwayland ./...
 CGO_ENABLED=0 go vet -tags goiwayland ./...
 ```
 
-[`internal/window/wayland_linux_test.go`](../internal/window/wayland_linux_test.go) uses a local socket pair. It checks that a peer can read the expected premultiplied pixel bytes through the transferred descriptor, and that resize state and pointer events survive until the correct configure acknowledgement. [`renderer_native_test.go`](../renderer_native_test.go) also runs under `goiwayland` and covers clipped translucent geometry and invalid indices.
+[`internal/backend/wayland/wayland_linux_test.go`](../internal/backend/wayland/wayland_linux_test.go) uses a local socket pair. It checks that a peer can read the expected premultiplied pixel bytes through the transferred descriptor, and that resize state and pointer events survive until the correct configure acknowledgement. [`renderer_native_test.go`](../renderer_native_test.go) also runs under `goiwayland` and covers clipped translucent geometry and invalid indices.
 
-[`loop_linux_test.go`](../internal/window/loop_linux_test.go) checks both callback/release orders, resize with busy buffers, object ID reuse, paused frame delivery with timer and pipe wakeups, socket fragmentation, descriptor transfer under backpressure and input device removal. [`TestWaylandInputSurvivesSkippedDraws`](../window_goiwayland_linux_test.go) checks a complete click at 2× zoom followed by lost capture, with no replay on the next draw.
+[`loop_linux_test.go`](../internal/backend/wayland/loop_linux_test.go) checks both callback/release orders, resize with busy buffers, object ID reuse, paused frame delivery with timer and pipe wakeups, socket fragmentation, descriptor transfer under backpressure and input device removal. [`TestWaylandInputSurvivesSkippedDraws`](../backend_wayland_linux_test.go) checks a complete click at 2× zoom followed by lost capture, with no replay on the next draw.
 
 To check dependency isolation, the following pipeline should print **no matches** (grep exit status 1):
 
@@ -88,7 +88,7 @@ Use the interactive commands one at a time. Repeat on desktops with different pr
 | Unexpected backend or renderer | Check `goi.Backend`, remove `sdl3` from the build tags and leave `Options.Renderer` empty or use `"software"`. |
 | XKB load or keymap error | Check for the host's `libxkbcommon.so.0` and include the exact error and keyboard layout in the report. |
 | No icon, decorations or cursor | If available, use `wayland-info` to check `xdg_toplevel_icon_manager_v1`, `zxdg_decoration_manager_v1` and `wp_cursor_shape_manager_v1`. These extensions are independent. |
-| Window stops drawing | Restore visibility first. If still stuck, inspect configure acknowledgement, outstanding frame callback and both buffer release states in `internal/window/wayland_linux.go`. |
+| Window stops drawing | Restore visibility first. If still stuck, inspect configure acknowledgement, outstanding frame callback and both buffer release states in `internal/backend/wayland/wayland_linux.go`. |
 | No `WAYLAND_DEBUG` output | The experimental client writes the wire protocol itself. The usual `libwayland-client` debug logger does not see those messages. Trace `wire.request`, `wire.receive` and `client.dispatch` when debugging locally. |
 
 For a reproducible report, include the revision, build command, Go version and architecture, compositor and version, display scales, relevant advertised protocols, demo, steps, expected behavior, observed behavior and terminal output. State whether the same steps work with the default backend.

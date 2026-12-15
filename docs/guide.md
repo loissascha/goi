@@ -107,7 +107,7 @@ CGO_ENABLED=0 go build -tags goiwayland -o todo ./examples/todo
 
 For your own application, replace `./examples/todo` with your main package. The tag is a **build-time** choice; the resulting executable needs no flags or bundled SDL runtime. `goi.Backend` reports `"goiwayland"` and the canvas demo prints `goiwayland renderer: software`. Omit `-frames 60` to interact with the canvas.
 
-[`internal/window`](../internal/window) talks directly to the Wayland socket (`WAYLAND_DISPLAY`, normally under `XDG_RUNTIME_DIR`). It uses Linux shared memory for pixels and loads the desktop's `libxkbcommon.so.0` for keyboard layouts. This build uses neither SDL nor GoGPU. It requires a running Wayland compositor with `xdg-shell` and `wl_shm`; there is no X11 fallback.
+[`internal/backend/wayland`](../internal/backend/wayland) talks directly to the Wayland socket (`WAYLAND_DISPLAY`, normally under `XDG_RUNTIME_DIR`). It uses Linux shared memory for pixels and loads the desktop's `libxkbcommon.so.0` for keyboard layouts. This build uses neither SDL nor GoGPU. It requires a running Wayland compositor with `xdg-shell` and `wl_shm`; there is no X11 fallback.
 
 **Supported:** one resizable window, compositor-paced software drawing, widgets, canvas triangles, pointer clicks and drags, wheel and touchpad scrolling, context-sensitive cursors, keyboard repeat, text selection and clipboard shortcuts, Tab navigation, `Options.Scale`, compositor-preferred integer scaling on `wl_surface` v6, and `OnClose`. Leave `Options.Renderer` empty or set it to `"software"`.
 
@@ -137,6 +137,14 @@ In PowerShell use `go build -tags sdl3 -o todo-sdl.exe ./examples/todo`. For you
 ### Optional: build without cgo
 
 All four backends support builds without a C compiler. To guarantee a cgo-free build, for example in CI, run `CGO_ENABLED=0 go build ./examples/showcase` on Linux/macOS, or set `$env:CGO_ENABLED = "0"` in PowerShell before building. This setting is independent of backend selection.
+
+## Where the backend code lives
+
+Applications import `github.com/loissascha/goi` for every backend. Build tags select one `backend_*.go` adapter in the root package. The adapter connects the UI's frame callback, input queues and window state to the selected platform.
+
+- [`internal/backend`](../internal/backend) contains Cocoa, Wayland, GoGPU and SDL3 window and event handling. The adapters create the input callbacks once per window. Widgets consume queued actions when the UI draws.
+- [`internal/render`](../internal/render) holds the native display list, damage tracking and the software, wgpu, GLES and Metal rendering paths. Cocoa owns the Metal drawable and AppKit integration. SDL3 uses SDL's renderer directly.
+- [`internal/titlebar`](../internal/titlebar) lays out client decorations and handles their gestures. The root package paints them using the public style callbacks.
 
 ## Window controls
 

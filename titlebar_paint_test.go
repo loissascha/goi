@@ -2,7 +2,11 @@
 
 package goi
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/loissascha/goi/internal/render/software"
+)
 
 func TestTitleBarClip(t *testing.T) {
 	style := DefaultTitleBar(Dark())
@@ -15,17 +19,17 @@ func TestTitleBarClip(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := &windowState{window: WindowState{Resizable: true}}
-	b.layout(250, 40, s.window)
+	b.Layout(250, 40, s.window.Resizable, s.window.Maximized)
 	r := &Renderer{}
-	r.atlas.reset()
+	r.resetAtlas()
 	r.begin(500, 120, 2)
 	r.SetDrawColor(0, 255, 0, 255)
 	r.RenderFillRect(&Rect{W: 250, H: 60})
 	if err := b.paint(r, s, 80); err != nil {
 		t.Fatal(err)
 	}
-	r.rasterize()
-	if r.pixels.RGBAAt(10, 79).R != 255 || r.pixels.RGBAAt(10, 80).G != 255 || r.pixels.RGBAAt(10, 199).G != 255 {
+	software.Rasterize(&r.frame)
+	if r.frame.Pixels.RGBAAt(10, 79).R != 255 || r.frame.Pixels.RGBAAt(10, 80).G != 255 || r.frame.Pixels.RGBAAt(10, 199).G != 255 {
 		t.Fatal("chrome and content overlapped at 2x")
 	}
 }

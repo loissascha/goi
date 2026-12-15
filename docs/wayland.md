@@ -84,20 +84,20 @@ The platform code lives in an internal package within Goi's Go module. It has no
 
 | Source | Responsibility |
 |---|---|
-| [`window_goiwayland_linux.go`](../window_goiwayland_linux.go) | Build selection, renderer validation, scale conversion, widget input mapping, draw callback and cleanup |
-| [`internal/window/wayland_linux.go`](../internal/window/wayland_linux.go) | Registry discovery, optional protocols, surface creation, configure/close handling, frame scheduling |
-| [`internal/window/toplevel_linux.go`](../internal/window/toplevel_linux.go) | Toplevel requests, size limits, decoration negotiation and confirmed desktop state |
-| [`titlebar.go`](../titlebar.go), [layout](../titlebar_layout.go), [input](../titlebar_goiwayland_linux.go), [painting](../titlebar_paint.go) | Style API, client-side hit testing, capture and clipped rendering |
-| [`internal/window/wire_linux.go`](../internal/window/wire_linux.go) | Socket I/O, message framing, descriptor passing and object ID reuse |
-| [`internal/window/source_linux.go`](../internal/window/source_linux.go) | Combine display readiness, optional file descriptors and timer deadlines in one wait |
-| [`internal/window/buffer_linux.go`](../internal/window/buffer_linux.go) | Shared-memory allocation, resizing, pixel conversion and icon submission |
-| [`internal/window/input_linux.go`](../internal/window/input_linux.go) | Seat, pointer and keyboard events, XKB bindings and keymap lifetime |
-| [`internal/window/repeat_linux.go`](../internal/window/repeat_linux.go) | Compositor repeat rate and delay, XKB repeatability and cancellation |
-| [`internal/window/clipboard_linux.go`](../internal/window/clipboard_linux.go) | Data device, selection offers, source lifetime and nonblocking clipboard pipes |
+| [`backend_wayland_linux.go`](../backend_wayland_linux.go) | Build selection, renderer validation, scale conversion, [widget input mapping](../internal/backend/wayland/events_linux.go), draw callback and cleanup |
+| [`internal/backend/wayland/wayland_linux.go`](../internal/backend/wayland/wayland_linux.go) | Registry discovery, optional protocols, surface creation, configure/close handling, frame scheduling |
+| [`internal/backend/wayland/toplevel_linux.go`](../internal/backend/wayland/toplevel_linux.go) | Toplevel requests, size limits, decoration negotiation and confirmed desktop state |
+| [`titlebar.go`](../titlebar.go), [layout](../internal/titlebar/layout.go), [input](../internal/titlebar/wayland_linux.go), [painting](../titlebar_paint.go) | Style API, client-side hit testing, capture and clipped rendering |
+| [`internal/backend/wayland/wire_linux.go`](../internal/backend/wayland/wire_linux.go) | Socket I/O, message framing, descriptor passing and object ID reuse |
+| [`internal/backend/wayland/source_linux.go`](../internal/backend/wayland/source_linux.go) | Combine display readiness, optional file descriptors and timer deadlines in one wait |
+| [`internal/backend/wayland/buffer_linux.go`](../internal/backend/wayland/buffer_linux.go) | Shared-memory allocation, resizing, pixel conversion and icon submission |
+| [`internal/backend/wayland/input_linux.go`](../internal/backend/wayland/input_linux.go) | Seat, pointer and keyboard events, XKB bindings and keymap lifetime |
+| [`internal/backend/wayland/repeat_linux.go`](../internal/backend/wayland/repeat_linux.go) | Compositor repeat rate and delay, XKB repeatability and cancellation |
+| [`internal/backend/wayland/clipboard_linux.go`](../internal/backend/wayland/clipboard_linux.go) | Data device, selection offers, source lifetime and nonblocking clipboard pipes |
 | [`edit.go`](../edit.go) | Shared UTF-8 selection, range replacement and pointer-to-caret mapping |
 | [`window.go`](../window.go), [`input.go`](../input.go) | Shared frame lifecycle, focus, capture and action queues |
-| [`renderer_native.go`](../renderer_native.go), [`software_native.go`](../software_native.go) | Geometry batches, glyph atlas and CPU rasterizer shared with the default backend |
-| [`software_spans.go`](../software_spans.go), [`damage_software.go`](../damage_software.go) | Solid fills and glyphs; display-list comparison and partial redraw |
+| [`renderer_native.go`](../renderer_native.go), [`internal/render/software/rasterize.go`](../internal/render/software/rasterize.go) | Geometry batches, glyph atlas and CPU rasterizer shared with the default backend |
+| [`internal/render/software/spans.go`](../internal/render/software/spans.go), [`internal/render/history.go`](../internal/render/history.go) | Solid fills and glyphs; display-list comparison and partial redraw |
 
 Keep the experimental package behind `goiwayland && !sdl3` and Linux file suffixes. The shared software renderer builds with `!sdl3`. Files that import GoGPU or wgpu need `!sdl3 && !goiwayland`. Keep the XKB `purego` bindings out of the default backend: its `goffi` runtime conflicts with `purego` on Linux without cgo.
 
@@ -133,7 +133,7 @@ Run without a desktop:
 
 ```sh
 CGO_ENABLED=0 go test -p 1 -tags goiwayland -run '^$' \
-  -bench 'Benchmark(SoftwareFrame|WaylandFrame|CopyPixels)$' -benchmem -benchtime=2s . ./internal/window
+  -bench 'Benchmark(SoftwareFrame|WaylandFrame|CopyPixels)$' -benchmem -benchtime=2s . ./internal/backend/wayland
 ```
 
 Sample CPU times in milliseconds on a Ryzen 7 9800X3D, Linux/amd64. The scene has a label, progress bar and 20 text buttons at 1920×1080 logical pixels, with a warm glyph cache. Frame rows include layout and drawing but exclude presentation and compositor waits. Copy rows measure full-size in-memory transfers separately.
@@ -160,7 +160,7 @@ GOI_GLES_LIVE=1 CGO_ENABLED=0 go test -tags goiwayland -run '^TestGLESReadback$'
 
 Only the canvas requires a compositor. Check the renderer name: `llvmpipe` means the driver is using software. An explicit GLES request returns an error if initialization fails.
 
-[`internal/gles`](../internal/gles) pins the window goroutine to one OS thread and creates a private EGL context. Resizing replaces its offscreen surface while retaining the context, shaders and glyph texture. The [adapter](../gles_goiwayland_linux.go) sends the same clipped triangles as software, reads the changed rectangle into the CPU image with `glReadPixels`, and reuses the normal Wayland buffer and damage handling. Unchanged frames skip GL. No Wayland objects are passed to EGL.
+[`internal/render/gles`](../internal/render/gles) pins the window goroutine to one OS thread and creates a private EGL context. Resizing replaces its offscreen surface while retaining the context, shaders and glyph texture. The [adapter](../internal/render/gles/frame_linux.go) sends the same clipped triangles as software, reads the changed rectangle into the CPU image with `glReadPixels`, and reuses the normal Wayland buffer and damage handling. Unchanged frames skip GL. No Wayland objects are passed to EGL.
 
 The cgo-free canvas ran for 120 callbacks under isolated Niri on AMD integrated graphics (`radeonsi`), including a fullscreen resize from 616×768 to 1280×800 and clean shutdown. Timings below use the same scene as the software benchmarks, excluding shared-memory presentation:
 

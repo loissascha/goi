@@ -6,7 +6,7 @@ import (
 	"context"
 	"sync"
 
-	"github.com/loissascha/goi/internal/cocoa"
+	"github.com/loissascha/goi/internal/backend/cocoa"
 )
 
 // NewTray and Close dispatch to the AppKit thread. A menu takes precedence

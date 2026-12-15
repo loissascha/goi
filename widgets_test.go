@@ -16,7 +16,7 @@ func widgetFrames(t *testing.T, frame func(*UI)) (*windowState, func()) {
 	t.Cleanup(cache.close)
 	s := &windowState{cache: cache, theme: Dark(), frame: frame}
 	r := &Renderer{}
-	r.atlas.reset()
+	r.resetAtlas()
 	draw := func() {
 		t.Helper()
 		r.begin(400, 300, 1)

@@ -3,9 +3,40 @@
 package goi
 
 import (
+	"fmt"
 	"image"
 	"math"
+
+	"github.com/loissascha/goi/internal/titlebar"
 )
+
+type titleBar struct {
+	titlebar.Bar
+	style TitleBarStyle
+}
+
+func newTitleBar(o Options, theme Theme) (titleBar, int, error) {
+	if o.Decorations > DecorationsClient {
+		return titleBar{}, 0, fmt.Errorf("goi: unknown decoration mode")
+	}
+	s := DefaultTitleBar(theme)
+	if o.TitleBar != nil {
+		s = *o.TitleBar
+	}
+	buttons := func(group []WindowButton) []titlebar.Button {
+		result := make([]titlebar.Button, len(group))
+		for i, v := range group {
+			result[i] = titlebar.Button(v)
+		}
+		return result
+	}
+	bar, h, err := titlebar.New(titlebar.Style{
+		Height: s.Height, Padding: s.Padding, ResizeMargin: s.ResizeMargin,
+		ButtonWidth: s.ButtonWidth, ButtonHeight: s.ButtonHeight, ButtonGap: s.ButtonGap, ButtonRadius: s.ButtonRadius,
+		Left: buttons(s.Left), Right: buttons(s.Right),
+	}, o.Scale, max(o.Height, o.MinHeight, o.MaxHeight))
+	return titleBar{Bar: bar, style: s}, h, err
+}
 
 // Content is laid out at its own origin, including application canvas draws.
 // Translate its finished batches once, then paint chrome in a separate clip.
@@ -13,21 +44,22 @@ func (b *titleBar) paint(r *Renderer, s *windowState, top int) error {
 	if top == 0 {
 		return nil
 	}
-	content := r.bounds
-	for i := range r.vertices {
-		r.vertices[i].Position.Y += float32(top)
+	content := r.frame.Bounds
+	for i := range r.frame.Vertices {
+		r.frame.Vertices[i].Position.Y += float32(top)
 	}
-	for i := range r.batches {
-		r.batches[i].clip = r.batches[i].clip.Add(image.Pt(0, top))
+	for i := range r.frame.Batches {
+		r.frame.Batches[i].Clip = r.frame.Batches[i].Clip.Add(image.Pt(0, top))
 	}
-	r.bounds = image.Rect(0, 0, content.Dx(), top)
-	r.clip = r.bounds
+	r.frame.Bounds = image.Rect(0, 0, content.Dx(), top)
+	r.clip = r.frame.Bounds
 	defer func() {
-		r.bounds = image.Rect(0, 0, content.Dx(), content.Dy()+top)
-		r.clip = r.bounds
+		r.frame.Bounds = image.Rect(0, 0, content.Dx(), content.Dy()+top)
+		r.clip = r.frame.Bounds
 	}()
-	u := &UI{Width: b.bounds.W, Height: b.bounds.H, frameState: &frameState{r: r, font: s.cache, scale: r.scale}}
-	ctx := TitleBarContext{Renderer: r, Bounds: b.bounds, Content: b.content, State: s.window,
+	bounds, contentRect := Rect(b.Bounds), Rect(b.Content)
+	u := &UI{Width: bounds.W, Height: bounds.H, frameState: &frameState{r: r, font: s.cache, scale: r.scale}}
+	ctx := TitleBarContext{Renderer: r, Bounds: bounds, Content: contentRect, State: s.window,
 		DrawText: func(rect Rect, text string, color Color) error {
 			if rect.W <= 0 || rect.H <= 0 {
 				return nil
@@ -42,12 +74,12 @@ func (b *titleBar) paint(r *Renderer, s *windowState, top int) error {
 	if style.DrawBar != nil {
 		u.check(style.DrawBar(ctx))
 	} else {
-		u.fill(b.bounds, bg)
-		u.fill(Rect{Y: b.bounds.H - 1, W: b.bounds.W, H: 1}, style.Divider)
-		title := inset(b.content, 6)
+		u.fill(bounds, bg)
+		u.fill(Rect{Y: bounds.H - 1, W: bounds.W, H: 1}, style.Divider)
+		title := inset(contentRect, 6)
 		if style.CenterTitle {
 			textWidth := u.font.width(s.window.Title, u.scale)
-			space := max(0, min(title.W-textWidth, (b.bounds.W-textWidth)/2-title.X))
+			space := max(0, min(title.W-textWidth, (bounds.W-textWidth)/2-title.X))
 			title.X += space
 			title.W -= space
 		} else if s.window.Focused && title.W > 16 {
@@ -57,11 +89,13 @@ func (b *titleBar) paint(r *Renderer, s *windowState, top int) error {
 		}
 		u.label(title, s.window.Title, fg, 0)
 	}
-	hover := b.hit()
-	for _, button := range b.buttons[:b.count] {
-		button.Hovered = hover == button.Button
-		button.Pressed = b.pressed == button.Button
-		r.clip = r.bounds
+	hover := b.Hit()
+	for _, c := range b.Buttons[:b.Count] {
+		button := ButtonContext{
+			Button: WindowButton(c.Button), Bounds: Rect(c.Bounds),
+			Hovered: hover == c.Button, Pressed: b.Pressed == c.Button,
+		}
+		r.clip = r.frame.Bounds
 		if style.DrawButton != nil {
 			u.check(style.DrawButton(ctx, button))
 			continue

@@ -1,0 +1,62 @@
+//go:build goiwayland && !sdl3
+
+package wayland
+
+import (
+	"unicode"
+
+	"github.com/loissascha/goi/internal/backend"
+)
+
+func Deliver(in *backend.Input, e Event, zoom, height float32) {
+	switch e.Kind {
+	case Motion:
+		in.Motion(e.X/zoom, e.Y/zoom)
+	case Press, Release:
+		x, y := in.Position()
+		in.Button(x, y, e.Kind == Press)
+	case RightPress:
+		in.ContextClick(in.Position())
+	case Scroll:
+		in.Wheel(e.Y/zoom + e.Lines*in.LineHeight)
+	case Paste:
+		in.PasteTo(e.Target, e.Text)
+	case Leave:
+		in.SetPosition(-1, -1)
+		in.CancelDrag()
+	case Blur:
+		in.Blur()
+	case Key:
+		if e.Ctrl {
+			switch e.Sym {
+			case 'a', 'A':
+				in.Key(backend.KeySelectAll, false)
+			case 'c', 'C':
+				in.Key(backend.KeyCopy, false)
+			case 'x', 'X':
+				in.Key(backend.KeyCut, false)
+			}
+			return
+		}
+		switch e.Sym {
+		case 0xff09, 0xfe20: // Tab, ISO_Left_Tab
+			in.Tab(e.Sym == 0xfe20, height)
+		case 0xff1b:
+			in.Escape()
+		default:
+			if k := waylandKeys[e.Sym]; k != backend.KeyNone && !(e.Repeat && k == backend.KeySpace) {
+				in.Key(k, e.Shift)
+			}
+			if unicode.IsPrint(e.Rune) {
+				in.Text(string(e.Rune))
+			}
+		}
+	}
+}
+
+// XKB keysyms independent of the physical keyboard layout.
+var waylandKeys = map[uint32]backend.Key{
+	0xff52: backend.KeyUp, 0xff54: backend.KeyDown,
+	0xff0d: backend.KeyEnter, 0xff8d: backend.KeyEnter, 0x20: backend.KeySpace, 0xff08: backend.KeyBackspace,
+	0xffff: backend.KeyDelete, 0xff51: backend.KeyLeft, 0xff53: backend.KeyRight, 0xff50: backend.KeyHome, 0xff57: backend.KeyEnd,
+}

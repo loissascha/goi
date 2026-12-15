@@ -1,0 +1,187 @@
+//go:build goiwayland && !sdl3
+
+package wayland
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+func TestDropSeparateFromPaste(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		c, server := pair(t)
+		b := &c.clipboard
+		c.seat, b.manager = 6, 7
+		c.geometry.FileDrops = enabled
+		b.bind(c)
+		if _, _, _, err := server.receive(); err != nil {
+			t.Fatal(err)
+		}
+		const drag = uint32(0xff000003)
+		const selected = uint32(0xff000002)
+		server.send(b.device, 0, selected)
+		server.send(selected, 0, plainText)
+		server.send(b.device, 5, selected)
+		server.send(b.device, 0, drag)
+		server.send(drag, 0, "text/uri-list")
+		server.send(drag, 0, utf8Text)
+		server.send(b.device, 1, 123, c.surface, 0, 0, drag)
+		server.send(b.device, 4)
+		for range 8 {
+			if err := c.nextEvent(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		id, op, m, err := server.receive()
+		if err != nil || id != drag || op != 0 || m.word(0) != 123 {
+			t.Fatalf("bad accept: %d %d %v", id, op, err)
+		}
+		if enabled {
+			if mime, err := m.str(1); err != nil || mime != "text/uri-list" {
+				t.Fatalf("wrong format: %q %v", mime, err)
+			}
+			id, op, _, err = server.receive()
+			if err != nil || id != drag || op != 1 || len(server.fds) != 1 {
+				t.Fatal("missing receive pipe")
+			}
+			const data = "file:///tmp/a\r\n"
+			if _, err := unix.Write(server.fds[0], []byte(data)); err != nil {
+				t.Fatal(err)
+			}
+			unix.Close(server.fds[0])
+			server.fds = nil
+			for range 2 {
+				if err := b.drop.dispatchReady(unix.POLLIN, time.Now()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if len(c.frame.Events) != 1 || c.frame.Events[0] != (Event{Kind: Drop, Text: data}) {
+				t.Fatalf("bad drop: %v", c.frame.Events)
+			}
+		} else if m.word(1) != 0 || b.drop.active {
+			t.Fatal("received unwanted drop")
+		}
+		id, op, _, err = server.receive()
+		if err != nil || id != drag || op != 2 || b.selection != selected || b.read.active {
+			t.Fatal("drag cleanup disturbed clipboard")
+		}
+	}
+}
+
+func TestClipboardRoundTrip(t *testing.T) {
+	c, server := pair(t)
+	b := &c.clipboard
+	c.seat, b.manager, b.serial = 6, 7, 42
+	b.bind(c)
+	text := strings.Repeat("💡ü", 32000) // more than one pipeful
+	if !b.copyText(text) {
+		t.Fatal("copy refused")
+	}
+	var source uint32
+	for range 5 {
+		id, op, m, err := server.receive()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if id == b.device && op == 1 && m.word(1) == 42 {
+			source = m.word(0)
+		}
+	}
+	if source == 0 {
+		t.Fatal("missing selection or keyboard serial")
+	}
+	// Simulate the compositor offering our own selection back to us.
+	const offer = uint32(0xff000001)
+	server.send(b.device, 0, offer)
+	server.send(offer, 0, utf8Text)
+	server.send(offer, 0, plainText)
+	server.send(b.device, 5, offer)
+	for range 4 {
+		if err := c.nextEvent(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b.paste("draft")
+	id, op, m, err := server.receive()
+	if err != nil || id != offer || op != 1 || len(server.fds) != 1 {
+		t.Fatalf("bad receive request: %v", err)
+	}
+	name, err := m.str(0)
+	if err != nil || name != utf8Text {
+		t.Fatalf("wrong MIME type: %q", name)
+	}
+	server.request(server.fds[0], source, 1, name)
+	unix.Close(server.fds[0])
+	server.fds = nil
+	if err := c.nextEvent(); err != nil {
+		t.Fatal(err)
+	}
+	watches := newWatchSet([]eventSource{&b.read, &b.write})
+	end := time.Now().Add(time.Second)
+	for b.read.active || b.write.active {
+		if time.Now().After(end) {
+			t.Fatal("clipboard transfer stalled")
+		}
+		if err := watches.service(c.wire, end); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(c.frame.Events) != 1 || c.frame.Events[0] != (Event{Kind: Paste, Target: "draft", Text: text}) {
+		t.Fatal("partial, duplicated or misdirected paste")
+	}
+}
+
+func TestWheelAndTouchpadFrames(t *testing.T) {
+	c, _ := pair(t)
+	c.seatVersion = 8
+	for _, ev := range []struct {
+		op uint32
+		m  message
+	}{
+		{9, words(0, 60)}, {4, words(0, 0, 2560)}, {5, nil},
+		{4, words(0, 0, 160)}, {4, words(0, 0, 32)}, {5, nil},
+	} {
+		if err := c.input(c.pointer, ev.op, ev.m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := c.frame.Events
+	if len(got) != 2 || got[0] != (Event{Kind: Scroll, Lines: 0.5}) || got[1] != (Event{Kind: Scroll, Y: 0.75}) {
+		t.Fatalf("duplicate wheel distance or lost fractional motion: %+v", got)
+	}
+}
+
+func TestRepeatStopsOnReleaseAndFocusLoss(t *testing.T) {
+	c, _ := pair(t)
+	c.keyboard, c.capabilities = 6, hasKeyboard
+	r := &c.repeat
+	r.client = c
+	r.configure(20, 350)
+	now := time.Now()
+	const code = 38
+	press := func() { r.start(code, Event{Kind: Key, Rune: 'a'}, now, true) }
+	press()
+	if r.next != now.Add(350*time.Millisecond) || r.interval != 50*time.Millisecond {
+		t.Fatal("ignored compositor repeat settings")
+	}
+	for _, keycode := range []uint32{20, code - 8} {
+		if err := c.input(c.keyboard, 3, words(1, 0, keycode, 0)); err != nil {
+			t.Fatal(err)
+		}
+		if r.next.IsZero() != (keycode == code-8) {
+			t.Fatal("wrong key cancelled repeat")
+		}
+	}
+	press()
+	if err := c.input(c.keyboard, 2, words(1, 2)); err != nil || !r.next.IsZero() {
+		t.Fatal("repeat survived focus loss")
+	}
+	r.configure(0, 350)
+	press()
+	if !r.next.IsZero() {
+		t.Fatal("zero repeat rate was ignored")
+	}
+}

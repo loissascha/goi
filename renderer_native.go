@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"image"
 	"math"
+
+	"github.com/loissascha/goi/internal/render"
 )
 
 type Rect struct{ X, Y, W, H float32 }
@@ -18,37 +20,38 @@ type Vertex struct {
 	TexCoord Point
 }
 
-type batch struct {
-	clip         image.Rectangle
-	first, count int
-}
-
 // Renderer collects triangles for the current frame. The GPU and software
 // paths consume the same clipped batches in declaration order.
 type Renderer struct {
 	renderBackend
-	bounds, clip      image.Rectangle
-	scale             float32
-	color, background FloatColor
-	vertices          []Vertex
-	batches           []batch
-	atlas             glyphAtlas
-	pixels            *image.RGBA
+	frame render.Frame
+	clip  image.Rectangle
+	scale float32
+	color FloatColor
+	atlas glyphAtlas
+}
+
+// A change in the rasterized font size invalidates all cached glyph UVs.
+func (s *windowState) beginFrame(r *Renderer, w, h int, scale float32) {
+	if r.frame.Atlas == nil || s.cache.size != max(1, int(math.Round(float64(s.theme.FontSize*scale)))) {
+		r.resetAtlas()
+	}
+	r.begin(w, h, scale)
 }
 
 func (r *Renderer) begin(w, h int, scale float32) {
-	r.bounds = image.Rect(0, 0, w, h)
-	r.clip = r.bounds
+	r.frame.Bounds = image.Rect(0, 0, w, h)
+	r.clip = r.frame.Bounds
 	r.scale = scale
-	r.vertices = r.vertices[:0]
-	r.batches = r.batches[:0]
+	r.frame.Vertices = r.frame.Vertices[:0]
+	r.frame.Batches = r.frame.Batches[:0]
 }
 
 func (r *Renderer) SetClipRect(b *clipRect) error {
-	r.clip = r.bounds
+	r.clip = r.frame.Bounds
 	if b != nil {
 		px := func(i int32) int { return int(math.Round(float64(float32(i) * r.scale))) }
-		r.clip = r.bounds.Intersect(image.Rect(px(b.X), px(b.Y), px(b.X+b.W), px(b.Y+b.H)))
+		r.clip = r.frame.Bounds.Intersect(image.Rect(px(b.X), px(b.Y), px(b.X+b.W), px(b.Y+b.H)))
 	}
 	return nil
 }
@@ -58,9 +61,9 @@ func (r *Renderer) SetDrawColor(red, green, blue, alpha uint8) error {
 	return nil
 }
 func (r *Renderer) Clear() error {
-	r.vertices = r.vertices[:0]
-	r.batches = r.batches[:0]
-	r.background = r.color
+	r.frame.Vertices = r.frame.Vertices[:0]
+	r.frame.Batches = r.frame.Batches[:0]
+	r.frame.Background = render.FloatColor(r.color)
 	return nil
 }
 func (r *Renderer) RenderFillRect(b *Rect) error {
@@ -95,14 +98,14 @@ func (r *Renderer) appendGeometry(v []Vertex, indices []int32, textured bool) er
 	if n == 0 || r.clip.Empty() {
 		return nil
 	}
-	first := len(r.vertices)
+	first := len(r.frame.Vertices)
 	for j := 0; j < n; j++ {
 		i := j
 		if len(indices) > 0 {
 			i = int(indices[j])
 		}
 		if i < 0 || i >= len(v) {
-			r.vertices = r.vertices[:first]
+			r.frame.Vertices = r.frame.Vertices[:first]
 			return fmt.Errorf("goi: vertex index %d out of bounds", i)
 		}
 		vertex := v[i]
@@ -111,30 +114,31 @@ func (r *Renderer) appendGeometry(v []Vertex, indices []int32, textured bool) er
 		if !textured {
 			vertex.TexCoord = Point{0.5 / atlasSize, 0.5 / atlasSize}
 		}
-		r.vertices = append(r.vertices, vertex)
+		r.frame.Vertices = append(r.frame.Vertices, render.Vertex{
+			Position: render.Point(vertex.Position),
+			Color:    render.FloatColor(vertex.Color),
+			TexCoord: render.Point(vertex.TexCoord),
+		})
 	}
-	if l := len(r.batches); l > 0 && r.batches[l-1].clip == r.clip {
-		r.batches[l-1].count += n
+	if l := len(r.frame.Batches); l > 0 && r.frame.Batches[l-1].Clip == r.clip {
+		r.frame.Batches[l-1].Count += n
 	} else {
-		r.batches = append(r.batches, batch{r.clip, first, n})
+		r.frame.Batches = append(r.frame.Batches, render.Batch{Clip: r.clip, First: first, Count: n})
 	}
 	return nil
 }
 
 // Glyphs share a texture. The top-left pixel is opaque white for solid fills.
-const atlasSize = 1024
+const atlasSize = render.AtlasSize
 
-type glyphAtlas struct {
-	img          *image.RGBA
-	x, y, bottom int
-	dirty        bool
-}
+type glyphAtlas struct{ x, y, bottom int }
 
-func (a *glyphAtlas) reset() {
-	a.img = image.NewRGBA(image.Rect(0, 0, atlasSize, atlasSize))
-	copy(a.img.Pix, []byte{255, 255, 255, 255})
+func (r *Renderer) resetAtlas() {
+	a := &r.atlas
+	r.frame.Atlas = image.NewRGBA(image.Rect(0, 0, atlasSize, atlasSize))
+	copy(r.frame.Atlas.Pix, []byte{255, 255, 255, 255})
 	a.x, a.y, a.bottom = 1, 2, 2
-	a.dirty = true
+	r.frame.AtlasDirty = true
 }
 
 type Texture struct {
@@ -158,13 +162,13 @@ func newGlyphTexture(r *Renderer, w, h int, pixels []byte) (*Texture, error) {
 		return nil, fmt.Errorf("goi: glyph atlas full (%dx%d)", atlasSize, atlasSize)
 	}
 	for row := 0; row < h; row++ {
-		start := a.img.PixOffset(a.x, a.y+row)
-		copy(a.img.Pix[start:start+w*4], pixels[row*w*4:])
+		start := r.frame.Atlas.PixOffset(a.x, a.y+row)
+		copy(r.frame.Atlas.Pix[start:start+w*4], pixels[row*w*4:])
 	}
 	uv := Rect{float32(a.x) / atlasSize, float32(a.y) / atlasSize, float32(w) / atlasSize, float32(h) / atlasSize}
 	a.bottom = max(a.bottom, a.y+h+1)
 	a.x += w + 1
-	a.dirty = true
+	r.frame.AtlasDirty = true
 	return &Texture{uv: uv}, nil
 }
 func (r *Renderer) RenderTexture(t *Texture, _ *Rect, b *Rect) error {

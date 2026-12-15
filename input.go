@@ -1,28 +1,30 @@
 package goi
 
-type key uint8
+import "github.com/loissascha/goi/internal/backend"
+
+type key = backend.Key
 
 const (
-	keyNone key = iota
-	keyEnter
-	keySpace
-	keyBackspace
-	keyDelete
-	keyLeft
-	keyRight
-	keyUp
-	keyDown
-	keyHome
-	keyEnd
-	keySelectAll
-	keyCopy
-	keyCut
-	keyWordLeft
-	keyWordRight
-	keyDeleteWordLeft
-	keyDeleteWordRight
-	keyDeleteToStart
-	keyDeleteToEnd
+	keyNone            = backend.KeyNone
+	keyEnter           = backend.KeyEnter
+	keySpace           = backend.KeySpace
+	keyBackspace       = backend.KeyBackspace
+	keyDelete          = backend.KeyDelete
+	keyLeft            = backend.KeyLeft
+	keyRight           = backend.KeyRight
+	keyUp              = backend.KeyUp
+	keyDown            = backend.KeyDown
+	keyHome            = backend.KeyHome
+	keyEnd             = backend.KeyEnd
+	keySelectAll       = backend.KeySelectAll
+	keyCopy            = backend.KeyCopy
+	keyCut             = backend.KeyCut
+	keyWordLeft        = backend.KeyWordLeft
+	keyWordRight       = backend.KeyWordRight
+	keyDeleteWordLeft  = backend.KeyDeleteWordLeft
+	keyDeleteWordRight = backend.KeyDeleteWordRight
+	keyDeleteToStart   = backend.KeyDeleteToStart
+	keyDeleteToEnd     = backend.KeyDeleteToEnd
 )
 
 func contains(r Rect, x, y float32) bool {
@@ -178,4 +180,23 @@ func (i *input) tab(reverse bool) {
 		n++
 	}
 	i.focus = i.targets[(n+len(i.targets))%len(i.targets)].id
+}
+
+func (s *windowState) backendInput() backend.Input {
+	return backend.Input{
+		LineHeight:  s.theme.Height,
+		Position:    func() (float32, float32) { return s.x, s.y },
+		SetPosition: func(x, y float32) { s.x, s.y = x, y },
+		Motion:      s.motion, ContextClick: s.contextClick, Button: s.button,
+		CancelDrag: s.cancelDrag, Blur: func() { s.focus = ""; s.cancelDrag() },
+		Wheel: s.wheel, Tab: s.tab, Escape: s.escape,
+		Key:   func(k backend.Key, shift bool) { s.send(s.focus, action{key: k, shift: shift}) },
+		Text:  func(text string) { s.send(s.focus, action{text: text}) },
+		Paste: s.paste,
+		PasteTo: func(target, text string) {
+			if s.focus == target && s.editing() {
+				s.send(s.focus, action{text: text})
+			}
+		},
+	}
 }
