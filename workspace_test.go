@@ -92,6 +92,40 @@ func TestSplitterGroupAndToggle(t *testing.T) {
 	}
 }
 
+func TestMenuBarCompactHeadings(t *testing.T) {
+	items := []MenuItem{{Label: "Options"}}
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.MenuBar("bar", []MenuItem{
+			{Label: "Receiver", Submenu: items},
+			{Label: "View", Submenu: items},
+		})
+	})
+	click := func(x float32) {
+		s.button(x, 35, true)
+		s.button(x, 35, false)
+		draw()
+	}
+	click(350)
+	if s.focus == "bar" || s.popup != nil {
+		t.Fatal("empty space after headings captured a click")
+	}
+	click(40)
+	if s.popup == nil || s.popup.header != 0 {
+		t.Fatal("Receiver did not open")
+	}
+	first := s.popup.heading
+	next := first.X + first.W
+	click(next + 1)
+	if s.popup == nil || s.popup.header != 1 || s.popup.box.X != next || s.popup.heading.W >= first.W {
+		t.Fatal("View should be narrower and open directly beside Receiver")
+	}
+	s.send("bar", action{key: keyLeft})
+	draw()
+	if s.popup == nil || s.popup.heading != first || s.popup.box.X != first.X {
+		t.Fatal("keyboard navigation lost the Receiver anchor")
+	}
+}
+
 func TestMenusOverlayAndCurrentActions(t *testing.T) {
 	var calls, underlying int
 	version := 1

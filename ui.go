@@ -167,21 +167,33 @@ func (u *UI) reserve(id string) bool {
 	return true
 }
 
-func (u *UI) control(id string, b Rect, edit bool) []action {
+func (u *UI) registerControl(id string, b Rect, edit bool) (Rect, bool) {
 	if !u.reserve(id) {
-		return nil
+		return Rect{}, false
 	}
 	box := u.visible(b)
 	u.targets = append(u.targets, target{id: id, box: box, edit: edit, full: b, parent: u.view})
+	return box, true
+}
+
+func (u *UI) control(id string, b Rect, edit bool) []action {
+	box, ok := u.registerControl(id, b, edit)
+	if !ok {
+		return nil
+	}
 	c := u.Theme.Surface
 	if contains(box, u.input.x, u.input.y) || u.input.capture == id {
 		c = u.Theme.Hover
 	}
 	u.rounded(b, u.Theme.Radius, c)
+	u.focusMark(id, b)
+	return u.input.actions[id]
+}
+
+func (u *UI) focusMark(id string, b Rect) {
 	if u.input.focus == id {
 		u.fill(Rect{X: b.X + 2, Y: b.Y + b.H/4, W: 2, H: b.H / 2}, u.Theme.Accent)
 	}
-	return u.input.actions[id]
 }
 
 func inset(b Rect, n float32) Rect { b.X += n; b.W -= 2 * n; return b }

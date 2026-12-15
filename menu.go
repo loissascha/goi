@@ -65,21 +65,44 @@ func runMenuItem(item MenuItem) {
 	}
 }
 
-// MenuBar draws an in-window menu strip. Give each heading a Submenu
+// MenuBar draws left-aligned headings sized to their labels. Give each heading a Submenu
 // or an Action. Enter or Down opens the first menu when focused.
 func (u *UI) MenuBar(id string, menus []MenuItem) {
-	if len(menus) == 0 {
+	if len(menus) == 0 || !u.valid() {
 		return
 	}
 	b := u.next(u.Theme.Height)
-	events := u.control(id, b, false)
-	w := b.W / float32(len(menus))
+	padding := float32(12)
+	cells := make([]Rect, len(menus))
+	var width float32
+	for j, item := range menus {
+		cells[j].W = u.font.width(item.Label, u.scale) + 2*padding
+		width += cells[j].W
+	}
+	// Compress only when necessary to keep every heading reachable.
+	b.W = min(width, max(0, b.W))
+	factor := b.W / width
+	padding *= factor
+	x := b.X
+	for j := range cells {
+		cells[j] = Rect{X: x, Y: b.Y, W: cells[j].W * factor, H: b.H}
+		x += cells[j].W
+	}
+	if _, ok := u.registerControl(id, b, false); !ok {
+		return
+	}
 	i := u.input
+	events := i.actions[id]
 	for n, e := range events {
 		j := 0
 		switch {
-		case e.click && w > 0 && contains(b, e.x, e.y):
-			j = min(len(menus)-1, int((e.x-b.X)/w))
+		case e.click:
+			for j < len(cells) && !contains(cells[j], e.x, e.y) {
+				j++
+			}
+			if j == len(cells) {
+				continue
+			}
 		case e.key == keyEnter || e.key == keyDown || e.key == keySpace || e.key == keyRight:
 		case e.key == keyLeft:
 			j = len(menus) - 1
@@ -102,20 +125,23 @@ func (u *UI) MenuBar(id string, menus []MenuItem) {
 		if !menus[m.header].Disabled {
 			u.preparePopup(menus[m.header].Submenu, menus)
 			active = m.header
-			m.x, m.y = b.X+float32(active)*w, b.Y+b.H
-			m.heading = u.visible(Rect{X: m.x, Y: b.Y, W: w, H: b.H})
+			m.x, m.y = cells[active].X, b.Y+b.H
+			m.heading = u.visible(cells[active])
 		}
 	}
+	u.rounded(b, u.Theme.Radius, u.Theme.Surface)
 	for j, item := range menus {
-		cell := Rect{X: b.X + float32(j)*w, Y: b.Y, W: w, H: b.H}
+		cell := cells[j]
 		c := u.Theme.Text
 		if item.Disabled {
 			c = u.Theme.Muted
 		} else if active == j || contains(u.visible(cell), i.x, i.y) {
+			u.rounded(cell, u.Theme.Radius, u.Theme.Hover)
 			c = u.Theme.Accent
 		}
-		u.label(inset(cell, 12), item.Label, c, 0)
+		u.label(inset(cell, padding), item.Label, c, 0)
 	}
+	u.focusMark(id, b)
 }
 
 func (m *popup) level(root []MenuItem) []MenuItem {
