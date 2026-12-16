@@ -9,7 +9,7 @@ Give each interactive widget a unique, stable string ID. IDs are shared across c
 | Task | Reference |
 |---|---|
 | Display | [Label](label.md), [SVG icons](icons.md), [Separator](separator.md), [Progress](progress.md), [Spinner](spinner.md), [Toast](toast.md) |
-| Images and styling | [Image](images.md), [Background and gradients](images.md#window-backgrounds), [Panel](images.md#panels) |
+| Images and backgrounds | [Image](images.md), [Background and gradients](images.md#window-backgrounds) |
 | Actions and help | [Button](button.md), [IconButton](icons.md), [Dialog](dialog.md), [Tooltip](tooltip.md) |
 | Choices | [Checkbox](checkbox.md), [Toggle](toggle.md), [Radio](radio.md), [Select](select.md), [Slider](slider.md) |
 | Input | [TextField](text-field.md), [TextArea](text-area.md), [NumberField](number-field.md) |
@@ -17,6 +17,6 @@ Give each interactive widget a unique, stable string ID. IDs are shared across c
 | Menus | [MenuBar](menu-bar.md), [ContextMenu](context-menu.md) |
 | Navigation | [Tabs](tabs.md), [Disclosure](disclosure.md), [ScrollArea](scroll-area.md) |
 | Data | [ListView](list-view.md), [Table](table.md), [TreeView](tree-view.md) |
-| Layout | [GroupBox](group-box.md), [Columns](columns.md), [Split](split.md), [Splitter](splitter.md), [Row](row.md) |
+| Layout | [Panel](panel.md), [GroupBox](group-box.md), [Columns](columns.md), [Split](split.md), [Splitter](splitter.md), [Row](row.md) |
 | Drawing | [Canvas](canvas.md), [InteractiveCanvas](interactive-canvas.md) |
 | Window | [Window and Close](window.md), [title bars](../windows.md#wayland-and-cocoa-title-bars), [themes](../style.md) |

@@ -35,4 +35,4 @@ if button.Button("add", "Add task") || submitted {
 
 See the [gallery](../examples/showcase/main.go) for equal columns, nested header buttons and a live `Split` width comparison. The [TODO form](../examples/todo/main.go) pairs a flexible text field with a fixed-width button.
 
-See also [panels](widgets/images.md#panels), [scroll areas](widgets/scroll-area.md) and [splitters](widgets/splitter.md).
+See also [panels](widgets/panel.md), [scroll areas](widgets/scroll-area.md) and [splitters](widgets/splitter.md).

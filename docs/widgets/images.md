@@ -1,8 +1,8 @@
-# Images, backgrounds and panels
+# Images and backgrounds
 
 [Widgets](README.md) · [Runnable example](../../examples/images/main.go)
 
-Use `Image` for a picture in the layout, `Background` for a layer behind the window's controls, and `Panel` for a group of controls on its own surface. All three work without a canvas.
+Use `Image` for a picture in the layout or `Background` for a layer behind the window's controls. Both work without a canvas.
 
 ```sh
 go run ./examples/images                 # built-in illustration
@@ -70,7 +70,7 @@ ui.Theme.Text = goi.Color{R: 255, G: 255, B: 255, A: 255}
 ui.Label("Evening in the hills")
 ```
 
-Each of these returns a `goi.Paint` usable on a window or panel:
+Each of these returns a `goi.Paint` usable on a window or [panel](panel.md):
 
 - `goi.Solid(color)` fills with one color.
 - `goi.LinearGradient(top, bottom)` blends vertically.
@@ -78,28 +78,6 @@ Each of these returns a `goi.Paint` usable on a window or panel:
 - `goi.ImageBackground(photo, goi.ImageContain)` fits the whole picture instead of cropping it.
 
 `goi.Color` uses straight RGBA channels from 0 to 255. **Set `A: 255` for opaque colors**; omitted alpha is zero. The window starts each frame with `Theme.Background` beneath your layers.
-
-## Panels
-
-`Panel` takes the available width and grows to fit its contents, including the tallest column. Put widgets on the callback's `*goi.UI`:
-
-```go
-ui.Panel(goi.PanelStyle{
-    Background: goi.LinearGradient(ui.Theme.Surface, ui.Theme.Background),
-    Radius:     14,
-    Padding:    16,
-}, func(card *goi.UI) {
-    card.Image(photo, 160, goi.ImageCover)
-    card.Label("Evening in the hills")
-    if card.Button("preview/close", "Close") {
-        card.Close()
-    }
-})
-```
-
-Omit `Background` to use `Theme.Surface`. For a transparent group use `goi.Solid(goi.Color{})`. `Radius` rounds the background only; use `Padding` to keep children clear of the corners. Both default to zero. `Theme.Gap` separates siblings.
-
-Panels nest inside other panels, [columns](columns.md) and [scroll areas](scroll-area.md). Each panel gets a copy of the parent's theme and shares its widget IDs and input. `card.Width` is the inner width after padding. The layout callback runs once. Canvas callbacks inside panels draw after layout, before the outermost `Panel` returns.
 
 ## Custom drawing
 

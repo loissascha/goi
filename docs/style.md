@@ -24,18 +24,23 @@ theme.Radius = 10
 
 Use `Options.Scale` for an extra zoom factor. `Options.Font` accepts font bytes (for example via `go:embed`); the default Go Regular font is included. Set `ui.Theme` colors temporarily within a frame to style a section.
 
-## Images, backgrounds and panels
+## Panels
 
-Use `ui.Image(photo, 180)` for a row, `ui.Background(goi.ImageBackground(photo))` for wallpaper, or `ui.Panel` to group widgets on a colored, gradient or image surface. Backgrounds paint in declaration order, so put the window background first.
-
-With a decoded `image.Image` named `photo`, you can build a card directly in the frame callback:
+Use a [panel](widgets/panel.md) to give a group of widgets its own background, padding and rounded corners:
 
 ```go
-ui.Background(goi.LinearGradient(ui.Theme.Surface, ui.Theme.Background))
-ui.Panel(goi.PanelStyle{Padding: 16, Radius: 12}, func(card *goi.UI) {
-    card.Image(photo, 180, goi.ImageCover)
-    card.Label("Evening in the hills")
+ui.Panel(goi.PanelStyle{
+    Background: goi.LinearGradient(ui.Theme.Surface, ui.Theme.Background),
+    Radius:     12,
+    Padding:    16,
+}, func(body *goi.UI) {
+    body.Label("Storage")
+    body.Label("12 GB available")
 })
 ```
 
-The [image demo](../examples/images/main.go) works without assets. Pass a file to try your own: `go run ./examples/images photo.jpg`. See [images, backgrounds and panels](widgets/images.md) for decoding, fitting, rounded corners and custom drawing.
+## Images and backgrounds
+
+Use `ui.Image(photo, 180)` for a row or `ui.Background(goi.ImageBackground(photo))` for wallpaper. Backgrounds paint in declaration order, so put the window background first.
+
+The [image demo](../examples/images/main.go) works without assets. Pass a file to try your own: `go run ./examples/images photo.jpg`. See [images and backgrounds](widgets/images.md) for decoding, fitting and custom drawing.
