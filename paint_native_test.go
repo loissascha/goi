@@ -107,6 +107,32 @@ func TestPanelPaintAndLayout(t *testing.T) {
 	}
 }
 
+func TestStyledGroupBox(t *testing.T) {
+	var r *Renderer
+	s, _ := widgetFrames(t, func(u *UI) {
+		r = u.r
+		u.GroupBox("Playback", func(body *UI) {
+			body.Button("play", "Play")
+		}, PanelStyle{
+			Background:  Solid(Color{G: 255, A: 255}),
+			BorderColor: Color{R: 255, A: 255},
+			BorderWidth: 2,
+			Radius:      12,
+			Padding:     16,
+		})
+		u.Button("after", "After")
+	})
+	// The heading takes one row, and both rows sit inside the padding.
+	if s.hit(40, 75) == "play" || s.hit(40, 83) != "play" || s.hit(40, 145) != "after" {
+		t.Fatalf("group heading or padding misplaced: %+v", s.targets)
+	}
+	software.Rasterize(&r.commands.Frame)
+	img := r.commands.Frame.Pixels
+	if img.RGBAAt(20, 20).R == 255 || img.RGBAAt(50, 21).R != 255 || img.RGBAAt(50, 22).G != 255 {
+		t.Fatal("group box missed rounded corners, border or background")
+	}
+}
+
 func TestPanelImageScrollClip(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 2))
 	img.SetNRGBA(0, 0, Color{R: 255, A: 255})

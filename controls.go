@@ -82,29 +82,25 @@ func (u *UI) NumberField(id string, value *int, low, high int) bool {
 	return before != *value
 }
 
-// GroupBox surrounds a stack with a heading and a border. Its height
-// follows the contents, including unfinished columns.
-func (u *UI) GroupBox(title string, layout func(*UI)) {
-	if !u.valid() {
+// GroupBox is a panel with an accent heading. Without a style it has a
+// transparent background, a thin Theme.Hover border and gap-based padding.
+// An optional PanelStyle replaces those defaults.
+func (u *UI) GroupBox(title string, layout func(*UI), style ...PanelStyle) {
+	content := func(body *UI) {
+		body.label(body.next(body.Theme.Height), title, body.Theme.Accent, 0)
+		layout(body)
+	}
+	if len(style) > 0 {
+		u.Panel(style[0], content)
 		return
 	}
-	u.finishColumns()
-	x, y, w, gap := u.x, u.y, u.w, u.Theme.Gap
-	p := min(w/2, max(6, gap))
-	width := w - 2*p
-	body := UI{Theme: u.Theme, Width: width, Height: u.Height, x: x + p, y: y + gap, w: width, view: u.view, frameState: u.frameState}
-	body.label(body.next(u.Theme.Height), title, u.Theme.Accent, 0)
-	layout(&body)
-	body.finishColumns()
-	body.finished = true
-	height := body.y - y
-	for _, edge := range []Rect{
-		{X: x, Y: y, W: w, H: 1}, {X: x, Y: y + height - 1, W: w, H: 1},
-		{X: x, Y: y, W: 1, H: height}, {X: x + w - 1, Y: y, W: 1, H: height},
-	} {
-		u.fill(edge, u.Theme.Hover)
-	}
-	u.y = body.y + gap
+	// Keep the original minimum side padding even with a compact theme.
+	u.panel(PanelStyle{
+		Background:  Solid(Color{}),
+		BorderColor: u.Theme.Hover,
+		BorderWidth: 1,
+		Padding:     u.Theme.Gap,
+	}, max(6, u.Theme.Gap), content)
 }
 
 // Splitter starts two columns separated by a draggable divider. height

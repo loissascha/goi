@@ -16,6 +16,10 @@ type PanelStyle struct {
 // clear of the border and corners.
 // Canvas drawing runs after layout, before the outermost Panel returns.
 func (u *UI) Panel(style PanelStyle, layout func(*UI)) {
+	u.panel(style, style.Padding, layout)
+}
+
+func (u *UI) panel(style PanelStyle, horizontalPadding float32, layout func(*UI)) {
 	if !u.valid() {
 		return
 	}
@@ -24,7 +28,7 @@ func (u *UI) Panel(style PanelStyle, layout func(*UI)) {
 		style.Background = Solid(u.Theme.Surface)
 	}
 	pad := max(0, style.Padding)
-	left := min(pad, u.w/2)
+	left := min(max(0, horizontalPadding), u.w/2)
 	w := u.w - 2*left
 	b := Rect{X: u.x, Y: u.y, W: u.w}
 	body := UI{Theme: u.Theme, Width: w, Height: u.Height, x: u.x + left, y: u.y + pad, w: w, view: u.view, frameState: u.frameState}
