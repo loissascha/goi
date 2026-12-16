@@ -194,13 +194,17 @@ func (u *UI) registerControl(id string, b Rect, edit bool) (Rect, bool) {
 }
 
 func (u *UI) control(id string, b Rect, edit bool) []action {
+	return u.controlWithHover(id, b, edit, u.Theme.Hover)
+}
+
+func (u *UI) controlWithHover(id string, b Rect, edit bool, hover Color) []action {
 	box, ok := u.registerControl(id, b, edit)
 	if !ok {
 		return nil
 	}
 	c := u.Theme.Surface
 	if contains(box, u.input.x, u.input.y) || u.input.capture == id {
-		c = u.Theme.Hover
+		c = hover
 	}
 	u.rounded(b, u.Theme.Radius, c)
 	u.focusMark(id, b)

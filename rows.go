@@ -23,7 +23,11 @@ func (u *UI) Table(id string, headers []string, rows [][]string, selected *int, 
 func (u *UI) rows(id string, height float32, selected *int, headers []string, count int, cell func(int, int) string) bool {
 	h := u.Theme.Height
 	b := u.next(max(0, height))
-	events := u.control(id, b, false)
+	backgroundHover, rowHover := u.Theme.Hover, u.Theme.Surface
+	if len(headers) > 0 {
+		backgroundHover, rowHover = u.Theme.Surface, u.Theme.Hover
+	}
+	events := u.controlWithHover(id, b, false, backgroundHover)
 	cols := max(1, len(headers))
 	w := max(0, b.W-gutter) / float32(cols)
 	column := func(j int, y float32) Rect {
@@ -50,7 +54,7 @@ func (u *UI) rows(id string, height float32, selected *int, headers []string, co
 		if y >= b.Y+b.H {
 			break
 		}
-		body.rowBackground(b, y, j == *selected)
+		body.rowBackground(b, y, j == *selected, rowHover)
 		for k := range cols {
 			body.label(column(k, y), cell(j, k), u.Theme.Text, 0)
 		}
@@ -95,7 +99,7 @@ func (v *viewport) selectRow(events []action, count int, h float32, selected *in
 	v.selected = *selected
 }
 
-func (body *UI) rowBackground(b Rect, y float32, selected bool) {
+func (body *UI) rowBackground(b Rect, y float32, selected bool, hover Color) {
 	h := body.Theme.Height
 	row := Rect{X: b.X + 5, Y: y, W: b.W - gutter - 5, H: h}
 	if selected {
@@ -104,6 +108,6 @@ func (body *UI) rowBackground(b Rect, y float32, selected bool) {
 		body.fill(row, c)
 		body.fill(Rect{X: row.X, Y: y, W: 3, H: h}, body.Theme.Accent)
 	} else if contains(body.visible(row), body.input.x, body.input.y) {
-		body.fill(row, body.Theme.Surface)
+		body.fill(row, hover)
 	}
 }

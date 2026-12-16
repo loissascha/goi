@@ -93,7 +93,7 @@ func (u *UI) TreeView(id string, nodes []TreeNode, selected *string, height floa
 		if y >= b.Y+b.H {
 			break
 		}
-		body.rowBackground(b, y, j == index)
+		body.rowBackground(b, y, j == index, body.Theme.Surface)
 		row := rows[j]
 		x := b.X + 12 + float32(row.depth)*18
 		right := b.X + b.W - gutter
