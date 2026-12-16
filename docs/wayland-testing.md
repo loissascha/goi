@@ -1,6 +1,6 @@
 # Testing the Goi Wayland backend
 
-[Backend status and implementation map](wayland.md) · [Running the demos](guide.md#experimental-wayland-goiwayland)
+[Backend status and implementation map](wayland.md) · [Running the demos](../README.md#run-the-demos)
 
 ## Evidence so far
 

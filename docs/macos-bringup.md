@@ -55,7 +55,7 @@ These are separate workloads. The copy excludes AppKit compositing; the Metal pa
 
 ## 2. Keep the menu bar alive without a window
 
-Read [`app.go`](../app.go), [`window.go`](../window.go) and the [lifecycle contract](desktop.md#application-lifetime-and-tray-menus) before choosing the event-loop design.
+Read [`app.go`](../app.go), [`window.go`](../window.go) and the [lifecycle contract](tray.md) before choosing the event-loop design.
 
 `App.Run` pumps one `NSApplication` across window lifetimes. Worker requests post an application-defined event. Tray callbacks run serially with UI frames. When a menu is present, clicking the status item opens that menu; without a menu it triggers `Activate`. Keep application data outside window state, as in [`examples/showcase/main.go`](../examples/showcase/main.go).
 

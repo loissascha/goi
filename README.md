@@ -2,11 +2,21 @@
 
 Goi is an immediate-mode GUI library for desktop Go applications. Keep state in ordinary Go variables and declare controls in a frame callback. The default backend needs no SDL installation.
 
-**[Widgets and layout](docs/widgets/README.md)** · [Application guide](docs/guide.md) · [Desktop services](docs/desktop.md) · [Sound](docs/guide.md#sound-playback)
+**[Widgets and layout](docs/widgets/README.md)** · **[Application guide](docs/guide.md)** · [Shipping an app](docs/shipping.md)
+
+## Installation
+
+Install [Go 1.27.4 or newer](https://go.dev/dl/). In your application's Go module, run:
+
+```sh
+go get github.com/loissascha/goi
+```
+
+Starting from an empty directory? Run `go mod init example.com/hello` first. The default build works on Windows, macOS and Linux. See [backends and renderers](docs/backends.md) for platform requirements and optional build tags.
 
 ## Hello, world
 
-In a Go module, run `go get github.com/loissascha/goi`, save this as `main.go`, then run `go run .`.
+Save this as `main.go`, then run `go run .`.
 
 ```go
 package main
@@ -30,18 +40,22 @@ func main() {
 }
 ```
 
-From a clone, run `go run ./examples/showcase` to try the controls. See the [application guide](docs/guide.md) for examples, backend selection, window controls, styling and graphics.
+## Run the demos
 
-## Images and panels
+From the root of a clone of this repository, start the widget gallery:
 
-With a decoded `image.Image` named `photo`, you can build a card directly in the frame callback:
-
-```go
-ui.Background(goi.LinearGradient(ui.Theme.Surface, ui.Theme.Background))
-ui.Panel(goi.PanelStyle{Padding: 16, Radius: 12}, func(card *goi.UI) {
-    card.Image(photo, 180, goi.ImageCover)
-    card.Label("Evening in the hills")
-})
+```sh
+go run ./examples/showcase
 ```
 
-Run `go run ./examples/images` to compare fit modes and try a photo as wallpaper. See [images, backgrounds and panels](docs/widgets/images.md) for loading files and styling cards.
+Resize the [gallery](examples/showcase/main.go) to see columns stack. Try the [waveform and draggable marker](examples/showcase/canvas.go), edit station notes in [Data](examples/showcase/data.go), or drag the divider in [Workspace](examples/showcase/workspace.go). [Pickers](examples/showcase/pickers.go) includes a simulated save with progress feedback. [Desktop](examples/showcase/desktop.go) demonstrates file dialogs, notifications and tray icons on [supported platforms](docs/desktop.md).
+
+| Run | Try |
+|---|---|
+| `go run ./examples/todo` | [Add tasks, mark them done and clear completed tasks](examples/todo/main.go). |
+| `go run ./examples/images` | [Compare fit modes](examples/images/main.go) or pass a PNG or JPEG path. |
+| `go run ./examples/canvas` | [Drag a triangle](examples/canvas/main.go) and change the canvas height. |
+| `go run ./examples/window` | [Control a window](examples/window/main.go) and try custom title bars on Cocoa or Wayland. |
+| `go run ./examples/sound` | [Play an embedded chime](examples/sound/main.go), adjust its volume or loop it. |
+
+To try a different renderer, run `go run ./examples/canvas -renderer software -frames 4`. It prints the backend and renderer, then exits. See [backend selection](docs/backends.md) and [tray startup modes](docs/tray.md#try-both-startup-modes) for more options.

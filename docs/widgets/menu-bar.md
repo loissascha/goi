@@ -17,4 +17,4 @@ ui.MenuBar("commands", []goi.MenuItem{
 
 Focus with Tab and open with Enter or Down. Up/Down skip disabled entries. Left/Right switch headings or navigate nested menus. Enter activates; Escape dismisses. Menus draw above scroll areas. Actions run in the current frame; keep them short.
 
-See [ContextMenu](context-menu.md) for reusing commands and [tray menus](../desktop.md#application-lifetime-and-tray-menus) for desktop integration.
+See [ContextMenu](context-menu.md) for reusing commands and [tray menus](../tray.md) for desktop integration.

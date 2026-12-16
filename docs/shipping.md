@@ -1,0 +1,110 @@
+# Shipping a Goi application
+
+[Application guide](guide.md) · [Backends and renderers](backends.md) · [Window and launcher icons](icons.md)
+
+Build one package for each operating system and CPU architecture you support. Your users don't need Go installed. These examples package an app called **Notes**, version `1.2.0`, with its main package in the current directory. Substitute your own name and replace `.` with `./cmd/notes` if that's where `main` lives.
+
+| Target | Deliverable | Build environment |
+|---|---|---|
+| [Windows](#windows) | ZIP with `Notes.exe` and any required DLLs | PowerShell, or cross-compile the executable |
+| [Linux](#linux) | `.tar.gz` with the executable, launcher and icon | A Linux shell with `tar` |
+| [macOS](#macos) | ZIP containing a signed `.app` | macOS with Apple Command Line Tools |
+
+## Prepare the app
+
+Run `go test ./...` from your application module. Pick a stable application ID such as `io.example.Notes` for `goi.AppOptions.ID` and the installed launcher. For a standalone `goi.Run` window, `Options.AppID` sets the Wayland identity. Set the installed Windows and macOS icons separately from `Options.Icon`.
+
+Launchers can start your app in a different working directory. Embed read-only files such as pictures, fonts and sounds so they travel with the executable:
+
+```go
+import _ "embed"
+
+//go:embed assets/regular.ttf
+var fontBytes []byte
+
+// In main, pass goi.Options{Title: "Notes", Font: fontBytes} to goi.Run.
+```
+
+Keep editable settings outside the installation directory. For example, use `os.UserConfigDir()` and create an app-specific subdirectory with `os.MkdirAll`. Test an upgrade with existing settings.
+
+## Windows
+
+In PowerShell, build a 64-bit GUI executable. `-H=windowsgui` prevents a console window from appearing when the user double-clicks the app. Omit it while debugging if you want console output.
+
+```powershell
+$env:CGO_ENABLED = "0"
+$env:GOOS = "windows"
+$env:GOARCH = "amd64"
+New-Item -ItemType Directory -Force dist/Notes-windows-amd64 | Out-Null
+go build -trimpath -ldflags="-H=windowsgui" -o dist/Notes-windows-amd64/Notes.exe .
+```
+
+The default Goi backend needs no SDL DLL. If you built with `-tags sdl3`, put the matching 64-bit `SDL3.dll` beside `Notes.exe` before archiving. For an Explorer icon, compile an `.ico` into a Windows resource (`.syso`) in your main package **before** building. If you sign releases, sign the finished executable with your publisher certificate using [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool) before creating the ZIP.
+
+```powershell
+Compress-Archive -Path dist/Notes-windows-amd64 -DestinationPath dist/Notes-1.2.0-windows-amd64.zip
+```
+
+Send the ZIP. Users extract the entire folder and open `Notes.exe`. If you need Start menu shortcuts or an uninstall entry, use the same staged folder as the input to your Windows installer.
+
+## Linux
+
+This example stages a per-user installation. Supply a square 256 × 256 PNG at `assets/icon.png`. The launcher uses the executable name, so `~/.local/bin` must be on the graphical session's `PATH`.
+
+```sh
+stage=dist/Notes-linux-amd64
+mkdir -p "$stage/bin" "$stage/share/applications" "$stage/share/icons/hicolor/256x256/apps"
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$stage/bin/notes" .
+cp assets/icon.png "$stage/share/icons/hicolor/256x256/apps/io.example.Notes.png"
+cat > "$stage/share/applications/io.example.Notes.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Notes
+Exec=notes
+Icon=io.example.Notes
+Terminal=false
+Categories=Office;
+EOF
+tar -czf dist/Notes-1.2.0-linux-amd64.tar.gz -C "$stage" bin share
+```
+
+Send the `.tar.gz` with these installation instructions. Extracting under `~/.local` preserves the executable bit and places the launcher and icon in the standard per-user directories.
+
+```sh
+mkdir -p "$HOME/.local"
+tar -xzf Notes-1.2.0-linux-amd64.tar.gz -C "$HOME/.local"
+"$HOME/.local/bin/notes"
+```
+
+Check that **Notes** also launches from the desktop menu. If the desktop cannot find `notes`, set `Exec=` to the absolute installed path on that machine. Desktop entries don't expand `$HOME` or `~`.
+
+The default backend supports X11 and Wayland. A `-tags goiwayland` build requires a Wayland compositor and `libxkbcommon.so.0`; its `AppID` should match the `.desktop` filename without the suffix. Document any additional [desktop services](desktop.md) or [sound server](sound.md) your app uses. For a distro package, stage the same `bin` and `share` trees under `/usr` and declare runtime dependencies in the package metadata.
+
+## macOS
+
+Use the [macOS packaging walkthrough](macos-packaging.md) on a Mac. Goi's `goi-bundle` tool builds the **`goicocoa` backend**, creates the bundle metadata and icon, and signs the result. Test your application with that backend before release.
+
+Install the tool from a Goi checkout with `go install ./cmd/goi-bundle`. Then, from your application module:
+
+```sh
+goi-bundle -name Notes -id io.example.Notes -version 1.2.0 -build 7 \
+  -arch universal -icon assets/icon.png -out dist/7 .
+open dist/7/Notes.app
+```
+
+`universal` includes both Apple silicon and Intel. The default ad hoc signature is for local testing. For direct distribution to clients, rebuild with a Developer ID Application identity, submit the signed app for notarization, staple the accepted ticket, then archive the complete `.app` with `ditto`. Follow the [distribution commands](macos-packaging.md#4-optional-distribute-outside-the-app-store) in order. Send the final ZIP, not the submission archive or the executable inside the bundle.
+
+## Cross-compiling and release checks
+
+Goi supports `CGO_ENABLED=0`. If your other dependencies do too, you can build executables for different targets from a single machine. For example, from a POSIX shell:
+
+```sh
+mkdir -p dist
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-H=windowsgui" -o dist/Notes.exe .
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o dist/notes .
+CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -tags goicocoa -o dist/notes-mac .
+```
+
+Use `amd64` for 64-bit Intel/AMD and `arm64` for 64-bit ARM where supported by your backend and dependencies. These commands produce executables only. Package and sign them using the target instructions above.
+
+Before sharing, unpack the actual download on a clean target machine without your source tree. Launch from the desktop, check the icon and embedded assets, save and reopen a document, and exercise any tray, notification or audio features you use. A successful cross-build verifies compilation, not the target's graphics drivers or desktop services.

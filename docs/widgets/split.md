@@ -11,4 +11,4 @@ cols[1].Label("Frequency")
 cols[2].Label("Notes")
 ```
 
-See [responsive layouts](../guide.md#columns-and-responsive-layouts) for stacking on narrow windows.
+See [responsive layouts](../layout.md) for stacking on narrow windows.

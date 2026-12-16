@@ -19,4 +19,4 @@ Give each interactive widget a unique, stable string ID. IDs are shared across c
 | Data | [ListView](list-view.md), [Table](table.md), [TreeView](tree-view.md) |
 | Layout | [GroupBox](group-box.md), [Columns](columns.md), [Split](split.md), [Splitter](splitter.md), [Row](row.md) |
 | Drawing | [Canvas](canvas.md), [InteractiveCanvas](interactive-canvas.md) |
-| Window | [Window and Close](window.md), [title bars](../guide.md#wayland-and-cocoa-title-bars), [themes](../guide.md#style) |
+| Window | [Window and Close](window.md), [title bars](../windows.md#wayland-and-cocoa-title-bars), [themes](../style.md) |

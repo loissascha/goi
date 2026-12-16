@@ -2,7 +2,7 @@
 
 [Widgets](README.md) · `Window() goi.Window` · `Close()`
 
-Read window state and issue requests inside the frame. Changes are asynchronous. `Close` closes the current window; a [tray application](../desktop.md#application-lifetime-and-tray-menus) can keep running.
+Read window state and issue requests inside the frame. Changes are asynchronous. `Close` closes the current window; a [tray application](../tray.md) can keep running.
 
 ```go
 w := ui.Window()
@@ -12,4 +12,4 @@ if ui.Button("full", "Toggle fullscreen") {
 if ui.Button("close", "Close") { ui.Close() }
 ```
 
-See [window controls](../guide.md#window-controls) for minimize, maximize, restore, title and sizing.
+See [window controls](../windows.md) for minimize, maximize, restore, title and sizing.
