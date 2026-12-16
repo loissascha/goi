@@ -9,28 +9,31 @@ import (
 )
 
 // Keep the last display list, not a second copy of the framebuffer. The
-// glyph atlas is append-only until reset, so existing UVs remain valid.
+// glyph region is append-only until reset. Image slots can be reused with
+// identical UVs, so replacing their pixels also invalidates the history.
 type History struct {
-	bounds     image.Rectangle
-	background FloatColor
-	atlas      *image.RGBA
-	vertices   []Vertex
-	batches    []Batch
+	bounds       image.Rectangle
+	background   FloatColor
+	atlas        *image.RGBA
+	imageVersion uint64
+	vertices     []Vertex
+	batches      []Batch
 }
 
 func (h *History) Matches(r *Frame) bool {
-	return !r.AtlasDirty && h.bounds == r.Bounds && h.background == r.Background && h.atlas == r.Atlas &&
+	return !r.AtlasDirty && h.imageVersion == r.ImageVersion && h.bounds == r.Bounds && h.background == r.Background && h.atlas == r.Atlas &&
 		slices.Equal(h.batches, r.Batches) && slices.Equal(h.vertices, r.Vertices)
 }
 
 func (h *History) Save(r *Frame) {
 	h.bounds, h.background, h.atlas = r.Bounds, r.Background, r.Atlas
+	h.imageVersion = r.ImageVersion
 	h.vertices, r.Vertices = r.Vertices, h.vertices[:0]
 	h.batches, r.Batches = r.Batches, h.batches[:0]
 }
 
 func (h *History) Damage(r *Frame) image.Rectangle {
-	if h.bounds != r.Bounds || h.background != r.Background || h.atlas != r.Atlas || r.Pixels == nil {
+	if h.imageVersion != r.ImageVersion || h.bounds != r.Bounds || h.background != r.Background || h.atlas != r.Atlas || r.Pixels == nil {
 		return r.Bounds
 	}
 	var dirty image.Rectangle

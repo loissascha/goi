@@ -51,7 +51,7 @@ func (i *Icon) mask(size int) []byte {
 // DrawIcon fits an icon into window-relative bounds using the current canvas
 // clip. It does not advance layout. Use inside Canvas or InteractiveCanvas.
 func (u *UI) DrawIcon(icon *Icon, b Rect, tint Color) error {
-	if !u.valid() || icon == nil || icon.svg == nil || b.W <= 0 || b.H <= 0 {
+	if !u.canDraw() || icon == nil || icon.svg == nil || b.W <= 0 || b.H <= 0 {
 		return nil
 	}
 	side := min(b.W, b.H)
@@ -85,8 +85,9 @@ func (u *UI) Icon(icon *Icon, size float32) {
 }
 
 func (u *UI) drawIcon(icon *Icon, b Rect) {
+	tint := u.Theme.Text
 	u.canvas(b, func(_ *Renderer, b Rect) error {
-		return u.DrawIcon(icon, b, u.Theme.Text)
+		return u.DrawIcon(icon, b, tint)
 	})
 }
 

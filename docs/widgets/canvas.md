@@ -11,4 +11,6 @@ ui.Canvas(80, func(r *goi.Renderer, b goi.Rect) error {
 })
 ```
 
-See [custom graphics](../guide.md#custom-graphics) and [InteractiveCanvas](interactive-canvas.md).
+Use `ui.DrawImage(img, b)` or `ui.DrawPaint(paint, b, radius)` to draw inside the current clip. For a full-window layer, call `ui.BackgroundCanvas` before declaring widgets. Inside a panel the drawing callback runs after the panel layout is known.
+
+See [images and gradients](images.md#custom-drawing), [custom graphics](../guide.md#custom-graphics) and [InteractiveCanvas](interactive-canvas.md).

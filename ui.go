@@ -56,6 +56,8 @@ type UI struct {
 
 // All regions contribute to one ordered list of targets and one ID namespace.
 type frameState struct {
+	pending        []func()
+	drawing        *UI
 	menuItems      []MenuItem
 	views          []*viewport
 	tipID, tipText string
@@ -92,6 +94,10 @@ func (u *UI) next(h float32) Rect {
 }
 
 func (u *UI) fill(b Rect, c Color) {
+	if u.pending != nil {
+		u.pending = append(u.pending, func() { u.fill(b, c) })
+		return
+	}
 	b = u.visible(b)
 	if b.W <= 0 || b.H <= 0 || b.Y+b.H <= 0 || b.Y >= u.Height {
 		return
@@ -116,6 +122,10 @@ var cornerVectors, fanIndices = func() ([20]Point, [60]int32) {
 }()
 
 func (u *UI) rounded(b Rect, radius float32, c Color) {
+	if u.pending != nil {
+		u.pending = append(u.pending, func() { u.rounded(b, radius, c) })
+		return
+	}
 	visible := u.visible(b)
 	if visible.W <= 0 || visible.H <= 0 || b.Y+b.H <= 0 || b.Y >= u.Height {
 		return
@@ -125,25 +135,32 @@ func (u *UI) rounded(b Rect, radius float32, c Color) {
 		u.fill(b, c)
 		return
 	}
-	tint := FloatColor{R: float32(c.R) / 255, G: float32(c.G) / 255, B: float32(c.B) / 255, A: float32(c.A) / 255}
-	corners := [4]Point{
-		{X: b.X + radius, Y: b.Y + radius}, {X: b.X + b.W - radius, Y: b.Y + radius},
-		{X: b.X + b.W - radius, Y: b.Y + b.H - radius}, {X: b.X + radius, Y: b.Y + b.H - radius},
-	}
-	var vertices [21]Vertex
-	vertices[0] = Vertex{Position: Point{X: b.X + b.W/2, Y: b.Y + b.H/2}, Color: tint}
-	for i, v := range cornerVectors {
-		center := corners[i/5]
-		vertices[i+1] = Vertex{Position: Point{X: center.X + radius*v.X, Y: center.Y + radius*v.Y}, Color: tint}
-	}
 	if visible != b {
 		u.check(u.r.SetClipRect(renderClip(visible)))
 		defer u.r.SetClipRect(nil)
 	}
-	u.check(u.r.RenderGeometry(nil, vertices[:], fanIndices[:]))
+	u.check(u.drawPaint(Solid(c), b, radius))
+}
+
+func roundedPoints(b Rect, radius float32) [21]Point {
+	corners := [4]Point{
+		{X: b.X + radius, Y: b.Y + radius}, {X: b.X + b.W - radius, Y: b.Y + radius},
+		{X: b.X + b.W - radius, Y: b.Y + b.H - radius}, {X: b.X + radius, Y: b.Y + b.H - radius},
+	}
+	var points [21]Point
+	points[0] = Point{X: b.X + b.W/2, Y: b.Y + b.H/2}
+	for i, v := range cornerVectors {
+		center := corners[i/5]
+		points[i+1] = Point{X: center.X + radius*v.X, Y: center.Y + radius*v.Y}
+	}
+	return points
 }
 
 func (u *UI) label(b Rect, s string, c Color, offset float32) {
+	if u.pending != nil {
+		u.pending = append(u.pending, func() { u.label(b, s, c, offset) })
+		return
+	}
 	visible := u.visible(b)
 	if b.Y+b.H <= 0 || b.Y >= u.Height || visible.W <= 0 || visible.H <= 0 {
 		return
@@ -410,11 +427,24 @@ func (u *UI) Canvas(height float32, draw func(*Renderer, Rect) error) {
 }
 
 func (u *UI) canvas(b Rect, draw func(*Renderer, Rect) error) {
+	if u.pending != nil {
+		u.pending = append(u.pending, func() { u.canvas(b, draw) })
+		return
+	}
 	visible := u.visible(b)
 	if visible.W <= 0 || visible.H <= 0 || b.Y+b.H <= 0 || b.Y >= u.Height {
 		return
 	}
 	u.check(u.r.SetClipRect(renderClip(visible)))
+	prev := u.drawing
+	u.drawing = u
 	u.check(draw(u.r, b))
+	u.drawing = prev
 	u.check(u.r.SetClipRect(nil))
+}
+
+// Panel painting may run after the region's layout handle has expired.
+// Only drawing operations are available during that callback.
+func (u *UI) canDraw() bool {
+	return u.drawing == u || u.valid()
 }

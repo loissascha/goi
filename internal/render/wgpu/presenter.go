@@ -73,16 +73,18 @@ struct Output {
 @group(0) @binding(0) var glyphSampler: sampler;
 @group(0) @binding(1) var atlas: texture_2d<f32>;
 @fragment fn fs_main(in: Output) -> @location(0) vec4<f32> {
-    let alpha = in.color.a * textureSample(atlas, glyphSampler, in.uv).a;
-    return vec4<f32>(in.color.rgb * alpha, alpha);
+    let color = in.color * textureSample(atlas, glyphSampler, in.uv);
+    return vec4<f32>(color.rgb * color.a, color.a);
 }`
 
 type gpuPipeline struct {
-	pipeline *gpu.RenderPipeline
-	group    *gpu.BindGroup
-	texture  *gogpu.Texture
-	buffer   *gpu.Buffer
-	capacity int
+	pipeline      *gpu.RenderPipeline
+	layout        *gpu.BindGroupLayout
+	width, height int
+	group         *gpu.BindGroup
+	texture       *gogpu.Texture
+	buffer        *gpu.Buffer
+	capacity      int
 }
 
 func (g *gpuPipeline) close() {
@@ -94,6 +96,9 @@ func (g *gpuPipeline) close() {
 	}
 	if g.group != nil {
 		g.group.Release()
+	}
+	if g.layout != nil {
+		g.layout.Release()
 	}
 	if g.texture != nil {
 		g.texture.Destroy()
@@ -114,7 +119,7 @@ func (r *Presenter) initGPU(f *render.Frame) error {
 	if err != nil {
 		return err
 	}
-	defer layout.Release()
+	g.layout = layout
 	pl, err := d.CreatePipelineLayout(&gpu.PipelineLayoutDescriptor{BindGroupLayouts: []*gpu.BindGroupLayout{layout}})
 	if err != nil {
 		return err
@@ -139,15 +144,35 @@ func (r *Presenter) initGPU(f *render.Frame) error {
 	if err != nil {
 		return err
 	}
-	g.texture, err = r.ctx.Renderer().NewTextureFromRGBA(render.AtlasSize, render.AtlasSize, f.Atlas.Pix)
+	return nil
+}
+
+func (r *Presenter) resizeAtlas(f *render.Frame) error {
+	g := &r.gpu
+	w, h := f.Atlas.Rect.Dx(), f.Atlas.Rect.Dy()
+	opts := gogpu.DefaultTextureOptions()
+	// Match the software, GLES and Metal paths. Linear sampling would
+	// interpolate adjacent atlas entries at the edge of a scaled image.
+	opts.MinFilter, opts.MagFilter = gt.FilterModeNearest, gt.FilterModeNearest
+	texture, err := r.ctx.Renderer().NewTextureFromRGBAWithOptions(w, h, f.Atlas.Pix, opts)
 	if err != nil {
 		return err
 	}
-	f.AtlasDirty = false
-	g.group, err = d.CreateBindGroup(&gpu.BindGroupDescriptor{Layout: layout, Entries: []gpu.BindGroupEntry{
-		{Binding: 0, Sampler: g.texture.Sampler()}, {Binding: 1, TextureView: g.texture.View()},
+	group, err := r.device.CreateBindGroup(&gpu.BindGroupDescriptor{Layout: g.layout, Entries: []gpu.BindGroupEntry{
+		{Binding: 0, Sampler: texture.Sampler()}, {Binding: 1, TextureView: texture.View()},
 	}})
-	return err
+	if err != nil {
+		texture.Destroy()
+		return err
+	}
+	if g.texture != nil {
+		r.ctx.Renderer().WaitForGPU()
+		g.group.Release()
+		g.texture.Destroy()
+	}
+	g.texture, g.group, g.width, g.height = texture, group, w, h
+	f.AtlasDirty = false
+	return nil
 }
 
 func (r *Presenter) renderGPU(f *render.Frame) error {
@@ -157,7 +182,11 @@ func (r *Presenter) renderGPU(f *render.Frame) error {
 			return fmt.Errorf("goi: GPU setup: %w", err)
 		}
 	}
-	if f.AtlasDirty {
+	if g.width != f.Atlas.Rect.Dx() || g.height != f.Atlas.Rect.Dy() {
+		if err := r.resizeAtlas(f); err != nil {
+			return err
+		}
+	} else if f.AtlasDirty {
 		if err := g.texture.UpdateData(f.Atlas.Pix); err != nil {
 			return err
 		}

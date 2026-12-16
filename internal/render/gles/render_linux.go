@@ -86,7 +86,7 @@ in vec4 tint;
 in vec2 texcoord;
 out vec4 pixel;
 void main() {
-    pixel = vec4(tint.rgb, tint.a * texture(atlas, texcoord).a);
+    pixel = tint * texture(atlas, texcoord);
 }`
 
 func (d *Device) pipeline() error {

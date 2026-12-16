@@ -178,6 +178,7 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	u.check(r.Clear())
 	s.frame(&u)
 	u.finishColumns()
+	s.cache.endImages()
 	s.views = u.views
 	s.targets = u.targets
 	if s.toast != "" {

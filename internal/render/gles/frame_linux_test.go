@@ -61,6 +61,9 @@ func TestGLESReadback(t *testing.T) {
 		t.Fatal(err)
 	}
 	tint := render.FloatColor{G: 1, A: 1}
+	img := image.NewNRGBA(image.Rect(0, 0, 1, 1))
+	img.SetNRGBA(0, 0, color.NRGBA{R: 33, G: 77, B: 123, A: 255})
+	var previous image.Rectangle
 	for i, width := range []int{32, 32, 32, 57, 32} {
 		r.Begin(width, 16, 1)
 		r.SetDrawColor(0, 0, 255, 255)
@@ -73,6 +76,11 @@ func TestGLESReadback(t *testing.T) {
 		}
 		r.RenderFillRect(&render.Rect{X: x, Y: 1, W: 6, H: 4})
 		r.DrawGlyph(glyph, tint, render.Rect{X: 8, Y: 7, W: 2, H: 1})
+		previous, err = r.PlaceImage(img, previous)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.DrawImage(render.Rect{Y: 1, W: 1.0 / render.AtlasSize, H: 1.0 / render.AtlasSize}, render.FloatColor{R: 1, G: 1, B: 1, A: 1}, render.Rect{X: 5, Y: 8, W: 1, H: 1})
 		dirty, err := d.Render(&r.Frame, &history)
 		if err != nil {
 			t.Fatal(err)
@@ -88,6 +96,9 @@ func TestGLESReadback(t *testing.T) {
 				}
 				if col == 9 && y == 7 {
 					want = color.NRGBA{G: 255, A: 255}
+				}
+				if col == 5 && y == 8 {
+					want = img.NRGBAAt(0, 0)
 				}
 				if got := color.NRGBA(r.Frame.Pixels.RGBAAt(col, y)); got != want {
 					t.Fatalf("frame %d pixel (%d,%d) got %v want %v", i, col, y, got, want)

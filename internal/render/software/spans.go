@@ -18,9 +18,8 @@ func solidUV(p render.Point) bool {
 // bottom/right convention as triangle. The result is a half-open interval.
 func pixelEdge(v float32) int { return int(math.Ceil(float64(v) - 0.5)) }
 
-// softwareQuad recognizes the two triangles emitted by quad. A glyph must
-// map each destination pixel to exactly one atlas texel. Leave stretched,
-// flipped, non-uniform or otherwise custom geometry to the triangle path.
+// softwareQuad recognizes pairs of axis-aligned triangles. Handle common
+// full-window paints by rows instead of testing two triangles per pixel.
 func softwareQuad(r *render.Frame, clip image.Rectangle, v []render.Vertex) bool {
 	if v[0] != v[3] || v[2] != v[4] {
 		return false
@@ -28,7 +27,7 @@ func softwareQuad(r *render.Frame, clip image.Rectangle, v []render.Vertex) bool
 	a, b, c, d := v[0], v[1], v[2], v[5]
 	p, q := a.Position, c.Position
 	if b.Position != (render.Point{X: q.X, Y: p.Y}) || d.Position != (render.Point{X: p.X, Y: q.Y}) ||
-		p.X >= q.X || p.Y >= q.Y || a.Color != b.Color || a.Color != c.Color || a.Color != d.Color {
+		p.X >= q.X || p.Y >= q.Y || a.Color != b.Color || c.Color != d.Color {
 		return false
 	}
 	rect := image.Rectangle{Min: image.Pt(pixelEdge(p.X), pixelEdge(p.Y)), Max: image.Pt(pixelEdge(q.X), pixelEdge(q.Y))}
@@ -39,13 +38,32 @@ func softwareQuad(r *render.Frame, clip image.Rectangle, v []render.Vertex) bool
 	color := spanColor(a.Color)
 	if solidUV(a.TexCoord) && a.TexCoord == b.TexCoord && a.TexCoord == c.TexCoord && a.TexCoord == d.TexCoord {
 		for y := dst.Min.Y; y < dst.Max.Y; y++ {
+			if a.Color != c.Color {
+				t := (float32(y) + .5 - p.Y) / (q.Y - p.Y)
+				top, bottom := a.Color, c.Color
+				color = spanColor{
+					R: top.R + t*(bottom.R-top.R), G: top.G + t*(bottom.G-top.G),
+					B: top.B + t*(bottom.B-top.B), A: top.A + t*(bottom.A-top.A),
+				}
+			}
 			color.fill(r.Pixels, y, dst.Min.X, dst.Max.X)
 		}
 		return true
 	}
 	start, end := a.TexCoord, c.TexCoord
-	if b.TexCoord != (render.Point{X: end.X, Y: start.Y}) || d.TexCoord != (render.Point{X: start.X, Y: end.Y}) ||
-		float32(rect.Dx()) != (end.X-start.X)*render.AtlasSize || float32(rect.Dy()) != (end.Y-start.Y)*render.AtlasSize ||
+	if a.Color != c.Color || b.TexCoord != (render.Point{X: end.X, Y: start.Y}) || d.TexCoord != (render.Point{X: start.X, Y: end.Y}) {
+		return false
+	}
+	if start.Y >= 1 {
+		if color != (spanColor{R: 1, G: 1, B: 1, A: 1}) || start.X < 0 || start.X >= end.X || start.Y >= end.Y ||
+			end.X*render.AtlasSize > float32(r.Atlas.Rect.Dx()) || end.Y*render.AtlasSize > float32(r.Atlas.Rect.Dy()) {
+			return false
+		}
+		imageRows(r, dst, a, c)
+		return true
+	}
+	// Glyph masks must map exactly one texel to each pixel.
+	if float32(rect.Dx()) != (end.X-start.X)*render.AtlasSize || float32(rect.Dy()) != (end.Y-start.Y)*render.AtlasSize ||
 		math.Abs(float64(p.X-float32(rect.Min.X))) > .001 || math.Abs(float64(p.Y-float32(rect.Min.Y))) > .001 ||
 		math.Abs(float64(q.X-float32(rect.Max.X))) > .001 || math.Abs(float64(q.Y-float32(rect.Max.Y))) > .001 {
 		return false
@@ -68,6 +86,31 @@ func softwareQuad(r *render.Frame, clip image.Rectangle, v []render.Vertex) bool
 		}
 	}
 	return true
+}
+
+func imageRows(r *render.Frame, dst image.Rectangle, a, c render.Vertex) {
+	p, q := a.Position, c.Position
+	start, end := a.TexCoord, c.TexCoord
+	dx := (end.X - start.X) * render.AtlasSize / (q.X - p.X)
+	dy := (end.Y - start.Y) * render.AtlasSize / (q.Y - p.Y)
+	for y := dst.Min.Y; y < dst.Max.Y; y++ {
+		sy := min(r.Atlas.Rect.Dy()-1, int(start.Y*render.AtlasSize+(float32(y)+.5-p.Y)*dy))
+		src := r.Atlas.Pix[sy*r.Atlas.Stride : (sy+1)*r.Atlas.Stride]
+		row := r.Pixels.Pix[r.Pixels.PixOffset(dst.Min.X, y):]
+		for x := dst.Min.X; x < dst.Max.X; x++ {
+			sx := min(r.Atlas.Rect.Dx()-1, int(start.X*render.AtlasSize+(float32(x)+.5-p.X)*dx))
+			pixel := src[4*sx : 4*sx+4]
+			if pixel[3] == 255 {
+				copy(row[:4], pixel)
+			} else if pixel[3] != 0 {
+				alpha := int(pixel[3])
+				for i := range 3 {
+					row[i] = uint8((int(pixel[i])*alpha + int(row[i])*(255-alpha) + 127) / 255)
+				}
+			}
+			row = row[4:]
+		}
+	}
 }
 
 type spanColor render.FloatColor

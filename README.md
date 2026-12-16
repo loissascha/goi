@@ -31,3 +31,17 @@ func main() {
 ```
 
 From a clone, run `go run ./examples/showcase` to try the controls. See the [application guide](docs/guide.md) for examples, backend selection, window controls, styling and graphics.
+
+## Images and panels
+
+With a decoded `image.Image` named `photo`, you can build a card directly in the frame callback:
+
+```go
+ui.Background(goi.LinearGradient(ui.Theme.Surface, ui.Theme.Background))
+ui.Panel(goi.PanelStyle{Padding: 16, Radius: 12}, func(card *goi.UI) {
+    card.Image(photo, 180, goi.ImageCover)
+    card.Label("Evening in the hills")
+})
+```
+
+Run `go run ./examples/images` to compare fit modes and try a photo as wallpaper. See [images, backgrounds and panels](docs/widgets/images.md) for loading files and styling cards.

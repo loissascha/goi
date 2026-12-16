@@ -3,7 +3,7 @@
 package goi
 
 import (
-	"fmt"
+	"image"
 	"math"
 
 	"github.com/loissascha/goi/internal/platform"
@@ -139,20 +139,38 @@ func (r *Renderer) Clear() error { return r.commands.Clear() }
 
 func (r *Renderer) RenderFillRect(b *Rect) error { return r.commands.RenderFillRect((*render.Rect)(b)) }
 
-// RenderGeometry draws colored triangles, optionally indexed. Pass nil for texture.
+// RenderGeometry draws colored triangles, optionally indexed. Pass nil for
+// solid colors or use ImageTexture with normalized texture coordinates.
 func (r *Renderer) RenderGeometry(texture *Texture, v []Vertex, indices []int32) error {
-	if texture != nil {
-		return fmt.Errorf("goi: native RenderGeometry expects untextured triangles")
-	}
-	return r.commands.Geometry(len(v), indices, func(i int) render.Vertex {
+	return r.commands.Geometry(len(v), indices, texture != nil, func(i int) render.Vertex {
 		vertex := v[i]
-		return render.Vertex{Position: render.Point(vertex.Position), Color: render.FloatColor(vertex.Color)}
+		out := render.Vertex{Position: render.Point(vertex.Position), Color: render.FloatColor(vertex.Color)}
+		if texture != nil {
+			uv := texture.uv
+			out.TexCoord = render.Point{X: uv.X + vertex.TexCoord.X*uv.W, Y: uv.Y + vertex.TexCoord.Y*uv.H}
+		}
+		return out
 	})
 }
 
 type Texture struct {
-	uv   Rect
-	tint FloatColor
+	uv     Rect
+	tint   FloatColor
+	bounds image.Rectangle
+}
+
+func placeImage(r *Renderer, src image.Image, t *Texture) (*Texture, error) {
+	if t == nil {
+		t = &Texture{}
+	}
+	b, err := r.commands.PlaceImage(src, t.bounds)
+	if err != nil {
+		return nil, err
+	}
+	t.bounds = b
+	t.uv = Rect{X: float32(b.Min.X) / render.AtlasSize, Y: float32(b.Min.Y) / render.AtlasSize, W: float32(b.Dx()) / render.AtlasSize, H: float32(b.Dy()) / render.AtlasSize}
+	t.tint = FloatColor{R: 1, G: 1, B: 1, A: 1}
+	return t, nil
 }
 
 func (t *Texture) Destroy() {}
@@ -172,6 +190,15 @@ func newGlyphTexture(r *Renderer, w, h int, pixels []byte) (*Texture, error) {
 	return &Texture{uv: Rect(uv)}, nil
 }
 
-func (r *Renderer) RenderTexture(t *Texture, _ *Rect, b *Rect) error {
+func (r *Renderer) RenderTexture(t *Texture, src *Rect, b *Rect) error {
+	if !t.bounds.Empty() {
+		uv := t.uv
+		if src != nil {
+			uv.X += src.X / render.AtlasSize
+			uv.Y += src.Y / render.AtlasSize
+			uv.W, uv.H = src.W/render.AtlasSize, src.H/render.AtlasSize
+		}
+		return r.commands.DrawImage(render.Rect(uv), render.FloatColor(t.tint), render.Rect(*b))
+	}
 	return r.commands.DrawGlyph(render.Rect(t.uv), render.FloatColor(t.tint), render.Rect(*b))
 }

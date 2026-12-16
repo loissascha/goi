@@ -24,5 +24,5 @@ vertex Varyings goiVertex(uint i [[vertex_id]],
 
 fragment float4 goiFragment(Varyings v [[stage_in]], texture2d<float> atlas [[texture(0)]]) {
     constexpr sampler nearest(coord::normalized, address::clamp_to_edge, filter::nearest);
-    return float4(v.color.rgb, v.color.a * atlas.sample(nearest, v.uv).a);
+    return v.color * atlas.sample(nearest, v.uv);
 }

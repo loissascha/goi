@@ -79,15 +79,19 @@ func triangle(r *render.Frame, clip image.Rectangle, a, b, c render.Vertex) {
 			interp := func(i, j, k float32) float32 { return i*u + j*v + k*w }
 			tx := int(render.AtlasSize * interp(a.TexCoord.X, b.TexCoord.X, c.TexCoord.X))
 			ty := int(render.AtlasSize * interp(a.TexCoord.Y, b.TexCoord.Y, c.TexCoord.Y))
-			alpha := float32(r.Atlas.RGBAAt(tx, ty).A) / 255 * interp(a.Color.A, b.Color.A, c.Color.A)
+			sample := r.Atlas.RGBAAt(tx, ty)
+			if ty < render.AtlasSize {
+				sample.R, sample.G, sample.B = 255, 255, 255
+			}
+			alpha := float32(sample.A) / 255 * interp(a.Color.A, b.Color.A, c.Color.A)
 			o := r.Pixels.PixOffset(x, y)
 			pix := r.Pixels.Pix[o : o+3]
-			mix := func(old uint8, i, j, k float32) uint8 {
-				return uint8(min(255, max(0, float32(old)*(1-alpha)+255*alpha*interp(i, j, k)+0.5)))
+			mix := func(old, channel uint8, i, j, k float32) uint8 {
+				return uint8(min(255, max(0, float32(old)*(1-alpha)+float32(channel)*alpha*interp(i, j, k)+0.5)))
 			}
-			pix[0] = mix(pix[0], a.Color.R, b.Color.R, c.Color.R)
-			pix[1] = mix(pix[1], a.Color.G, b.Color.G, c.Color.G)
-			pix[2] = mix(pix[2], a.Color.B, b.Color.B, c.Color.B)
+			pix[0] = mix(pix[0], sample.R, a.Color.R, b.Color.R, c.Color.R)
+			pix[1] = mix(pix[1], sample.G, a.Color.G, b.Color.G, c.Color.G)
+			pix[2] = mix(pix[2], sample.B, a.Color.B, b.Color.B, c.Color.B)
 		}
 	}
 }

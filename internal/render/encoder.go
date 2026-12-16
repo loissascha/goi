@@ -5,6 +5,7 @@ package render
 import (
 	"fmt"
 	"image"
+	"image/draw"
 	"math"
 )
 
@@ -14,17 +15,19 @@ type ClipRect struct{ X, Y, W, H int32 }
 
 // Encoder records a display list. The frame and atlas storage survive Begin.
 type Encoder struct {
-	Frame Frame
-	Clip  image.Rectangle
-	Scale float32
-	color FloatColor
-	atlas glyphAtlas
+	Frame  Frame
+	Clip   image.Rectangle
+	Scale  float32
+	color  FloatColor
+	atlas  glyphAtlas
+	images glyphAtlas
 }
 
 func (r *Encoder) Begin(w, h int, scale float32) {
 	r.Frame.Bounds = image.Rect(0, 0, w, h)
 	r.Clip = r.Frame.Bounds
 	r.Scale = scale
+	r.images = glyphAtlas{y: AtlasSize, bottom: AtlasSize}
 	r.Frame.Vertices = r.Frame.Vertices[:0]
 	r.Frame.Batches = r.Frame.Batches[:0]
 }
@@ -73,7 +76,7 @@ func (r *Encoder) quad(b Rect, c FloatColor, uv Rect) error {
 }
 
 // Geometry validates the complete index stream before committing a batch.
-func (r *Encoder) Geometry(n int, indices []int32, vertexAt func(int) Vertex) error {
+func (r *Encoder) Geometry(n int, indices []int32, textured bool, vertexAt func(int) Vertex) error {
 	vertices := n
 	if len(indices) > 0 {
 		n = len(indices)
@@ -97,7 +100,9 @@ func (r *Encoder) Geometry(n int, indices []int32, vertexAt func(int) Vertex) er
 		vertex := vertexAt(i)
 		vertex.Position.X *= r.Scale
 		vertex.Position.Y *= r.Scale
-		vertex.TexCoord = Point{0.5 / AtlasSize, 0.5 / AtlasSize}
+		if !textured {
+			vertex.TexCoord = Point{0.5 / AtlasSize, 0.5 / AtlasSize}
+		}
 		r.Frame.Vertices = append(r.Frame.Vertices, vertex)
 	}
 	r.batch(n)
@@ -148,4 +153,43 @@ func (r *Encoder) DrawGlyph(uv Rect, tint FloatColor, b Rect) error {
 	dst.X = float32(math.Round(float64(b.X*r.Scale))) / r.Scale
 	dst.Y = float32(math.Round(float64(b.Y*r.Scale))) / r.Scale
 	return r.quad(dst, tint, uv)
+}
+
+func (r *Encoder) DrawImage(uv Rect, tint FloatColor, b Rect) error {
+	return r.quad(b, tint, uv)
+}
+
+// PlaceImage packs the current frame's images below the glyphs. Reusing the
+// same rectangle on consecutive frames needs no upload: earlier placements
+// in this frame cannot overlap it. UVs use the same units as cached glyphs.
+func (r *Encoder) PlaceImage(src image.Image, previous image.Rectangle) (image.Rectangle, error) {
+	const limit = 8192
+	size := src.Bounds().Size()
+	a := &r.images
+	if a.x+size.X > max(4096, r.Frame.Atlas.Rect.Dx()) {
+		a.x, a.y = 0, a.bottom
+	}
+	if size.X <= 0 || size.Y <= 0 || size.X > limit-a.x || size.Y > limit-a.y {
+		return image.Rectangle{}, fmt.Errorf("goi: image atlas full: cannot fit %dx%d (maximum %dx%d)", size.X, size.Y, limit, limit)
+	}
+	b := image.Rectangle{Min: image.Pt(a.x, a.y), Max: image.Pt(a.x+size.X, a.y+size.Y)}
+	a.x, a.bottom = b.Max.X+1, max(a.bottom, b.Max.Y+1)
+	if b == previous {
+		return b, nil
+	}
+	atlas := r.Frame.Atlas
+	if !b.In(atlas.Rect) {
+		// Round storage up in tiles, rather than allocating the maximum
+		// texture for a window with a single thumbnail.
+		w, h := max(atlas.Rect.Dx(), (b.Max.X+255)&^255), max(atlas.Rect.Dy(), (b.Max.Y+255)&^255)
+		next := image.NewRGBA(image.Rect(0, 0, w, h))
+		draw.Draw(next, atlas.Rect, atlas, image.Point{}, draw.Src)
+		r.Frame.Atlas, atlas = next, next
+	}
+	// The GPU consumes straight RGBA bytes, just like glyph masks.
+	dst := &image.NRGBA{Pix: atlas.Pix, Stride: atlas.Stride, Rect: atlas.Rect}
+	draw.Draw(dst, b, src, src.Bounds().Min, draw.Src)
+	r.Frame.ImageVersion++
+	r.Frame.AtlasDirty = true
+	return b, nil
 }

@@ -1,0 +1,120 @@
+//go:build !sdl3
+
+package goi
+
+import (
+	"image"
+	"image/color"
+	"testing"
+
+	"github.com/loissascha/goi/internal/render"
+	"github.com/loissascha/goi/internal/render/software"
+)
+
+func TestImageFitAndDamage(t *testing.T) {
+	// Non-zero origin and a wider stride than the visible subimage.
+	src := image.NewNRGBA(image.Rect(0, 0, 9, 5)).SubImage(image.Rect(2, 2, 6, 4)).(*image.NRGBA)
+	for y := 2; y < 4; y++ {
+		for i, c := range []Color{{R: 255, A: 255}, {G: 255, A: 128}, {B: 255, A: 255}, {R: 255, G: 255, A: 255}} {
+			src.SetNRGBA(2+i, y, c)
+		}
+	}
+	cache, err := newTextCache(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cache.close()
+	s := windowState{cache: cache, theme: Dark(), frame: func(u *UI) {
+		u.Background(Solid(Color{R: 100, A: 255}))
+		u.Image(src, 4)
+		u.Image(src, 4, ImageCover)
+		u.Image(src, 4, ImageStretch)
+	}}
+	s.theme.Padding, s.theme.Gap = 0, 0
+	var r Renderer
+	var h render.History
+	draw := func() image.Rectangle {
+		t.Helper()
+		s.beginFrame(&r, 4, 12, 1)
+		if _, _, err := s.draw(&r, 4, 12, 1); err != nil {
+			t.Fatal(err)
+		}
+		return software.Redraw(&r.commands.Frame, &h)
+	}
+	draw()
+	check := func(x, y int, want color.RGBA) {
+		t.Helper()
+		if got := r.commands.Frame.Pixels.RGBAAt(x, y); got != want {
+			t.Fatalf("(%d,%d) = %v, want %v", x, y, got, want)
+		}
+	}
+	check(0, 0, color.RGBA{R: 100, A: 255})
+	check(0, 1, color.RGBA{R: 255, A: 255})
+	check(1, 1, color.RGBA{R: 50, G: 128, A: 255})
+	check(0, 4, color.RGBA{R: 50, G: 128, A: 255})
+	check(3, 7, color.RGBA{B: 255, A: 255})
+	check(3, 11, color.RGBA{R: 255, G: 255, A: 255})
+	if dirty := draw(); !dirty.Empty() {
+		t.Fatalf("unchanged image redrawn: %v", dirty)
+	}
+	src = image.NewNRGBA(src.Bounds())
+	if dirty := draw(); dirty.Empty() {
+		t.Fatal("replacement image at same UV missed")
+	}
+	check(0, 1, color.RGBA{R: 100, A: 255})
+}
+
+func TestPanelPaintAndLayout(t *testing.T) {
+	var r *Renderer
+	var calls int
+	s, _ := widgetFrames(t, func(u *UI) {
+		u.BackgroundCanvas(func(renderer *Renderer, b Rect) error {
+			r = renderer
+			return u.DrawPaint(LinearGradient(Color{R: 255, A: 255}, Color{B: 255, A: 255}), b)
+		})
+		u.Panel(PanelStyle{Background: Solid(Color{G: 255, A: 255}), Padding: 10, Radius: 12}, func(p *UI) {
+			calls++
+			cols := p.Columns(2)
+			cols[1].Button("right", "Right")
+			cols[0].Panel(PanelStyle{Padding: 4}, func(inner *UI) {
+				inner.Canvas(64, func(_ *Renderer, b Rect) error {
+					calls++
+					return inner.DrawPaint(RadialGradient(Color{R: 255, A: 255}, Color{B: 255, A: 255}), b)
+				})
+			})
+		})
+		u.Button("after", "After")
+	})
+	if calls != 2 || len(s.targets) != 2 || s.targets[0].box.Y != 30 || s.targets[1].box.Y != 120 {
+		t.Fatalf("callbacks=%d targets=%+v", calls, s.targets)
+	}
+	software.Rasterize(&r.commands.Frame)
+	img := r.commands.Frame.Pixels
+	if img.RGBAAt(20, 20).R < 230 || img.RGBAAt(50, 25).G != 255 || img.RGBAAt(2, 299).B < 250 {
+		t.Fatal("panel corners, padding or background gradient painted incorrectly")
+	}
+	if img.RGBAAt(113, 66).R < 240 || img.RGBAAt(35, 35).B != 255 {
+		t.Fatal("nested panel covered its radial gradient")
+	}
+}
+
+func TestPanelImageScrollClip(t *testing.T) {
+	img := image.NewNRGBA(image.Rect(0, 0, 1, 2))
+	img.SetNRGBA(0, 0, Color{R: 255, A: 255})
+	img.SetNRGBA(0, 1, Color{B: 255, A: 255})
+	var r *Renderer
+	offset := float32(50)
+	widgetFrames(t, func(u *UI) {
+		r = u.r
+		u.ScrollArea("scroll", 40, &offset, func(body *UI) {
+			body.Panel(PanelStyle{Background: ImageBackground(img, ImageStretch)}, func(p *UI) {
+				p.Canvas(100, func(*Renderer, Rect) error { return nil })
+			})
+		})
+	})
+	software.Rasterize(&r.commands.Frame)
+	pixels := r.commands.Frame.Pixels
+	if pixels.RGBAAt(30, 20).B != 255 || pixels.RGBAAt(30, 19).R == 255 || pixels.RGBAAt(30, 60).B == 255 {
+		t.Fatal("scrolled panel refit or drew outside the viewport")
+	}
+}

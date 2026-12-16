@@ -2,7 +2,26 @@
 
 package goi
 
-import "github.com/loissascha/goi/internal/platform"
+import (
+	"fmt"
+	"image"
+	"image/draw"
+
+	"github.com/loissascha/goi/internal/platform"
+)
+
+func placeImage(r *Renderer, src image.Image, t *Texture) (*Texture, error) {
+	if t != nil {
+		return t, nil
+	}
+	b := src.Bounds()
+	if b.Dx() <= 0 || b.Dy() <= 0 || b.Dx() > 8192 || b.Dy() > 8192 {
+		return nil, fmt.Errorf("goi: unsupported image dimensions %dx%d", b.Dx(), b.Dy())
+	}
+	pixels := image.NewNRGBA(b)
+	draw.Draw(pixels, b, src, b.Min, draw.Src)
+	return platform.NewGlyphTexture(r, b.Dx(), b.Dy(), pixels.Pix)
+}
 
 type Renderer = platform.Renderer
 type Texture = platform.Texture

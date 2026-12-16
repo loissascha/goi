@@ -17,11 +17,13 @@ type glyph struct {
 }
 
 type textCache struct {
-	font   *opentype.Font
-	face   font.Face
-	size   int
-	glyphs map[rune]glyph
-	icons  map[iconKey]*Texture
+	font      *opentype.Font
+	face      font.Face
+	size      int
+	glyphs    map[rune]glyph
+	icons     map[iconKey]*Texture
+	images    map[image.Image]*cachedImage
+	transient []*Texture
 }
 
 func newTextCache(data []byte) (*textCache, error) {
@@ -33,6 +35,11 @@ func newTextCache(data []byte) (*textCache, error) {
 }
 
 func (c *textCache) close() {
+	for _, entry := range c.images {
+		entry.texture.Destroy()
+	}
+	c.images = nil
+	c.endImages()
 	for _, t := range c.icons {
 		t.Destroy()
 	}
