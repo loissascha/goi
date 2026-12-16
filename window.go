@@ -25,9 +25,9 @@ type Options struct {
 	FixedSize           bool // disable user resizing at the initial windowed size
 	Maximized           bool
 	Fullscreen          bool
-	Decorations         DecorationMode // goiwayland and goicocoa: automatic by default
-	TitleBar            *TitleBarStyle // appearance of Goi-drawn decorations
-	Theme               *Theme
+	Decorations         DecorationMode  // goiwayland and goicocoa: automatic by default
+	TitleBar            *TitleBarStyle  // appearance of Goi-drawn decorations
+	Theme               *Theme          // nil selects the system theme when the window opens
 	Scale               float32         // multiplier for the OS display scale
 	Font                []byte          // optional TrueType/OpenType font
 	Renderer            string          // graphics API, e.g. "vulkan" or "software"
@@ -110,6 +110,8 @@ func runWindow(o Options, frame func(*UI), app *App) error {
 	theme := Dark()
 	if o.Theme != nil {
 		theme = *o.Theme
+	} else if !PrefersDark() {
+		theme = Light()
 	}
 	if theme.Height <= 0 || theme.FontSize <= 0 || theme.Gap < 0 || theme.Padding < 0 {
 		return fmt.Errorf("invalid theme dimensions")

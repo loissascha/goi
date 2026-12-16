@@ -343,11 +343,21 @@ See the [gallery](../examples/showcase/main.go) for equal columns, nested header
 
 ### Style
 
-Start from `goi.Dark()` or `goi.Light()`, change just the fields you need, and pass `Options{Theme: &theme}`:
+Leave `Options.Theme` nil to use the system appearance when the window opens.
+Goi checks the Windows app theme, macOS appearance, or Linux XDG Settings portal.
+It defaults to dark when no preference is available. Open windows keep their theme.
+
+For custom colors, call `goi.PrefersDark()` at startup and pass `Options{Theme: &theme}`.
+An explicit theme skips the automatic lookup:
 
 ```go
-theme := goi.Dark()
-theme.Accent = goi.Color{R: 236, G: 165, B: 80, A: 255}
+theme := goi.Light()
+if goi.PrefersDark() {
+    theme = goi.Dark()
+    theme.Accent = goi.Color{R: 236, G: 165, B: 80, A: 255}
+} else {
+    theme.Accent = goi.Color{R: 145, G: 76, B: 10, A: 255}
+}
 theme.Padding, theme.Gap = 24, 10
 theme.Height, theme.FontSize = 44, 18
 theme.Radius = 10

@@ -20,6 +20,10 @@ type AppOptions struct {
 	QuitOnLastWindowClose bool
 }
 
+// PrefersDark queries the system appearance for choosing a theme at startup.
+// It returns true if the preference is unavailable or unspecified.
+func PrefersDark() bool { return desktop.PrefersDark() }
+
 type MenuItem = desktop.MenuItem
 
 // TrayOptions configures an application-owned tray. Activate handles a

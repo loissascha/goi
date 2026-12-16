@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/godbus/dbus/v5"
 	"github.com/loissascha/goi/internal/fileuri"
@@ -19,6 +20,31 @@ const (
 	portalPath       = "/org/freedesktop/portal/desktop"
 	requestInterface = "org.freedesktop.portal.Request"
 )
+
+// PrefersDark defaults to dark unless the desktop explicitly prefers light.
+func PrefersDark() bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	conn, err := dbus.SessionBusPrivateNoAutoStartup(dbus.WithContext(ctx))
+	if err != nil {
+		return true
+	}
+	defer conn.Close()
+	if conn.Auth(nil) != nil || conn.Hello() != nil {
+		return true
+	}
+	// Read works on older portals too, but wraps the setting in an extra variant.
+	var value dbus.Variant
+	call := conn.Object(portal, portalPath).CallWithContext(ctx, "org.freedesktop.portal.Settings.Read", 0,
+		"org.freedesktop.appearance", "color-scheme")
+	if call.Store(&value) != nil {
+		return true
+	}
+	if inner, ok := value.Value().(dbus.Variant); ok {
+		value = inner
+	}
+	return value.Value() != uint32(2)
+}
 
 // Use a private connection per request. Subscribe before calling: a fast
 // portal can signal completion before the method reply reaches us.

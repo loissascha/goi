@@ -45,6 +45,30 @@ func privateBus(t *testing.T) *dbus.Conn {
 	return conn
 }
 
+func TestPrefersDark(t *testing.T) {
+	conn := privateBus(t)
+	if reply, err := conn.RequestName(portal, dbus.NameFlagDoNotQueue); err != nil || reply != dbus.RequestNameReplyPrimaryOwner {
+		t.Fatalf("request portal: %v %v", reply, err)
+	}
+	if !PrefersDark() {
+		t.Fatal("missing Settings interface should default to dark")
+	}
+	for _, scheme := range []uint32{0, 1, 2, 99} {
+		read := func(namespace, key string) (dbus.Variant, *dbus.Error) {
+			if namespace != "org.freedesktop.appearance" || key != "color-scheme" {
+				return dbus.Variant{}, dbus.MakeFailedError(errors.New("unexpected setting"))
+			}
+			return dbus.MakeVariant(dbus.MakeVariant(scheme)), nil
+		}
+		if err := conn.ExportMethodTable(map[string]any{"Read": read}, portalPath, "org.freedesktop.portal.Settings"); err != nil {
+			t.Fatal(err)
+		}
+		if got := PrefersDark(); got != (scheme != 2) {
+			t.Errorf("color-scheme %d: PrefersDark() = %t", scheme, got)
+		}
+	}
+}
+
 type fakeDesktop struct {
 	conn       *dbus.Conn
 	registered chan dbus.Sender
