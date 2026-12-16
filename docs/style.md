@@ -39,6 +39,8 @@ ui.Panel(goi.PanelStyle{
 })
 ```
 
+For a solid fill, use `Background: goi.Solid(ui.Theme.Surface)` or pass a custom `goi.Color` to `goi.Solid`. Set `BorderColor: ui.Theme.Hover` and `BorderWidth: 1` for a thin outline.
+
 ## Images and backgrounds
 
 Use `ui.Image(photo, 180)` for a row or `ui.Background(goi.ImageBackground(photo))` for wallpaper. Backgrounds paint in declaration order, so put the window background first.

@@ -72,7 +72,13 @@ func TestPanelPaintAndLayout(t *testing.T) {
 			r = renderer
 			return u.DrawPaint(LinearGradient(Color{R: 255, A: 255}, Color{B: 255, A: 255}), b)
 		})
-		u.Panel(PanelStyle{Background: Solid(Color{G: 255, A: 255}), Padding: 10, Radius: 12}, func(p *UI) {
+		u.Panel(PanelStyle{
+			Background:  Solid(Color{G: 255, A: 255}),
+			BorderColor: Color{B: 255, A: 255},
+			BorderWidth: 3,
+			Padding:     10,
+			Radius:      12,
+		}, func(p *UI) {
 			calls++
 			cols := p.Columns(2)
 			cols[1].Button("right", "Right")
@@ -90,6 +96,9 @@ func TestPanelPaintAndLayout(t *testing.T) {
 	}
 	software.Rasterize(&r.commands.Frame)
 	img := r.commands.Frame.Pixels
+	if img.RGBAAt(24, 24).B != 255 || img.RGBAAt(50, 22).B != 255 || img.RGBAAt(50, 23).G != 255 {
+		t.Fatal("panel border did not follow the rounded corner or inset width")
+	}
 	if img.RGBAAt(20, 20).R < 230 || img.RGBAAt(50, 25).G != 255 || img.RGBAAt(2, 299).B < 250 {
 		t.Fatal("panel corners, padding or background gradient painted incorrectly")
 	}
@@ -107,13 +116,20 @@ func TestPanelImageScrollClip(t *testing.T) {
 	widgetFrames(t, func(u *UI) {
 		r = u.r
 		u.ScrollArea("scroll", 40, &offset, func(body *UI) {
-			body.Panel(PanelStyle{Background: ImageBackground(img, ImageStretch)}, func(p *UI) {
+			body.Panel(PanelStyle{
+				Background:  ImageBackground(img, ImageStretch),
+				BorderColor: Color{G: 255, A: 255},
+				BorderWidth: 1,
+			}, func(p *UI) {
 				p.Canvas(100, func(*Renderer, Rect) error { return nil })
 			})
 		})
 	})
 	software.Rasterize(&r.commands.Frame)
 	pixels := r.commands.Frame.Pixels
+	if pixels.RGBAAt(20, 40).G != 255 || pixels.RGBAAt(21, 40).B != 255 || pixels.RGBAAt(20, 60).G == 255 {
+		t.Fatal("panel border missed the image edge or escaped the scroll clip")
+	}
 	if pixels.RGBAAt(30, 20).B != 255 || pixels.RGBAAt(30, 19).R == 255 || pixels.RGBAAt(30, 60).B == 255 {
 		t.Fatal("scrolled panel refit or drew outside the viewport")
 	}

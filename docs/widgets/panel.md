@@ -5,7 +5,13 @@
 Use a panel to group related widgets on a shared background. For example, a settings section can keep its heading and controls together. Declare `showGrid` and `snapToGrid` as booleans outside the frame callback.
 
 ```go
-ui.Panel(goi.PanelStyle{Padding: 16, Radius: 12}, func(body *goi.UI) {
+ui.Panel(goi.PanelStyle{
+    Background:  goi.Solid(goi.Color{R: 30, G: 35, B: 45, A: 255}),
+    BorderColor: ui.Theme.Hover,
+    BorderWidth: 1,
+    Padding:     16,
+    Radius:      12,
+}, func(body *goi.UI) {
     body.Label("Grid settings")
     body.Checkbox("grid/show", "Show grid", &showGrid)
     body.Checkbox("grid/snap", "Snap to grid", &snapToGrid)
@@ -23,5 +29,6 @@ Panels can nest inside other panels, [columns](columns.md) and [scroll areas](sc
 ## Panel style
 
 - `Padding` adds space on all sides of the contents. It defaults to zero.
-- `Radius` rounds only the background. It defaults to zero. Use padding to keep widgets clear of rounded corners.
+- `Radius` rounds the background and border. It defaults to zero and does not clip children.
+- Set `BorderColor` and a positive `BorderWidth` to draw a border. The default width is zero. The border draws inside the panel over its contents without changing layout. Use padding to keep widgets clear of the border and corners.
 - `Background` defaults to `Theme.Surface`. Choose a [solid color, gradient or image](images.md#window-backgrounds), or use `goi.Solid(goi.Color{})` for a transparent group.
