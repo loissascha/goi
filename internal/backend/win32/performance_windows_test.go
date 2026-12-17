@@ -96,6 +96,34 @@ func cpuTime(t *testing.T) time.Duration {
 	return time.Duration((uint64(k.HighDateTime)<<32|uint64(k.LowDateTime))+(uint64(u.HighDateTime)<<32|uint64(u.LowDateTime))) * 100
 }
 
+func TestActiveRate(t *testing.T) {
+	w := testWindow(t)
+	defer w.Destroy()
+	var start, last time.Duration
+	var frames int
+	var im *image.RGBA
+	err := w.Run(func(x, y int, _ float32) (*image.RGBA, image.Rectangle, bool, error) {
+		now := frameTime()
+		if im == nil {
+			im = image.NewRGBA(image.Rect(0, 0, x, y))
+			start = now
+		}
+		last = now
+		frames++
+		im.Pix[0]++
+		return im, image.Rect(0, 0, 1, 1), frames == 61, nil
+	})
+	if err != nil || frames != 61 {
+		t.Fatalf("frames=%d: %v", frames, err)
+	}
+	// Use a full second to tolerate scheduling jitter between the pump's
+	// timestamp and the test callback on a loaded VM.
+	if last-start < time.Second-5*time.Millisecond {
+		t.Errorf("active frames started too early: %v", last-start)
+	}
+	t.Logf("60 active intervals: %v, %.2f Hz", last-start, 60/(last-start).Seconds())
+}
+
 func TestIdleRate(t *testing.T) {
 	w := testWindow(t)
 	defer w.Destroy()

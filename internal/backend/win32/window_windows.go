@@ -77,7 +77,7 @@ var class = sync.OnceValues(func() (windowClass, error) {
 
 var live sync.Map // HWND -> *Window or ShellProc; accessed by the owning thread
 
-// ShellProc handles messages for a hidden shell window on the tray thread.
+// ShellProc handles messages for a hidden shell window on its owning thread.
 type ShellProc func(h, id, wp, lp uintptr) bool
 
 func NewShellWindow(title string, proc ShellProc) (uintptr, func(), error) {
@@ -310,7 +310,9 @@ func wndProc(h, id, wp, lp uintptr) uintptr {
 type drawFrame func(int, int, float32) (*image.RGBA, image.Rectangle, bool, error)
 
 func (w *Window) Run(draw drawFrame) error {
-	var last time.Time
+	var clock frameClock
+	defer clock.active(false)
+	var last time.Duration
 	quiet := 0
 	for {
 		var m message
@@ -346,9 +348,12 @@ func (w *Window) Run(draw drawFrame) error {
 		}
 		iconic, _, _ := isIconic.Call(w.hwnd)
 		visible, _, _ := isVisible.Call(w.hwnd)
-		timeout := uintptr(0xffffffff)
+		var remaining time.Duration
 		if iconic == 0 && visible != 0 {
-			left := time.Until(last.Add(delay))
+			left := delay - (frameTime() - last)
+			if last == 0 {
+				left = 0
+			}
 			if left <= 0 {
 				var r windows.Rect
 				if ok, _, e := getClientRect.Call(w.hwnd, uintptr(unsafe.Pointer(&r))); ok == 0 {
@@ -359,7 +364,7 @@ func (w *Window) Run(draw drawFrame) error {
 					if int64(r.Right)*int64(r.Bottom) > 1<<26 {
 						return fmt.Errorf("goiwin32: framebuffer exceeds 256 MiB")
 					}
-					last = time.Now()
+					last = frameTime()
 					maximized, _, _ := isZoomed.Call(w.hwnd)
 					focus, _, _ := getFocus.Call()
 					w.State(maximized != 0 && !w.full, w.full, focus == w.hwnd)
@@ -394,12 +399,12 @@ func (w *Window) Run(draw drawFrame) error {
 					continue
 				}
 			} else {
-				timeout = uintptr(min((left-1)/time.Millisecond+1, 0xfffffffe))
+				remaining = left
 			}
 		}
-		// QS_ALLINPUT | MWMO_INPUTAVAILABLE: also wake for already peeked work.
-		if r, _, e := waitMessages.Call(0, 0, timeout, 0x4ff, 4); r == 0xffffffff {
-			return e
+		clock.active(remaining > 0 && delay < 50*time.Millisecond)
+		if err := wait(remaining); err != nil {
+			return err
 		}
 	}
 }

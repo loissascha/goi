@@ -31,6 +31,10 @@ Eight unchanged frames back off to 100 ms. Positive `FrameInterval` sets
 the minimum interval and disables automatic backoff; positive `IdleInterval`
 requests an idle delay after the first unchanged frame. Input and worker
 wakes cancel idle backoff. Hidden and minimized windows still dispatch messages.
+Frame deadlines use `QueryPerformanceCounter`. On Windows 10 version 2004
+and newer, waits at frame intervals below 50 ms request a 1 ms process timer
+period. Longer idle intervals, suspension and shutdown release that request.
+Earlier Windows releases keep their shared system timer period.
 
 `software.Redraw` updates the retained RGBA image. Only damaged rows and
 columns are converted to top-down BGRA for `StretchDIBits`. Each buffer uses
@@ -49,6 +53,8 @@ Open and Save use COM file dialogs on a locked thread. Use a worker and
 `desktop.WithParent` with the current `DesktopParent`. Cancel the context
 before joining the worker. `OnDrop` opts into shell file drops. URL and file
 launches use the Windows shell.
+Cancellation targets the picker's own `IOleWindow` handle. The dialog test
+keeps another dialog open on the same thread to check isolation.
 
 The window's `AppID` sets its `AppUserModelID` property until teardown.
 The native caption requests the system app theme through DWM. Each tray
@@ -102,6 +108,7 @@ gradient, showcase widgets, custom title bar and image preview.
 |---|---|
 | `TestWindowLifetime` | 40 create/present/destroy cycles on one locked thread. Samples after 10, 20, 30 and 40: 9 GDI objects, 2–3 USER objects, 209 handles, 2 goroutines, 253–254 KiB live Go heap, 53,916–55,044 KiB private bytes. |
 | `TestIdleRate` | 30 unchanged intervals in 3.20 s (9.37 Hz), 15.625 ms process CPU. This measures the pump with a retained frame, excluding widget work. |
+| `TestActiveRate` | With a single changed pixel per frame, 60 intervals measured 34.64 Hz before the timer adjustment and 56.14, 56.53 and 56.43 Hz in three subsequent runs. This measures callback cadence, not display refresh or full-frame throughput. |
 | `BenchmarkPresent` | 640×360 full frame 0.818 ms, 32×32 damage 0.161 ms; 320 B and 8 allocations per presentation. Excludes UI layout and rasterization. |
 
 An earlier unpinned lifetime run grew from 199 to 213 handles between

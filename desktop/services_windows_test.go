@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"runtime"
 	"testing"
 	"time"
 	"unsafe"
@@ -79,6 +80,15 @@ func TestWindowsDialogs(t *testing.T) {
 	if os.Getenv("GOI_TEST_WIN32") != "1" {
 		t.Skip("requires an interactive desktop")
 	}
+	// A second dialog on the STA must survive cancellation of the picker.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	user := windows.NewLazySystemDLL("user32.dll")
+	h, _, e := user.NewProc("CreateWindowExW").Call(0, 32770, 0, 0x80000000, 0, 0, 0, 0, 0, 0, 0, 0)
+	if h == 0 {
+		t.Fatal(e)
+	}
+	defer user.NewProc("DestroyWindow").Call(h)
 	for _, save := range []bool{false, true} {
 		ctx, cancel := context.WithTimeout(t.Context(), 750*time.Millisecond)
 		var err error
@@ -90,6 +100,9 @@ func TestWindowsDialogs(t *testing.T) {
 		cancel()
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("save=%v: %v", save, err)
+		}
+		if ok, _, _ := user.NewProc("IsWindow").Call(h); ok == 0 {
+			t.Fatal("unrelated dialog closed")
 		}
 	}
 }

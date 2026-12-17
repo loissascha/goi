@@ -10,24 +10,14 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/loissascha/goi/internal/backend/win32"
 	"golang.org/x/sys/windows"
 )
 
-// COM objects are confined to the apartment that creates them. Cancellation
-// posts WM_CLOSE to the modal dialog on that thread, never calling COM from
-// the context's goroutine.
+// COM objects are confined to the apartment that creates them.
 var (
 	createObject = windows.NewLazySystemDLL("ole32.dll").NewProc("CoCreateInstance")
-	dialogUser   = windows.NewLazySystemDLL("user32.dll")
-	enumThread   = dialogUser.NewProc("EnumThreadWindows")
-	postClose    = dialogUser.NewProc("PostMessageW")
-	closeDialog  = windows.NewCallback(func(h, _ uintptr) uintptr {
-		var buf [32]uint16
-		if _, err := windows.GetClassName(windows.HWND(h), &buf[0], int32(len(buf))); err == nil && windows.UTF16ToString(buf[:]) == "#32770" {
-			postClose.Call(h, 0x10, 0, 0)
-		}
-		return 1
-	})
+	postDialog   = windows.NewLazySystemDLL("user32.dll").NewProc("PostMessageW")
 )
 
 type object struct{ methods *[28]uintptr }
@@ -74,9 +64,40 @@ func (o *object) path() (string, error) {
 	return windows.UTF16PtrToString(p), nil
 }
 
+// Query IOleWindow on the dialog's own apartment. IFileDialog::Close can
+// return success while the shell still has an active modal picker.
+func (d *object) cancelPicker() {
+	iid, _ := windows.GUIDFromString("{00000114-0000-0000-C000-000000000046}")
+	var ole *object
+	if err := d.call(0, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&ole))); err != nil {
+		d.call(23, canceledHR)
+		return
+	}
+	defer ole.release()
+	var hwnd uintptr
+	if err := ole.call(3, uintptr(unsafe.Pointer(&hwnd))); err == nil && hwnd != 0 {
+		postDialog.Call(hwnd, 0x10, 0, 0) // WM_CLOSE
+	}
+}
+
 func (d *object) show(ctx context.Context) error {
 	if ctx.Done() != nil {
-		tid := windows.GetCurrentThreadId()
+		// Show pumps window messages on this STA. Give this request its own
+		// recipient so cancellation cannot dismiss unrelated dialogs.
+		const cancelPicker = 0x8004
+		h, destroy, err := win32.NewShellWindow("", func(_, msg, _, _ uintptr) bool {
+			if msg != cancelPicker {
+				return false
+			}
+			if ctx.Err() != nil {
+				d.cancelPicker()
+			}
+			return true
+		})
+		if err != nil {
+			return err
+		}
+		defer destroy()
 		stop, done := make(chan struct{}), make(chan struct{})
 		cancel := context.AfterFunc(ctx, func() {
 			defer close(done)
@@ -84,7 +105,7 @@ func (d *object) show(ctx context.Context) error {
 			tick := time.NewTicker(50 * time.Millisecond)
 			defer tick.Stop()
 			for {
-				enumThread.Call(uintptr(tid), closeDialog, 0)
+				postDialog.Call(h, cancelPicker, 0, 0)
 				select {
 				case <-stop:
 					return
