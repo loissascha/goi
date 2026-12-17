@@ -40,7 +40,17 @@ func (d *dataDemo) frame(ui *goi.UI) {
 	list.ListView("stations", d.stations, &d.selected, height)
 	list.Tooltip("stations", "Scroll or use Up and Down")
 	table.Label("Table")
-	table.Table("readings", []string{"Station", "Frequency", "Level"}, d.rows, &d.selected, height)
+	columns := []goi.TableColumn{
+		{Title: "Station", Width: goi.Flex(1)},
+		{Title: "Frequency", Width: goi.Fixed(120), Align: goi.AlignCenter},
+		{Title: "Level", Width: goi.Fixed(80), Align: goi.AlignRight},
+	}
+	table.Table("readings", columns, d.rows, &d.selected, height, goi.TableStyle{
+		HeaderBackground:    goi.Solid(table.Theme.Hover),
+		HeaderText:          table.Theme.Text,
+		AlternateBackground: goi.Solid(goi.Color{A: 16}),
+		HeaderSeparator:     table.Theme.Muted,
+	})
 	table.Tooltip("readings", "Select a row to open its notes")
 	heading(ui, "Text area   /   "+d.stations[d.selected])
 	ui.TextArea("notes/"+d.stations[d.selected], "Write a note…", &d.notes[d.selected], 120)

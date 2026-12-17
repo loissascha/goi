@@ -3,45 +3,15 @@ package goi
 // ListView displays a scrollable single-selection list. Use -1 for no
 // selection. It returns true when the selected index changes.
 func (u *UI) ListView(id string, labels []string, selected *int, height float32) bool {
-	return u.rows(id, height, selected, nil, len(labels), func(row, col int) string { return labels[row] })
-}
-
-// Table displays equal-width columns with a fixed header and scrollable
-// rows. Missing cells are blank. Selection works as in ListView.
-func (u *UI) Table(id string, headers []string, rows [][]string, selected *int, height float32) bool {
-	if len(headers) == 0 {
-		return false
-	}
-	return u.rows(id, height, selected, headers, len(rows), func(row, col int) string {
-		if col >= len(rows[row]) {
-			return ""
-		}
-		return rows[row][col]
+	b := u.next(max(0, height))
+	events := u.controlWithHover(id, b, false, u.Theme.Hover)
+	return u.rows(id, b, events, selected, len(labels), u.Theme.Height, func(body *UI, j int, row Rect, active bool) {
+		body.rowBackground(b, row.Y, active, body.Theme.Surface)
+		body.label(inset(row, 10), labels[j], body.Theme.Text, 0)
 	})
 }
 
-func (u *UI) rows(id string, height float32, selected *int, headers []string, count int, cell func(int, int) string) bool {
-	h := u.Theme.Height
-	b := u.next(max(0, height))
-	backgroundHover, rowHover := u.Theme.Hover, u.Theme.Surface
-	if len(headers) > 0 {
-		backgroundHover, rowHover = u.Theme.Surface, u.Theme.Hover
-	}
-	events := u.controlWithHover(id, b, false, backgroundHover)
-	cols := max(1, len(headers))
-	w := max(0, b.W-gutter) / float32(cols)
-	column := func(j int, y float32) Rect {
-		return inset(Rect{X: b.X + float32(j)*w, Y: y, W: w, H: h}, 10)
-	}
-	if len(headers) > 0 {
-		for j, title := range headers {
-			box := column(j, b.Y)
-			box.H = min(h, b.H)
-			u.label(box, title, u.Theme.Accent, 0)
-		}
-		b.Y += h
-		b.H = max(0, b.H-h)
-	}
+func (u *UI) rows(id string, b Rect, events []action, selected *int, count int, h float32, draw func(*UI, int, Rect, bool)) bool {
 	v := u.beginView(id, b, nil)
 	v.measure(float32(count) * h)
 	before := *selected
@@ -54,10 +24,7 @@ func (u *UI) rows(id string, height float32, selected *int, headers []string, co
 		if y >= b.Y+b.H {
 			break
 		}
-		body.rowBackground(b, y, j == *selected, rowHover)
-		for k := range cols {
-			body.label(column(k, y), cell(j, k), u.Theme.Text, 0)
-		}
+		draw(&body, j, Rect{X: b.X, Y: y, W: max(0, b.W-gutter), H: h}, j == *selected)
 	}
 	u.scrollbar(v)
 	return before != *selected

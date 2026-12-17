@@ -135,7 +135,7 @@ func TestTableHeaderAndKeyboard(t *testing.T) {
 	selected := -1
 	rows := [][]string{{"one", "a"}, {"two"}, {"three", "c"}}
 	s, draw := widgetFrames(t, func(u *UI) {
-		u.Table("table", []string{"Name", "Value"}, rows, &selected, 76)
+		u.Table("table", TableColumns("Name", "Value"), rows, &selected, 76)
 	})
 	s.button(30, 40, true)
 	s.button(30, 40, false)
@@ -152,6 +152,50 @@ func TestTableHeaderAndKeyboard(t *testing.T) {
 	draw()
 	if selected != -1 || s.views[0].offset != 0 {
 		t.Fatal("stale selection or scroll after shrinking table")
+	}
+}
+
+func TestTableCustomHeights(t *testing.T) {
+	selected := -1
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.Table("table", TableColumns("Name"), make([][]string, 5), &selected, 90,
+			TableStyle{HeaderHeight: 50, RowHeight: 20})
+	})
+	for _, click := range []struct {
+		y    float32
+		want int
+	}{{65, -1}, {74, 0}, {95, 1}} {
+		s.button(40, click.y, true)
+		s.button(40, click.y, false)
+		draw()
+		if selected != click.want {
+			t.Fatalf("click at %v selected %d, want %d", click.y, selected, click.want)
+		}
+	}
+	s.send("table", action{key: keyEnd})
+	draw()
+	if selected != 4 || s.views[0].offset != 60 {
+		t.Fatalf("selection %d offset %v", selected, s.views[0].offset)
+	}
+}
+
+func TestTableWidths(t *testing.T) {
+	cols := []TableColumn{{Width: Fixed(0)}, {Width: Fixed(80)}, {}, {Width: Flex(2)}, {Width: Fixed(40)}}
+	for _, tc := range []struct {
+		available float32
+		want      []float32
+	}{
+		{300, []float32{0, 80, 60, 120, 40}},
+		{60, []float32{0, 40, 0, 0, 20}},
+	} {
+		cells := tableCells(Rect{X: 12, W: tc.available + gutter}, cols, 12)
+		x := float32(12)
+		for i, c := range cells {
+			if c.x != x || c.width != tc.want[i] || c.bounds(Rect{}).W < 0 {
+				t.Fatalf("available %v: cell %d = %+v", tc.available, i, c)
+			}
+			x += tc.want[i]
+		}
 	}
 }
 

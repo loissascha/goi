@@ -107,6 +107,51 @@ func TestPanelPaintAndLayout(t *testing.T) {
 	}
 }
 
+func TestStyledTable(t *testing.T) {
+	var r *Renderer
+	selected := 0
+	red, green, blue := Color{R: 255, A: 255}, Color{G: 255, A: 255}, Color{B: 255, A: 255}
+	widgetFrames(t, func(u *UI) {
+		r = u.r
+		u.Panel(PanelStyle{}, func(p *UI) {
+			cols := []TableColumn{{Title: "X", Width: Fixed(100), Align: AlignRight, HeaderAlign: AlignCenter}, {}}
+			p.Table("styled", cols, [][]string{{"X"}, {}, {}}, &selected, 100, TableStyle{
+				HeaderHeight: 30, RowHeight: 30, HeaderBackground: LinearGradient(red, red),
+				HeaderText: green, SelectionText: green, SelectionBackground: Solid(blue),
+				AlternateBackground: Solid(red), ColumnSeparator: green, RowSeparator: green,
+				HeaderSeparator: blue, HideSelectionIndicator: true,
+			})
+		})
+	})
+	software.Rasterize(&r.commands.Frame)
+	img := r.commands.Frame.Pixels
+	for _, pt := range []struct {
+		x, y int
+		want Color
+	}{
+		{20, 20, Dark().Surface}, {40, 25, red}, {40, 49, blue}, {119, 65, green},
+		{26, 60, blue}, {40, 79, green}, {40, 85, red}, {40, 115, Dark().Surface},
+	} {
+		if got := img.RGBAAt(pt.x, pt.y); got != color.RGBA(pt.want) {
+			t.Fatalf("pixel (%d,%d) = %v, want %v", pt.x, pt.y, got, pt.want)
+		}
+	}
+	// Find the first green glyph pixel, excluding the grid lines.
+	for _, line := range []struct{ y, minX, maxX int }{{20, 60, 70}, {50, 95, 105}} {
+		left := 119
+		for y := line.y; y < line.y+29; y++ {
+			for x := 21; x < left; x++ {
+				if img.RGBAAt(x, y).G > 100 {
+					left = x
+				}
+			}
+		}
+		if left < line.minX || left > line.maxX {
+			t.Fatalf("line at %d: glyph starts at %d", line.y, left)
+		}
+	}
+}
+
 func TestStyledGroupBox(t *testing.T) {
 	var r *Renderer
 	s, _ := widgetFrames(t, func(u *UI) {

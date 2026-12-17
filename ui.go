@@ -168,6 +168,30 @@ func (u *UI) label(b Rect, s string, c Color, offset float32) {
 	u.check(u.font.draw(u.r, b, visible, s, c, u.scale, offset))
 }
 
+// TextAlign positions text horizontally within its bounds.
+type TextAlign uint8
+
+const (
+	AlignDefault TextAlign = iota
+	AlignLeft
+	AlignCenter
+	AlignRight
+)
+
+func (u *UI) alignedLabel(b Rect, text string, c Color, align TextAlign) {
+	if b.W <= 0 || text == "" {
+		return
+	}
+	var offset float32
+	if align == AlignRight || align == AlignCenter {
+		offset = u.font.width(text, u.scale) - b.W
+		if align == AlignCenter {
+			offset /= 2
+		}
+	}
+	u.label(b, text, c, offset)
+}
+
 func (u *UI) Label(text string) {
 	u.label(u.next(u.Theme.Height), text, u.Theme.Text, 0)
 }
