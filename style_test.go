@@ -187,6 +187,22 @@ func TestPickerOptions(t *testing.T) {
 	}
 }
 
+func TestTextAreaWrapBeforeScrollbar(t *testing.T) {
+	value := strings.Repeat("W", 16)
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.Theme.Styles = &WidgetStyles{Scrollbar: ScrollbarStyle{Width: 120}}
+		u.TextArea("code", "", &value, 28, TextAreaOptions{LineHeight: 20})
+	})
+	if s.views[0].limit != 0 {
+		t.Fatal("hidden scrollbar forced a second line")
+	}
+	value += "\nshort"
+	draw()
+	if s.views[0].limit != 40 {
+		t.Fatalf("expected first line to wrap beside scrollbar, limit %v", s.views[0].limit)
+	}
+}
+
 func TestNoWrapAndCustomScrollbar(t *testing.T) {
 	value := strings.Repeat("long ", 40) + "\nshort\nend"
 	s, draw := widgetFrames(t, func(u *UI) {

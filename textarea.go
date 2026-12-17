@@ -60,7 +60,7 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 	b.H = max(0, b.H-8)
 	v := u.beginView(id, b, nil)
 	b = inset(b, s.Padding)
-	b.W = max(0, b.W-max(2, s.CaretWidth)-max(0, v.bar.Width-s.Padding))
+	b.W = max(0, b.W-max(2, s.CaretWidth))
 	content := b
 	var lines []textLine
 	var numbers []int
@@ -77,6 +77,13 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 			width = -1
 		}
 		lines = u.wrap(text, width)
+		// Check the full width first so a gutter can't cause its own overflow.
+		if extra := v.bar.Width - s.Padding; extra > 0 && v.showScrollbar(float32(len(lines))*h > v.box.H) {
+			b.W = max(0, b.W-extra)
+			if !o.NoWrap {
+				lines = u.wrap(text, b.W)
+			}
+		}
 		if o.LineNumbers {
 			numbers = make([]int, len(lines))
 			number := 0

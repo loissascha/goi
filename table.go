@@ -60,11 +60,15 @@ func (u *UI) Table(id string, columns []TableColumn, rows [][]string, selected *
 		return false
 	}
 	u.rounded(b, u.Theme.Radius, u.Theme.Surface)
-	content := b
-	content.W -= u.scrollbarStyle().Width
-	cells := tableCells(content, columns, s.CellPadding)
 	header := b
 	header.H = min(s.HeaderHeight, b.H)
+	body := b
+	body.Y += header.H
+	body.H -= header.H
+	view := u.beginRows(id, body, len(rows), s.RowHeight)
+	content := b
+	content.W = view.contentWidth()
+	cells := tableCells(content, columns, s.CellPadding)
 	u.tablePaint(b, header, s.HeaderBackground)
 	for i, col := range columns {
 		align := col.HeaderAlign
@@ -73,10 +77,7 @@ func (u *UI) Table(id string, columns []TableColumn, rows [][]string, selected *
 		}
 		u.alignedLabel(cells[i].bounds(header), col.Title, s.HeaderText, align)
 	}
-	body := b
-	body.Y += header.H
-	body.H -= header.H
-	changed := u.rows(id, body, u.input.actions[id], selected, len(rows), s.RowHeight, nil, func(v *UI, j int, row Rect, active bool) {
+	changed := u.rows(view, u.input.actions[id], selected, len(rows), s.RowHeight, nil, func(v *UI, j int, row Rect, active bool) {
 		text := v.rowBackground(b, row, j, active, false, s)
 		for i, value := range rows[j][:min(len(rows[j]), len(cells))] {
 			v.alignedLabel(cells[i].bounds(row), value, text, columns[i].Align)

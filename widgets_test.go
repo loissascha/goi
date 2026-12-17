@@ -88,6 +88,38 @@ func TestTabsFocusAndTooltip(t *testing.T) {
 	}
 }
 
+func TestScrollAreaWidthTracksOverflow(t *testing.T) {
+	var full, width, extra float32
+	calls := 0
+	_, draw := widgetFrames(t, func(u *UI) {
+		full = u.AvailableWidth()
+		u.ScrollArea("area", 80, nil, func(child *UI) {
+			calls++
+			width = child.AvailableWidth()
+			child.Button("button", "Button")
+			child.Space(extra)
+		}, ScrollbarStyle{Width: 24})
+	})
+	if width != full {
+		t.Fatalf("initial width %v, want %v", width, full)
+	}
+	for _, height := range []float32{100, 0} {
+		extra = height
+		draw()
+		draw()
+		want := full
+		if extra > 0 {
+			want -= 24
+		}
+		if width != want {
+			t.Fatalf("extra height %v: width %v, want %v", extra, width, want)
+		}
+	}
+	if calls != 5 {
+		t.Fatalf("layout ran %d times in 5 frames", calls)
+	}
+}
+
 func TestNestedScrollingClipsAndRevealsFocus(t *testing.T) {
 	var offset float32
 	selected := -1

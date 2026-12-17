@@ -21,7 +21,7 @@ columns := []goi.TableColumn{
 ui.Table("levels", columns, rows, &station, 160)
 ```
 
-The table reserves a scrollbar gutter. As in [Split](split.md), fixed widths come first and flexible columns share the remaining space by weight. An omitted width is `Flex(1)`. If fixed columns alone exceed the available width, they shrink proportionally and flexible columns collapse. Width includes cell padding. Text clips at the padded bounds.
+The table reserves space only when the scrollbar is visible. As in [Split](split.md), fixed widths come first and flexible columns share the remaining space by weight. An omitted width is `Flex(1)`. If fixed columns alone exceed the available width, they shrink proportionally and flexible columns collapse. Width includes cell padding. Text clips at the padded bounds.
 
 `Align` accepts `AlignLeft` (default), `AlignCenter` or `AlignRight`. The header follows the cell alignment unless you set `HeaderAlign`.
 

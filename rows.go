@@ -39,7 +39,8 @@ func (u *UI) list(id string, count int, item func(int) ListItem, selected *int, 
 	s := o.resolve(u.Theme)
 	b := u.next(max(0, height))
 	events := u.control(id, b, false)
-	return u.rows(id, b, events, selected, count, s.RowHeight, func(i int) bool { return item(i).Disabled }, func(body *UI, j int, row Rect, active bool) {
+	v := u.beginRows(id, b, count, s.RowHeight)
+	return u.rows(v, events, selected, count, s.RowHeight, func(i int) bool { return item(i).Disabled }, func(body *UI, j int, row Rect, active bool) {
 		it := item(j)
 		text := body.rowBackground(b, row, j, active, it.Disabled, s)
 		if s.RowSeparator.A != 0 && j+1 < count {
@@ -61,9 +62,15 @@ func (u *UI) list(id string, count int, item func(int) ListItem, selected *int, 
 	})
 }
 
-func (u *UI) rows(id string, b Rect, events []action, selected *int, count int, h float32, disabled func(int) bool, draw func(*UI, int, Rect, bool)) bool {
+func (u *UI) beginRows(id string, b Rect, count int, h float32) *viewport {
 	v := u.beginView(id, b, nil)
 	v.measure(float32(count) * h)
+	return v
+}
+
+func (u *UI) rows(v *viewport, events []action, selected *int, count int, h float32, disabled func(int) bool, draw func(*UI, int, Rect, bool)) bool {
+	b := v.box
+	b.W = v.contentWidth()
 	before := *selected
 	v.selectRow(events, count, h, selected, disabled)
 	// Only visit rows that intersect the viewport.
@@ -74,10 +81,10 @@ func (u *UI) rows(id string, b Rect, events []action, selected *int, count int, 
 		if y >= b.Y+b.H {
 			break
 		}
-		draw(&body, j, Rect{X: b.X, Y: y, W: max(0, b.W-v.bar.Width), H: h}, j == *selected)
+		draw(&body, j, Rect{X: b.X, Y: y, W: b.W, H: h}, j == *selected)
 	}
 	u.scrollbar(v)
-	return u.markChanged(id, before != *selected)
+	return u.markChanged(v.id, before != *selected)
 }
 
 func (v *viewport) selectRow(events []action, count int, h float32, selected *int, disabled func(int) bool) {

@@ -95,6 +95,7 @@ func (u *UI) beginView(id string, b Rect, offset *float32) *viewport {
 	for _, old := range u.input.views {
 		if old.id == id {
 			v.selected = old.selected
+			v.limit = old.limit
 			if offset == nil || *offset == old.start {
 				v.offset = old.offset
 			}
@@ -110,9 +111,24 @@ func (v *viewport) measure(height float32) {
 	v.offset = min(v.offset, v.limit)
 }
 
+func (v *viewport) hasScrollbar() bool {
+	return v.showScrollbar(v.limit > 0)
+}
+
+func (v *viewport) showScrollbar(overflow bool) bool {
+	return overflow && v.box.W >= v.bar.Width
+}
+
+func (v *viewport) contentWidth() float32 {
+	if v.hasScrollbar() {
+		return v.box.W - v.bar.Width
+	}
+	return v.box.W
+}
+
 func (u *UI) scrollbar(v *viewport) {
 	v.start = v.offset
-	if v.limit <= 0 || v.box.W < v.bar.Width {
+	if !v.hasScrollbar() {
 		return
 	}
 	u.paintBox(v.track(), v.bar.Track, v.bar.Radius)
@@ -136,7 +152,8 @@ func (u *UI) ScrollArea(id string, height float32, offset *float32, layout func(
 	if len(style) > 0 {
 		v.bar = styled(u.styles().Scrollbar, style).resolve(u.Theme)
 	}
-	width := max(0, b.W-v.bar.Width)
+	// Use the last measurement so layout callbacks with side effects run only once.
+	width := v.contentWidth()
 	top := b.Y - v.offset
 	child := u.child(b.X, top, width, top+b.H, v)
 	layout(&child)

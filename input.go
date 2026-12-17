@@ -130,7 +130,7 @@ func (i *input) button(x, y float32, down bool) {
 	if down {
 		i.scrollDrag = ""
 		for _, v := range i.views {
-			if !v.disabled && v.limit > 0 && contains(v.clip, x, y) && contains(v.track(), x, y) {
+			if !v.disabled && v.hasScrollbar() && contains(v.clip, x, y) && contains(v.track(), x, y) {
 				i.scrollDrag = v.id
 				thumb := v.thumb()
 				i.grab = y - thumb.Y

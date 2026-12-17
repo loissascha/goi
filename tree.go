@@ -53,9 +53,9 @@ func (u *UI) TreeView(id string, nodes []TreeNode, selected *string, height floa
 	indent, markerWidth := positive(o.Indent, 18), positive(o.MarkerSize, 18)
 	b := u.next(max(0, height))
 	events := u.control(id, b, false)
-	v := u.beginView(id, b, nil)
 	before := *selected
 	rows := treeRows(nodes)
+	v := u.beginRows(id, b, len(rows), h)
 	disabled := func(i int) bool { return rows[i].node.Disabled }
 	markerX := func(depth int) float32 { return b.X + s.CellPadding + float32(depth)*indent }
 	index := -1
@@ -65,7 +65,6 @@ func (u *UI) TreeView(id string, nodes []TreeNode, selected *string, height floa
 			break
 		}
 	}
-	v.measure(float32(len(rows)) * h)
 	v.selectRow(nil, len(rows), h, &index, disabled)
 	for _, e := range events {
 		if e.click && (!contains(b, e.x, e.y) || e.y-b.Y+v.offset >= float32(len(rows))*h) {
@@ -128,7 +127,7 @@ func (u *UI) TreeView(id string, nodes []TreeNode, selected *string, height floa
 			break
 		}
 		row := rows[j]
-		box := Rect{X: b.X, Y: y, W: b.W - v.bar.Width, H: h}
+		box := Rect{X: b.X, Y: y, W: v.contentWidth(), H: h}
 		text := body.rowBackground(b, box, j, j == index, row.node.Disabled, s)
 		if s.RowSeparator.A != 0 && j+1 < len(rows) {
 			body.tableRule(b, box, s.SeparatorWidth, s.RowSeparator)

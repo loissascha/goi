@@ -14,4 +14,4 @@ ui.ScrollArea("history", 180, &offset, func(body *goi.UI) {
 })
 ```
 
-Use the child only inside the callback. It reserves room for a scrollbar. `body.Height` is the window viewport height.
+Use the child only inside the callback. The child uses the full width unless the previous frame overflowed. When overflow changes, the width adjusts on the next frame so the callback runs only once per frame. `body.Height` is the window viewport height.

@@ -152,6 +152,41 @@ func TestStyledTable(t *testing.T) {
 	}
 }
 
+func TestTableScrollbarSpace(t *testing.T) {
+	var r *Renderer
+	selected := 0
+	grid, fill := Color{G: 255, A: 255}, Color{B: 255, A: 255}
+	for _, tc := range []struct{ count, reserved int }{{2, 0}, {3, 0}, {4, gutter}} {
+		s, _ := widgetFrames(t, func(u *UI) {
+			r = u.r
+			u.Table("table", TableColumns("", ""), make([][]string, tc.count), &selected, 120, TableStyle{
+				HeaderHeight: 30, RowHeight: 30, ColumnSeparator: grid, RowSeparator: grid,
+				SelectionBackground: Solid(fill),
+			})
+		})
+		software.Rasterize(&r.commands.Frame)
+		img := r.commands.Frame.Pixels
+		b := s.views[0].box
+		width := int(b.W) - tc.reserved
+		right, y := int(b.X)+width-1, int(b.Y)
+		for _, pt := range []struct {
+			x, y int
+			want Color
+		}{
+			{int(b.X) + width/2 - 1, y - 10, grid},
+			{right, y + 15, fill},
+			{right, y + 29, grid},
+		} {
+			if got := img.RGBAAt(pt.x, pt.y); got != color.RGBA(pt.want) {
+				t.Fatalf("%d rows: pixel (%d,%d) = %v, want %v", tc.count, pt.x, pt.y, got, pt.want)
+			}
+		}
+		if tc.reserved > 0 && img.RGBAAt(right+1, y+29) == color.RGBA(grid) {
+			t.Fatal("row separator extends into scrollbar")
+		}
+	}
+}
+
 func TestStyledGroupBox(t *testing.T) {
 	var r *Renderer
 	s, _ := widgetFrames(t, func(u *UI) {
