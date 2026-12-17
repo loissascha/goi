@@ -36,7 +36,7 @@ func (w *Window) monitor() (monitor, error) {
 
 // Older Windows 10 builds use attribute 19; unsupported versions keep the
 // system caption color. Custom captions are painted by Goi.
-func (w *Window) CaptionTheme(dark bool) {
+func (w *Window) captionTheme(dark bool) {
 	if w.Bar != nil || dwmAttribute.Find() != nil {
 		return
 	}

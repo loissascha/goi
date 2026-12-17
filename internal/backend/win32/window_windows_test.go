@@ -91,7 +91,7 @@ func TestRetainedPixels(t *testing.T) {
 	if os.Getenv("GOI_TEST_WIN32") != "1" {
 		t.Skip("requires an interactive desktop")
 	}
-	w := Window{Config: backend.Config{Title: "Goi pixels", Width: 320, Height: 180, Scale: 1, Open: func(backend.Driver, func(string) bool) {}}}
+	w := Window{Config: backend.Config{Title: "Goi pixels", Width: 1000, Height: 650, Scale: 1, Open: func(backend.Driver, func(string) bool) {}}}
 	if err := w.Create(); err != nil {
 		t.Fatal(err)
 	}
@@ -99,21 +99,63 @@ func TestRetainedPixels(t *testing.T) {
 	// GetPixel can see an occluding foreground application on the basic
 	// display driver. Keep this test window above it until the readback.
 	setPos.Call(w.hwnd, ^uintptr(0), 40, 40, 0, 0, 0x11)
-	im := image.NewRGBA(image.Rect(0, 0, 320, 180))
-	im.SetRGBA(5, 6, color.RGBA{0x12, 0x34, 0x56, 0xff})
-	if err := w.present(im, im.Rect); err != nil {
-		t.Fatal(err)
-	}
 	dc, _, _ := user.NewProc("GetDC").Call(w.hwnd)
 	defer user.NewProc("ReleaseDC").Call(w.hwnd, dc)
-	gdi := windows.NewLazySystemDLL("gdi32.dll")
 	pixel := gdi.NewProc("GetPixel")
-	for i := range 2 {
-		if v, _, _ := pixel.Call(dc, 5, 6); v != 0x563412 {
-			t.Fatalf("paint %d: %#x", i, v)
+	// Use the showcase's initial dimensions, then exercise growth, reuse
+	// at a different stride, and shrink. Verify a small update as well as
+	// an exposure without a new frame.
+	for _, size := range []image.Point{{1000, 650}, {1010, 660}, {990, 640}, {320, 180}} {
+		im := image.NewRGBA(image.Rectangle{Max: size})
+		for i := range 2 {
+			im.SetRGBA(5, 6, color.RGBA{0x12 + byte(i), 0x34, 0x56, 0xff})
+			if err := w.present(im, image.Rect(5, 6, 6, 7)); err != nil {
+				t.Fatal(err)
+			}
+			if v, _, _ := pixel.Call(dc, 5, 6); v != 0x563412+uintptr(i) {
+				t.Fatalf("%v paint %d: %#x", size, i, v)
+			}
 		}
 		gdi.NewProc("SetPixel").Call(dc, 5, 6, 0)
 		invalidate.Call(w.hwnd, 0, 0)
 		updateWindow.Call(w.hwnd)
+		if v, _, _ := pixel.Call(dc, 5, 6); v != 0x563413 {
+			t.Fatalf("%v exposure: %#x", size, v)
+		}
+	}
+}
+
+func TestDIBAllocation(t *testing.T) {
+	var s surface
+	defer s.release()
+	allocation := func(p *byte) uintptr {
+		t.Helper()
+		var info windows.MemoryBasicInformation
+		if err := windows.VirtualQuery(uintptr(unsafe.Pointer(p)), &info, unsafe.Sizeof(info)); err != nil {
+			t.Fatal(err)
+		}
+		return info.AllocationBase
+	}
+	var grown uintptr
+	for i, size := range []image.Point{{1000, 650}, {1010, 660}, {990, 640}, {3840, 2160}, {320, 180}} {
+		if err := s.resize(int32(size.X), int32(size.Y)); err != nil {
+			t.Fatal(err)
+		}
+		if len(s.dib) != 4*size.X*size.Y {
+			t.Fatalf("%v: %d bytes", size, len(s.dib))
+		}
+		if allocation(&s.dib[0]) != allocation(&s.dib[len(s.dib)-1]) {
+			t.Fatalf("%v: DIB crosses virtual allocations", size)
+		}
+		if i == 1 {
+			grown = s.bitmap
+		}
+		if i == 2 && s.bitmap != grown {
+			t.Fatal("nearby resize discarded the backing store")
+		}
+	}
+	s.release()
+	if s.bitmap != 0 || s.dib != nil {
+		t.Fatal("DIB still referenced after release")
 	}
 }

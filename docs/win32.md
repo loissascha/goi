@@ -37,7 +37,12 @@ period. Longer idle intervals, suspension and shutdown release that request.
 Earlier Windows releases keep their shared system timer period.
 
 `software.Redraw` updates the retained RGBA image. Only damaged rows and
-columns are converted to top-down BGRA for `StretchDIBits`. Each buffer uses
+columns are converted to top-down BGRA for `StretchDIBits`. The staging
+buffer uses `CreateDIBSection` so it occupies one Windows allocation.
+On the Windows 10 VM, GDI returned zero scanlines when a Go buffer spanned
+adjacent virtual allocations. `TestDIBAllocation` checks the allocation
+boundaries up to 4K. `TestRetainedPixels` checks the first frame, partial
+updates and exposure after changes in size and stride. Each buffer uses
 `render.PixelCapacity` for resize reuse, with a 256 MiB limit per pixel buffer.
 `WM_PAINT` reuses the DIB. During Windows' modal move/resize loop, the old
 frame stretches until normal dispatch resumes and layout runs at the new size.
@@ -57,7 +62,8 @@ Cancellation targets the picker's own `IOleWindow` handle. The dialog test
 keeps another dialog open on the same thread to check isolation.
 
 The window's `AppID` sets its `AppUserModelID` property until teardown.
-The native caption requests the system app theme through DWM. Each tray
+The native caption requests the system app theme through DWM before the
+window becomes visible. Each tray
 uses a dedicated locked thread, hidden window and `Shell_NotifyIcon`.
 Primary activation and menu callbacks are forwarded to the existing Goi
 channels. Left-click to activate; right-click for the menu. Standalone
@@ -103,6 +109,13 @@ Basic Display Adapter, 1280×800 at 96 DPI, Go 1.27.5. Canvas, showcase,
 window, todo, sound and images opened at the requested size and accepted a
 programmatic resize and native close. Resized screenshots included the canvas
 gradient, showcase widgets, custom title bar and image preview.
+
+Startup regression check: in dark mode, start a fresh showcase process
+without moving or resizing the window. Verify the native caption and buttons
+before the first interaction, click **Data** and check the active underline.
+After the DIB and caption fixes, all 50 fresh launches passed the caption
+and tab pixel checks. Ten further launches also switched back to **Widgets**
+after resizing.
 
 | Check | Observation |
 |---|---|

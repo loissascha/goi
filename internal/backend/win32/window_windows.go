@@ -115,6 +115,7 @@ type Window struct {
 	FrameInterval, IdleInterval time.Duration
 	SetWake                     func(func())
 	AppID                       string
+	DarkCaption                 bool
 	clearID                     func()
 	OnDrop                      func([]string)
 	drops                       [][]string
@@ -170,6 +171,9 @@ func (w *Window) Create() (err error) {
 	}
 	w.hwnd = h
 	live.Store(h, w)
+	// DWM can cache the first caption background until the next frame
+	// change. Set its theme while hidden, before SWP_FRAMECHANGED below.
+	w.captionTheme(w.DarkCaption)
 	w.clearID, err = setIdentity(h, w.AppID)
 	if err != nil {
 		return err
@@ -236,6 +240,7 @@ func (w *Window) Destroy() {
 		destroyWindow.Call(w.hwnd)
 		live.Delete(w.hwnd)
 	}
+	w.surface.release()
 	if w.icon != 0 {
 		destroyIcon.Call(w.icon)
 	}

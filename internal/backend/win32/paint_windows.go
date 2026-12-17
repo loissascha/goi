@@ -16,7 +16,11 @@ var (
 	endPaint     = user.NewProc("EndPaint")
 	invalidate   = user.NewProc("InvalidateRect")
 	updateWindow = user.NewProc("UpdateWindow")
-	stretchDIB   = windows.NewLazySystemDLL("gdi32.dll").NewProc("StretchDIBits")
+	gdi          = windows.NewLazySystemDLL("gdi32.dll")
+	createDIB    = gdi.NewProc("CreateDIBSection")
+	deleteObject = gdi.NewProc("DeleteObject")
+	stretchDIB   = gdi.NewProc("StretchDIBits")
+	rectVisible  = gdi.NewProc("RectVisible")
 	createIcon   = user.NewProc("CreateIconFromResourceEx")
 	destroyIcon  = user.NewProc("DestroyIcon")
 	sendMessage  = user.NewProc("SendMessageW")
@@ -42,26 +46,57 @@ type bitmapHeader struct {
 // Retain a top-down DIB in GDI's native byte order. Converting only damage
 // here avoids GDI's expensive BI_BITFIELDS path on the basic display driver.
 type surface struct {
-	dib  []byte
-	info bitmapHeader
+	bitmap uintptr
+	dib    []byte
+	info   bitmapHeader
+}
+
+func (s *surface) release() {
+	if s.bitmap != 0 {
+		deleteObject.Call(s.bitmap)
+		*s = surface{}
+	}
+}
+
+// StretchDIBits can return zero scanlines on Windows 10 when a contiguous
+// Go slice spans separate virtual allocations. Keep the staging bytes in
+// one GDI allocation. The bitmap is never selected into a DC; we use its
+// storage with the current tightly packed dimensions in s.info.
+func (s *surface) resize(width, height int32) error {
+	header := bitmapHeader{size: 40, width: width, height: -height, planes: 1, bits: 32}
+	stride := int(width) * 4
+	size := stride * int(height)
+	if capacity := render.PixelCapacity(cap(s.dib), size); capacity != cap(s.dib) {
+		alloc := header
+		rows := capacity / stride
+		alloc.height = -int32(rows)
+		var bits *byte
+		bitmap, _, err := createDIB.Call(0, uintptr(unsafe.Pointer(&alloc)), 0, uintptr(unsafe.Pointer(&bits)), 0, 0)
+		if bitmap == 0 {
+			return fmt.Errorf("CreateDIBSection %dx%d: %w", width, rows, err)
+		}
+		s.release()
+		s.bitmap = bitmap
+		s.dib = unsafe.Slice(bits, rows*stride)
+	}
+	s.dib = s.dib[:size]
+	s.info = header
+	return nil
 }
 
 func (w *Window) present(im *image.RGBA, dirty image.Rectangle) error {
 	width, height := int32(im.Rect.Dx()), int32(im.Rect.Dy())
 	if w.info.width != width || w.info.height != -height {
-		w.info = bitmapHeader{size: 40, width: width, height: -height, planes: 1, bits: 32}
-		size := len(im.Pix)
-		if c := render.PixelCapacity(cap(w.dib), size); c != cap(w.dib) {
-			w.dib = make([]byte, size, c)
-		} else {
-			w.dib = w.dib[:size]
+		if err := w.surface.resize(width, height); err != nil {
+			return err
 		}
 		dirty = im.Rect
 	}
 	for y := dirty.Min.Y; y < dirty.Max.Y; y++ {
 		i := im.PixOffset(dirty.Min.X, y)
 		end := i + 4*dirty.Dx()
-		src, dst := im.Pix[i:end], w.dib[i:end]
+		offset := 4 * (y*int(width) + dirty.Min.X)
+		src, dst := im.Pix[i:end], w.dib[offset:offset+end-i]
 		for len(src) >= 4 && len(dst) >= 4 {
 			dst[0], dst[1], dst[2], dst[3] = src[2], src[1], src[0], src[3]
 			src, dst = src[4:], dst[4:]
@@ -97,8 +132,12 @@ func (w *Window) paint() {
 		}
 	}
 	n, _, _ := stretchDIB.Call(dc, 0, 0, width, height, 0, 0, x, y, uintptr(unsafe.Pointer(&w.dib[0])), uintptr(unsafe.Pointer(&w.info)), 0, 0xcc0020)
-	if int32(n) == -1 {
-		w.err = fmt.Errorf("StretchDIBits failed")
+	if int32(n) == -1 || n == 0 {
+		// A fully clipped destination legitimately copies no scanlines.
+		dest := windows.Rect{Right: int32(width), Bottom: int32(height)}
+		if visible, _, _ := rectVisible.Call(dc, uintptr(unsafe.Pointer(&dest))); visible != 0 {
+			w.err = fmt.Errorf("StretchDIBits %dx%d: copied %d scanlines", x, y, int32(n))
+		}
 	}
 }
 

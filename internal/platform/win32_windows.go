@@ -24,7 +24,8 @@ func Run(o *Window) error {
 	if o.Renderer != "" && o.Renderer != "software" {
 		return fmt.Errorf("goi: goiwin32 supports software, got %q", o.Renderer)
 	}
-	w := win32.Window{Config: o.Config, AppID: o.AppID, FrameInterval: o.FrameInterval, IdleInterval: o.IdleInterval, OnDrop: o.OnDrop}
+	w := win32.Window{Config: o.Config, AppID: o.AppID, DarkCaption: desktop.PrefersDark(),
+		FrameInterval: o.FrameInterval, IdleInterval: o.IdleInterval, OnDrop: o.OnDrop}
 	if o.ClientDecorations {
 		w.Bar, w.BarHeight = o.Bar, o.BarHeight
 	}
@@ -35,7 +36,6 @@ func Run(o *Window) error {
 		return fmt.Errorf("goi: goiwin32: %w", err)
 	}
 	defer w.Destroy()
-	w.CaptionTheme(desktop.PrefersDark())
 	defer func() {
 		if o.Frame.Atlas != nil {
 			o.Close()
