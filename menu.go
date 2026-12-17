@@ -38,6 +38,7 @@ func (i *input) escape() {
 }
 
 func (i *input) contextClick(x, y float32) {
+	i.lastClickID = ""
 	i.x, i.y = x, y
 	i.popup = nil
 	for j := len(i.targets) - 1; j >= 0; j-- {
@@ -45,6 +46,7 @@ func (i *input) contextClick(x, y float32) {
 		if !contains(t.box, x, y) {
 			continue
 		}
+		i.send(t.id, action{right: true, x: x, y: y})
 		if t.context {
 			i.focus = t.id
 			i.popup = &popup{owner: t.id, context: true, x: x, y: y, index: -1}
@@ -56,6 +58,7 @@ func (i *input) contextClick(x, y float32) {
 // ContextMenu attaches an in-window right-click menu to an interactive
 // widget already declared this frame. It reuses the widget's ID.
 func (u *UI) ContextMenu(id string, items []MenuItem, style ...MenuStyle) {
+	id = u.widgetID(id)
 	if !u.valid() || u.disabled || len(items) == 0 {
 		return
 	}
@@ -82,6 +85,7 @@ func runMenuItem(item MenuItem) {
 // MenuBar draws left-aligned headings sized to their labels. Give each heading a Submenu
 // or an Action. Enter or Down opens the first menu when focused.
 func (u *UI) MenuBar(id string, menus []MenuItem, style ...MenuStyle) {
+	id = u.widgetID(id)
 	if len(menus) == 0 || !u.valid() {
 		return
 	}

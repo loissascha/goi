@@ -42,6 +42,7 @@ func treeRows(nodes []TreeNode) []treeRow {
 // TreeView displays a scrollable hierarchy and returns true on selection
 // change. Click a branch or press Enter to toggle its children.
 func (u *UI) TreeView(id string, nodes []TreeNode, selected *string, height float32, style ...TreeStyle) bool {
+	id = u.widgetID(id)
 	o := styled(u.styles().Tree, style)
 	list := styled(u.styles().List, []ListStyle{o.Rows})
 	if list.Padding == 0 {
@@ -154,5 +155,5 @@ func (u *UI) TreeView(id string, nodes []TreeNode, selected *string, height floa
 		body.iconLabel(Rect{X: x + markerWidth, Y: y, W: right - x - markerWidth, H: h}, row.node.Icon, row.node.Label, LabelStyle{Text: text, Align: list.Align})
 	}
 	u.scrollbar(v)
-	return before != *selected
+	return u.markChanged(id, before != *selected)
 }

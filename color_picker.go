@@ -16,7 +16,8 @@ type ColorPickerOptions struct {
 // true when the color changes. IDs under id+"/" belong to the channel rows.
 func (u *UI) ColorPicker(id string, value *Color, options ...ColorPickerOptions) bool {
 	o := option(options)
-	if !u.valid() || !u.reserve(id) {
+	keyID := u.widgetID(id)
+	if !u.valid() || !u.reserve(keyID) {
 		return false
 	}
 	before := *value
@@ -28,7 +29,7 @@ func (u *UI) ColorPicker(id string, value *Color, options ...ColorPickerOptions)
 		}
 		b := u.next(u.Theme.Height)
 		targetIndex := len(u.targets)
-		events := u.control(id+"/"+name, b, false)
+		events := u.control(keyID+"/"+name, b, false)
 		if len(u.targets) > targetIndex {
 			u.targets[targetIndex].slider = true
 		}
@@ -87,13 +88,13 @@ func (u *UI) ColorPicker(id string, value *Color, options ...ColorPickerOptions)
 	}
 	u.label(preview, text, u.Theme.Text, 0)
 	if o.EditHex {
-		key := id + "/hex"
+		key := keyID + "/hex"
 		i := u.input
 		draft := text
 		if i.hexID == key && i.focus == key && i.hexValue == *value {
 			draft = i.hexDraft
 		}
-		submit := u.TextField(key, "Hex color", &draft, TextFieldOptions{MaxLength: len(text)})
+		submit := u.TextField(id+"/hex", "Hex color", &draft, TextFieldOptions{MaxLength: len(text)})
 		if data, err := hex.DecodeString(strings.TrimPrefix(draft, "#")); err == nil && len(data) == (len(text)-1)/2 {
 			for j, c := range data {
 				*channels[j] = c
@@ -105,5 +106,5 @@ func (u *UI) ColorPicker(id string, value *Color, options ...ColorPickerOptions)
 			i.hexID = ""
 		}
 	}
-	return before != *value
+	return u.markChanged(keyID, before != *value)
 }

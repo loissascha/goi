@@ -54,6 +54,7 @@ type windowState struct {
 	toast          string
 	toastOptions   ToastOptions
 	toastTheme     Theme
+	lastFocus      string
 	toastUntil     time.Time
 }
 
@@ -130,6 +131,10 @@ func (s *windowState) scrollBy(dy float32) { s.scroll = min(s.limit, max(0, s.sc
 
 func (s *windowState) tab(reverse bool, height float32) {
 	s.input.tab(reverse)
+	s.revealFocus(height)
+}
+
+func (s *windowState) revealFocus(height float32) {
 	for _, t := range s.targets {
 		if t.id != s.focus {
 			continue
@@ -173,9 +178,9 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	if err = s.cache.resize(t.FontSize * scale); err != nil {
 		return
 	}
-	u := UI{Theme: t, Width: width, Height: height, input: &s.input,
+	u := UI{Theme: t, Width: width, Height: height, input: &s.input, bottom: height - t.Padding - s.scroll,
 		x: t.Padding, y: t.Padding - s.scroll, w: max(0, width-2*t.Padding),
-		frameState: &frameState{window: s, r: r, font: s.cache, scale: scale, seen: make(map[string]bool)}}
+		frameState: &frameState{window: s, windowWidth: width, r: r, font: s.cache, scale: scale, seen: make(map[string]bool)}}
 	c := t.Background
 	u.check(r.SetDrawColor(c.R, c.G, c.B, c.A))
 	u.check(r.Clear())
@@ -227,6 +232,10 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	if !u.seen[s.scrollDrag] {
 		s.scrollDrag = ""
 	}
+	if u.focusRequest != "" && s.focus == u.focusRequest {
+		s.revealFocus(height)
+	}
+	s.lastFocus = s.focus
 	for _, target := range s.targets {
 		if target.id == s.focus {
 			editing = target.edit

@@ -34,6 +34,7 @@ func (u *UI) ListItems(id string, items []ListItem, selected *int, height float3
 }
 
 func (u *UI) list(id string, count int, item func(int) ListItem, selected *int, height float32, style []ListStyle) bool {
+	id = u.widgetID(id)
 	o := styled(u.styles().List, style)
 	s := o.resolve(u.Theme)
 	b := u.next(max(0, height))
@@ -76,7 +77,7 @@ func (u *UI) rows(id string, b Rect, events []action, selected *int, count int, 
 		draw(&body, j, Rect{X: b.X, Y: y, W: max(0, b.W-v.bar.Width), H: h}, j == *selected)
 	}
 	u.scrollbar(v)
-	return before != *selected
+	return u.markChanged(id, before != *selected)
 }
 
 func (v *viewport) selectRow(events []action, count int, h float32, selected *int, disabled func(int) bool) {

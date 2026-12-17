@@ -24,6 +24,26 @@ theme.Radius = 10
 
 Use `Options.Scale` for an extra zoom factor. `Options.Font` accepts font bytes (for example via `go:embed`); the default Go Regular font is included. Set `ui.Theme` colors temporarily within a frame to style a section.
 
+## Presets
+
+Presets return ordinary `LabelStyle` or `ButtonStyle` values using the current
+region's theme. Customize the result without changing any other control:
+
+```go
+ui.Label("Account", ui.HeadingStyle())
+ui.Label("Only you can see these details.", ui.CaptionStyle())
+if invalid { ui.Label("Enter an email address.", ui.ErrorStyle()) }
+
+save := ui.PrimaryButton()
+save.Radius = 12
+ui.Button("save", "Save changes", save)
+ui.Button("cancel", "Cancel", ui.OutlineButton())
+```
+
+`GhostButton()` has a transparent resting surface. `DangerButton()` and
+`ErrorStyle()` use `Theme.Danger`. `PrimaryButton()` uses `Theme.Accent` and
+chooses black or white text by contrast unless `Theme.OnAccent` is set.
+
 ## Widget styles and scoped defaults
 
 Most controls accept one optional style, or options with a `Style` field when

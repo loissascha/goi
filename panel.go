@@ -36,7 +36,7 @@ func (u *UI) panel(style PanelStyle, horizontalPadding float32, layout func(*UI)
 	left := min(max(0, horizontalPadding), u.w/2)
 	w := u.w - 2*left
 	b := Rect{X: u.x, Y: u.y, W: u.w}
-	body := UI{Theme: u.Theme, Width: w, Height: u.Height, x: u.x + left, y: u.y + pad, w: w, view: u.view, frameState: u.frameState, input: u.input, disabled: u.disabled}
+	body := u.child(u.x+left, u.y+pad, w, u.bottom-pad, u.view)
 
 	// Reserve the background's place in paint order. Only drawing waits for
 	// the final height; layout and input run once, including nested panels.

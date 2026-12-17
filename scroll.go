@@ -37,7 +37,10 @@ func (u *UI) visible(b Rect) Rect {
 	if u.view == nil {
 		return b
 	}
-	c := u.view.clip
+	return intersectRect(u.view.clip, b)
+}
+
+func intersectRect(c, b Rect) Rect {
 	x, y := max(b.X, c.X), max(b.Y, c.Y)
 	return Rect{X: x, Y: y, W: max(0, min(b.X+b.W, c.X+c.W)-x), H: max(0, min(b.Y+b.H, c.Y+c.H)-y)}
 }
@@ -124,6 +127,7 @@ func (u *UI) scrollbar(v *viewport) {
 // offset is the scroll distance in logical units. Pass nil for automatic
 // storage while the area is present. The child is valid only during layout.
 func (u *UI) ScrollArea(id string, height float32, offset *float32, layout func(*UI), style ...ScrollbarStyle) {
+	id = u.widgetID(id)
 	b := u.next(max(0, height))
 	if !u.reserve(id) {
 		return
@@ -134,7 +138,7 @@ func (u *UI) ScrollArea(id string, height float32, offset *float32, layout func(
 	}
 	width := max(0, b.W-v.bar.Width)
 	top := b.Y - v.offset
-	child := UI{Theme: u.Theme, Width: width, Height: u.Height, x: b.X, y: top, w: width, view: v, frameState: u.frameState, input: u.input, disabled: u.disabled}
+	child := u.child(b.X, top, width, top+b.H, v)
 	layout(&child)
 	child.finishColumns()
 	child.finished = true

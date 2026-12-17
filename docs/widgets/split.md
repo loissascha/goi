@@ -11,4 +11,4 @@ cols[1].Label("Frequency")
 cols[2].Label("Notes")
 ```
 
-See [responsive layouts](../layout.md) for stacking on narrow windows.
+Use [SplitVertical](../layout.md#remaining-space) to divide the remaining height with the same sizing rules. See [responsive layouts](../layout.md) for stacking on narrow windows.

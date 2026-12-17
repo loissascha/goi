@@ -32,38 +32,56 @@ func (g *gallery) preview(ui *goi.UI) {
 	})
 	ui.Separator()
 
-	heading(ui, "Interactive canvas")
-	ui.InteractiveCanvas("position", 120, func(r *goi.Renderer, b goi.Rect, p goi.Pointer) error {
-		// Pointer coordinates are local to the canvas. Store fractions so
-		// the marker stays in the same relative position after a resize.
-		if p.Held || p.Clicked {
-			g.x = min(1, max(0, p.X/b.W))
-			g.y = min(1, max(0, p.Y/b.H))
+	heading(ui, "Custom widget")
+	state := ui.Widget("position", 120, func(ctx goi.WidgetContext) error {
+		b := ctx.Bounds
+		if err := ctx.UI.DrawRect(b, ctx.Theme.Surface, ctx.Theme.Radius); err != nil {
+			return err
 		}
 		if g.grid {
-			line := ui.Theme.Muted
+			line := ctx.Theme.Muted
 			line.A = 64
-			if err := drawGrid(r, b, line); err != nil {
+			if err := drawGrid(ctx.UI, b, line); err != nil {
+				return err
+			}
+		}
+		if ctx.Focused {
+			if err := ctx.UI.DrawBorder(b, ctx.Theme.Accent, 2, ctx.Theme.Radius); err != nil {
 				return err
 			}
 		}
 		x, y := b.X+g.x*b.W, b.Y+g.y*b.H
-		return fill(r, goi.Rect{X: x - 6, Y: y - 6, W: 12, H: 12}, color)
+		return ctx.UI.DrawCircle(goi.Point{X: x, Y: y}, 6, color)
 	})
-	ui.Label(fmt.Sprintf("X: %.0f%%     Y: %.0f%%", 100*g.x, 100*g.y))
+	// Input is synchronous, even when the draw callback is deferred.
+	if state.DoubleClicked {
+		g.x, g.y = 0.5, 0.5
+	} else if (state.Pressed || state.Clicked) && state.Bounds.W > 0 {
+		g.x = min(1, max(0, state.Pointer.X/state.Bounds.W))
+		g.y = min(1, max(0, state.Pointer.Y/state.Bounds.H))
+	}
+	ui.Canvas(36, func(_ *goi.Renderer, b goi.Rect) error {
+		label := fmt.Sprintf("X: %.0f%%     Y: %.0f%%", 100*g.x, 100*g.y)
+		style := ui.CaptionStyle()
+		size := ui.MeasureText(label, style)
+		b.X += max(0, (b.W-size.W)/2)
+		b.W = min(b.W, size.W)
+		return ui.DrawText(label, b, style)
+	})
+	ui.Tooltip("position", "Drag to position · Double-click to center")
 }
 
 // Renderer coordinates are window-relative, so add the canvas origin.
-func drawGrid(r *goi.Renderer, b goi.Rect, color goi.Color) error {
+func drawGrid(ui *goi.UI, b goi.Rect, color goi.Color) error {
 	for i := 1; i < 8; i++ {
 		x := b.X + b.W*float32(i)/8
-		if err := fill(r, goi.Rect{X: x, Y: b.Y, W: 1, H: b.H}, color); err != nil {
+		if err := ui.DrawLine(goi.Point{X: x, Y: b.Y}, goi.Point{X: x, Y: b.Y + b.H}, color, 1); err != nil {
 			return err
 		}
 	}
 	for i := 1; i < 4; i++ {
 		y := b.Y + b.H*float32(i)/4
-		if err := fill(r, goi.Rect{X: b.X, Y: y, W: b.W, H: 1}, color); err != nil {
+		if err := ui.DrawLine(goi.Point{X: b.X, Y: y}, goi.Point{X: b.X + b.W, Y: y}, color, 1); err != nil {
 			return err
 		}
 	}

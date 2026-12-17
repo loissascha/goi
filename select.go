@@ -29,6 +29,8 @@ type SelectOptions struct {
 // Popup selects reuse menu capture, wheel, escape and keyboard navigation.
 // The query is owned by the popup and expires when the popup closes.
 func (u *UI) popupSelect(id, label string, labels []string, selected *int, open *bool, o SelectOptions) bool {
+	localID := id
+	id = u.widgetID(id)
 	i := u.input
 	m := i.popup
 	active := m != nil && m.owner == id && !m.context
@@ -57,7 +59,7 @@ func (u *UI) popupSelect(id, label string, labels []string, selected *int, open 
 		label = "Search: " + m.query
 	}
 	n := len(u.targets)
-	hit := u.Button(id, label+"   ▾", o.Style.Button)
+	hit := u.Button(localID, label+"   ▾", o.Style.Button)
 	if len(u.targets) == n {
 		return false
 	}

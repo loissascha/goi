@@ -214,6 +214,7 @@ func (u *UI) IconLabel(icon *Icon, text string, style ...LabelStyle) {
 
 // IconButton behaves like Button. An empty label centers the icon.
 func (u *UI) IconButton(id string, icon *Icon, label string, style ...ButtonStyle) bool {
+	id = u.widgetID(id)
 	s := styled(u.styles().Button, style)
 	b := u.next(positive(s.Height, u.Theme.Height))
 	if u.disabled {

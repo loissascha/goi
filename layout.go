@@ -5,7 +5,7 @@ import (
 	"math"
 )
 
-// ColumnSize describes one column in a Split or Table. Use Fixed or Flex to create it.
+// ColumnSize describes a track in Split, SplitVertical or Table.
 type ColumnSize struct {
 	value    float32
 	flex     bool
@@ -35,10 +35,88 @@ func (u *UI) finishColumns() {
 	for i := range u.children {
 		child := &u.children[i]
 		child.finishColumns()
-		u.y = max(u.y, child.y)
+		if !u.vertical {
+			u.y = max(u.y, child.y)
+		}
 		child.finished = true
 	}
 	u.children = nil
+	u.vertical = false
+}
+
+// AvailableWidth is the content width after padding and any scroll gutter.
+func (u *UI) AvailableWidth() float32 {
+	if !u.valid() {
+		return 0
+	}
+	return u.w
+}
+
+// cursorY measures pending columns without closing their layout handles.
+func (u *UI) cursorY() float32 {
+	y := u.y
+	if !u.vertical {
+		for i := range u.children {
+			y = max(y, u.children[i].cursorY())
+		}
+	}
+	return y
+}
+
+// AvailableHeight is the space left in this region. Scrolling does not change it.
+func (u *UI) AvailableHeight() float32 {
+	if !u.valid() {
+		return 0
+	}
+	return max(0, u.bottom-u.cursorY())
+}
+
+// Center lays out a horizontally centered stack no wider than maxWidth.
+func (u *UI) Center(maxWidth float32, layout func(*UI)) {
+	u.WithTheme(u.Theme, func(body *UI) {
+		w := min(body.w, max(0, maxWidth))
+		body.x += (body.w - w) / 2
+		body.w, body.Width = w, w
+		layout(body)
+	})
+}
+
+// SplitVertical allocates clipped stacks from the remaining height. Fixed
+// tracks and gaps are reserved first; Flex tracks share the remainder.
+// As with Split, populate the children before resuming the parent.
+func (u *UI) SplitVertical(sizes ...ColumnSize) []*UI {
+	n := len(sizes)
+	if n == 0 || !u.valid() {
+		return nil
+	}
+	u.finishColumns()
+	space := u.AvailableHeight()
+	gap := u.Theme.Gap
+	if n > 1 {
+		gap = min(gap, space/float32(n-1))
+	}
+	factors := columnScale("SplitVertical", max(0, float64(space)-float64(gap)*float64(n-1)), n, func(i int) ColumnSize { return sizes[i] })
+	u.vertical = true
+	u.children = make([]UI, n)
+	parts := make([]*UI, n)
+	for j, size := range sizes {
+		if j > 0 {
+			u.y += gap
+		}
+		h := factors.width(size)
+		b := Rect{X: u.x, Y: u.y, W: u.w, H: h}
+		v := &viewport{box: b, clip: u.visible(b), parent: u.view}
+		u.children[j] = u.child(b.X, b.Y, b.W, b.Y+h, v)
+		parts[j] = &u.children[j]
+		u.y += h
+	}
+	u.y += u.Theme.Gap
+	return parts
+}
+
+func (u *UI) child(x, y, w, bottom float32, view *viewport) UI {
+	return UI{Theme: u.Theme, Width: w, Height: u.Height, x: x, y: y, w: w, bottom: bottom,
+		frameState: u.frameState, input: u.input, disabled: u.disabled, scope: u.scope, view: view}
 }
 
 // Columns starts n equal-width stacks separated by Theme.Gap. The next widget
@@ -77,8 +155,8 @@ func (u *UI) split(n int, sizes []ColumnSize) []*UI {
 		if sizes != nil {
 			width = scale.width(sizes[i])
 		}
-		u.children[i] = UI{Theme: u.Theme, Width: width, Height: u.Height, x: x, y: u.y, w: width,
-			frameState: u.frameState, input: u.input, disabled: u.disabled, view: u.view, finished: !valid}
+		u.children[i] = u.child(x, u.y, width, u.bottom, u.view)
+		u.children[i].finished = !valid
 		cols[i] = &u.children[i]
 		x += width + gap
 	}

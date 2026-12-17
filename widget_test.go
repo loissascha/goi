@@ -1,0 +1,187 @@
+//go:build !sdl3
+
+package goi
+
+import (
+	"testing"
+
+	"github.com/loissascha/goi/internal/render/software"
+)
+
+func TestScopedComponentFocusAndInput(t *testing.T) {
+	var values [2]string
+	var states [2]WidgetState
+	request := true
+	clearFocus := false
+	s, draw := widgetFrames(t, func(u *UI) {
+		cols := u.Columns(2)
+		for i, key := range []string{"home/office", "home"} {
+			cols[i].Scope(key, func(c *UI) {
+				if i == 1 && request {
+					c.Focus("name")
+				}
+				c.Panel(PanelStyle{}, func(p *UI) {
+					p.ScrollArea("body", 90, nil, func(child *UI) {
+						child.TextField("name", "", &values[i])
+						child.Tooltip("name", "Name")
+						child.ContextMenu("name", []MenuItem{{Label: "Reset"}})
+					})
+				})
+				if clearFocus && c.Focused("name") {
+					c.ClearFocus()
+				}
+				states[i] = c.State("name")
+			})
+		}
+	})
+	if states[0].Focused || !states[1].FocusGained || !s.editing() {
+		t.Fatalf("initial focus %+v", states)
+	}
+	request = false
+	s.send(s.focus, action{text: "Test"})
+	draw()
+	if values != [2]string{"", "Test"} || !states[1].Changed || states[1].FocusGained {
+		t.Fatalf("scoped edit %q %+v", values, states)
+	}
+	s.contextClick(30, 35)
+	draw()
+	if s.popup == nil || !states[0].RightClicked || !states[1].FocusLost || states[1].Changed {
+		t.Fatalf("scoped menu %+v", states)
+	}
+	clearFocus = true
+	draw()
+	if s.focus != "" || s.popup != nil {
+		t.Fatal("ClearFocus left a focused menu")
+	}
+}
+
+func TestProgrammaticFocusReveal(t *testing.T) {
+	request := false
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.ScrollArea("scroll", 60, nil, func(p *UI) {
+			p.Space(150)
+			p.Button("end", "End")
+		})
+		if request {
+			u.Focus("end")
+		}
+	})
+	request = true
+	draw()
+	request = false
+	draw()
+	if s.focus != "end" || s.views[0].offset != 128 || s.hit(35, 65) != "end" {
+		t.Fatalf("focus %q offset %v hit %q", s.focus, s.views[0].offset, s.hit(35, 65))
+	}
+}
+
+func TestVerticalRegionsAndCenter(t *testing.T) {
+	var top, content, footer WidgetState
+	s, _ := widgetFrames(t, func(u *UI) {
+		if u.AvailableWidth() != 360 || u.AvailableHeight() != 260 {
+			t.Fatal("incorrect root insets")
+		}
+		parts := u.SplitVertical(Fixed(30), Flex(1), Fixed(40))
+		parts[2].Button("footer", "Done")
+		parts[0].Button("top", "Header")
+		if u.AvailableHeight() != 0 {
+			t.Fatal("flex did not consume remaining height")
+		}
+		parts[1].Center(160, func(mid *UI) {
+			mid.Panel(PanelStyle{Padding: 5}, func(p *UI) {
+				cols := p.Columns(2)
+				cols[1].Space(20)
+				if p.AvailableHeight() != 144 {
+					t.Fatalf("pending height %v", p.AvailableHeight())
+				}
+				cols[0].Space(10)
+				content = p.Widget("body", p.AvailableHeight(), nil)
+			})
+		})
+		top, footer = u.State("top"), u.State("footer")
+	})
+	if top.Bounds.H != 38 || top.Visible.H != 30 || content.Bounds != (Rect{X: 125, Y: 83, W: 150, H: 144}) || footer.Bounds.Y != 240 || s.limit != 0 {
+		t.Fatalf("header %+v body %+v footer %+v limit %v", top, content, footer, s.limit)
+	}
+	if s.hit(25, 54) != "" {
+		t.Fatal("overflow captured the inter-region gap")
+	}
+}
+
+func TestWidgetDeferredAndClippedActivation(t *testing.T) {
+	var result WidgetState
+	draws := 0
+	hidden, disabled := false, false
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.Disabled(disabled, func(group *UI) {
+			group.Panel(PanelStyle{}, func(p *UI) {
+				if hidden {
+					p.Space(400)
+				}
+				before := draws
+				result = p.Widget("custom", 38, func(ctx WidgetContext) error {
+					draws++
+					if ctx.WidgetState != result {
+						t.Fatal("state changed before deferred drawing")
+					}
+					return ctx.UI.DrawText("custom", ctx.Bounds)
+				})
+				if draws != before {
+					t.Fatal("panel drew during layout")
+				}
+			})
+		})
+	})
+	for range 2 {
+		s.button(35, 40, true)
+		s.button(35, 40, false)
+	}
+	draw()
+	if !result.Clicked || !result.DoubleClicked || result.Pointer.X != 15 || result.Pointer.Y != 20 || !result.Focused {
+		t.Fatalf("pointer %+v", result)
+	}
+	hidden = true
+	s.send("custom", action{key: keyEnter})
+	draw()
+	if !result.Clicked || result.DoubleClicked || result.Visible.H != 0 || draws != 2 {
+		t.Fatalf("clipped activation %+v draws=%d", result, draws)
+	}
+	disabled = true
+	s.send("custom", action{key: keySpace})
+	draw()
+	if result.Clicked || !result.Disabled || s.focus != "" {
+		t.Fatalf("disabled widget %+v", result)
+	}
+}
+
+func TestDrawingPreservesCanvasClip(t *testing.T) {
+	var r *Renderer
+	red := Color{R: 255, A: 255}
+	widgetFrames(t, func(u *UI) {
+		r = u.r
+		u.Center(100, func(p *UI) {
+			p.Canvas(50, func(_ *Renderer, b Rect) error {
+				s := LabelStyle{FontSize: 22, Height: 26, Align: AlignCenter}
+				size := p.MeasureText("Hello\nHi", s)
+				if size.H != 52 || size.W != p.MeasureText("Hello", s).W || size.W <= p.MeasureText("Hello").W {
+					t.Fatalf("measurement %+v", size)
+				}
+				if err := p.DrawText("Hello", b, s); err != nil {
+					return err
+				}
+				if err := p.DrawLine(Point{X: 0, Y: 25}, Point{X: 400, Y: 25}, red, 4); err != nil {
+					return err
+				}
+				if err := p.DrawCircle(Point{X: 150, Y: 50}, 12, red); err != nil {
+					return err
+				}
+				return p.DrawBorder(b, red, 2, 4)
+			})
+		})
+	})
+	software.Rasterize(&r.commands.Frame)
+	img := r.commands.Frame.Pixels
+	if img.RGBAAt(145, 50).R == 255 || img.RGBAAt(120, 25).R == 255 || img.RGBAAt(180, 25).R != 255 || img.RGBAAt(154, 50).R != 255 || img.RGBAAt(190, 69).R != 255 {
+		t.Fatal("shape geometry or canvas clip incorrect after DrawText")
+	}
+}

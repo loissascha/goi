@@ -34,7 +34,7 @@ Call `Run` from `main`. The frame callback runs on the rendering thread; don't b
 
 See the [widget reference](widgets/README.md) for individual examples.
 
-The first string on each interactive control is its **ID**. Give each control a unique, stable ID independent of its display label. For reorderable lists use a record key, not the current index. Duplicate or empty IDs cause `Run` to return an error. Tab and Shift-Tab move focus in declaration order. Mouse-wheel scrolling is automatic when the page outgrows the window.
+The first string on each interactive control is its **ID**. Give each control a unique, stable ID independent of its display label. For reorderable lists use a record key, not the current index. [Scope](widgets/widget.md) lets repeated components reuse local IDs. Duplicate or empty IDs in the same scope cause `Run` to return an error. Tab and Shift-Tab move focus in declaration order. Mouse-wheel scrolling is automatic when the page outgrows the window.
 
 In a text field, click to place the caret or drag to select. Hold Shift with Left, Right, Home or End to extend the selection. Use Ctrl+A/C/X/V to select all, copy, cut and paste (Command on macOS). Typing or pasting replaces the selection. `TextField` strips pasted newlines; `TextArea` preserves them.
 
@@ -47,7 +47,7 @@ var notes string
 
 func frame(ui *goi.UI) {
     ui.Tabs("pages", []string{"Notes", "About"}, &page)
-    ui.ScrollArea("content", 240, &offsets[page], func(body *goi.UI) {
+    ui.ScrollArea("content", ui.AvailableHeight(), &offsets[page], func(body *goi.UI) {
         switch page {
         case 0:
             body.TextArea("notes", "Write here…", &notes, 160)

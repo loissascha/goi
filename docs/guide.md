@@ -7,7 +7,8 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Task | Guide |
 |---|---|
 | Build an app | [Frames and state](app.md), [widget IDs and keyboard input](app.md#controls-and-layout), [responsive layouts](layout.md), [panels](widgets/panel.md) |
-| Style the interface | [Themes, fonts and scaling](style.md), [images and backgrounds](widgets/images.md) |
+| Build reusable controls | [Local IDs, widget state and focus](widgets/widget.md), [custom widgets](widgets/widget.md#custom-widgets) |
+| Style the interface | [Themes, fonts and scaling](style.md), [button and label presets](style.md#presets), [images and backgrounds](widgets/images.md) |
 | Manage windows | [Sizing, fullscreen and titles](windows.md), [custom title bars](windows.md#title-bars), [window and launcher icons](icons.md) |
 | Use desktop services | [File pickers, launching and notifications](desktop.md), [messages and file drops](desktop.md#messages-and-file-drops) |
 | Keep running after a window closes | [Tray icons, menus and app lifetime](tray.md) |

@@ -36,3 +36,31 @@ if button.Button("add", "Add task") || submitted {
 See the [gallery](../examples/showcase/main.go) for equal columns, nested header buttons and a live `Split` width comparison. The [TODO form](../examples/todo/main.go) pairs a flexible text field with a fixed-width button.
 
 See also [panels](widgets/panel.md), [scroll areas](widgets/scroll-area.md) and [splitters](widgets/splitter.md).
+
+## Remaining space
+
+`AvailableWidth()` is the usable content width after padding and any scroll
+gutter. `AvailableHeight()` measures from the next row to the region's bottom,
+including the effect of pending columns without closing them. It is independent
+of scroll position. `Height` still means the window viewport height.
+
+```go
+parts := ui.SplitVertical(goi.Fixed(ui.Theme.Height), goi.Flex(1), goi.Fixed(30))
+header, body, footer := parts[0], parts[1], parts[2]
+header.Label("Notes", header.HeadingStyle())
+body.Center(640, func(editor *goi.UI) {
+    editor.TextArea("edit", "Write…", &notes, editor.AvailableHeight())
+})
+footer.Label(status, footer.CaptionStyle())
+```
+
+`SplitVertical` uses the same fixed and weighted sizes as `Split`, with
+`Theme.Gap` between stacks. Each stack clips drawing and input to its allocated
+height. Content never pushes the next stack down. For overflowing content,
+put a `ScrollArea` in that stack. With only fixed heights, later widgets on
+the parent can use the space below the group. Finish the stacks before resuming
+the parent, just like columns.
+
+`Center(maxWidth, layout)` centers a stack horizontally, shrinking it to fit
+narrow windows. It adds no padding or background. To fill a page below ordinary
+widgets, pass `ui.AvailableHeight()` directly to a list, editor or scroll area.

@@ -11,12 +11,14 @@ type ToggleStyle struct {
 
 // Toggle flips value on activation and reports the change.
 func (u *UI) Toggle(id, label string, value *bool, style ...ToggleStyle) bool {
+	id = u.widgetID(id)
 	s := styled(u.styles().Toggle, style)
 	b := u.next(u.Theme.Height)
 	events, _, _ := u.surface(id, b, false, SurfaceStyle{Background: s.Background, HoverBackground: s.HoverBackground})
 	hit := activated(events)
 	if hit {
 		*value = !*value
+		u.markChanged(id, true)
 	}
 	h := min(positive(s.TrackHeight, 20), b.H-4, (b.W-16)/2)
 	if h <= 4 {
@@ -46,6 +48,8 @@ func (u *UI) Toggle(id, label string, value *bool, style ...ToggleStyle) bool {
 // step by one. Enter or leaving the field normalizes the draft.
 // The IDs id+"/less" and id+"/more" are reserved.
 func (u *UI) NumberField(id string, value *int, low, high int, options ...NumberFieldOptions) bool {
+	localID := id
+	id = u.widgetID(id)
 	o := option(options)
 	if low > high {
 		panic("goi: inverted NumberField range")
@@ -70,14 +74,14 @@ func (u *UI) NumberField(id string, value *int, low, high int, options ...Number
 			step--
 		}
 	}
-	submit := parts[0].textField(id, "", &draft, true, TextFieldOptions{Style: o.Style}, o.Prefix, o.Suffix)
+	submit := parts[0].textField(localID, "", &draft, true, TextFieldOptions{Style: o.Style}, o.Prefix, o.Suffix)
 	if n, err := strconv.Atoi(draft); err == nil {
 		*value = min(high, max(low, n))
 	}
-	if !o.HideButtons && parts[1].Button(id+"/less", "−") {
+	if !o.HideButtons && parts[1].Button(localID+"/less", "−") {
 		step--
 	}
-	if !o.HideButtons && parts[2].Button(id+"/more", "+") {
+	if !o.HideButtons && parts[2].Button(localID+"/more", "+") {
 		step++
 	}
 	normalize := submit || step != 0
@@ -107,7 +111,7 @@ func (u *UI) NumberField(id string, value *int, low, high int, options ...Number
 	} else if i.numberID == id {
 		i.numberID = ""
 	}
-	return before != *value
+	return u.markChanged(id, before != *value)
 }
 
 // GroupBox is a panel with an accent heading. Without a style it has a
@@ -147,6 +151,8 @@ type SplitterOptions struct {
 // sets the minimum group height and the divider's hit area. The left
 // fraction is clamped to 0.1–0.9. Left and Right adjust it by 2%.
 func (u *UI) Splitter(id string, fraction *float32, height float32, options ...SplitterOptions) []*UI {
+	id = u.widgetID(id)
+	before := *fraction
 	o := option(options)
 	if !u.valid() {
 		return nil
@@ -173,6 +179,7 @@ func (u *UI) Splitter(id string, fraction *float32, height float32, options ...S
 		lo, hi = left/total, 1-right/total
 	}
 	*fraction = min(hi, max(lo, *fraction))
+	u.markChanged(id, *fraction != before)
 	cols := u.Split(Fixed(space*(*fraction)), Fixed(handle), Fixed(space*(1-*fraction)))
 	b := cols[1].next(max(0, height))
 	n := len(u.targets)

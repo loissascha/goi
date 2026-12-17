@@ -1,6 +1,10 @@
 package goi
 
-import "github.com/loissascha/goi/internal/backend"
+import (
+	"time"
+
+	"github.com/loissascha/goi/internal/backend"
+)
 
 type key = backend.Key
 
@@ -42,14 +46,18 @@ type target struct {
 }
 
 type action struct {
-	key          key
-	text         string
-	click, drag  bool
-	press, shift bool
-	x, y         float32
+	double, right bool
+	key           key
+	text          string
+	click, drag   bool
+	press, shift  bool
+	x, y          float32
 }
 
 type input struct {
+	lastClickID                   string
+	lastClickTime                 time.Time
+	lastClickX, lastClickY        float32
 	hexID, hexDraft               string
 	hexValue                      Color
 	modalID, restoreFocus         string
@@ -144,7 +152,17 @@ func (i *input) button(x, y float32, down bool) {
 		i.send(id, action{drag: true, press: true, x: x, y: y})
 		return
 	}
-	i.send(i.capture, action{drag: true, x: x, y: y, click: id == i.capture})
+	a := action{drag: true, x: x, y: y, click: id != "" && id == i.capture}
+	if a.click {
+		now := time.Now()
+		dx, dy := x-i.lastClickX, y-i.lastClickY
+		a.double = id == i.lastClickID && now.Sub(i.lastClickTime) <= 500*time.Millisecond && dx*dx+dy*dy <= 16
+		i.lastClickID, i.lastClickTime, i.lastClickX, i.lastClickY = id, now, x, y
+	}
+	if !a.click || a.double {
+		i.lastClickID = ""
+	}
+	i.send(i.capture, a)
 	i.capture = ""
 }
 

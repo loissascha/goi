@@ -41,6 +41,7 @@ func (u *UI) wrap(text string, width float32) []textLine {
 // TextArea edits multiline UTF-8 text with soft wrapping. Enter inserts
 // a newline. It returns true when the text changes.
 func (u *UI) TextArea(id, placeholder string, value *string, height float32, options ...TextAreaOptions) bool {
+	id = u.widgetID(id)
 	o := option(options)
 	b := u.next(max(0, height))
 	s, events := u.field(id, b, o.Style, o.ReadOnly)
@@ -196,5 +197,5 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 		}
 	}
 	u.scrollbar(v)
-	return before != *value
+	return u.markChanged(id, before != *value)
 }

@@ -29,6 +29,7 @@ func (u *UI) Tabs(id string, labels []string, selected *int, style ...TabsStyle)
 
 // TabItems accepts icons, explicit widths and disabled tabs.
 func (u *UI) TabItems(id string, tabs []Tab, selected *int, style ...TabsStyle) bool {
+	id = u.widgetID(id)
 	n := len(tabs)
 	if n == 0 {
 		return false
@@ -114,12 +115,13 @@ func (u *UI) TabItems(id string, tabs []Tab, selected *int, style ...TabsStyle) 
 		u.iconLabel(cells[j].bounds(tab), item.Icon, item.Label, LabelStyle{Text: c, Align: s.Align, Ellipsis: true})
 	}
 	u.focusMark(id, b)
-	return *selected != before
+	return u.markChanged(id, *selected != before)
 }
 
 // Tooltip attaches help to an interactive widget already
 // declared in this frame. It draws above the page after a short hover.
 func (u *UI) Tooltip(id, text string, options ...TooltipOptions) {
+	id = u.widgetID(id)
 	if !u.valid() {
 		return
 	}

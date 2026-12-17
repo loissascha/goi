@@ -50,6 +50,7 @@ func tableCells(b Rect, columns []TableColumn, padding float32) []tableCell {
 // Table displays a fixed header and scrollable rows. Height includes the header.
 // Missing cells are blank. Selection works as in ListView.
 func (u *UI) Table(id string, columns []TableColumn, rows [][]string, selected *int, height float32, style ...TableStyle) bool {
+	id = u.widgetID(id)
 	if len(columns) == 0 {
 		return false
 	}

@@ -152,10 +152,11 @@ func (g *gallery) frame(ui *goi.UI) {
 		TextField: goi.TextFieldStyle{BorderWidth: 1, BorderColor: ui.Theme.Hover, FocusBorderColor: ui.Theme.Accent},
 	}
 	ui.Theme.Styles = &styles
-	ui.Tabs("pages", pages, &g.page)
-	ui.Tooltip("pages", "Use Left and Right to switch pages")
-	height := max(ui.Theme.Height, ui.Height-2*ui.Theme.Padding-ui.Theme.Height-ui.Theme.Gap)
-	ui.ScrollArea("page/"+pages[g.page], height, &g.offsets[g.page], func(page *goi.UI) {
+	regions := ui.SplitVertical(goi.Fixed(ui.Theme.Height), goi.Flex(1))
+	header, content := regions[0], regions[1]
+	header.Tabs("pages", pages, &g.page)
+	header.Tooltip("pages", "Use Left and Right to switch pages")
+	content.ScrollArea("page/"+pages[g.page], content.AvailableHeight(), &g.offsets[g.page], func(page *goi.UI) {
 		switch g.page {
 		case widgetsPage:
 			g.widgets(page)
@@ -171,8 +172,8 @@ func (g *gallery) frame(ui *goi.UI) {
 	})
 	ui.Modal("reset-dialog", &g.confirmReset, goi.ModalOptions{Width: 440, Height: 205, DismissOutside: true}, func(m *goi.UI) {
 		switch m.Dialog("reset-choice", "Reset all settings?", "This restores the gallery defaults.", "Reset", "Cancel", goi.DialogOptions{
-			Title: goi.LabelStyle{FontSize: 22}, Message: goi.LabelStyle{Wrap: true},
-			Accept: goi.ButtonStyle{Background: goi.Solid(m.Theme.Accent), Text: m.Theme.Background, HoverText: m.Theme.Text, Align: goi.AlignCenter},
+			Title: m.HeadingStyle(), Message: goi.LabelStyle{Wrap: true},
+			Accept: m.DangerButton(), Cancel: m.OutlineButton(),
 		}) {
 		case goi.DialogAccepted:
 			g.widgetSettings = defaultSettings()
@@ -188,13 +189,13 @@ func (g *gallery) widgets(ui *goi.UI) {
 	ui.Separator()
 
 	// Reuse the same sections and IDs when the window becomes too narrow.
-	if ui.Width >= 880 {
+	if ui.AvailableWidth() >= 880 {
 		cols := ui.Columns(3)
-		g.inputs(cols[0])
+		cols[0].Scope("form", g.inputs)
 		g.settings(cols[1])
 		g.preview(cols[2])
 	} else {
-		g.inputs(ui)
+		ui.Scope("form", g.inputs)
 		ui.Separator()
 		g.settings(ui)
 		ui.Separator()
@@ -202,7 +203,7 @@ func (g *gallery) widgets(ui *goi.UI) {
 	}
 	// This separator resumes below the tallest column.
 	ui.Separator()
-	layoutGuide(ui)
+	ui.Center(960, layoutGuide)
 	ui.Separator()
 	if ui.Width >= 880 {
 		ui.Label(fmt.Sprintf("Backend: %s    /    Tab moves focus    /    Resize to stack columns", ui.Window().State().Backend))
@@ -218,15 +219,17 @@ func (g *gallery) header(ui *goi.UI) {
 		header := ui.Split(goi.Flex(1), goi.Fixed(215))
 		title, actions = header[0], header[1]
 	}
-	title.Label("Goi  /  Widget gallery", goi.LabelStyle{FontSize: 23, Ellipsis: true})
+	heading := title.HeadingStyle()
+	heading.Ellipsis = true
+	title.Label("Goi  /  Widget gallery", heading)
 
 	// Nest a second group inside the right column, or below the title on narrow windows.
 	buttons := actions.Columns(2)
-	if buttons[0].Button("reset", "Reset all") {
+	if buttons[0].Button("reset", "Reset all", ui.OutlineButton()) {
 		g.confirmReset = true
 	}
 	buttons[0].Tooltip("reset", "Restore widget settings")
-	if buttons[1].Button("close", "Close") {
+	if buttons[1].Button("close", "Close", ui.GhostButton()) {
 		ui.Close()
 	}
 }
@@ -257,17 +260,19 @@ func (g *gallery) inputs(ui *goi.UI) {
 	submit := ui.TextField("title", "Name your signal...", &g.draft, goi.TextFieldOptions{Clearable: true, MaxLength: 60})
 	name := strings.TrimSpace(g.draft)
 	ui.Disabled(name == "", func(body *goi.UI) {
-		if body.IconButton("apply", checkIcon, "Apply title", goi.ButtonStyle{
-			Background: goi.Solid(ui.Theme.Accent), Text: ui.Theme.Background, HoverText: ui.Theme.Text,
-			DisabledBackground: goi.Solid(ui.Theme.Surface), Align: goi.AlignCenter,
-		}) {
+		if body.IconButton("apply", checkIcon, "Apply title", ui.PrimaryButton()) {
 			submit = true
 		}
 	})
 	if submit && name != "" {
 		g.title, g.draft = name, ""
+		ui.Focus("title")
 	}
-	ui.IconLabel(checkIcon, "Label: "+g.title, goi.LabelStyle{IconTint: ui.Theme.Accent, Ellipsis: true})
+	if ui.State("title").Focused {
+		ui.Label("Press Enter to apply", goi.LabelStyle{Text: ui.Theme.Muted})
+	} else {
+		ui.IconLabel(checkIcon, "Label: "+g.title, goi.LabelStyle{IconTint: ui.Theme.Accent, Ellipsis: true})
+	}
 	ui.Separator()
 
 	heading(ui, "Checkbox & radio buttons")

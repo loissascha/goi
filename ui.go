@@ -15,6 +15,7 @@ type Color = color.NRGBA
 type Theme struct {
 	Styles                                          *WidgetStyles
 	Background, Surface, Hover, Accent, Text, Muted Color
+	Danger, OnAccent                                Color // OnAccent defaults to contrasting black or white.
 	Padding, Gap, Height, FontSize                  float32
 	Radius                                          float32 // corner radius of control surfaces; zero for square corners
 }
@@ -27,6 +28,7 @@ func Dark() Theme {
 		Accent:     Color{R: 105, G: 203, B: 183, A: 255},
 		Text:       Color{R: 243, G: 246, B: 251, A: 255},
 		Muted:      Color{R: 170, G: 182, B: 199, A: 255},
+		Danger:     Color{R: 247, G: 111, B: 116, A: 255},
 		Padding:    20, Gap: 8, Height: 38, FontSize: 16,
 		Radius: 7,
 	}
@@ -40,6 +42,7 @@ func Light() Theme {
 	t.Text = Color{R: 25, G: 34, B: 48, A: 255}
 	t.Muted = Color{R: 82, G: 97, B: 118, A: 255}
 	t.Accent = Color{R: 19, G: 117, B: 101, A: 255}
+	t.Danger = Color{R: 184, G: 36, B: 52, A: 255}
 	return t
 }
 
@@ -50,6 +53,9 @@ type UI struct {
 	Theme         Theme
 	Width, Height float32
 	x, y, w       float32
+	bottom        float32
+	scope         string
+	vertical      bool
 	children      []UI
 	view          *viewport
 	finished      bool
@@ -60,6 +66,12 @@ type UI struct {
 
 // All regions contribute to one ordered list of targets and one ID namespace.
 type frameState struct {
+	windowWidth         float32
+	focusRequest        string
+	inModal             bool
+	inactive            []target
+	changed             map[string]bool
+	canvasClip          Rect
 	modal               func(*UI)
 	pending             []func()
 	drawing             *UI
@@ -228,10 +240,15 @@ func (u *UI) registerControl(id string, b Rect, edit bool) (Rect, bool) {
 		return Rect{}, false
 	}
 	box := u.visible(b)
+	t := target{id: id, box: box, edit: edit, full: b, parent: u.view}
 	if u.disabled {
+		u.inactive = append(u.inactive, t)
 		return box, true
 	}
-	u.targets = append(u.targets, target{id: id, box: box, edit: edit, full: b, parent: u.view})
+	u.targets = append(u.targets, t)
+	if u.focusRequest == id && u.canFocus() {
+		u.setFocus(id)
+	}
 	return box, true
 }
 
@@ -274,11 +291,13 @@ type ChoiceStyle struct {
 }
 
 func (u *UI) choice(id, label string, selected *bool, radio bool, style []ChoiceStyle) bool {
+	id = u.widgetID(id)
 	s := styled(u.styles().Choice, style)
 	b := u.next(u.Theme.Height)
 	events, _, _ := u.surface(id, b, false, SurfaceStyle{Background: s.Background, HoverBackground: s.HoverBackground})
 	hit := activated(events)
 	if hit {
+		u.markChanged(id, !radio || !*selected)
 		*selected = radio || !*selected
 	}
 	pad := dimension(s.Padding, 10)
@@ -330,6 +349,8 @@ func (u *UI) TextField(id, placeholder string, value *string, options ...TextFie
 }
 
 func (u *UI) textField(id, placeholder string, value *string, number bool, o TextFieldOptions, prefix, suffix string) bool {
+	id = u.widgetID(id)
+	before := *value
 	b := u.next(u.Theme.Height)
 	submit := false
 	style, events := u.field(id, b, o.Style, o.ReadOnly)
@@ -442,6 +463,9 @@ func (u *UI) textField(id, placeholder string, value *string, number bool, o Tex
 		}
 	}
 	u.label(b, s, c, offset)
+	if !number {
+		u.markChanged(id, before != *value)
+	}
 	return submit
 }
 
@@ -459,6 +483,7 @@ type SliderOptions struct {
 }
 
 func (u *UI) Slider(id string, value *float32, low, high float32, options ...SliderOptions) bool {
+	id = u.widgetID(id)
 	o := option(options)
 	s := styled(u.styles().Slider, []SliderStyle{o.Style})
 	b := u.next(u.Theme.Height)
@@ -521,7 +546,7 @@ func (u *UI) Slider(id string, value *float32, low, high float32, options ...Sli
 		}
 		u.alignedLabel(inset(label, 4), text, u.Theme.Text, AlignRight)
 	}
-	return *value != before
+	return u.markChanged(id, *value != before)
 }
 
 type ProgressStyle struct {
@@ -559,7 +584,13 @@ type DisclosureOptions struct {
 
 // Disclosure toggles an inline section; declare its contents when it returns true.
 func (u *UI) Disclosure(id, label string, open *bool, options ...DisclosureOptions) bool {
-	o := option(options)
+	before := *open
+	u.disclosure(id, label, open, option(options))
+	u.markChanged(u.widgetID(id), before != *open)
+	return *open
+}
+
+func (u *UI) disclosure(id, label string, open *bool, o DisclosureOptions) {
 	icon := o.CollapsedIcon
 	marker := "+   "
 	if *open {
@@ -572,12 +603,13 @@ func (u *UI) Disclosure(id, label string, open *bool, options ...DisclosureOptio
 	if u.IconButton(id, icon, marker+label, o.Style) {
 		*open = !*open
 	}
-	return *open
 }
 
 // Select shows an inline list or a popup. It returns true on selection.
 // IDs under id+"/option/" are reserved for the list items.
 func (u *UI) Select(id, placeholder string, labels []string, selected *int, open *bool, options ...SelectOptions) bool {
+	before := *selected
+	defer func() { u.markChanged(u.widgetID(id), before != *selected) }()
 	o := option(options)
 	label := placeholder
 	if *selected >= 0 && *selected < len(labels) {
@@ -586,13 +618,14 @@ func (u *UI) Select(id, placeholder string, labels []string, selected *int, open
 	if o.Mode == SelectPopup || o.Searchable {
 		return u.popupSelect(id, label, labels, selected, open, o)
 	}
-	if !u.Disclosure(id, label, open, DisclosureOptions{Style: o.Style.Button}) {
+	u.disclosure(id, label, open, DisclosureOptions{Style: o.Style.Button})
+	if !*open {
 		return false
 	}
 	if o.Clearable && *selected >= 0 && u.Button(id+"/clear", "Clear", o.Style.Button) {
 		*selected = -1
 		*open = false
-		u.input.focus = id
+		u.input.focus = u.widgetID(id)
 		return true
 	}
 	for j, s := range labels {
@@ -603,7 +636,7 @@ func (u *UI) Select(id, placeholder string, labels []string, selected *int, open
 		if hit {
 			*selected = j
 			*open = false
-			u.input.focus = id
+			u.input.focus = u.widgetID(id)
 			return true
 		}
 	}
@@ -619,6 +652,7 @@ type Pointer struct {
 
 // InteractiveCanvas adds hit testing, capture and keyboard activation to Canvas.
 func (u *UI) InteractiveCanvas(id string, height float32, draw func(*Renderer, Rect, Pointer) error) {
+	id = u.widgetID(id)
 	b := u.next(height)
 	events := u.control(id, b, false)
 	p := Pointer{u.input.x - b.X, u.input.y - b.Y, contains(u.visible(b), u.input.x, u.input.y), u.input.capture == id, activated(events)}
@@ -641,11 +675,17 @@ func (u *UI) canvas(b Rect, draw func(*Renderer, Rect) error) {
 		return
 	}
 	u.check(u.r.SetClipRect(renderClip(visible)))
-	prev := u.drawing
+	prev, clip := u.drawing, u.canvasClip
 	u.drawing = u
+	u.canvasClip = visible
 	u.check(draw(u.r, b))
 	u.drawing = prev
-	u.check(u.r.SetClipRect(nil))
+	u.canvasClip = clip
+	if prev != nil {
+		u.check(u.r.SetClipRect(renderClip(clip)))
+	} else {
+		u.check(u.r.SetClipRect(nil))
+	}
 }
 
 // Panel painting may run after the region's layout handle has expired.

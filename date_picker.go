@@ -65,6 +65,7 @@ func (u *UI) DatePicker(id string, value, month *time.Time, options ...DatePicke
 	title := header[1].next(h)
 	h = positive(o.CellHeight, h)
 	b := u.next(7 * h)
+	id = u.widgetID(id)
 	events := u.control(id, b, false)
 	w := b.W / 7
 	leading := func() int { return (int(month.Weekday()-first) + 7) % 7 }
@@ -148,5 +149,5 @@ func (u *UI) DatePicker(id string, value, month *time.Time, options ...DatePicke
 		}
 		cell(start+j, strconv.Itoa(j+1), !value.IsZero() && sameDay(*value, d), c)
 	}
-	return !sameDay(before, *value)
+	return u.markChanged(id, !sameDay(before, *value))
 }
