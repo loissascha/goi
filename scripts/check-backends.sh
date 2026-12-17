@@ -14,7 +14,7 @@ check() {
     case "$want" in
         gogpu|sdl3) ;;
         *)
-            if echo "$deps" | grep -Ei '^github.com/(gogpu/|zyko0/go-sdl3)'; then
+            if echo "$deps" | grep -Ei '^github.com/(gogpu/|zyko0/go-sdl3|go-webgpu/|go-gl/glfw)'; then
                 echo "$os tags=[$tags]: unexpected graphics dependency" >&2
                 exit 1
             fi ;;
@@ -28,8 +28,13 @@ check linux goix11 x11
 check darwin '' cocoa
 check darwin goicocoa cocoa
 check windows '' gogpu
+check windows goiwin32 win32
+check windows goiwin32,gogpu gogpu
+check windows goiwin32,sdl3 sdl3
+check linux goiwin32 wayland,x11
+check darwin goiwin32 cocoa
 for target in linux darwin windows; do
     check "$target" gogpu gogpu
     check "$target" sdl3 sdl3
-    check "$target" sdl3,gogpu,goicocoa,goiwayland,goix11 sdl3
+    check "$target" sdl3,gogpu,goicocoa,goiwayland,goix11,goiwin32 sdl3
 done

@@ -11,6 +11,7 @@ serving that window. In a combined Linux build this is `goiwayland` or
 | Build flag | `goi.Backend` | When to use it |
 |---|---|---|
 | None on Windows, or `-tags gogpu` | `native` | GoGPU/wgpu with automatic graphics selection. |
+| `-tags goiwin32` on Windows | `goiwin32` | Experimental [Win32 backend](win32.md) with software rendering and GDI presentation. |
 | None on macOS, or `-tags goicocoa` | `goicocoa` | Cocoa with software rendering or opt-in Metal. |
 | `-tags goiwayland` | `goiwayland` | Wayland only. |
 | `-tags goix11` | `goix11` | [X11 only](x11.md), including XWayland. |

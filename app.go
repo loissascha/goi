@@ -170,6 +170,11 @@ func (a *App) forwardTray(t *desktop.Tray) {
 			fn = a.tray.Activate
 		case fn = <-t.Actions:
 		case <-t.Done:
+			// The Win32 tray thread may unregister itself before this
+			// worker observes the same application cancellation.
+			if Backend == "goiwin32" && a.ctx.Err() != nil {
+				return
+			}
 			a.mu.Lock()
 			a.err = errors.New("goi: tray connection lost")
 			a.mu.Unlock()

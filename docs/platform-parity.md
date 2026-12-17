@@ -30,6 +30,23 @@ Run the [showcase](../examples/showcase), [window](../examples/window), [canvas]
 | Pass | `TestCocoaLifetime`: 40 sequential windows, 2,400 frames alternating software and Metal, synthetic 1× → 2× → 1×. From window 4 through 40, samples stayed at 9 file descriptors, 3 goroutines, 0.3 MiB live Go heap and 116 MiB peak RSS. Physical screen transitions and longer sessions remain manual checks. |
 | Pass | `TestBundle` built an ad hoc signed universal app with PNG → ICNS conversion, checked Foundation’s bundle identifier and the compiled backend, and detected a modified resource. Launch Services opened the packaged canvas on Metal. `NSWorkspace` launched the showcase with `-tray` and `-tray-only`; both honored system Quit with the expected Dock policy. Intel execution, Developer ID signing, notarization and notification permission UI remain unverified. |
 
+## Win32 progress
+
+Windows 10 Pro 22H2 (19045), amd64 VM, 96 DPI, Microsoft Basic Display Adapter.
+See the [Win32 guide](win32.md) for reproduction commands and measurements.
+
+| Status | Evidence |
+|---|---|
+| Pass | `CGO_ENABLED=0` canvas reported `goiwin32 renderer: software`. All six examples opened, resized and closed. Backend selection checks cover conflicting tags. |
+| Pass | Manual VM smoke check: the developer ran all examples and confirmed tray and application icons worked. |
+| Pass | `TestWin32Run` covers startup failure, Unicode title change, icon installation, sequential windows, native and frame-requested close, queued edits, clicks, repeat and surrogate pairs. `TestRetainedPixels` checks color and exposure repaint. |
+| Partial | `TestWin32Controls` covers maximize, fullscreen and restoration with automatic and client bars at 1.25× UI scale. Verify physical resizing, snapping, Windows 11 and mixed DPI. |
+| Partial | `TestCaptureLoss` checks cancellation and split surrogate pairs. Physical IME, clipboard interoperability, cursor and wheel behavior still need checks. Horizontal scrolling is missing. |
+| Partial | `TestWin32WorkerWake` exercises minimized close and reopening. `TestWindowsDialogs` checks cancellation, `TestFileDrop` checks synthetic paths. Verify actual selections, Explorer drops and launches. |
+| Partial | `TestWindowLifetime`, `TestIdleRate` and `BenchmarkPresent` cover short runs on this VM. Check longer sessions and thread changes separately. |
+| Partial | `TestWindowsTray` registers a shell icon, simulates primary activation, checks menu toggle dispatch and cancels. `TestWin32TrayOnly` reopens a window and quits with none visible. Verify physical menu interaction, taskbar grouping and notification visibility. |
+| Missing | Optional Direct3D renderer. Horizontal scrolling is deferred across platforms. |
+
 ## Windows and lifetime
 
 | Port | Wayland baseline | Acceptance check |

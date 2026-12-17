@@ -18,7 +18,7 @@ const Backend = platform.Backend
 // Options configures one window. Zero values select defaults.
 type Options struct {
 	Title               string
-	AppID               string      // Wayland desktop entry ID or X11 window class
+	AppID               string      // Wayland desktop entry ID, X11 class or Win32 AppUserModelID
 	Icon                image.Image // optional square runtime icon (1–1024 px), where supported
 	Width, Height       int
 	MinWidth, MinHeight int // logical pixels; zero leaves that dimension unconstrained
@@ -26,17 +26,17 @@ type Options struct {
 	FixedSize           bool // disable user resizing at the initial windowed size
 	Maximized           bool
 	Fullscreen          bool
-	Decorations         DecorationMode  // Goi Linux and Cocoa: automatic by default
+	Decorations         DecorationMode  // Goi Linux, Cocoa and Win32: automatic by default
 	TitleBar            *TitleBarStyle  // appearance of Goi-drawn decorations
 	Theme               *Theme          // nil selects the system theme when the window opens
 	Scale               float32         // multiplier for the OS display scale
 	Font                []byte          // optional TrueType/OpenType font
-	Renderer            string          // Goi Linux/Cocoa default to software; opt into "gles" on Linux or "metal" on Cocoa
-	FrameInterval       time.Duration   // Goi Linux and Cocoa: minimum time between frame starts
+	Renderer            string          // Goi Linux/Cocoa/Win32 default to software; opt into "gles" on Linux or "metal" on Cocoa
+	FrameInterval       time.Duration   // Goi Linux, Cocoa and Win32: minimum time between frame starts
 	IdleInterval        time.Duration   // longer interval after unchanged frames; see backend defaults
 	Library             string          // SDL3 library path (only with -tags sdl3)
 	OnClose             func(*Renderer) // release resources before renderer destruction
-	OnDrop              func([]string)  // Goi Linux and Cocoa: receive local file drops before the frame
+	OnDrop              func([]string)  // Goi Linux, Cocoa and Win32: receive local file drops before the frame
 }
 
 type windowState struct {

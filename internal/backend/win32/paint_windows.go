@@ -1,0 +1,138 @@
+//go:build goiwin32 && !gogpu && !sdl3
+
+package win32
+
+import (
+	"fmt"
+	"image"
+	"unsafe"
+
+	"github.com/loissascha/goi/internal/render"
+	"golang.org/x/sys/windows"
+)
+
+var (
+	beginPaint   = user.NewProc("BeginPaint")
+	endPaint     = user.NewProc("EndPaint")
+	invalidate   = user.NewProc("InvalidateRect")
+	updateWindow = user.NewProc("UpdateWindow")
+	stretchDIB   = windows.NewLazySystemDLL("gdi32.dll").NewProc("StretchDIBits")
+	createIcon   = user.NewProc("CreateIconFromResourceEx")
+	destroyIcon  = user.NewProc("DestroyIcon")
+	sendMessage  = user.NewProc("SendMessageW")
+)
+
+type paintStruct struct {
+	dc                 uintptr
+	erase              int32
+	rect               windows.Rect
+	restore, incUpdate int32
+	reserved           [32]byte
+}
+
+type bitmapHeader struct {
+	size               uint32
+	width, height      int32
+	planes, bits       uint16
+	compression, bytes uint32
+	xppm, yppm         int32
+	used, important    uint32
+}
+
+// Retain a top-down DIB in GDI's native byte order. Converting only damage
+// here avoids GDI's expensive BI_BITFIELDS path on the basic display driver.
+type surface struct {
+	dib  []byte
+	info bitmapHeader
+}
+
+func (w *Window) present(im *image.RGBA, dirty image.Rectangle) error {
+	width, height := int32(im.Rect.Dx()), int32(im.Rect.Dy())
+	if w.info.width != width || w.info.height != -height {
+		w.info = bitmapHeader{size: 40, width: width, height: -height, planes: 1, bits: 32}
+		size := len(im.Pix)
+		if c := render.PixelCapacity(cap(w.dib), size); c != cap(w.dib) {
+			w.dib = make([]byte, size, c)
+		} else {
+			w.dib = w.dib[:size]
+		}
+		dirty = im.Rect
+	}
+	for y := dirty.Min.Y; y < dirty.Max.Y; y++ {
+		i := im.PixOffset(dirty.Min.X, y)
+		end := i + 4*dirty.Dx()
+		src, dst := im.Pix[i:end], w.dib[i:end]
+		for len(src) >= 4 && len(dst) >= 4 {
+			dst[0], dst[1], dst[2], dst[3] = src[2], src[1], src[0], src[3]
+			src, dst = src[4:], dst[4:]
+		}
+	}
+	r := windows.Rect{Left: int32(dirty.Min.X), Top: int32(dirty.Min.Y), Right: int32(dirty.Max.X), Bottom: int32(dirty.Max.Y)}
+	if ok, _, e := invalidate.Call(w.hwnd, uintptr(unsafe.Pointer(&r)), 0); ok == 0 {
+		return e
+	}
+	updateWindow.Call(w.hwnd)
+	return w.err
+}
+
+func (w *Window) paint() {
+	var ps paintStruct
+	dc, _, e := beginPaint.Call(w.hwnd, uintptr(unsafe.Pointer(&ps)))
+	if dc == 0 {
+		w.err = fmt.Errorf("BeginPaint: %w", e)
+		return
+	}
+	defer endPaint.Call(w.hwnd, uintptr(unsafe.Pointer(&ps)))
+	if len(w.dib) == 0 || ps.rect.Right <= ps.rect.Left || ps.rect.Bottom <= ps.rect.Top {
+		return
+	}
+	x, y := uintptr(w.info.width), uintptr(-w.info.height)
+	// Windows runs a nested modal loop during an interactive resize. Scale
+	// retained content there instead of recursively entering the UI callback.
+	width, height := x, y
+	if w.resizing {
+		var r windows.Rect
+		if ok, _, _ := getClientRect.Call(w.hwnd, uintptr(unsafe.Pointer(&r))); ok != 0 {
+			width, height = uintptr(r.Right), uintptr(r.Bottom)
+		}
+	}
+	n, _, _ := stretchDIB.Call(dc, 0, 0, width, height, 0, 0, x, y, uintptr(unsafe.Pointer(&w.dib[0])), uintptr(unsafe.Pointer(&w.info)), 0, 0xcc0020)
+	if int32(n) == -1 {
+		w.err = fmt.Errorf("StretchDIBits failed")
+	}
+}
+
+func (w *Window) installIcon() error {
+	icon, err := NewIcon(w.Icon)
+	if err != nil {
+		return err
+	}
+	w.icon = icon
+	sendMessage.Call(w.hwnd, 0x80, 0, icon)
+	sendMessage.Call(w.hwnd, 0x80, 1, icon)
+	return nil
+}
+
+// NewIcon creates an HICON owned by the caller. Release it with DestroyIcon.
+func NewIcon(src image.Image) (uintptr, error) {
+	b := src.Bounds()
+	n := b.Dx()
+	if n < 1 || n > 1024 || n != b.Dy() {
+		return 0, fmt.Errorf("expected a square 1–1024 px icon")
+	}
+	// RT_ICON is a bottom-up BGRA bitmap followed by a DWORD-aligned AND mask.
+	buf := make([]byte, 40+n*n*4+((n+31)/32)*4*n)
+	*(*bitmapHeader)(unsafe.Pointer(&buf[0])) = bitmapHeader{size: 40, width: int32(n), height: int32(2 * n), planes: 1, bits: 32}
+	for y := range n {
+		for x := range n {
+			r, g, blue, a := src.At(b.Min.X+x, b.Min.Y+y).RGBA()
+			i := 40 + ((n-1-y)*n+x)*4
+			buf[i], buf[i+1], buf[i+2], buf[i+3] = byte(blue>>8), byte(g>>8), byte(r>>8), byte(a>>8)
+		}
+	}
+	icon, _, e := createIcon.Call(uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)), 1, 0x30000, uintptr(n), uintptr(n), 0)
+	if icon == 0 {
+		return 0, fmt.Errorf("CreateIconFromResourceEx: %w", e)
+	}
+	return icon, nil
+}
