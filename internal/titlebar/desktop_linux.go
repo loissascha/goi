@@ -1,50 +1,50 @@
-//go:build goiwayland && !sdl3
+//go:build (goiwayland || goix11) && !sdl3
 
 package titlebar
 
-import "github.com/loissascha/goi/internal/backend/wayland"
+import "github.com/loissascha/goi/internal/backend/linuxui"
 
 type titleBarInput struct {
 	drag, consumed    bool
 	serial, lastClick uint32
 	pressX, pressY    float32
 	clicked           bool
-	edge              wayland.Edge
+	edge              linuxui.Edge
 }
 
-func (b *Bar) resizeEdge(height float32) wayland.Edge {
+func (b *Bar) resizeEdge(height float32) linuxui.Edge {
 	if !b.inside || !b.resizable || b.maximized || b.Hit() != 0 {
 		return 0
 	}
 	m := b.style.ResizeMargin
-	var edge wayland.Edge
+	var edge linuxui.Edge
 	if b.x < m {
-		edge = wayland.Left
+		edge = linuxui.Left
 	} else if b.x >= b.Bounds.W-m {
-		edge = wayland.Right
+		edge = linuxui.Right
 	}
 	if b.y < m {
-		edge |= wayland.Top
+		edge |= linuxui.Top
 	} else if b.y >= height-m {
-		edge |= wayland.Bottom
+		edge |= linuxui.Bottom
 	}
 	return edge
 }
 
 // Pointer events originating in the chrome never enter the widget action
 // queue. Conversely, dragging a widget into the title bar keeps its capture.
-func (b *Bar) Input(e wayland.Event, f wayland.Frame, captured bool, zoom float32) (consumed, close bool, err error) {
+func (b *Bar) Input(e linuxui.Event, f linuxui.Frame, captured bool, zoom float32) (consumed, close bool, err error) {
 	switch e.Kind {
-	case wayland.Blur, wayland.Leave:
-		if e.Kind == wayland.Leave {
+	case linuxui.Blur, linuxui.Leave:
+		if e.Kind == linuxui.Leave {
 			b.inside = false
 		}
 		b.drag, b.consumed, b.clicked = false, false, false
 		b.edge, b.Pressed = 0, 0
 		return false, false, nil
-	case wayland.Motion:
+	case linuxui.Motion:
 		b.inside, b.x, b.y = true, e.X/zoom, e.Y/zoom
-	case wayland.Press, wayland.Release, wayland.Scroll:
+	case linuxui.Press, linuxui.Release, linuxui.Scroll:
 	default:
 		return false, false, nil
 	}
@@ -58,7 +58,7 @@ func (b *Bar) Input(e wayland.Event, f wayland.Frame, captured bool, zoom float3
 	}
 
 	switch e.Kind {
-	case wayland.Press:
+	case linuxui.Press:
 		b.drag = false
 		b.consumed = true
 		b.Pressed = b.Hit()
@@ -76,12 +76,12 @@ func (b *Bar) Input(e wayland.Event, f wayland.Frame, captured bool, zoom float3
 		} else {
 			b.clicked = false
 		}
-	case wayland.Motion:
+	case linuxui.Motion:
 		if b.drag && !b.nearPress() {
 			b.drag, b.clicked = false, false
 			f.Window.Move(b.serial)
 		}
-	case wayland.Release:
+	case linuxui.Release:
 		button := b.Pressed
 		b.consumed, b.drag, b.Pressed = false, false, 0
 		if button != 0 && button == b.Hit() {
@@ -103,23 +103,23 @@ func (b *Bar) nearPress() bool {
 	return dx*dx+dy*dy <= 16
 }
 
-func (b *Bar) toggle(f wayland.Frame) error {
+func (b *Bar) toggle(f linuxui.Frame) error {
 	if f.State.Maximized {
 		return f.Window.Restore()
 	}
 	return f.Window.Maximize()
 }
 
-func (b *Bar) Cursor(captured bool, fallback func() wayland.Cursor) wayland.Cursor {
+func (b *Bar) Cursor(captured bool, fallback func() linuxui.Cursor) linuxui.Cursor {
 	if b.Bounds.H > 0 && !captured {
 		if b.Hit() != 0 {
-			return wayland.Pointer
+			return linuxui.Pointer
 		}
 		if b.edge != 0 {
 			return b.edge.Cursor()
 		}
 		if b.y < b.Bounds.H {
-			return wayland.Default
+			return linuxui.Default
 		}
 	}
 	return fallback()

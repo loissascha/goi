@@ -37,6 +37,9 @@ type request struct {
 	fd   int // owned duplicate, or -1
 }
 
+// ErrUnavailable signals connection failure before any window callbacks ran.
+var ErrUnavailable = errors.New("Wayland unavailable")
+
 func connect() (*wire, error) {
 	path := os.Getenv("WAYLAND_DISPLAY")
 	if path == "" {

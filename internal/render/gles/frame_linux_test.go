@@ -1,4 +1,4 @@
-//go:build goiwayland && !sdl3
+//go:build (goiwayland || goix11) && !sdl3
 
 package gles
 

@@ -1,4 +1,4 @@
-//go:build goiwayland && !sdl3
+//go:build (goiwayland || goix11) && !sdl3
 
 package goi
 
@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/loissascha/goi/internal/backend/wayland"
+	wayland "github.com/loissascha/goi/internal/backend/linuxui"
 	"github.com/loissascha/goi/internal/render"
 	"github.com/loissascha/goi/internal/render/gles"
 )

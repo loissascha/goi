@@ -1,4 +1,4 @@
-//go:build goiwayland && !sdl3
+//go:build (goiwayland || goix11) && !sdl3
 
 package platform_test
 
@@ -9,10 +9,19 @@ import (
 	"github.com/loissascha/goi"
 )
 
-func TestWaylandAppReopen(t *testing.T) {
-	if os.Getenv("GOI_WAYLAND_LIVE") != "1" {
-		t.Skip("requires a visible Wayland session")
+func requireDesktop(t *testing.T) {
+	t.Helper()
+	if goi.Backend == "goiwayland" && os.Getenv("GOI_WAYLAND_LIVE") == "1" {
+		return
 	}
+	if goi.Backend == "goix11" && os.Getenv("GOI_X11_LIVE") == "1" {
+		return
+	}
+	t.Skip("requires an opted-in visible Linux desktop")
+}
+
+func TestLinuxAppReopen(t *testing.T) {
+	requireDesktop(t)
 	a := goi.NewApp(goi.AppOptions{ID: "io.example.Goi", Name: "First", QuitOnLastWindowClose: true})
 	var closed int
 	onClose := func(*goi.Renderer) { closed++ }
@@ -38,10 +47,8 @@ func TestWaylandAppReopen(t *testing.T) {
 
 // Opt in on a visible desktop. Opening a new process per run would hide
 // descriptors leaked by the previous window.
-func TestWaylandRepeatedRun(t *testing.T) {
-	if os.Getenv("GOI_WAYLAND_LIVE") != "1" {
-		t.Skip("set GOI_WAYLAND_LIVE=1 in a visible Wayland session")
-	}
+func TestLinuxRepeatedRun(t *testing.T) {
+	requireDesktop(t)
 	// Initialize Go's process-wide epoll/eventfd pair before measuring.
 	// Otherwise its lazy creation during a later run looks like a leak.
 	reader, writer, err := os.Pipe()

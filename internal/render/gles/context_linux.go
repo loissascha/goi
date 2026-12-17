@@ -1,4 +1,4 @@
-//go:build goiwayland && !sdl3
+//go:build (goiwayland || goix11) && !sdl3
 
 // Package gles renders offscreen without creating or borrowing Wayland objects.
 package gles

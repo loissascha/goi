@@ -1,4 +1,4 @@
-//go:build !sdl3 && !goiwayland && !(darwin && goicocoa)
+//go:build !sdl3 && !goiwayland && !(linux && goix11) && !(darwin && goicocoa)
 
 package titlebar
 

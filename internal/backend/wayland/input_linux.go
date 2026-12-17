@@ -9,43 +9,29 @@ import (
 	"unicode/utf8"
 
 	"github.com/ebitengine/purego"
+	"github.com/loissascha/goi/internal/backend/linuxui"
 	"golang.org/x/sys/unix"
 )
 
-type Kind uint8
+type Kind = linuxui.Kind
+type Event = linuxui.Event
+type Cursor = linuxui.Cursor
 
 const (
-	Motion Kind = iota
-	Press
-	Release
-	Scroll
-	Leave
-	Blur
-	Key
-	Paste
-	Drop
-	RightPress
-)
-
-type Event struct {
-	Kind                Kind
-	X, Y                float32
-	Sym                 uint32
-	Rune                rune
-	Shift, Ctrl, Repeat bool
-	Lines               float32
-	Target, Text        string
-	Serial, Time        uint32 // pointer button serial and milliseconds
-}
-
-// Values from wp_cursor_shape_device_v1.shape.
-type Cursor uint32
-
-const (
-	Default          Cursor = 1
-	Pointer          Cursor = 4
-	Text             Cursor = 9
-	ResizeHorizontal Cursor = 26
+	Motion           = linuxui.Motion
+	Press            = linuxui.Press
+	Release          = linuxui.Release
+	Scroll           = linuxui.Scroll
+	Leave            = linuxui.Leave
+	Blur             = linuxui.Blur
+	Key              = linuxui.Key
+	Paste            = linuxui.Paste
+	Drop             = linuxui.Drop
+	RightPress       = linuxui.RightPress
+	Default          = linuxui.Default
+	Pointer          = linuxui.Pointer
+	Text             = linuxui.Text
+	ResizeHorizontal = linuxui.ResizeHorizontal
 )
 
 func (c *client) setCursor(shape Cursor) {

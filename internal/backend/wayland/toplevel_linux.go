@@ -5,11 +5,11 @@ package wayland
 import (
 	"errors"
 	"io"
+
+	"github.com/loissascha/goi/internal/backend/linuxui"
 )
 
-type State struct {
-	Maximized, Fullscreen, Focused bool
-}
+type State = linuxui.State
 
 // Toplevel operations are requests. Only configure events change State.
 type Toplevel struct{ c *client }
@@ -21,28 +21,14 @@ func (t Toplevel) Move(serial uint32) {
 	}
 }
 
-type Edge uint32
+type Edge = linuxui.Edge
 
 const (
-	Top    Edge = 1
-	Bottom Edge = 2
-	Left   Edge = 4
-	Right  Edge = 8
+	Top    = linuxui.Top
+	Bottom = linuxui.Bottom
+	Left   = linuxui.Left
+	Right  = linuxui.Right
 )
-
-func (e Edge) Cursor() Cursor {
-	switch e {
-	case Top, Bottom:
-		return 27
-	case Left, Right:
-		return ResizeHorizontal
-	case Top | Right, Bottom | Left:
-		return 28
-	case Top | Left, Bottom | Right:
-		return 29
-	}
-	return Default
-}
 
 func (t Toplevel) Resize(serial uint32, edge Edge) {
 	if t.c.seat != 0 && edge != 0 {

@@ -48,7 +48,7 @@ CGO_ENABLED=0 go list -deps -tags goiwayland ./examples/canvas | grep -Ei 'githu
 To exercise six consecutive `Run` calls in one Linux process, verify `OnClose` and compare `/proc/self/fd` counts after warmup, opt in explicitly:
 
 ```sh
-GOI_WAYLAND_LIVE=1 CGO_ENABLED=0 go test -count=1 -timeout 30s -tags goiwayland -run '^TestWayland(RepeatedRun|AppReopen)$' ./internal/platform
+GOI_WAYLAND_LIVE=1 CGO_ENABLED=0 go test -count=1 -timeout 30s -tags goiwayland -run '^TestLinux(RepeatedRun|AppReopen)$' ./internal/platform
 ```
 
 Run from a terminal in the session being tested. Start with a visible, unobscured window; compositors may suspend frame callbacks when a window is hidden.

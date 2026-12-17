@@ -1,0 +1,114 @@
+//go:build (goiwayland || goix11) && !sdl3
+
+// Package linuxui shares frame and input semantics between X11 and Wayland.
+package linuxui
+
+import (
+	"image"
+	"time"
+)
+
+type Toplevel interface {
+	Move(uint32)
+	Resize(uint32, Edge)
+	SetTitle(string) error
+	Minimize() error
+	Maximize() error
+	Restore() error
+	SetFullscreen(bool) error
+}
+
+type Options struct {
+	SetWake                                  func(func())
+	Dispatch                                 func() bool
+	FrameInterval, IdleInterval              time.Duration
+	Title, AppID                             string
+	Width, Height                            int
+	MinWidth, MinHeight, MaxWidth, MaxHeight int
+	Maximized, Fullscreen                    bool
+	ForceClient                              bool
+	FileDrops                                bool
+	BarHeight                                int
+	Icon                                     image.Image
+}
+
+type Frame struct {
+	DesktopParent        string
+	Width, Height, Scale int
+	// CoordinateScale is the number of window units per logical unit when
+	// the server uses physical coordinates (X11). Zero means one.
+	CoordinateScale float32
+	BarHeight       int // included in Height; zero for server decorations or fullscreen
+	State           State
+	Window          Toplevel
+	// Window operations are valid only inside the draw callback.
+	SetCursor func(Cursor)
+	Damage    func(image.Rectangle) // changed physical pixels; defaults to full frame
+	Copy      func(string) bool
+	Paste     func(string)
+	// Events is borrowed for the duration of the draw callback only.
+	Events []Event
+}
+
+type Kind uint8
+
+const (
+	Motion Kind = iota
+	Press
+	Release
+	Scroll
+	Leave
+	Blur
+	Key
+	Paste
+	Drop
+	RightPress
+)
+
+type Event struct {
+	Kind                Kind
+	X, Y                float32
+	Sym                 uint32
+	Rune                rune
+	Shift, Ctrl, Repeat bool
+	Lines               float32
+	Target, Text        string
+	Serial, Time        uint32 // pointer button serial and milliseconds
+}
+
+// Values from wp_cursor_shape_device_v1.shape.
+type Cursor uint32
+
+const (
+	Default          Cursor = 1
+	Pointer          Cursor = 4
+	Text             Cursor = 9
+	ResizeHorizontal Cursor = 26
+)
+
+type State struct {
+	Maximized, Fullscreen, Focused bool
+}
+
+type Edge uint32
+
+const (
+	Top    Edge = 1
+	Bottom Edge = 2
+	Left   Edge = 4
+	Right  Edge = 8
+)
+
+func (e Edge) Cursor() Cursor {
+	switch e {
+	case Top, Bottom:
+		return 27
+	case Left, Right:
+		return ResizeHorizontal
+	case Top | Right, Bottom | Left:
+		return 28
+	case Top | Left, Bottom | Right:
+		return 29
+	}
+	return Default
+}

@@ -12,37 +12,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/loissascha/goi/internal/backend/linuxui"
 	"golang.org/x/sys/unix"
 )
 
-type Options struct {
-	SetWake                                  func(func())
-	Dispatch                                 func() bool
-	FrameInterval, IdleInterval              time.Duration
-	Title, AppID                             string
-	Width, Height                            int
-	MinWidth, MinHeight, MaxWidth, MaxHeight int
-	Maximized, Fullscreen                    bool
-	ForceClient                              bool
-	FileDrops                                bool
-	BarHeight                                int
-	Icon                                     image.Image
-}
-
-type Frame struct {
-	DesktopParent        string
-	Width, Height, Scale int
-	BarHeight            int // included in Height; zero for server decorations or fullscreen
-	State                State
-	Window               Toplevel
-	// Window operations are valid only inside the draw callback.
-	SetCursor func(Cursor)
-	Damage    func(image.Rectangle) // changed physical pixels; defaults to full frame
-	Copy      func(string) bool
-	Paste     func(string)
-	// Events is borrowed for the duration of the draw callback only.
-	Events []Event
-}
+type Options = linuxui.Options
+type Frame = linuxui.Frame
 
 type drawFrame func(Frame) (*image.RGBA, bool, error)
 
@@ -86,7 +61,7 @@ func Run(o Options, draw drawFrame) error {
 	}
 	conn, err := connect()
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	c := client{wire: conn, frame: Frame{Width: o.Width, Height: o.Height, Scale: 1}}
 	defer c.close()

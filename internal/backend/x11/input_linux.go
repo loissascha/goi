@@ -1,0 +1,197 @@
+//go:build goix11 && !sdl3
+
+package x11
+
+import (
+	"image"
+	"unicode"
+
+	"github.com/ebitengine/purego"
+	"github.com/jezek/xgb"
+	x "github.com/jezek/xgb/xproto"
+	ui "github.com/loissascha/goi/internal/backend/linuxui"
+)
+
+type keyboard struct {
+	first     x.Keycode
+	mapping   *x.GetKeyboardMappingReply
+	lib       uintptr
+	character func(uint32) uint32
+	released  x.Keycode
+	time      x.Timestamp
+}
+
+func (k *keyboard) load(conn *xgb.Conn) error {
+	setup := x.Setup(conn)
+	k.first = setup.MinKeycode
+	m, err := x.GetKeyboardMapping(conn, k.first, byte(setup.MaxKeycode-k.first+1)).Reply()
+	if err != nil {
+		return err
+	}
+	k.mapping = m
+	if k.lib == 0 {
+		k.lib, _ = purego.Dlopen("libxkbcommon.so.0", purego.RTLD_LAZY|purego.RTLD_LOCAL)
+		if k.lib != 0 {
+			purego.RegisterLibFunc(&k.character, k.lib, "xkb_keysym_to_utf32")
+		}
+	}
+	return nil
+}
+
+func (k *keyboard) key(e x.KeyPressEvent) ui.Event {
+	out := ui.Event{Kind: ui.Key, Shift: e.State&x.ModMaskShift != 0, Ctrl: e.State&x.ModMaskControl != 0,
+		Repeat: e.Detail == k.released && e.Time == k.time}
+	n := int(k.mapping.KeysymsPerKeycode)
+	start := (int(e.Detail) - int(k.first)) * n
+	if n == 0 || start < 0 || start+n > len(k.mapping.Keysyms) {
+		return out
+	}
+	syms := k.mapping.Keysyms[start : start+n]
+	group := int(e.State>>13&3) * 2
+	if e.State&x.ModMask5 != 0 {
+		group = 4
+	}
+	if group >= n || syms[group] == 0 {
+		group = 0
+	}
+	sym := syms[group]
+	shift := out.Shift
+	if e.State&x.ModMaskLock != 0 && unicode.IsLetter(rune(sym)) {
+		shift = !shift
+	}
+	if shift && group+1 < n && syms[group+1] != 0 {
+		sym = syms[group+1]
+	}
+	out.Sym = uint32(sym)
+	if k.character != nil {
+		out.Rune = rune(k.character(out.Sym))
+	} else if sym <= 255 {
+		out.Rune = rune(sym)
+	} else if sym>>24 == 1 {
+		out.Rune = rune(sym & 0xffffff)
+	}
+	return out
+}
+
+func (c *client) loadCursors() {
+	font, err := x.NewFontId(c.conn)
+	if err != nil || x.OpenFontChecked(c.conn, font, 6, "cursor").Check() != nil {
+		return
+	}
+	defer x.CloseFont(c.conn, font)
+	c.cursors = make(map[ui.Cursor]x.Cursor)
+	for shape, glyph := range map[ui.Cursor]uint16{ui.Pointer: 60, ui.Text: 152, ui.ResizeHorizontal: 108, 27: 116, 28: 136, 29: 134} {
+		id, err := x.NewCursorId(c.conn)
+		if err == nil {
+			x.CreateGlyphCursor(c.conn, id, font, font, glyph, glyph+1, 0, 0, 0, 65535, 65535, 65535)
+			c.cursors[shape] = id
+		}
+	}
+}
+
+func (c *client) setCursor(shape ui.Cursor) {
+	if shape != c.cursor {
+		c.cursor = shape
+		x.ChangeWindowAttributes(c.conn, c.win, x.CwCursor, []uint32{uint32(c.cursors[shape])})
+	}
+}
+
+func (c *client) push(e ui.Event) {
+	events := c.frame.Events
+	if n := len(events); n > 0 && e.Kind == ui.Motion && events[n-1].Kind == ui.Motion {
+		events[n-1] = e
+		return
+	}
+	c.frame.Events = append(events, e)
+}
+
+func (c *client) motion(x, y int16) {
+	c.push(ui.Event{Kind: ui.Motion, X: float32(x), Y: float32(y)})
+}
+
+func (c *client) event(event xgb.Event) error {
+	f := &c.frame
+	c.active = true
+	switch e := event.(type) {
+	case x.MapNotifyEvent:
+		c.mapped = true
+	case x.UnmapNotifyEvent:
+		c.mapped = false
+	case x.DestroyNotifyEvent:
+		c.closed = true
+	case x.ExposeEvent:
+		c.exposed = c.exposed.Union(image.Rect(int(e.X), int(e.Y), int(e.X)+int(e.Width), int(e.Y)+int(e.Height)))
+	case x.ConfigureNotifyEvent:
+		f.Width, f.Height = int(e.Width), int(e.Height)
+	case x.FocusInEvent:
+		f.State.Focused = true
+	case x.FocusOutEvent:
+		f.State.Focused = false
+		c.target = ""
+		c.push(ui.Event{Kind: ui.Blur})
+	case x.EnterNotifyEvent:
+		c.motion(e.EventX, e.EventY)
+	case x.LeaveNotifyEvent:
+		// During the implicit button grab we still receive motion and release.
+		if e.State&x.ButtonMask1 == 0 {
+			c.push(ui.Event{Kind: ui.Leave})
+		}
+	case x.MotionNotifyEvent:
+		c.rootX, c.rootY = e.RootX, e.RootY
+		c.motion(e.EventX, e.EventY)
+	case x.ButtonPressEvent:
+		c.rootX, c.rootY = e.RootX, e.RootY
+		c.motion(e.EventX, e.EventY)
+		switch e.Detail {
+		case 1:
+			c.push(ui.Event{Kind: ui.Press, Time: uint32(e.Time)})
+		case 3:
+			c.push(ui.Event{Kind: ui.RightPress})
+		case 4:
+			c.push(ui.Event{Kind: ui.Scroll, Lines: -1})
+		case 5:
+			c.push(ui.Event{Kind: ui.Scroll, Lines: 1})
+		}
+	case x.ButtonReleaseEvent:
+		if e.Detail == 1 {
+			c.motion(e.EventX, e.EventY)
+			c.push(ui.Event{Kind: ui.Release, Time: uint32(e.Time)})
+		}
+	case x.KeyPressEvent:
+		c.keyTime = e.Time
+		c.push(c.keys.key(e))
+	case x.KeyReleaseEvent:
+		c.keys.released, c.keys.time = e.Detail, e.Time
+	case x.MappingNotifyEvent:
+		return c.keys.load(c.conn)
+	case x.PropertyNotifyEvent:
+		if e.Atom == c.atoms["_NET_WM_STATE"] {
+			states := c.atomList(c.win, e.Atom)
+			f.State.Maximized = states[c.atom("_NET_WM_STATE_MAXIMIZED_VERT")] && states[c.atom("_NET_WM_STATE_MAXIMIZED_HORZ")]
+			f.State.Fullscreen = states[c.atom("_NET_WM_STATE_FULLSCREEN")]
+			if c.opts.ForceClient {
+				f.BarHeight = c.opts.BarHeight
+				if f.State.Fullscreen {
+					f.BarHeight = 0
+				}
+				c.limits()
+			}
+		}
+	case x.ClientMessageEvent:
+		if e.Format != 32 || e.Window != c.win {
+			break
+		}
+		if e.Type == c.atoms["WM_PROTOCOLS"] && e.Data.Data32[0] == c.atom("WM_DELETE_WINDOW") {
+			c.closed = true
+		} else if c.opts.FileDrops {
+			c.drag(e)
+		}
+	case x.SelectionRequestEvent:
+		c.serve(e)
+	case x.SelectionNotifyEvent:
+		c.receive(e)
+	case x.SelectionClearEvent:
+		c.clipboard = ""
+	}
+	return nil
+}

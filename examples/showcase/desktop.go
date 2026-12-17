@@ -193,10 +193,10 @@ func (d *desktopDemo) frame(ui *goi.UI) {
 		ui.Label("Start with -tray or -tray-only to test menus and reopening.")
 	}
 	ui.Separator()
-	if goi.Backend == "goiwayland" || goi.Backend == "goicocoa" {
+	if goi.Backend == "goiwayland" || goi.Backend == "goix11" || goi.Backend == "goilinux" || goi.Backend == "goicocoa" {
 		heading(ui, "Selected paths  /  Drop local files anywhere in this window")
 	} else {
-		heading(ui, "Selected paths  /  Drops require goiwayland or goicocoa")
+		heading(ui, "Selected paths  /  Drops require a Goi Linux or Cocoa backend")
 	}
 	for _, path := range d.paths {
 		ui.Label(path)

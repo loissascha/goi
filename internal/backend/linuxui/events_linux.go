@@ -1,6 +1,6 @@
-//go:build goiwayland && !sdl3
+//go:build (goiwayland || goix11) && !sdl3
 
-package wayland
+package linuxui
 
 import (
 	"unicode"
@@ -44,7 +44,7 @@ func Deliver(in *backend.Input, e Event, zoom, height float32) {
 		case 0xff1b:
 			in.Escape()
 		default:
-			if k := waylandKeys[e.Sym]; k != backend.KeyNone && !(e.Repeat && k == backend.KeySpace) {
+			if k := keys[e.Sym]; k != backend.KeyNone && !(e.Repeat && k == backend.KeySpace) {
 				in.Key(k, e.Shift)
 			}
 			if unicode.IsPrint(e.Rune) {
@@ -55,7 +55,7 @@ func Deliver(in *backend.Input, e Event, zoom, height float32) {
 }
 
 // XKB keysyms independent of the physical keyboard layout.
-var waylandKeys = map[uint32]backend.Key{
+var keys = map[uint32]backend.Key{
 	0xff52: backend.KeyUp, 0xff54: backend.KeyDown,
 	0xff0d: backend.KeyEnter, 0xff8d: backend.KeyEnter, 0x20: backend.KeySpace, 0xff08: backend.KeyBackspace,
 	0xffff: backend.KeyDelete, 0xff51: backend.KeyLeft, 0xff53: backend.KeyRight, 0xff50: backend.KeyHome, 0xff57: backend.KeyEnd,

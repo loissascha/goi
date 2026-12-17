@@ -17,7 +17,7 @@ const Backend = platform.Backend
 // Options configures one window. Zero values select defaults.
 type Options struct {
 	Title               string
-	AppID               string      // Wayland desktop entry ID (goiwayland only)
+	AppID               string      // Wayland desktop entry ID or X11 window class
 	Icon                image.Image // optional square runtime icon (1–1024 px), where supported
 	Width, Height       int
 	MinWidth, MinHeight int // logical pixels; zero leaves that dimension unconstrained
@@ -25,17 +25,17 @@ type Options struct {
 	FixedSize           bool // disable user resizing at the initial windowed size
 	Maximized           bool
 	Fullscreen          bool
-	Decorations         DecorationMode  // goiwayland and goicocoa: automatic by default
+	Decorations         DecorationMode  // Goi Linux and Cocoa: automatic by default
 	TitleBar            *TitleBarStyle  // appearance of Goi-drawn decorations
 	Theme               *Theme          // nil selects the system theme when the window opens
 	Scale               float32         // multiplier for the OS display scale
 	Font                []byte          // optional TrueType/OpenType font
 	Renderer            string          // graphics API, e.g. "vulkan" or "software"
-	FrameInterval       time.Duration   // goiwayland, goicocoa: minimum time between frame starts
+	FrameInterval       time.Duration   // Goi Linux and Cocoa: minimum time between frame starts
 	IdleInterval        time.Duration   // longer interval after unchanged frames; see backend defaults
 	Library             string          // SDL3 library path (only with -tags sdl3)
 	OnClose             func(*Renderer) // release resources before renderer destruction
-	OnDrop              func([]string)  // goiwayland and goicocoa: receive local file drops before the frame
+	OnDrop              func([]string)  // Goi Linux and Cocoa: receive local file drops before the frame
 }
 
 type windowState struct {

@@ -3,11 +3,11 @@
 package wayland
 
 import (
-	"encoding/binary"
 	"errors"
 	"image"
 	"image/draw"
 
+	"github.com/loissascha/goi/internal/backend/linuxui"
 	"golang.org/x/sys/unix"
 )
 
@@ -102,10 +102,7 @@ func (b *buffer) copyRegion(src *image.RGBA, rect image.Rectangle) {
 			copy(dst, row)
 			continue
 		}
-		for i := 0; i < len(row); i += 4 {
-			v := binary.LittleEndian.Uint32(row[i:])
-			binary.LittleEndian.PutUint32(dst[i:], v&0xff00ff00|(v&0xff)<<16|(v>>16)&0xff)
-		}
+		linuxui.CopyBGRA(dst, row)
 	}
 }
 

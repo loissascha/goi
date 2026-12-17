@@ -2,13 +2,15 @@
 
 [Application guide](guide.md) · [Widgets and layout](widgets/README.md)
 
-Choose a window backend at **build time**. Use one tag at a time; `sdl3` takes precedence. `goi.Backend` reports the compiled backend. `Options.Renderer` selects a graphics API within it. Leave it empty for automatic selection.
+Choose a window backend at **build time**. The Linux tags can be combined; `sdl3` takes precedence. `goi.Backend` reports the compiled backend. `Options.Renderer` selects a graphics API within it. Leave it empty for automatic selection.
 
 | Build flag | `goi.Backend` | When to use it |
 |---|---|---|
 | None | `native` | Default for Windows, Linux and macOS. |
 | `-tags goicocoa` | `goicocoa` | Experimental macOS backend with AppKit services and menu-bar apps. |
 | `-tags goiwayland` | `goiwayland` | Experimental Linux backend for a Wayland session. |
+| `-tags goix11` | `goix11` | [Experimental X11 backend](x11.md) for Linux, including XWayland. |
+| `-tags goiwayland,goix11` | `goilinux` | Prefer Wayland with [X11 fallback](x11.md). |
 | `-tags sdl3` | `sdl3` | Alternative window and rendering implementation requiring SDL 3.4. |
 
 Run these commands in your application module. Replace `.` with your main package if it lives elsewhere.
