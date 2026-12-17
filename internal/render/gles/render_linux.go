@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"image"
 	"unsafe"
+
+	"github.com/loissascha/goi/internal/render"
 )
 
 const (
@@ -150,8 +152,8 @@ func (d *Device) Begin(bounds, dirty image.Rectangle, red, green, blue float32, 
 		return err
 	}
 	g := &d.gl
-	g.viewport(0, 0, int32(d.width), int32(d.height))
-	g.uniform2f(d.sizeLocation, float32(d.width), float32(d.height))
+	g.viewport(0, 0, int32(bounds.Dx()), int32(bounds.Dy()))
+	g.uniform2f(d.sizeLocation, float32(bounds.Dx()), float32(bounds.Dy()))
 	d.clip(dirty)
 	g.clearColor(red, green, blue, 1)
 	g.clear(0x4000)
@@ -171,7 +173,30 @@ func (d *Device) Read(dst *image.RGBA, dirty image.Rectangle) error {
 	if dirty.Empty() || !dirty.In(dst.Rect) {
 		return fmt.Errorf("invalid GLES readback %v", dirty)
 	}
-	d.gl.pixelStorei(0x0d02, int32(dst.Stride/4)) // GL_PACK_ROW_LENGTH
-	d.gl.readPixels(int32(dirty.Min.X), int32(dirty.Min.Y), int32(dirty.Dx()), int32(dirty.Dy()), rgba, unsignedByte, &dst.Pix[dst.PixOffset(dirty.Min.X, dirty.Min.Y)])
-	return d.check()
+	return d.ReadPixels(dirty, dst.Pix[dst.PixOffset(dirty.Min.X, dirty.Min.Y):], dst.Stride, false)
+}
+
+// ReadPixels writes directly into a released presentation mapping. GL's
+// row length is in pixels, and the destination begins at the dirty origin.
+func (d *Device) ReadPixels(r image.Rectangle, dst []byte, stride int, bgra bool) error {
+	if r.Empty() || !r.In(image.Rect(0, 0, d.width, d.height)) || stride%4 != 0 || stride < 4*r.Dx() ||
+		len(dst) < 4*r.Dx() || r.Dy()-1 > (len(dst)-4*r.Dx())/stride {
+		return fmt.Errorf("invalid GLES transfer %v, stride %d, bytes %d", r, stride, len(dst))
+	}
+	format := uint32(rgba)
+	if bgra && d.readBGRA {
+		format = 0x80e1
+	} // GL_BGRA_EXT
+	d.gl.pixelStorei(0x0d02, int32(stride/4))
+	d.gl.readPixels(int32(r.Min.X), int32(r.Min.Y), int32(r.Dx()), int32(r.Dy()), format, unsignedByte, &dst[0])
+	if err := d.check(); err != nil {
+		return err
+	}
+	if bgra && !d.readBGRA {
+		for y := range r.Dy() {
+			row := dst[y*stride:][:r.Dx()*4]
+			render.CopyBGRA(row, row)
+		}
+	}
+	return nil
 }

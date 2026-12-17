@@ -17,6 +17,7 @@ import (
 func TestFrameIntervals(t *testing.T) {
 	c := client{geometry: Options{FrameInterval: 10 * time.Millisecond, IdleInterval: time.Second}}
 	last := time.Now()
+	c.pacer.Presented(false)
 	if !c.nextFrame(time.Time{}).IsZero() {
 		t.Fatal("delayed first frame")
 	}
@@ -28,6 +29,7 @@ func TestFrameIntervals(t *testing.T) {
 		t.Fatal("input did not restore active rate")
 	}
 	c.frame.Events = nil
+	c.pacer.Presented(false)
 	c.forcePresent = true
 	if c.nextFrame(last).Sub(last) != 10*time.Millisecond {
 		t.Fatal("configure delayed by idle interval")
@@ -47,7 +49,9 @@ func TestAlternatingBufferDamage(t *testing.T) {
 			prev := bytes.Clone(other.data)
 			copy(src.Pix[4*i:], []byte{1, 2, 3, 255})
 			x, y := i%4, i/4
-			c.updateBuffer(cur, src, image.Rect(x, y, x+1, y+1))
+			if err := c.updateBuffer(cur, src, image.Rect(x, y, x+1, y+1)); err != nil {
+				t.Fatal(err)
+			}
 			if !bytes.Equal(prev, other.data) {
 				t.Fatal("busy buffer modified")
 			}
@@ -59,6 +63,62 @@ func TestAlternatingBufferDamage(t *testing.T) {
 				t.Fatalf("frame %d: %v", i, cur.data)
 			}
 		}
+	}
+}
+
+func TestReadbackCatchesUpReleasedView(t *testing.T) {
+	var c client
+	first, second := &c.buffers[0], &c.buffers[1]
+	for _, b := range []*buffer{first, second} {
+		*b = buffer{width: 7, height: 5, data: make([]byte, 7*5*4), rgba: true}
+	}
+	want := image.Rect(2, 1, 4, 2)
+	c.geometry.ReadPixels = func(r image.Rectangle, dst []byte, stride int, bgra bool) error {
+		if r != want || stride != 28 || bgra {
+			t.Fatalf("readback %v stride=%d bgra=%t", r, stride, bgra)
+		}
+		dst[0] = 255
+		return nil
+	}
+	second.busy = true
+	if err := c.updateBuffer(first, nil, want); err != nil {
+		t.Fatal(err)
+	}
+	if second.data[36] != 0 || first.data[36] != 255 {
+		t.Fatal("incorrect readback origin or busy write")
+	}
+	first.busy, second.busy = true, false
+	want = image.Rect(2, 1, 7, 5)
+	if err := c.updateBuffer(second, nil, image.Rect(6, 4, 7, 5)); err != nil {
+		t.Fatal(err)
+	}
+	if second.data[36] != 255 || !second.stale.Empty() {
+		t.Fatal("released buffer did not catch up")
+	}
+}
+
+func TestResizeReusesReleasedPool(t *testing.T) {
+	c, _ := pair(t)
+	c.frame = Frame{Width: 800, Height: 600, Scale: 1}
+	b := &c.buffers[0]
+	if err := c.prepare(b); err != nil {
+		t.Fatal(err)
+	}
+	pool, view := b.pool, b.id
+	b.stale = image.Rectangle{}
+	c.frame.Width = 799
+	if err := c.prepare(b); err != nil {
+		t.Fatal(err)
+	}
+	if b.pool != pool || b.id == view || b.stale != image.Rect(0, 0, 799, 600) {
+		t.Fatal("expected a fresh, fully invalidated view of the same pool")
+	}
+	c.frame.Width = 200
+	if err := c.prepare(b); err != nil {
+		t.Fatal(err)
+	}
+	if b.pool == pool || len(b.data) != 200*600*4 {
+		t.Fatal("oversized pool retained")
 	}
 }
 

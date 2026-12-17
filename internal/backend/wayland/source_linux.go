@@ -43,7 +43,7 @@ func (s *appSource) dispatchReady(_ int16, _ time.Time) error {
 		s.c.closed = true
 	}
 	// Resume active pacing for application changes without bypassing frame gates.
-	s.c.forcePresent = true
+	s.c.pacer.Wake()
 	return nil
 }
 

@@ -11,13 +11,14 @@ import (
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/shm"
 	x "github.com/jezek/xgb/xproto"
-	"github.com/loissascha/goi/internal/backend/linuxui"
+	"github.com/loissascha/goi/internal/render"
 	"golang.org/x/sys/unix"
 )
 
 type buffer struct {
 	maxWords int
 	shared   bool
+	busy     bool
 	seg      shm.Seg
 	data     []byte
 }
@@ -77,7 +78,7 @@ func pack(dst []byte, src *image.RGBA, r image.Rectangle) {
 	for y := r.Min.Y; y < r.Max.Y; y++ {
 		start := src.PixOffset(r.Min.X, y)
 		row := src.Pix[start : start+4*r.Dx()]
-		linuxui.CopyBGRA(dst, row)
+		render.CopyBGRA(dst, row)
 		dst = dst[len(row):]
 	}
 }
@@ -85,18 +86,22 @@ func pack(dst []byte, src *image.RGBA, r image.Rectangle) {
 func (c *client) present(src *image.RGBA, r image.Rectangle) error {
 	b := &c.buffer
 	if b.shared {
-		size := 4 * src.Rect.Dx() * src.Rect.Dy()
-		if len(b.data) < size {
+		size := render.PixelCapacity(len(b.data), 4*c.frame.Width*c.frame.Height)
+		if len(b.data) != size {
 			b.close(c.conn)
 			b.shared = b.attach(c.conn, size)
 		}
 		if b.shared {
-			pack(b.data, src, r)
+			if err := c.fill(b.data, src, r); err != nil {
+				return err
+			}
 			w, h := uint16(r.Dx()), uint16(r.Dy())
-			// The check is also a fence: the server must finish reading
-			// the shared memory before the next frame overwrites it.
-			return shm.PutImageChecked(c.conn, x.Drawable(c.win), c.gc, w, h, 0, 0, w, h, int16(r.Min.X), int16(r.Min.Y),
-				c.screen.RootDepth, x.ImageFormatZPixmap, 0, b.seg, 0).Check()
+			// Keep dispatching input and worker requests while the server
+			// reads the mapping. Completion reopens the frame gate.
+			b.busy = true
+			shm.PutImage(c.conn, x.Drawable(c.win), c.gc, w, h, 0, 0, w, h, int16(r.Min.X), int16(r.Min.Y),
+				c.screen.RootDepth, x.ImageFormatZPixmap, 1, b.seg, 0)
+			return nil
 		}
 	}
 	// Core PutImage has a 16-bit length in four-byte units, header included.
@@ -110,9 +115,19 @@ func (c *client) present(src *image.RGBA, r image.Rectangle) error {
 		for top := r.Min.Y; top < r.Max.Y; top += rows {
 			height := min(rows, r.Max.Y-top)
 			data := b.data[:4*width*height]
-			pack(data, src, image.Rect(left, top, left+width, top+height))
+			if err := c.fill(data, src, image.Rect(left, top, left+width, top+height)); err != nil {
+				return err
+			}
 			x.PutImage(c.conn, x.ImageFormatZPixmap, x.Drawable(c.win), c.gc, uint16(width), uint16(height), int16(left), int16(top), 0, c.screen.RootDepth, data)
 		}
 	}
+	return nil
+}
+
+func (c *client) fill(data []byte, src *image.RGBA, r image.Rectangle) error {
+	if read := c.opts.ReadPixels; read != nil {
+		return read(r, data, 4*r.Dx(), true)
+	}
+	pack(data, src, r)
 	return nil
 }

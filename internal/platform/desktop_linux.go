@@ -57,6 +57,9 @@ func Run(o *Window) error {
 		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
 		ForceClient: o.ClientDecorations, BarHeight: barHeight,
 		Maximized: o.Maximized, Fullscreen: o.Fullscreen}
+	if r.gpu != nil {
+		opts.ReadPixels = r.gpu.ReadPixels
+	}
 	if o.App != nil {
 		opts.SetWake, opts.Dispatch = o.App.SetWake, o.Dispatch
 	}
@@ -109,7 +112,7 @@ func Run(o *Window) error {
 				return nil, false, err
 			}
 			if r.gpu != nil {
-				dirty, err := r.gpu.Render(o.Frame, &r.history)
+				dirty, err := r.gpu.RenderSurface(o.Frame, &r.history)
 				if err != nil {
 					return nil, false, err
 				}

@@ -48,6 +48,7 @@ type client struct {
 	rgba                                                             bool
 	damage                                                           image.Rectangle
 	forcePresent                                                     bool
+	pacer                                                            linuxui.Pacer
 }
 
 // Run draws only when the compositor has configured the surface, completed
@@ -148,14 +149,10 @@ func (c *client) loop(draw drawFrame, sources ...eventSource) error {
 }
 
 func (c *client) nextFrame(last time.Time) time.Time {
-	if last.IsZero() {
-		return last
+	if c.forcePresent || len(c.frame.Events) > 0 {
+		c.pacer.Wake()
 	}
-	interval := c.geometry.FrameInterval
-	if c.damage.Empty() && !c.forcePresent && len(c.frame.Events) == 0 {
-		interval = max(interval, c.geometry.IdleInterval)
-	}
-	return last.Add(interval)
+	return c.pacer.Next(last, &c.geometry, 0)
 }
 
 func (c *client) nextEvent() error {
@@ -199,7 +196,7 @@ func (c *client) present(b *buffer, draw drawFrame) error {
 	}
 	clear(c.frame.Events) // pasted text can be substantially larger than a key event
 	c.frame.Events = c.frame.Events[:0]
-	if pixels == nil || pixels.Rect.Dx() != b.width || pixels.Rect.Dy() != b.height {
+	if c.geometry.ReadPixels == nil && (pixels == nil || pixels.Rect.Dx() != b.width || pixels.Rect.Dy() != b.height) {
 		return errors.New("Wayland frame size does not match presentation buffer")
 	}
 	c.callback = c.id()
@@ -209,8 +206,11 @@ func (c *client) present(b *buffer, draw drawFrame) error {
 		dirty = full
 		c.forcePresent = false
 	}
+	c.pacer.Presented(!dirty.Empty())
 	if !dirty.Empty() {
-		c.updateBuffer(b, pixels, dirty)
+		if err := c.updateBuffer(b, pixels, dirty); err != nil {
+			return err
+		}
 		c.send(c.surface, 1, b.id, 0, 0) // attach
 		// wl_surface.damage takes logical coordinates, rounded outward.
 		scale := c.frame.Scale
@@ -222,7 +222,7 @@ func (c *client) present(b *buffer, draw drawFrame) error {
 	return c.err
 }
 
-func (c *client) updateBuffer(b *buffer, pixels *image.RGBA, dirty image.Rectangle) {
+func (c *client) updateBuffer(b *buffer, pixels *image.RGBA, dirty image.Rectangle) error {
 	// A released buffer may be several frames behind. Never write into a
 	// busy mapping: carry forward its missing pixels until it is selected.
 	for i := range c.buffers {
@@ -231,8 +231,16 @@ func (c *client) updateBuffer(b *buffer, pixels *image.RGBA, dirty image.Rectang
 			other.stale = other.stale.Union(dirty)
 		}
 	}
-	b.copyRegion(pixels, b.stale)
+	if read := c.geometry.ReadPixels; read != nil {
+		offset := 4 * (b.stale.Min.Y*b.width + b.stale.Min.X)
+		if err := read(b.stale, b.data[offset:], 4*b.width, !b.rgba); err != nil {
+			return err
+		}
+	} else {
+		b.copyRegion(pixels, b.stale)
+	}
 	b.stale = image.Rectangle{}
+	return nil
 }
 
 func (c *client) open(o Options) error {

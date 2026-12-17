@@ -46,7 +46,6 @@ Use the [platform parity checklist](platform-parity.md) when bringing up another
 | Area | Current Wayland behavior | Cocoa comparison |
 |---|---|---|
 | Direct GPU presentation | GLES renders offscreen and reads pixels back for `wl_shm` presentation. Direct submission of GPU buffers to the compositor is missing. | Metal presents `CAMetalLayer` drawables without CPU readback. |
-| Automatic idle pacing | Compositor callbacks pace active frames. Unchanged frames skip pixel work, but applications must set `IdleInterval` to reduce callback frequency. | The default Cocoa clock backs off to 100 ms after a short run of identical frames. |
 | Text editing | Ctrl+A/C/X/V and character movement work. Ctrl+Arrow word movement and Ctrl+Backspace/Delete word deletion are missing. | Option moves or deletes by word and Command handles line boundaries. |
 | Menus and installation | Tray menus work. Goi has no Linux application-menu integration or installer for a `.desktop` entry and launcher icon. | AppKit supplies application, Edit and Window menus. [`goi-bundle`](macos-packaging.md) creates a signed `.app`. |
 
@@ -111,9 +110,9 @@ Keep the experimental package behind `goiwayland && !sdl3` and Linux file suffix
 
 ### Frame pacing
 
-The compositor sets the default pace. To cap the frequency of application callbacks, set `Options.FrameInterval` (for example `time.Second / 60`). To reduce work on static screens, set `Options.IdleInterval` (for example `100 * time.Millisecond`). Both default to zero on Wayland. [Cocoa](macos-bringup.md) also supports these options with different defaults.
+The compositor paces active frames. After eight consecutive unchanged frames the default interval backs off to 100 ms. Input, configure events and worker requests restore active pacing. A frame still needs both compositor permission and a free buffer.
 
-The longer idle interval takes effect after a frame with no visual changes. Input and configure events restore the active rate. Background data changes and time-based animations may wait for the next idle callback, so leave the idle interval at zero when that delay matters. Neither option blocks event dispatch or overrides compositor readiness.
+Set a positive `Options.FrameInterval` (for example `time.Second / 60`) to set a minimum interval without automatic backoff. An explicit positive `Options.IdleInterval` applies from the first unchanged frame, subject to that minimum. Background data changes and time-based animations may wait for the next idle callback. See [Linux performance checks](linux-performance.md).
 
 ### Event loop and lifetime rules
 
@@ -160,7 +159,7 @@ GOI_GLES_LIVE=1 CGO_ENABLED=0 go test -tags goiwayland -run '^TestGLESReadback$'
 
 Only the canvas requires a compositor. Check the renderer name: `llvmpipe` means the driver is using software. An explicit GLES request returns an error if initialization fails.
 
-[`internal/render/gles`](../internal/render/gles) pins the window goroutine to one OS thread and creates a private EGL context. Resizing replaces its offscreen surface while retaining the context, shaders and glyph texture. The [adapter](../internal/render/gles/frame_linux.go) sends the same clipped triangles as software, reads the changed rectangle into the CPU image with `glReadPixels`, and reuses the normal Wayland buffer and damage handling. Unchanged frames skip GL. No Wayland objects are passed to EGL.
+[`internal/render/gles`](../internal/render/gles) pins the window goroutine to one OS thread and creates a private EGL context. Nearby sizes reuse the offscreen surface with an exact viewport. The [adapter](../internal/render/gles/frame_linux.go) retains the rendered image there. `glReadPixels` writes the selected buffer's outstanding damage directly into its released shared mapping, including changes missed while it was busy. No Wayland objects are passed to EGL.
 
 The cgo-free canvas ran for 120 callbacks under isolated Niri on AMD integrated graphics (`radeonsi`), including a fullscreen resize from 616×768 to 1280×800 and clean shutdown. Timings below use the same scene as the software benchmarks, excluding shared-memory presentation:
 

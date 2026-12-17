@@ -17,30 +17,31 @@ import (
 )
 
 type client struct {
-	conn                   *xgb.Conn
-	screen                 *x.ScreenInfo
-	win                    x.Window
-	gc                     x.Gcontext
-	atoms                  map[string]x.Atom
-	opts                   ui.Options
-	frame                  ui.Frame
-	mapped, closed, active bool
-	damage, exposed        image.Rectangle
-	buffer                 buffer
-	keys                   keyboard
-	cursors                map[ui.Cursor]x.Cursor
-	cursor                 ui.Cursor
-	rootX, rootY           int16
-	clipboard, target      string
-	keyTime, pasteTime     x.Timestamp
-	pasteDeadline          time.Time
-	pasteType              x.Atom
-	incoming               []byte
-	outgoing               transfer
-	dropSource             x.Window
-	dropAccepted           bool
-	dropTime               x.Timestamp
-	dropDeadline           time.Time
+	conn               *xgb.Conn
+	screen             *x.ScreenInfo
+	win                x.Window
+	gc                 x.Gcontext
+	atoms              map[string]x.Atom
+	opts               ui.Options
+	frame              ui.Frame
+	mapped, closed     bool
+	pacer              ui.Pacer
+	damage, exposed    image.Rectangle
+	buffer             buffer
+	keys               keyboard
+	cursors            map[ui.Cursor]x.Cursor
+	cursor             ui.Cursor
+	rootX, rootY       int16
+	clipboard, target  string
+	keyTime, pasteTime x.Timestamp
+	pasteDeadline      time.Time
+	pasteType          x.Atom
+	incoming           []byte
+	outgoing           transfer
+	dropSource         x.Window
+	dropAccepted       bool
+	dropTime           x.Timestamp
+	dropDeadline       time.Time
 }
 
 type drawFrame func(ui.Frame) (*image.RGBA, bool, error)
@@ -125,31 +126,24 @@ func (c *client) loop(q *queue, wake <-chan struct{}, draw drawFrame) error {
 	var batch []xgb.Event
 	timer := time.NewTimer(0)
 	defer timer.Stop()
-	interval := c.opts.FrameInterval
-	if interval <= 0 {
-		interval = time.Second / 60
-	}
+	const interval = time.Second / 60
 	for !c.closed {
 		c.expireTransfers(time.Now())
 		var tick <-chan time.Time
 		var next time.Time
-		if c.mapped && c.frame.Height > c.frame.BarHeight {
-			delay := interval
-			if !c.active {
-				delay = max(delay, c.opts.IdleInterval)
-			}
-			if time.Until(last.Add(delay)) <= 0 {
+		if c.mapped && !c.buffer.busy && c.frame.Height > c.frame.BarHeight {
+			next = c.pacer.Next(last, &c.opts, interval)
+			if time.Until(next) <= 0 {
 				last = time.Now()
 				if err := c.draw(draw); err != nil || c.closed {
 					return err
 				}
-				if !c.active {
-					delay = max(interval, c.opts.IdleInterval)
+				if c.buffer.busy {
+					next = time.Time{}
 				} else {
-					delay = interval
+					next = c.pacer.Next(last, &c.opts, interval)
 				}
 			}
-			next = last.Add(delay)
 		}
 		for _, deadline := range []time.Time{c.pasteDeadline, c.dropDeadline, c.outgoing.deadline} {
 			if !deadline.IsZero() && (next.IsZero() || deadline.Before(next)) {
@@ -164,7 +158,7 @@ func (c *client) loop(q *queue, wake <-chan struct{}, draw drawFrame) error {
 		case <-tick:
 		case <-wake:
 			c.closed = c.opts.Dispatch()
-			c.active = true
+			c.pacer.Wake()
 		case <-q.ready:
 			q.Lock()
 			batch, q.events = q.events, batch[:0]
@@ -200,11 +194,12 @@ func (c *client) draw(draw drawFrame) error {
 	if err != nil || closed {
 		return err
 	}
-	if pixels == nil || pixels.Bounds() != image.Rect(0, 0, f.Width, f.Height) {
+	bounds := image.Rect(0, 0, f.Width, f.Height)
+	if c.opts.ReadPixels == nil && (pixels == nil || pixels.Bounds() != bounds) {
 		return errors.New("invalid X11 frame dimensions")
 	}
-	c.active = !c.damage.Empty()
-	dirty := c.damage.Union(c.exposed).Intersect(pixels.Bounds())
+	c.pacer.Presented(!c.damage.Empty())
+	dirty := c.damage.Union(c.exposed).Intersect(bounds)
 	c.exposed = image.Rectangle{}
 	if dirty.Empty() {
 		return nil

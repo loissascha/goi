@@ -19,6 +19,9 @@ type Toplevel interface {
 }
 
 type Options struct {
+	// With a retained GPU surface, read only the pixels needed by the
+	// available presentation buffer. dst starts at region.Min.
+	ReadPixels                               func(region image.Rectangle, dst []byte, stride int, bgra bool) error
 	SetWake                                  func(func())
 	Dispatch                                 func() bool
 	FrameInterval, IdleInterval              time.Duration

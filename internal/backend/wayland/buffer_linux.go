@@ -7,12 +7,13 @@ import (
 	"image"
 	"image/draw"
 
-	"github.com/loissascha/goi/internal/backend/linuxui"
+	"github.com/loissascha/goi/internal/render"
 	"golang.org/x/sys/unix"
 )
 
 type buffer struct {
 	id            uint32
+	pool          uint32
 	width, height int
 	data          []byte
 	busy          bool
@@ -47,18 +48,48 @@ func (c *client) prepare(b *buffer) error {
 	if b.width == w && b.height == h {
 		return nil
 	}
+	if w > (1<<26)/h {
+		return errors.New("invalid or oversized Wayland buffer")
+	}
+	size := render.PixelCapacity(len(b.data), 4*w*h)
 	if b.id != 0 {
 		c.destroy(b.id, 0) // wl_buffer.destroy, only after release
+		if b.pool != 0 && len(b.data) == size {
+			// Geometry is immutable, but the released view's mapping
+			// can back a new wl_buffer without another memfd transfer.
+			return c.createView(b, w, h)
+		}
+		if b.pool != 0 {
+			c.destroy(b.pool, 1)
+		}
 		b.unmap()
 	}
-	return c.allocate(b, w, h)
+	if err := c.createPool(b, size); err != nil {
+		return err
+	}
+	return c.createView(b, w, h)
 }
 
+// Icons need one view only, so release their pool immediately.
 func (c *client) allocate(b *buffer, w, h int) error {
 	if w <= 0 || h <= 0 || w > (1<<26)/h {
 		return errors.New("invalid or oversized Wayland buffer")
 	}
-	size := w * h * 4
+	if err := c.createPool(b, w*h*4); err != nil {
+		return err
+	}
+	if err := c.createView(b, w, h); err != nil {
+		return err
+	}
+	c.destroy(b.pool, 1)
+	b.pool = 0
+	if c.err != nil {
+		b.unmap()
+	}
+	return c.err
+}
+
+func (c *client) createPool(b *buffer, size int) error {
 	fd, err := unix.MemfdCreate("goi", unix.MFD_CLOEXEC)
 	if err != nil {
 		return err
@@ -71,15 +102,22 @@ func (c *client) allocate(b *buffer, w, h int) error {
 	if err != nil {
 		return err
 	}
-	pool := c.id()
-	*b = buffer{id: c.id(), width: w, height: h, data: data, rgba: c.rgba, stale: image.Rect(0, 0, w, h)}
+	*b = buffer{pool: c.id(), data: data, rgba: c.rgba}
+	c.request(fd, c.shm, 0, b.pool, size)
+	if c.err != nil {
+		b.unmap()
+	}
+	return c.err
+}
+
+func (c *client) createView(b *buffer, w, h int) error {
+	b.id, b.width, b.height = c.id(), w, h
+	b.stale = image.Rect(0, 0, w, h)
 	var format uint32
 	if b.rgba {
 		format = shmABGR8888
 	}
-	c.request(fd, c.shm, 0, pool, size)
-	c.send(pool, 0, b.id, 0, w, h, w*4, format)
-	c.destroy(pool, 1) // buffer keeps the backing storage alive
+	c.send(b.pool, 0, b.id, 0, w, h, w*4, format)
 	if c.err != nil {
 		b.unmap()
 	}
@@ -102,7 +140,7 @@ func (b *buffer) copyRegion(src *image.RGBA, rect image.Rectangle) {
 			copy(dst, row)
 			continue
 		}
-		linuxui.CopyBGRA(dst, row)
+		render.CopyBGRA(dst, row)
 	}
 }
 

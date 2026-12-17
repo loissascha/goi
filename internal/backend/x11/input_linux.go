@@ -8,6 +8,7 @@ import (
 
 	"github.com/ebitengine/purego"
 	"github.com/jezek/xgb"
+	"github.com/jezek/xgb/shm"
 	x "github.com/jezek/xgb/xproto"
 	ui "github.com/loissascha/goi/internal/backend/linuxui"
 )
@@ -117,8 +118,14 @@ func (c *client) motion(x, y int16) {
 }
 
 func (c *client) event(event xgb.Event) error {
+	if e, ok := event.(shm.CompletionEvent); ok {
+		if e.Shmseg == c.buffer.seg && e.Drawable == x.Drawable(c.win) {
+			c.buffer.busy = false
+		}
+		return nil
+	}
 	f := &c.frame
-	c.active = true
+	c.pacer.Wake()
 	switch e := event.(type) {
 	case x.MapNotifyEvent:
 		c.mapped = true

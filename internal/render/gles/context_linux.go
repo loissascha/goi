@@ -6,6 +6,7 @@ package gles
 import (
 	"fmt"
 	"runtime"
+	"strings"
 
 	"github.com/ebitengine/purego"
 )
@@ -23,6 +24,7 @@ type eglAPI struct {
 	destroySurface       func(uintptr, uintptr) uint32
 	destroyContext       func(uintptr, uintptr) uint32
 	terminate            func(uintptr) uint32
+	releaseThread        func() uint32
 	getError             func() uint32
 }
 
@@ -34,6 +36,7 @@ type Device struct {
 	width, height                     int
 	sizeLocation                      int32
 	name                              string
+	readBGRA                          bool
 }
 
 // Open pins the calling goroutine until Close. Only load the graphics
@@ -71,7 +74,7 @@ func (d *Device) init() error {
 		"eglBindAPI": &e.bindAPI, "eglChooseConfig": &e.chooseConfig, "eglCreateContext": &e.createContext,
 		"eglCreatePbufferSurface": &e.createPbufferSurface, "eglMakeCurrent": &e.makeCurrent,
 		"eglDestroySurface": &e.destroySurface, "eglDestroyContext": &e.destroyContext,
-		"eglTerminate": &e.terminate, "eglGetError": &e.getError,
+		"eglTerminate": &e.terminate, "eglReleaseThread": &e.releaseThread, "eglGetError": &e.getError,
 	}); err != nil {
 		return err
 	}
@@ -103,18 +106,35 @@ func (d *Device) init() error {
 		return err
 	}
 	d.name = d.gl.getString(0x1f01)
+	d.readBGRA = strings.Contains(" "+d.gl.getString(0x1f03)+" ", " GL_EXT_read_format_bgra ")
 	return d.pipeline()
 }
 
 func (d *Device) Name() string { return d.name }
 
 func (d *Device) resize(w, h int) error {
-	if d.width == w && d.height == h {
+	// The viewport and scissor use the exact frame dimensions. Keep a
+	// slightly larger backing surface during interactive resize.
+	if d.width >= w && d.height >= h && w >= d.width/2 && h >= d.height/2 {
 		return nil
 	}
 	e := &d.egl
-	attrs := [...]int32{0x3057, int32(w), 0x3056, int32(h), eglNone}
+	pw, ph := w, h
+	if d.width > 1 && w >= 128 {
+		pw = (w + 127) &^ 127
+	}
+	if d.height > 1 && h >= 64 {
+		ph = (h + 63) &^ 63
+	}
+	attrs := [...]int32{0x3057, int32(pw), 0x3056, int32(ph), eglNone}
 	next := e.createPbufferSurface(d.display, d.config, &attrs[0])
+	if next == 0 && (pw != w || ph != h) {
+		// Near the driver's surface limit, retry without rounding.
+		e.getError()
+		pw, ph = w, h
+		attrs[1], attrs[3] = int32(w), int32(h)
+		next = e.createPbufferSurface(d.display, d.config, &attrs[0])
+	}
 	if next == 0 {
 		return fmt.Errorf("eglCreatePbufferSurface %dx%d: %#x", w, h, e.getError())
 	}
@@ -126,7 +146,7 @@ func (d *Device) resize(w, h int) error {
 	if d.surface != 0 {
 		e.destroySurface(d.display, d.surface)
 	}
-	d.surface, d.width, d.height = next, w, h
+	d.surface, d.width, d.height = next, pw, ph
 	return nil
 }
 
@@ -142,6 +162,9 @@ func (d *Device) Close() {
 	}
 	if d.display != 0 {
 		e.terminate(d.display)
+		// The Go runtime can reuse this OS thread after UnlockOSThread.
+		// Drop EGL's thread-local state before unloading its entry points.
+		e.releaseThread()
 	}
 	if d.glLib != 0 {
 		purego.Dlclose(d.glLib)

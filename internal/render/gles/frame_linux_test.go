@@ -3,6 +3,7 @@
 package gles
 
 import (
+	"bytes"
 	"fmt"
 	"image"
 	"image/color"
@@ -11,6 +12,66 @@ import (
 
 	"github.com/loissascha/goi/internal/render"
 )
+
+func TestPresentationReadback(t *testing.T) {
+	d := openTestGPU(t)
+	var enc render.Encoder
+	var h render.History
+	defer d.Close()
+	enc.ResetAtlas()
+	for i := range 3 {
+		enc.Begin(31, 17, 1)
+		enc.SetDrawColor(31, 50, 207, 255)
+		enc.Clear()
+		enc.SetDrawColor(15, 100, 23, 255)
+		enc.RenderFillRect(&render.Rect{X: float32(2 + min(i, 1)), Y: 5, W: 2, H: 1})
+		damage, err := d.RenderSurface(&enc.Frame, &h)
+		if err != nil || enc.Frame.Pixels != nil || (i == 2) != damage.Empty() {
+			t.Fatalf("frame %d damage=%v err=%v", i, damage, err)
+		}
+	}
+	// Simulate an expose after an unchanged frame. Exercise native BGRA
+	// when supported, then force in-place conversion of odd length rows.
+	for _, native := range []bool{d.readBGRA, false} {
+		d.readBGRA = native
+		buf := bytes.Repeat([]byte{199}, 32)
+		if err := d.ReadPixels(image.Rect(2, 5, 5, 7), buf, 16, true); err != nil {
+			t.Fatal(err)
+		}
+		want := []byte{207, 50, 31, 255, 23, 100, 15, 255, 23, 100, 15, 255, 199, 199, 199, 199,
+			207, 50, 31, 255, 207, 50, 31, 255, 207, 50, 31, 255, 199, 199, 199, 199}
+		if !bytes.Equal(buf, want) {
+			t.Fatalf("native=%v: %v", native, buf)
+		}
+	}
+}
+
+func BenchmarkGLESUploadSource(b *testing.B) {
+	r := image.Rect(0, 0, 1920, 1080)
+	dst := make([]byte, r.Dx()*r.Dy()*4)
+	for _, direct := range []bool{false, true} {
+		b.Run(fmt.Sprintf("direct=%v", direct), func(b *testing.B) {
+			d := openTestGPU(b)
+			defer d.Close()
+			if err := d.Begin(r, r, .4, .3, .2, nil, nil); err != nil {
+				b.Fatal(err)
+			}
+			src := image.NewRGBA(r)
+			for b.Loop() {
+				if direct {
+					if err := d.ReadPixels(r, dst, 4*r.Dx(), true); err != nil {
+						b.Fatal(err)
+					}
+				} else {
+					if err := d.Read(src, r); err != nil {
+						b.Fatal(err)
+					}
+					render.CopyBGRA(dst, src.Pix)
+				}
+			}
+		})
+	}
+}
 
 // Measure repeated reads of an already-rendered image. This excludes the
 // wait for new draws, so it is not additive with the full frame benchmark.

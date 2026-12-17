@@ -34,6 +34,45 @@ type Frame struct {
 	Pixels       *image.RGBA
 }
 
+// PixelCapacity keeps nearby resize steps in the same allocation. Allocate
+// exactly on first use, allow bounded headroom on growth, and give memory
+// back when a window shrinks to less than half its previous storage.
+func PixelCapacity(current, size int) int {
+	if size <= current && size >= current/2 {
+		return current
+	}
+	if current > 0 && size > current && size < 256<<20 {
+		return size + min(size/8, 2<<20, (256<<20)-size)
+	}
+	return size
+}
+
+// ResizePixels invalidates the whole image on a size change. Callers must
+// repaint it before presentation, including when the byte slice was reused.
+func (f *Frame) ResizePixels() bool {
+	if f.Pixels != nil && f.Pixels.Rect == f.Bounds {
+		return false
+	}
+	if f.Pixels == nil {
+		f.Pixels = image.NewRGBA(f.Bounds)
+		return true
+	}
+	w, h := f.Bounds.Dx(), f.Bounds.Dy()
+	if w <= 0 || h <= 0 || w > int(^uint(0)>>1)/4/h {
+		f.Pixels = image.NewRGBA(f.Bounds)
+		return true
+	}
+	p := f.Pixels
+	size := 4 * w * h
+	if capacity := PixelCapacity(cap(p.Pix), size); capacity != cap(p.Pix) {
+		p.Pix = make([]byte, size, capacity)
+	} else {
+		p.Pix = p.Pix[:size]
+	}
+	p.Rect, p.Stride = f.Bounds, 4*w
+	return true
+}
+
 // VertexBytes borrows the eight packed floats per vertex until the next
 // mutation of the display list. GPU uploads must copy them before returning.
 func (f *Frame) VertexBytes() []byte {

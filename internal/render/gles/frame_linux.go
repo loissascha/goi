@@ -9,12 +9,20 @@ import (
 )
 
 func (gpu *Device) Render(r *render.Frame, h *render.History) (image.Rectangle, error) {
-	dirty := h.Damage(r)
+	r.ResizePixels()
+	dirty, err := gpu.RenderSurface(r, h)
+	if err == nil && !dirty.Empty() {
+		err = gpu.Read(r.Pixels, dirty)
+	}
+	return dirty, err
+}
+
+// RenderSurface retains the completed image on the pbuffer. No swap occurs:
+// even undamaged regions remain available for expose or buffer catch-up.
+func (gpu *Device) RenderSurface(r *render.Frame, h *render.History) (image.Rectangle, error) {
+	dirty := h.SurfaceDamage(r)
 	if dirty.Empty() {
 		return dirty, nil
-	}
-	if r.Pixels == nil || r.Pixels.Bounds() != r.Bounds {
-		r.Pixels = image.NewRGBA(r.Bounds)
 	}
 	var atlas *image.RGBA
 	if r.AtlasDirty {
@@ -28,9 +36,6 @@ func (gpu *Device) Render(r *render.Frame, h *render.History) (image.Rectangle, 
 		if clip := b.Clip.Intersect(dirty); !clip.Empty() {
 			gpu.Draw(clip, b.First, b.Count)
 		}
-	}
-	if err := gpu.Read(r.Pixels, dirty); err != nil {
-		return dirty, err
 	}
 	r.AtlasDirty = false
 	h.Save(r)

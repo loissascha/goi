@@ -33,7 +33,16 @@ func (h *History) Save(r *Frame) {
 }
 
 func (h *History) Damage(r *Frame) image.Rectangle {
-	if h.imageVersion != r.ImageVersion || h.bounds != r.Bounds || h.background != r.Background || h.atlas != r.Atlas || r.Pixels == nil {
+	if r.Pixels == nil {
+		return r.Bounds
+	}
+	return h.SurfaceDamage(r)
+}
+
+// SurfaceDamage compares display lists when the previous image is retained
+// outside the Go framebuffer, e.g. in an EGL pbuffer.
+func (h *History) SurfaceDamage(r *Frame) image.Rectangle {
+	if h.imageVersion != r.ImageVersion || h.bounds != r.Bounds || h.background != r.Background || h.atlas != r.Atlas {
 		return r.Bounds
 	}
 	var dirty image.Rectangle

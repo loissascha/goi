@@ -15,8 +15,11 @@ import (
 	"time"
 
 	"github.com/jezek/xgb"
+	"github.com/jezek/xgb/shm"
 	x "github.com/jezek/xgb/xproto"
 	ui "github.com/loissascha/goi/internal/backend/linuxui"
+	"github.com/loissascha/goi/internal/render"
+	"github.com/loissascha/goi/internal/render/gles"
 )
 
 // Use a private server: the test deliberately takes clipboard ownership.
@@ -137,6 +140,109 @@ func TestHiddenWake(t *testing.T) {
 	})
 	if err != nil || !dispatched || wake != nil {
 		t.Fatalf("dispatch=%t err=%v", dispatched, err)
+	}
+}
+
+func TestResizeStream(t *testing.T) {
+	xvfb(t, true)
+	// Resize while uploading every frame. Verify each upload from the
+	// server side before issuing another, including odd widths and a shrink.
+	const steps = 192
+	frame := 0
+	var last shm.Seg
+	var segments int
+	p := image.NewRGBA(image.Rect(0, 0, 800, 400))
+	err := Run(ui.Options{Width: 700, Height: 400, FrameInterval: time.Millisecond}, func(f ui.Frame) (*image.RGBA, bool, error) {
+		c := f.Window.(*client)
+		if c.buffer.busy {
+			t.Fatal("drawing into a busy SHM segment")
+		}
+		if c.buffer.seg != last {
+			last = c.buffer.seg
+			segments++
+		}
+		if frame > 0 {
+			r, err := x.GetImage(c.conn, x.ImageFormatZPixmap, x.Drawable(c.win), 0, 0, 1, 1, ^uint32(0)).Reply()
+			if err != nil || r.Data[2] != byte(frame) {
+				t.Fatalf("frame %d: stale or missing pixel (%v)", frame, err)
+			}
+		}
+		if frame == steps {
+			if segments > 4 || len(c.buffer.data) > 4*320*400 {
+				t.Fatalf("segments=%d retained=%d", segments, len(c.buffer.data))
+			}
+			return nil, true, nil
+		}
+		frame++
+		width := 700 + frame%64
+		if frame >= steps-2 {
+			width = 320
+		}
+		x.ConfigureWindow(c.conn, c.win, x.ConfigWindowWidth, []uint32{uint32(width)})
+		p.SetRGBA(0, 0, color.RGBA{R: byte(frame), A: 255})
+		return p.SubImage(image.Rect(0, 0, f.Width, f.Height)).(*image.RGBA), false, nil
+	})
+	if err != nil || frame != steps {
+		t.Fatalf("frames=%d: %v", frame, err)
+	}
+}
+
+func TestGLESExpose(t *testing.T) {
+	if os.Getenv("GOI_GLES_LIVE") != "1" {
+		t.Skip("requires EGL")
+	}
+	for _, shm := range []bool{false, true} {
+		t.Run(fmt.Sprintf("shared=%t", shm), func(t *testing.T) {
+			xvfb(t, shm)
+			gpu, err := gles.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer gpu.Close()
+			var enc render.Encoder
+			var history render.History
+			enc.ResetAtlas()
+			o := ui.Options{Width: 513, Height: 301, FrameInterval: time.Millisecond, ReadPixels: gpu.ReadPixels}
+			stage := 0
+			err = Run(o, func(f ui.Frame) (*image.RGBA, bool, error) {
+				c := f.Window.(*client)
+				if stage == 1 || stage == 3 {
+					r, err := x.GetImage(c.conn, x.ImageFormatZPixmap, x.Drawable(c.win), 509, 298, 1, 1, ^uint32(0)).Reply()
+					if err != nil || xgb.Get32(r.Data)&0xffffff != 0x1f32cf {
+						t.Fatalf("stage %d: %v %v", stage, r, err)
+					}
+					if stage == 3 {
+						return nil, true, nil
+					}
+					// Overwrite the server pixel and request an expose. The
+					// display list remains unchanged; only the pbuffer has it.
+					x.PutImage(c.conn, x.ImageFormatZPixmap, x.Drawable(c.win), c.gc, 1, 1, 509, 298, 0, c.screen.RootDepth, make([]byte, 4))
+					e := x.ExposeEvent{Window: c.win, X: 509, Y: 298, Width: 1, Height: 1}
+					x.SendEvent(c.conn, false, c.win, x.EventMaskExposure, string(e.Bytes()))
+					stage = 2
+				} else if stage == 2 && !c.exposed.Empty() {
+					stage = 3
+				}
+				enc.Begin(f.Width, f.Height, 1)
+				enc.SetDrawColor(31, 50, 207, 255)
+				enc.Clear()
+				dirty, err := gpu.RenderSurface(&enc.Frame, &history)
+				if err != nil {
+					return nil, false, err
+				}
+				if (stage > 0) != dirty.Empty() {
+					t.Fatalf("stage %d: damage %v", stage, dirty)
+				}
+				f.Damage(dirty)
+				if stage == 0 {
+					stage++
+				}
+				return nil, false, nil
+			})
+			if err != nil || stage != 3 {
+				t.Fatalf("stage %d: %v", stage, err)
+			}
+		})
 	}
 }
 

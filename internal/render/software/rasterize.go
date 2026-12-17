@@ -16,8 +16,7 @@ func Rasterize(r *render.Frame) {
 }
 
 func rasterizeRegion(r *render.Frame, region image.Rectangle) {
-	if r.Pixels == nil || r.Pixels.Bounds() != r.Bounds {
-		r.Pixels = image.NewRGBA(r.Bounds)
+	if r.ResizePixels() {
 		region = r.Bounds
 	}
 	if region.Empty() {

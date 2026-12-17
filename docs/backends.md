@@ -40,7 +40,7 @@ See the [macOS packaging tutorial](macos-packaging.md) for your own project, PNG
 
 ## Experimental Wayland (`goiwayland`)
 
-See [remaining Wayland gaps compared with Cocoa](wayland.md#remaining-gaps-compared-with-cocoa) for direct GPU presentation, idle pacing, editing and packaging.
+See [remaining Wayland gaps compared with Cocoa](wayland.md#remaining-gaps-compared-with-cocoa) for direct GPU presentation, editing and packaging, and [Linux performance](linux-performance.md) for idle pacing and resource checks.
 
 See the [backend status and priorities](wayland.md) and [Wayland testing guide](wayland-testing.md) for implementation details, known gaps and checks on different desktops.
 
