@@ -1,4 +1,4 @@
-//go:build darwin && !ios && (sdl3 || goicocoa)
+//go:build darwin && !ios && (sdl3 || !gogpu)
 
 package sound
 

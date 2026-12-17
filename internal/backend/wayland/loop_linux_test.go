@@ -1,4 +1,4 @@
-//go:build goiwayland && !sdl3
+//go:build !android && !sdl3 && !gogpu && (goiwayland || !goix11)
 
 package wayland
 

@@ -35,7 +35,7 @@ func main() {
 	err := goi.Run(opts, func(ui *goi.UI) {
 		w := ui.Window()
 		state := w.State()
-		ui.Label(fmt.Sprintf("%s   /   %.0f × %.0f   /   Goi title bar: %t", goi.Backend, ui.Width, ui.Height, state.ClientDecorated))
+		ui.Label(fmt.Sprintf("%s   /   %.0f × %.0f   /   Goi title bar: %t", state.Backend, ui.Width, ui.Height, state.ClientDecorated))
 		ui.Separator()
 		ui.Label("Window title")
 		ui.TextField("title", "Type a title", &title)

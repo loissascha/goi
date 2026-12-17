@@ -1,4 +1,4 @@
-//go:build !darwin || !goicocoa || sdl3
+//go:build !darwin || ios || sdl3 || gogpu
 
 package platform
 

@@ -19,14 +19,14 @@ if ui.Button("save", "Save") {
 
 ## Wayland and Cocoa title bars
 
-`goi.DecorationsAuto` (the zero value) uses the native title bar on `goicocoa`. On `goiwayland` it asks the compositor for server decorations, falling back to Goi if unavailable or declined. `goi.DecorationsClient` lets Goi draw the title bar outside fullscreen on either backend. The default GoGPU and SDL3 builds keep their platform decorations.
+`goi.DecorationsAuto` (the zero value) uses the native title bar on Cocoa and X11. On Wayland it asks the compositor for server decorations, falling back to Goi if unavailable or declined. `goi.DecorationsClient` lets Goi draw the title bar outside fullscreen on all three. GoGPU and SDL3 keep their platform decorations.
 
-Try the [window demo](../examples/window/main.go) with a custom gradient bar and left-hand controls, the standard Goi style, or automatic decorations. On Linux replace `goicocoa` with `goiwayland`.
+Try the [window demo](../examples/window/main.go) with a custom gradient bar and left-hand controls, the standard Goi style, or automatic decorations.
 
 ```sh
-CGO_ENABLED=0 go run -tags goicocoa ./examples/window
-CGO_ENABLED=0 go run -tags goicocoa ./examples/window -standard
-CGO_ENABLED=0 go run -tags goicocoa ./examples/window -auto
+CGO_ENABLED=0 go run ./examples/window
+CGO_ENABLED=0 go run ./examples/window -standard
+CGO_ENABLED=0 go run ./examples/window -auto
 ```
 
 ```go

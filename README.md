@@ -12,7 +12,7 @@ Install [Go 1.27.4 or newer](https://go.dev/dl/). In your application's Go modul
 go get github.com/loissascha/goi
 ```
 
-Starting from an empty directory? Run `go mod init example.com/hello` first. The default build works on Windows, macOS and Linux. See [backends and renderers](docs/backends.md) for platform requirements and optional build tags.
+Starting from an empty directory? Run `go mod init example.com/hello` first. By default, Goi uses Cocoa on macOS, selects Wayland or X11 at runtime on Linux, and uses GoGPU on Windows. To keep the previous Linux or macOS backend, build with `-tags gogpu`. See [backends and renderers](docs/backends.md) for platform requirements and optional build tags.
 
 ## Hello, world
 

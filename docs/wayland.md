@@ -1,6 +1,6 @@
 # Goi Wayland backend
 
-**Status: experimental, Linux only, software by default with opt-in OpenGL ES.** Use `-tags goiwayland` to opt in. The backend can run the existing demos, but desktop integration and input support are incomplete. The default build still uses GoGPU. `-tags sdl3` selects SDL3 and takes precedence if both tags are supplied.
+**Linux defaults to Wayland with [X11 fallback](x11.md)** and uses software rendering unless you select OpenGL ES. Use `-tags goiwayland` to require Wayland for the checks below.
 
 From a terminal inside a Wayland session:
 
@@ -8,7 +8,7 @@ From a terminal inside a Wayland session:
 CGO_ENABLED=0 go run -tags goiwayland ./examples/canvas
 ```
 
-Look for `goiwayland renderer: software`. Drag the triangle tip, move the slider and inspect the task switcher for the triangle icon. See the [guide](backends.md#experimental-wayland-goiwayland) for application setup and the [testing guide](wayland-testing.md) for verification results and repeatable checks.
+Look for `goiwayland renderer: software`. Drag the triangle tip, move the slider and inspect the task switcher for the triangle icon. See the [guide](backends.md#linux-wayland-and-x11) for application setup and the [testing guide](wayland-testing.md) for verification results and repeatable checks.
 
 ## What ships with the application
 
@@ -16,7 +16,7 @@ The application builds without a C compiler. It connects directly to the composi
 
 The host still provides:
 
-- A running Wayland compositor with `wl_compositor`, `wl_shm` and `xdg_wm_base`. Goi uses `WAYLAND_DISPLAY` (default `wayland-0`), resolving relative names under `XDG_RUNTIME_DIR`. It does not fall back to X11.
+- A running Wayland compositor with `wl_compositor`, `wl_shm` and `xdg_wm_base`. Goi uses `WAYLAND_DISPLAY` (default `wayland-0`), resolving relative names under `XDG_RUNTIME_DIR`. A Wayland-only build does not fall back to X11.
 - Linux `memfd_create` and shared mappings for pixel buffers.
 - `libxkbcommon.so.0` when the compositor sends a keyboard layout. Goi loads it through `purego`. If loading or compiling the keymap fails, `goi.Run` returns an error.
 - Only for `"gles"`: `libEGL.so.1`, `libGLESv2.so.2` and a driver supporting `eglGetPlatformDisplay`, `EGL_MESA_platform_surfaceless` and ES 3 RGBA8 pbuffers.
@@ -98,7 +98,7 @@ The platform code lives in an internal package within Goi's Go module. It has no
 | [`internal/render/encoder.go`](../internal/render/encoder.go), [`internal/render/software/rasterize.go`](../internal/render/software/rasterize.go) | Geometry batches, glyph atlas and CPU rasterizer shared with the default backend |
 | [`internal/render/software/spans.go`](../internal/render/software/spans.go), [`internal/render/history.go`](../internal/render/history.go) | Solid fills and glyphs; display-list comparison and partial redraw |
 
-Keep the experimental package behind `goiwayland && !sdl3` and Linux file suffixes. The shared software renderer builds with `!sdl3`. Files that import GoGPU or wgpu need `!sdl3 && !goiwayland`. Keep the XKB `purego` bindings out of the default backend: its `goffi` runtime conflicts with `purego` on Linux without cgo.
+Use Linux file suffixes and match the build constraint in [wire_linux.go](../internal/backend/wayland/wire_linux.go) for Wayland code. Keep XKB’s `purego` bindings out of GoGPU builds: its `goffi` runtime conflicts with `purego` on Linux without cgo.
 
 ### One frame, from configure to release
 
@@ -182,5 +182,3 @@ These are suggested priorities, not confirmed defects. The [manual checks](wayla
 3. **Everyday text editing.** Test clipboard managers, different keyboard layouts and long selections. Editing currently moves by Unicode code point, not grapheme cluster. Track compose sequences and IME separately from basic XKB translation.
 4. **Scaling and performance.** Check mixed-DPI displays and older compositors. A 3840×2160 frame uses about 32 MiB per full-size RGBA buffer; two shared buffers and the CPU image can occupy about 95 MiB before glyphs and geometry. Profile scrolling and widely separated changes, which can still damage most of the window.
 5. **GPU presentation.** Measure GL call overhead and investigate exporting GPU buffers via Linux DMA-BUF, including format/modifier negotiation, synchronization and release before reuse. Keep `wl_shm` as a fallback. The client owns wire object IDs, not `wl_display*` or `wl_surface*` pointers; casting IDs to pointers is invalid.
-
-X11, Win32 and Cocoa are outside the current experiment. Their existing support remains in the other backends.

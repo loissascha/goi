@@ -2,12 +2,12 @@
 
 [Application guide](guide.md) · [Widgets and layout](widgets/README.md)
 
-Run `CGO_ENABLED=0 go run -tags goicocoa ./examples/showcase` on macOS or `CGO_ENABLED=0 go run -tags goiwayland ./examples/showcase` on Linux and choose **Desktop**. The [showcase code](../examples/showcase/desktop.go) includes worker lifetime, cancellation, tray removal and error reporting.
+Run `CGO_ENABLED=0 go run ./examples/showcase` on macOS or Linux and choose **Desktop**. The [showcase code](../examples/showcase/desktop.go) includes worker lifetime, cancellation, tray removal and error reporting.
 
 | API | Availability |
 |---|---|
 | `ui.Dialog` | All Goi backends. Drawn with the current theme and ordinary keyboard-accessible buttons. |
-| `goi.Options.OnDrop` | `goiwayland` and `goicocoa`. Leave nil to reject drops. |
+| `goi.Options.OnDrop` | Wayland, X11 and Cocoa. Leave nil to reject drops. |
 | `github.com/loissascha/goi/desktop` | All Linux builds via D-Bus, and `goicocoa` on macOS. Other builds return `desktop.ErrUnsupported`. |
 
 On Linux, a plain Goi window needs no session bus. File pickers and launching need `org.freedesktop.portal.Desktop` and a working portal backend, notifications need `org.freedesktop.Notifications`, and tray registration needs `org.kde.StatusNotifierWatcher`. Each service can fail independently. A missing Linux service returns its connection or D-Bus error.

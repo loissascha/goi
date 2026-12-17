@@ -11,7 +11,8 @@ import (
 	"github.com/loissascha/goi/internal/platform"
 )
 
-// Backend identifies the platform selected by the build tags.
+// Backend identifies the compiled backend. On Linux the default is "goilinux";
+// use WindowState.Backend to identify the active Wayland or X11 connection.
 const Backend = platform.Backend
 
 // Options configures one window. Zero values select defaults.
@@ -30,7 +31,7 @@ type Options struct {
 	Theme               *Theme          // nil selects the system theme when the window opens
 	Scale               float32         // multiplier for the OS display scale
 	Font                []byte          // optional TrueType/OpenType font
-	Renderer            string          // graphics API, e.g. "vulkan" or "software"
+	Renderer            string          // Goi Linux/Cocoa default to software; opt into "gles" on Linux or "metal" on Cocoa
 	FrameInterval       time.Duration   // Goi Linux and Cocoa: minimum time between frame starts
 	IdleInterval        time.Duration   // longer interval after unchanged frames; see backend defaults
 	Library             string          // SDL3 library path (only with -tags sdl3)

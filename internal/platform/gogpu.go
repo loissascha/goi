@@ -1,4 +1,4 @@
-//go:build !sdl3 && !goiwayland && !(linux && goix11) && !(darwin && goicocoa)
+//go:build !sdl3 && (gogpu || (!linux && !darwin) || android || ios)
 
 package platform
 

@@ -1,4 +1,4 @@
-//go:build (goiwayland || goix11) && !sdl3
+//go:build !android && !sdl3 && !gogpu
 
 package platform_test
 
@@ -11,10 +11,10 @@ import (
 
 func requireDesktop(t *testing.T) {
 	t.Helper()
-	if goi.Backend == "goiwayland" && os.Getenv("GOI_WAYLAND_LIVE") == "1" {
-		return
-	}
-	if goi.Backend == "goix11" && os.Getenv("GOI_X11_LIVE") == "1" {
+	wayland := os.Getenv("GOI_WAYLAND_LIVE") == "1"
+	x11 := os.Getenv("GOI_X11_LIVE") == "1"
+	if (goi.Backend == "goiwayland" && wayland) || (goi.Backend == "goix11" && x11) ||
+		(goi.Backend == "goilinux" && wayland && x11) {
 		return
 	}
 	t.Skip("requires an opted-in visible Linux desktop")

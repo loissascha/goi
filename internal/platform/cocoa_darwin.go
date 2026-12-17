@@ -1,4 +1,4 @@
-//go:build goicocoa && !sdl3
+//go:build !ios && !sdl3 && !gogpu
 
 package platform
 

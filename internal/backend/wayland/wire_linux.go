@@ -1,6 +1,6 @@
-//go:build goiwayland && !sdl3
+//go:build !android && !sdl3 && !gogpu && (goiwayland || !goix11)
 
-// Package wayland implements Goi's experimental single-window Wayland client.
+// Package wayland implements Goi's single-window Wayland client.
 package wayland
 
 import (

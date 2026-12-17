@@ -7,9 +7,9 @@
 | Check | Result | What it establishes |
 |---|---|---|
 | `go test` for default, SDL3 and cgo-disabled `goiwayland` builds | Passed | Shared tests and the selected backend's tests compile and run. |
-| `go vet -tags goiwayland ./...` | Passed | Static checks for the experimental build. |
+| `go vet -tags goiwayland ./...` | Passed | Static checks for the Wayland-only build. |
 | Live Wayland canvas with `CGO_ENABLED=0`, 60 frames | Printed `goiwayland renderer: software` and exited normally | The compositor accepted the window and icon requests and delivered frames. It advertised `xdg_toplevel_icon_manager_v1`. |
-| Default and SDL3 software canvas, four frames each | Both exited normally | The original backends still ran after the shared renderer changes. |
+| GoGPU and SDL3 software canvas, four frames each | Both exited normally | The original backends still ran after the shared renderer changes. |
 | Phase 1: isolated Niri Wayland compositor under Xvfb, cgo-disabled canvas | Clean exit after resize requests, workspace changes, fullscreen toggles and a compositor close request; separate 60-frame run passed | The client ran against a second compositor. This exercise did not verify physical monitor changes, visual output or long-term resource usage. |
 | `TestWaylandRepeatedRun` under isolated Niri, cgo disabled | Passed six consecutive windows in one process | Each window delivered four draws and one `OnClose`. Open descriptor counts did not exceed the first run's baseline. |
 | Phase 2: TODO under isolated Niri, cgo disabled | Pasted `café` from `wl-copy`, typed `x`, selected all and copied `caféx` to `wl-paste`; cut and held-key repeat worked | Real keyboard events, XKB modifiers and Wayland selection transfers worked in this session. |
@@ -89,6 +89,6 @@ Use the interactive commands one at a time. Repeat on desktops with different pr
 | XKB load or keymap error | Check for the host's `libxkbcommon.so.0` and include the exact error and keyboard layout in the report. |
 | No icon, decorations or cursor | If available, use `wayland-info` to check `xdg_toplevel_icon_manager_v1`, `zxdg_decoration_manager_v1` and `wp_cursor_shape_manager_v1`. These extensions are independent. |
 | Window stops drawing | Restore visibility first. If still stuck, inspect configure acknowledgement, outstanding frame callback and both buffer release states in `internal/backend/wayland/wayland_linux.go`. |
-| No `WAYLAND_DEBUG` output | The experimental client writes the wire protocol itself. The usual `libwayland-client` debug logger does not see those messages. Trace `wire.request`, `wire.receive` and `client.dispatch` when debugging locally. |
+| No `WAYLAND_DEBUG` output | The Wayland client writes the wire protocol itself. The usual `libwayland-client` debug logger does not see those messages. Trace `wire.request`, `wire.receive` and `client.dispatch` when debugging locally. |
 
 For a reproducible report, include the revision, build command, Go version and architecture, compositor and version, display scales, relevant advertised protocols, demo, steps, expected behavior, observed behavior and terminal output. State whether the same steps work with the default backend.

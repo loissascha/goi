@@ -78,7 +78,7 @@ tar -xzf Notes-1.2.0-linux-amd64.tar.gz -C "$HOME/.local"
 
 Check that **Notes** also launches from the desktop menu. If the desktop cannot find `notes`, set `Exec=` to the absolute installed path on that machine. Desktop entries don't expand `$HOME` or `~`.
 
-The default backend supports X11 and Wayland. A `-tags goiwayland` build requires a Wayland compositor and `libxkbcommon.so.0`; its `AppID` should match the `.desktop` filename without the suffix. Document any additional [desktop services](desktop.md) or [sound server](sound.md) your app uses. For a distro package, stage the same `bin` and `share` trees under `/usr` and declare runtime dependencies in the package metadata.
+The default backend supports X11 and Wayland. The Wayland client requires a Wayland compositor and `libxkbcommon.so.0`; its `AppID` should match the `.desktop` filename without the suffix. Document any additional [desktop services](desktop.md) or [sound server](sound.md) your app uses. For a distro package, stage the same `bin` and `share` trees under `/usr` and declare runtime dependencies in the package metadata.
 
 ## macOS
 
@@ -102,7 +102,7 @@ Goi supports `CGO_ENABLED=0`. If your other dependencies do too, you can build e
 mkdir -p dist
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-H=windowsgui" -o dist/Notes.exe .
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o dist/notes .
-CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -tags goicocoa -o dist/notes-mac .
+CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -o dist/notes-mac .
 ```
 
 Use `amd64` for 64-bit Intel/AMD and `arm64` for 64-bit ARM where supported by your backend and dependencies. These commands produce executables only. Package and sign them using the target instructions above.

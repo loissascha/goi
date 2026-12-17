@@ -2,7 +2,7 @@
 
 [Application guide](guide.md) · [Widgets and layout](widgets/README.md)
 
-Tray menus work on Linux with a StatusNotifier host and on macOS with `-tags goicocoa`. Other platforms return `desktop.ErrUnsupported` when registering a tray icon.
+Tray menus work on Linux with a StatusNotifier host and with the default Cocoa backend on macOS. Other platforms return `desktop.ErrUnsupported` when registering a tray icon.
 
 `goi.Run` still returns when its single window closes. Use `goi.NewApp` when the process should own the tray and outlive its windows. This example starts without a window. Pass a square `image.Image` to `runApp` from `main`.
 
@@ -59,15 +59,15 @@ Tray registration is independent of window and launcher icons. With the lower-le
 On Linux with a StatusNotifier tray host, try either startup mode:
 
 ```sh
-CGO_ENABLED=0 go run -tags goiwayland ./examples/showcase -tray
-CGO_ENABLED=0 go run -tags goiwayland ./examples/showcase -tray-only
+CGO_ENABLED=0 go run ./examples/showcase -tray
+CGO_ENABLED=0 go run ./examples/showcase -tray-only
 ```
 
-On macOS, try the [experimental AppKit backend](macos-bringup.md) with software rendering:
+On macOS, try the [AppKit backend](macos-bringup.md) with software rendering:
 
 ```sh
-CGO_ENABLED=0 go run -tags goicocoa ./examples/showcase -tray
-CGO_ENABLED=0 go run -tags goicocoa ./examples/showcase -tray-only
+CGO_ENABLED=0 go run ./examples/showcase -tray
+CGO_ENABLED=0 go run ./examples/showcase -tray-only
 ```
 
 `-tray` opens the gallery immediately. `-tray-only` starts with just the mint tray icon. Choose **Open** or **Pages → Desktop** from the tray, close the window and reopen it. **Quit** exits the process.

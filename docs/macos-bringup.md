@@ -6,7 +6,7 @@ The Cocoa backend supports one resizable window at a time, optional menu-bar-onl
 
 Work in a logged-in macOS graphical session. Cross-builds cannot validate AppKit thread ownership, Retina scaling or menu events.
 
-**Status:** `goicocoa` selects the experimental backend on Darwin. The [platform adapter](../internal/platform/cocoa_darwin.go) connects Goi to [AppKit via purego](../internal/backend/cocoa). Untagged builds use GoGPU; `sdl3` still takes precedence. Verify the backend name at runtime before counting any test as a pass.
+Cocoa is the default on macOS. The [platform adapter](../internal/platform/cocoa_darwin.go) connects Goi to [AppKit via purego](../internal/backend/cocoa). The explicit `goicocoa` tag remains compatible. Use `-tags gogpu` for the previous default.
 
 ## 1. Prove a native window
 
@@ -17,17 +17,17 @@ On macOS 14+ a view-specific `CADisplayLink` follows the screen during active re
 Target smoke test:
 
 ```sh
-CGO_ENABLED=0 go run -tags goicocoa ./examples/canvas -renderer software -frames 4
-GOI_TEST_COCOA=1 CGO_ENABLED=0 go test -count=1 -tags goicocoa -v ./internal/backend/cocoa
+CGO_ENABLED=0 go run ./examples/canvas -renderer software -frames 4
+GOI_TEST_COCOA=1 CGO_ENABLED=0 go test -count=1 -v ./internal/backend/cocoa
 ```
 
-Expect `goicocoa renderer: software` and a clean exit. Rerun without `-frames 4` to inspect resizing and pointer alignment. Check that the selected build excludes GoGPU, wgpu and SDL3 with `CGO_ENABLED=0 go list -deps -tags goicocoa ./examples/canvas`.
+Expect `goicocoa renderer: software` and a clean exit. Rerun without `-frames 4` to inspect resizing and pointer alignment. Check that the selected build excludes GoGPU, wgpu and SDL3 with `CGO_ENABLED=0 go list -deps ./examples/canvas`.
 
 ### Direct Metal presentation
 
 ```sh
-CGO_ENABLED=0 go run -tags goicocoa ./examples/canvas -renderer metal -frames 4
-MTL_DEBUG_LAYER=1 GOI_TEST_METAL=1 CGO_ENABLED=0 go test -count=1 -tags goicocoa -v ./internal/backend/cocoa
+CGO_ENABLED=0 go run ./examples/canvas -renderer metal -frames 4
+MTL_DEBUG_LAYER=1 GOI_TEST_METAL=1 CGO_ENABLED=0 go test -count=1 -v ./internal/backend/cocoa
 ```
 
 `Options.Renderer: "metal"` compiles [embedded shaders](../internal/backend/cocoa/goi.metal) with the system Metal framework. The [renderer](../internal/backend/cocoa/metal_darwin.go) copies Goi's packed vertices into three rotating buffers. Commands retain their atlas until completion. Each changed frame redraws every clipped batch into a new `CAMetalLayer` drawable. Identical frames skip drawable acquisition. Only the pixel test reads GPU data back to the CPU.
@@ -37,7 +37,7 @@ An explicit Metal request reports device and shader initialization errors. Omit 
 ### Rendering benchmarks
 
 ```sh
-GOI_TEST_COCOA=1 GOI_TEST_METAL=1 CGO_ENABLED=0 go test -p 1 -tags goicocoa -run '^$' -bench 'Benchmark(CocoaPixelUpload|MetalPass|CocoaFrame|SoftwareFrame)$' -benchmem . ./internal/backend/cocoa
+GOI_TEST_COCOA=1 GOI_TEST_METAL=1 CGO_ENABLED=0 go test -p 1 -run '^$' -bench 'Benchmark(CocoaPixelUpload|MetalPass|CocoaFrame|SoftwareFrame)$' -benchmem . ./internal/backend/cocoa
 ```
 
 Apple M4, arm64, 2026-12-14, microseconds per operation:
@@ -62,7 +62,7 @@ Read [`app.go`](../app.go), [`window.go`](../window.go) and the [lifecycle contr
 Target acceptance test:
 
 ```sh
-CGO_ENABLED=0 go run -tags goicocoa ./examples/showcase -tray-only
+CGO_ENABLED=0 go run ./examples/showcase -tray-only
 ```
 
 1. Verify the menu-bar icon appears with no window. Choose **Open**, edit a gallery value and note the process ID.
@@ -78,15 +78,15 @@ Paste runs on a worker because a pasteboard owner can provide its text lazily. G
 ## 4. Stress window lifetimes and scaling
 
 ```sh
-GOI_COCOA_WINDOWS=40 CGO_ENABLED=0 go test -tags goicocoa -count=1 -timeout 4m -run '^TestCocoaLifetime$' -v ./internal/backend/cocoa
+GOI_COCOA_WINDOWS=40 CGO_ENABLED=0 go test -count=1 -timeout 4m -run '^TestCocoaLifetime$' -v ./internal/backend/cocoa
 ```
 
 This opens visible windows in sequence, alternating software and Metal, and renders 60 frames per window. It switches backing buffers from 1× to 2× and back at a fixed point size, checks cleanup, and reports descriptors, goroutines, live Go heap and peak resident memory. Increase the window count and timeout together for a longer run.
 
-For a physical display check, connect screens with different backing scales. Run `CGO_ENABLED=0 go run -tags goicocoa ./examples/canvas -renderer metal` and move the window fully onto each screen and back. Check text sharpness, triangle clipping, pointer alignment and slider capture during an outside drag. Repeat with `-renderer software` and with `./examples/window` for custom decorations. The synthetic scale test cannot verify AppKit's screen-change notifications or display-link migration.
+For a physical display check, connect screens with different backing scales. Run `CGO_ENABLED=0 go run ./examples/canvas -renderer metal` and move the window fully onto each screen and back. Check text sharpness, triangle clipping, pointer alignment and slider capture during an outside drag. Repeat with `-renderer software` and with `./examples/window` for custom decorations. The synthetic scale test cannot verify AppKit's screen-change notifications or display-link migration.
 
 ## 5. Record evidence and continue parity
 
-Run `go test ./...`, `go test -tags sdl3 ./...` and `CGO_ENABLED=0 go test -tags goicocoa ./...`. Record macOS version, architecture, display scale and observed results in the [platform parity checklist](platform-parity.md). Run Wayland regressions on Linux for shared changes.
+Run `go test ./...`, `go test -tags gogpu ./...`, `go test -tags sdl3 ./...` and `CGO_ENABLED=0 go test ./...`. Record macOS version, architecture, display scale and observed results in the [platform parity checklist](platform-parity.md). Run Wayland regressions on Linux for shared changes.
 
 Use the [desktop showcase checks](desktop.md#showcase-checks) for native open/save panels, Finder drops, launching, notifications and tray registration. Follow the [packaging tutorial](macos-packaging.md) for bundled notification permission and identity checks. `go run` does not verify bundle identity.
