@@ -37,7 +37,7 @@ func (d *dataDemo) frame(ui *goi.UI) {
 	}
 	list.Label("List view")
 	height := 6 * ui.Theme.Height
-	list.ListView("stations", d.stations, &d.selected, height)
+	list.ListView("stations", d.stations, &d.selected, height, goi.ListStyle{RowHeight: 32, RowSeparator: ui.Theme.Background})
 	list.Tooltip("stations", "Scroll or use Up and Down")
 	table.Label("Table")
 	columns := []goi.TableColumn{
@@ -53,6 +53,6 @@ func (d *dataDemo) frame(ui *goi.UI) {
 	})
 	table.Tooltip("readings", "Select a row to open its notes")
 	heading(ui, "Text area   /   "+d.stations[d.selected])
-	ui.TextArea("notes/"+d.stations[d.selected], "Write a note…", &d.notes[d.selected], 120)
+	ui.TextArea("notes/"+d.stations[d.selected], "Write a note…", &d.notes[d.selected], 120, goi.TextAreaOptions{MaxLength: 500, LineHeight: 26})
 	ui.Label("Hover over a list or table for a tooltip. Each page has its own scroll area.")
 }

@@ -74,6 +74,26 @@ func (u *UI) Image(src image.Image, height float32, fit ...ImageFit) {
 	})
 }
 
+type ImageOptions struct {
+	Fit                 ImageFit
+	Radius, BorderWidth float32
+	Tint, BorderColor   Color
+}
+
+// StyledImage is the decorated form of Image. The border follows the fitted
+// image, including a contained image with unused space on either side.
+func (u *UI) StyledImage(src image.Image, height float32, o ImageOptions) {
+	b := u.next(max(0, height))
+	if src == nil || src.Bounds().Empty() || b.W <= 0 || b.H <= 0 {
+		return
+	}
+	p := ImageBackground(src, o.Fit)
+	p.from = o.Tint
+	u.paintBox(b, p, o.Radius)
+	fitted, _ := fitImage(b, src.Bounds().Size(), o.Fit)
+	u.border(fitted, o.Radius, o.BorderWidth, o.BorderColor)
+}
+
 // DrawImage draws within the current canvas clip without advancing layout.
 // Bounds use window coordinates. The default fit is ImageContain.
 func (u *UI) DrawImage(src image.Image, b Rect, fit ...ImageFit) error {
@@ -205,7 +225,7 @@ func (u *UI) drawPaint(p Paint, b Rect, r float32) error {
 			t := (pos.Y - b.Y) / b.H
 			v.Color = FloatColor{R: from.R + t*(to.R-from.R), G: from.G + t*(to.G-from.G), B: from.B + t*(to.B-from.B), A: from.A + t*(to.A-from.A)}
 		case imagePaint:
-			v.Color = FloatColor{R: 1, G: 1, B: 1, A: 1}
+			v.Color = floatColor(colorOr(p.from, Color{R: 255, G: 255, B: 255, A: 255}))
 			v.TexCoord = Point{X: min(1, max(0, uv.X+uv.W*(pos.X-b.X)/b.W)), Y: min(1, max(0, uv.Y+uv.H*(pos.Y-b.Y)/b.H))}
 		}
 		return v

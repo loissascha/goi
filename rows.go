@@ -1,21 +1,70 @@
 package goi
 
+// ListStyle controls rows in a list or tree.
+type ListStyle struct {
+	AlternateBackground, HoverBackground, SelectionBackground Paint
+	SelectionText, SelectionIndicator, RowSeparator           Color
+	HideSelectionIndicator                                    bool
+	RowHeight, Padding, SeparatorWidth                        float32
+	Align                                                     TextAlign
+}
+
+func (s ListStyle) resolve(t Theme) TableStyle {
+	return TableStyle{AlternateBackground: s.AlternateBackground, HoverBackground: paintOr(s.HoverBackground, Solid(t.Surface)),
+		SelectionBackground: s.SelectionBackground, SelectionText: s.SelectionText, SelectionIndicator: s.SelectionIndicator,
+		HideSelectionIndicator: s.HideSelectionIndicator, RowSeparator: s.RowSeparator, RowHeight: s.RowHeight,
+		CellPadding: s.Padding, SeparatorWidth: s.SeparatorWidth}.resolve(t)
+}
+
+type ListItem struct {
+	Label, Subtitle string
+	Icon            *Icon
+	Disabled        bool
+}
+
 // ListView displays a scrollable single-selection list. Use -1 for no
 // selection. It returns true when the selected index changes.
-func (u *UI) ListView(id string, labels []string, selected *int, height float32) bool {
+func (u *UI) ListView(id string, labels []string, selected *int, height float32, style ...ListStyle) bool {
+	return u.list(id, len(labels), func(i int) ListItem { return ListItem{Label: labels[i]} }, selected, height, style)
+}
+
+// ListItems is the rich item counterpart of ListView. Selection remains an index.
+func (u *UI) ListItems(id string, items []ListItem, selected *int, height float32, style ...ListStyle) bool {
+	return u.list(id, len(items), func(i int) ListItem { return items[i] }, selected, height, style)
+}
+
+func (u *UI) list(id string, count int, item func(int) ListItem, selected *int, height float32, style []ListStyle) bool {
+	o := styled(u.styles().List, style)
+	s := o.resolve(u.Theme)
 	b := u.next(max(0, height))
-	events := u.controlWithHover(id, b, false, u.Theme.Hover)
-	return u.rows(id, b, events, selected, len(labels), u.Theme.Height, func(body *UI, j int, row Rect, active bool) {
-		body.rowBackground(b, row.Y, active, body.Theme.Surface)
-		body.label(inset(row, 10), labels[j], body.Theme.Text, 0)
+	events := u.control(id, b, false)
+	return u.rows(id, b, events, selected, count, s.RowHeight, func(i int) bool { return item(i).Disabled }, func(body *UI, j int, row Rect, active bool) {
+		it := item(j)
+		text := body.rowBackground(b, row, j, active, it.Disabled, s)
+		if s.RowSeparator.A != 0 && j+1 < count {
+			body.tableRule(b, row, s.SeparatorWidth, s.RowSeparator)
+		}
+		box := inset(row, s.CellPadding)
+		if it.Subtitle != "" {
+			box.H /= 2
+			sub := box
+			sub.Y += box.H
+			if it.Icon != nil {
+				dx := min(box.H, body.Theme.FontSize) + body.Theme.Gap
+				sub.X += dx
+				sub.W -= dx
+			}
+			body.alignedLabel(sub, it.Subtitle, body.Theme.Muted, o.Align)
+		}
+		body.iconLabel(box, it.Icon, it.Label, LabelStyle{Text: text, Align: o.Align})
 	})
 }
 
-func (u *UI) rows(id string, b Rect, events []action, selected *int, count int, h float32, draw func(*UI, int, Rect, bool)) bool {
+func (u *UI) rows(id string, b Rect, events []action, selected *int, count int, h float32, disabled func(int) bool, draw func(*UI, int, Rect, bool)) bool {
 	v := u.beginView(id, b, nil)
 	v.measure(float32(count) * h)
 	before := *selected
-	v.selectRow(events, count, h, selected)
+	v.selectRow(events, count, h, selected, disabled)
 	// Only visit rows that intersect the viewport.
 	body := *u
 	body.view = v
@@ -24,13 +73,13 @@ func (u *UI) rows(id string, b Rect, events []action, selected *int, count int, 
 		if y >= b.Y+b.H {
 			break
 		}
-		draw(&body, j, Rect{X: b.X, Y: y, W: max(0, b.W-gutter), H: h}, j == *selected)
+		draw(&body, j, Rect{X: b.X, Y: y, W: max(0, b.W-v.bar.Width), H: h}, j == *selected)
 	}
 	u.scrollbar(v)
 	return before != *selected
 }
 
-func (v *viewport) selectRow(events []action, count int, h float32, selected *int) {
+func (v *viewport) selectRow(events []action, count int, h float32, selected *int, disabled func(int) bool) {
 	b := v.box
 	if *selected < 0 || *selected >= count {
 		*selected = -1
@@ -42,6 +91,7 @@ func (v *viewport) selectRow(events []action, count int, h float32, selected *in
 		if count == 0 {
 			break
 		}
+		old := *selected
 		switch {
 		case e.click && contains(b, e.x, e.y):
 			j := int((e.y - b.Y + v.offset) / h)
@@ -59,6 +109,23 @@ func (v *viewport) selectRow(events []action, count int, h float32, selected *in
 		default:
 			continue
 		}
+		if disabled != nil && *selected >= 0 && disabled(*selected) {
+			step := 1
+			if e.key == keyEnd || e.key == keyUp && old >= 0 {
+				step = -1
+			}
+			j := *selected
+			*selected = old
+			if e.click {
+				continue
+			}
+			for j >= 0 && j < count && disabled(j) {
+				j += step
+			}
+			if j >= 0 && j < count {
+				*selected = j
+			}
+		}
 		if *selected >= 0 {
 			v.reveal(float32(*selected)*h, h)
 		}
@@ -66,15 +133,25 @@ func (v *viewport) selectRow(events []action, count int, h float32, selected *in
 	v.selected = *selected
 }
 
-func (body *UI) rowBackground(b Rect, y float32, selected bool, hover Color) {
-	h := body.Theme.Height
-	row := Rect{X: b.X + 5, Y: y, W: b.W - gutter - 5, H: h}
-	if selected {
-		c := body.Theme.Accent
-		c.A = 65
-		body.fill(row, c)
-		body.fill(Rect{X: row.X, Y: y, W: 3, H: h}, body.Theme.Accent)
-	} else if contains(body.visible(row), body.input.x, body.input.y) {
-		body.fill(row, hover)
+func (u *UI) rowBackground(b, row Rect, j int, selected, disabled bool, s TableStyle) Color {
+	if j%2 != 0 {
+		u.tablePaint(b, row, s.AlternateBackground)
 	}
+	if disabled {
+		return u.Theme.Muted
+	}
+	row.X += 5
+	row.W -= 5
+	if selected {
+		u.tablePaint(b, row, s.SelectionBackground)
+		if !s.HideSelectionIndicator {
+			row.W = min(3, row.W)
+			u.tablePaint(b, row, Solid(s.SelectionIndicator))
+		}
+		return s.SelectionText
+	}
+	if contains(u.visible(row), u.input.x, u.input.y) {
+		u.tablePaint(b, row, s.HoverBackground)
+	}
+	return u.Theme.Text
 }

@@ -77,44 +77,168 @@ func (u *UI) DrawIcon(icon *Icon, b Rect, tint Color) error {
 	return drawMask(u.r, t, dst, tint)
 }
 
-// Icon draws a left-aligned icon in Theme.Text. Size is in logical units.
-func (u *UI) Icon(icon *Icon, size float32) {
-	b := u.next(max(0, size))
-	b.W = min(b.W, size)
-	u.drawIcon(icon, b)
+// IconStyle changes a standalone icon's tint and horizontal placement.
+type IconStyle struct {
+	Tint  Color
+	Align TextAlign
 }
 
-func (u *UI) drawIcon(icon *Icon, b Rect) {
-	tint := u.Theme.Text
+// LabelStyle applies to both Label and IconLabel. Height is per line.
+type LabelStyle struct {
+	Text              Color
+	FontSize, Height  float32
+	Align             TextAlign
+	Wrap, Ellipsis    bool
+	MaxLines          int
+	IconSize, IconGap float32
+	IconTint          Color
+	TrailingIcon      bool
+}
+
+// ButtonStyle applies to both Button and IconButton.
+type ButtonStyle struct {
+	Background, HoverBackground, PressedBackground, DisabledBackground Paint
+	Text, HoverText, PressedText, DisabledText                         Color
+	BorderColor                                                        Color
+	BorderWidth, Radius, Height, Padding, FontSize                     float32
+	Align                                                              TextAlign
+	IconSize, IconGap                                                  float32
+	IconTint                                                           Color
+	TrailingIcon, Ellipsis                                             bool
+}
+
+// Icon draws an icon in logical units, left aligned by default.
+func (u *UI) Icon(icon *Icon, size float32, style ...IconStyle) {
+	s := styled(u.styles().Icon, style)
+	b := u.next(max(0, size))
+	if s.Align == AlignCenter {
+		b.X += max(0, (b.W-size)/2)
+	}
+	if s.Align == AlignRight {
+		b.X += max(0, b.W-size)
+	}
+	b.W = min(b.W, size)
+	u.tintIcon(icon, b, colorOr(s.Tint, u.Theme.Text))
+}
+
+func (u *UI) tintIcon(icon *Icon, b Rect, tint Color) {
 	u.canvas(b, func(_ *Renderer, b Rect) error {
 		return u.DrawIcon(icon, b, tint)
 	})
 }
 
-func (u *UI) iconLabel(b Rect, icon *Icon, text string) {
-	if icon != nil && icon.svg != nil {
-		size := min(u.Theme.FontSize, b.H, b.W)
-		u.drawIcon(icon, Rect{X: b.X, Y: b.Y, W: size, H: b.H})
-		b.X += size + u.Theme.Gap
-		b.W -= size + u.Theme.Gap
+func (u *UI) iconLabel(b Rect, icon *Icon, text string, s LabelStyle) {
+	if b.W <= 0 || b.H <= 0 {
+		return
 	}
-	u.label(b, text, u.Theme.Text, 0)
+	c := colorOr(s.Text, u.Theme.Text)
+	if icon != nil && icon.svg != nil {
+		size := min(positive(s.IconSize, u.Theme.FontSize), b.H, b.W)
+		gap := dimension(s.IconGap, u.Theme.Gap)
+		width := float32(0)
+		if text == "" {
+			gap = 0
+		} else {
+			width = min(max(0, b.W-size-gap), u.typeface().width(text, u.scale))
+		}
+		free := max(0, b.W-size-gap-width)
+		if s.Align == AlignCenter {
+			b.X += free / 2
+		}
+		if s.Align == AlignRight {
+			b.X += free
+		}
+		box := Rect{X: b.X, Y: b.Y, W: size, H: b.H}
+		if s.TrailingIcon {
+			box.X += width + gap
+		} else {
+			b.X += size + gap
+		}
+		u.tintIcon(icon, box, colorOr(s.IconTint, c))
+		b.W = width
+		s.Align = AlignLeft
+	}
+	if s.Ellipsis && text != "" && u.typeface().width(text, u.scale) > b.W {
+		text = u.ellipsize(text, b.W)
+	}
+	u.alignedLabel(b, text, c, s.Align)
+}
+
+func (u *UI) ellipsize(text string, width float32) string {
+	f := u.typeface()
+	n := f.advanceTo(text, max(0, width-f.width("…", u.scale)), u.scale, 1)
+	return text[:n] + "…"
 }
 
 // IconLabel draws an icon before the label at Theme.FontSize.
-func (u *UI) IconLabel(icon *Icon, text string) {
-	u.iconLabel(u.next(u.Theme.Height), icon, text)
+func (u *UI) IconLabel(icon *Icon, text string, style ...LabelStyle) {
+	s := styled(u.styles().Label, style)
+	h := positive(s.Height, max(u.Theme.Height, s.FontSize+4))
+	if !u.valid() {
+		return
+	}
+	body := *u
+	body.Theme.FontSize = positive(s.FontSize, u.Theme.FontSize)
+	if !s.Wrap {
+		body.iconLabel(u.next(h), icon, text, s)
+		return
+	}
+	indent := float32(0)
+	if icon != nil {
+		indent = min(h, positive(s.IconSize, body.Theme.FontSize)) + dimension(s.IconGap, u.Theme.Gap)
+	}
+	lines := body.wrap(text, max(0, u.w-indent))
+	count := len(lines)
+	if s.MaxLines > 0 {
+		count = min(count, s.MaxLines)
+	}
+	b := u.next(float32(count) * h)
+	b.H = h
+	for i, line := range lines[:count] {
+		row := b
+		if i > 0 {
+			icon = nil
+			row.W -= indent
+			if !s.TrailingIcon {
+				row.X += indent
+			}
+		}
+		str := text[line.start:line.end]
+		if i == count-1 && count < len(lines) && s.Ellipsis {
+			str = body.ellipsize(str, b.W-indent)
+		}
+		body.iconLabel(row, icon, str, s)
+		b.Y += h
+	}
 }
 
 // IconButton behaves like Button. An empty label centers the icon.
-func (u *UI) IconButton(id string, icon *Icon, label string) bool {
-	b := u.next(u.Theme.Height)
-	events := u.control(id, b, false)
-	if label == "" && icon != nil {
-		size := min(u.Theme.FontSize, b.W, b.H)
-		u.drawIcon(icon, inset(b, (b.W-size)/2))
-	} else {
-		u.iconLabel(inset(b, 12), icon, label)
+func (u *UI) IconButton(id string, icon *Icon, label string, style ...ButtonStyle) bool {
+	s := styled(u.styles().Button, style)
+	b := u.next(positive(s.Height, u.Theme.Height))
+	if u.disabled {
+		s.Background = paintOr(s.DisabledBackground, s.Background)
+		s.Text = colorOr(s.DisabledText, u.Theme.Muted)
 	}
+	events, hover, pressed := u.surface(id, b, false, SurfaceStyle{
+		Background: s.Background, HoverBackground: s.HoverBackground, PressedBackground: s.PressedBackground,
+		BorderColor: s.BorderColor, BorderWidth: s.BorderWidth, Radius: s.Radius,
+	})
+	if hover {
+		s.Text = colorOr(s.HoverText, s.Text)
+	}
+	if pressed {
+		s.Text = colorOr(s.PressedText, s.Text)
+	}
+	if label == "" && icon != nil {
+		if s.Align == AlignDefault {
+			s.Align = AlignCenter
+		}
+	} else {
+		b = inset(b, dimension(s.Padding, 12))
+	}
+	body := *u
+	body.Theme.FontSize = positive(s.FontSize, u.Theme.FontSize)
+	body.iconLabel(b, icon, label, LabelStyle{Text: s.Text, Align: s.Align, IconSize: s.IconSize, IconGap: s.IconGap, IconTint: s.IconTint, TrailingIcon: s.TrailingIcon, Ellipsis: s.Ellipsis})
 	return activated(events)
 }

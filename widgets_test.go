@@ -188,7 +188,7 @@ func TestTableWidths(t *testing.T) {
 		{300, []float32{0, 80, 60, 120, 40}},
 		{60, []float32{0, 40, 0, 0, 20}},
 	} {
-		cells := tableCells(Rect{X: 12, W: tc.available + gutter}, cols, 12)
+		cells := tableCells(Rect{X: 12, W: tc.available}, cols, 12)
 		x := float32(12)
 		for i, c := range cells {
 			if c.x != x || c.width != tc.want[i] || c.bounds(Rect{}).W < 0 {

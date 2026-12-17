@@ -6,6 +6,8 @@ Use the examples inside `func(ui *goi.UI)` unless they define their own frame fu
 
 Give each interactive widget a unique, stable string ID. IDs are shared across columns and scroll areas. Use a record key when rows can move. Tab and Shift-Tab follow declaration order. Sizes are logical units; controls stack vertically and the window scrolls automatically.
 
+See [widget defaults and scoped styles](../style.md#widget-styles-and-scoped-defaults) for `WidgetStyles`, `WithTheme`, `Disabled` and `Space`. The examples below use optional final styles and options; omit them for the default behavior.
+
 | Task | Reference |
 |---|---|
 | Display | [Label](label.md), [SVG icons](icons.md), [Separator](separator.md), [Progress](progress.md), [Spinner](spinner.md), [Toast](toast.md) |

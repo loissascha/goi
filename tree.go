@@ -4,8 +4,18 @@ package goi
 // within the tree and independent of labels and positions.
 type TreeNode struct {
 	ID, Label string
+	Icon      *Icon
+	Disabled  bool
 	Expanded  bool
 	Children  []TreeNode
+}
+
+type TreeStyle struct {
+	Rows                           ListStyle
+	Indent, MarkerSize             float32
+	MarkerColor, GuideColor        Color
+	ExpandedIcon, CollapsedIcon    *Icon
+	ShowGuides, ExpandOnMarkerOnly bool
 }
 
 type treeRow struct {
@@ -31,13 +41,22 @@ func treeRows(nodes []TreeNode) []treeRow {
 
 // TreeView displays a scrollable hierarchy and returns true on selection
 // change. Click a branch or press Enter to toggle its children.
-func (u *UI) TreeView(id string, nodes []TreeNode, selected *string, height float32) bool {
-	h := u.Theme.Height
+func (u *UI) TreeView(id string, nodes []TreeNode, selected *string, height float32, style ...TreeStyle) bool {
+	o := styled(u.styles().Tree, style)
+	list := styled(u.styles().List, []ListStyle{o.Rows})
+	if list.Padding == 0 {
+		list.Padding = 12
+	}
+	s := list.resolve(u.Theme)
+	h := s.RowHeight
+	indent, markerWidth := positive(o.Indent, 18), positive(o.MarkerSize, 18)
 	b := u.next(max(0, height))
 	events := u.control(id, b, false)
 	v := u.beginView(id, b, nil)
 	before := *selected
 	rows := treeRows(nodes)
+	disabled := func(i int) bool { return rows[i].node.Disabled }
+	markerX := func(depth int) float32 { return b.X + s.CellPadding + float32(depth)*indent }
 	index := -1
 	for j, r := range rows {
 		if r.node.ID == before {
@@ -46,13 +65,19 @@ func (u *UI) TreeView(id string, nodes []TreeNode, selected *string, height floa
 		}
 	}
 	v.measure(float32(len(rows)) * h)
-	v.selectRow(nil, len(rows), h, &index)
+	v.selectRow(nil, len(rows), h, &index, disabled)
 	for _, e := range events {
 		if e.click && (!contains(b, e.x, e.y) || e.y-b.Y+v.offset >= float32(len(rows))*h) {
 			continue
 		}
-		v.selectRow([]action{e}, len(rows), h, &index)
-		if index < 0 {
+		if e.click {
+			j := int((e.y - b.Y + v.offset) / h)
+			if j < 0 || j >= len(rows) || disabled(j) {
+				continue
+			}
+		}
+		v.selectRow([]action{e}, len(rows), h, &index, disabled)
+		if index < 0 || disabled(index) {
 			continue
 		}
 		row := rows[index]
@@ -63,23 +88,31 @@ func (u *UI) TreeView(id string, nodes []TreeNode, selected *string, height floa
 		case e.key == keyLeft:
 			if branch && expanded {
 				node.Expanded = false
-			} else if row.parent >= 0 {
+			} else if row.parent >= 0 && !disabled(row.parent) {
 				index = row.parent
 			}
 		case e.key == keyRight && branch:
 			if expanded {
-				index++
+				for k := index + 1; k < len(rows) && rows[k].depth > row.depth; k++ {
+					if rows[k].parent == index && !disabled(k) {
+						index = k
+						break
+					}
+				}
 			} else {
 				node.Expanded = true
 			}
 		case branch && (e.key == keyEnter || e.key == keySpace || e.click):
+			if e.click && o.ExpandOnMarkerOnly && (e.x < markerX(row.depth) || e.x >= markerX(row.depth)+markerWidth) {
+				continue
+			}
 			node.Expanded = !expanded
 		}
 		if expanded != node.Expanded {
 			rows = treeRows(nodes)
 			v.measure(float32(len(rows)) * h)
 		}
-		v.selectRow(nil, len(rows), h, &index)
+		v.selectRow(nil, len(rows), h, &index, disabled)
 	}
 	if index >= 0 {
 		*selected = rows[index].node.ID
@@ -93,18 +126,32 @@ func (u *UI) TreeView(id string, nodes []TreeNode, selected *string, height floa
 		if y >= b.Y+b.H {
 			break
 		}
-		body.rowBackground(b, y, j == index, body.Theme.Surface)
 		row := rows[j]
-		x := b.X + 12 + float32(row.depth)*18
-		right := b.X + b.W - gutter
+		box := Rect{X: b.X, Y: y, W: b.W - v.bar.Width, H: h}
+		text := body.rowBackground(b, box, j, j == index, row.node.Disabled, s)
+		if s.RowSeparator.A != 0 && j+1 < len(rows) {
+			body.tableRule(b, box, s.SeparatorWidth, s.RowSeparator)
+		}
+		x := markerX(row.depth)
+		right := box.X + box.W
+		if o.ShowGuides {
+			for k := 0; k < row.depth && markerX(k)+markerWidth/2 < right; k++ {
+				body.fill(Rect{X: markerX(k) + markerWidth/2, Y: y, W: 1, H: h}, colorOr(o.GuideColor, u.Theme.Muted))
+			}
+		}
 		if len(row.node.Children) > 0 {
 			marker := "+"
+			icon := o.CollapsedIcon
 			if row.node.Expanded {
 				marker = "−"
+				icon = o.ExpandedIcon
 			}
-			body.label(Rect{X: x, Y: y, W: min(18, right-x), H: h}, marker, u.Theme.Accent, 0)
+			if icon != nil {
+				marker = ""
+			}
+			body.iconLabel(Rect{X: x, Y: y, W: min(markerWidth, right-x), H: h}, icon, marker, LabelStyle{Text: colorOr(o.MarkerColor, u.Theme.Accent), IconSize: markerWidth})
 		}
-		body.label(Rect{X: x + 18, Y: y, W: right - x - 18, H: h}, row.node.Label, u.Theme.Text, 0)
+		body.iconLabel(Rect{X: x + markerWidth, Y: y, W: right - x - markerWidth, H: h}, row.node.Icon, row.node.Label, LabelStyle{Text: text, Align: list.Align})
 	}
 	u.scrollbar(v)
 	return before != *selected

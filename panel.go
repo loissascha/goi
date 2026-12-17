@@ -8,6 +8,11 @@ type PanelStyle struct {
 	BorderColor     Color
 	BorderWidth     float32 // Drawn inside the panel without affecting layout. Zero disables it.
 	Radius, Padding float32
+	// Nonzero axis overrides replace Padding. A negative override removes it.
+	PaddingX, PaddingY, MinHeight float32
+	Heading                       LabelStyle // GroupBox only.
+	HeadingIcon                   *Icon
+	HeadingSeparator              Color
 }
 
 // Panel lays out a padded stack and sizes its background to the contents.
@@ -16,7 +21,7 @@ type PanelStyle struct {
 // clear of the border and corners.
 // Canvas drawing runs after layout, before the outermost Panel returns.
 func (u *UI) Panel(style PanelStyle, layout func(*UI)) {
-	u.panel(style, style.Padding, layout)
+	u.panel(style, dimension(style.PaddingX, style.Padding), layout)
 }
 
 func (u *UI) panel(style PanelStyle, horizontalPadding float32, layout func(*UI)) {
@@ -27,11 +32,11 @@ func (u *UI) panel(style PanelStyle, horizontalPadding float32, layout func(*UI)
 	if style.Background.kind == 0 {
 		style.Background = Solid(u.Theme.Surface)
 	}
-	pad := max(0, style.Padding)
+	pad := max(0, dimension(style.PaddingY, style.Padding))
 	left := min(max(0, horizontalPadding), u.w/2)
 	w := u.w - 2*left
 	b := Rect{X: u.x, Y: u.y, W: u.w}
-	body := UI{Theme: u.Theme, Width: w, Height: u.Height, x: u.x + left, y: u.y + pad, w: w, view: u.view, frameState: u.frameState}
+	body := UI{Theme: u.Theme, Width: w, Height: u.Height, x: u.x + left, y: u.y + pad, w: w, view: u.view, frameState: u.frameState, input: u.input, disabled: u.disabled}
 
 	// Reserve the background's place in paint order. Only drawing waits for
 	// the final height; layout and input run once, including nested panels.
@@ -42,7 +47,7 @@ func (u *UI) panel(style PanelStyle, horizontalPadding float32, layout func(*UI)
 	layout(&body)
 	body.finishColumns()
 	body.finished = true
-	b.H = 2*pad + max(0, body.y-b.Y-pad-body.Theme.Gap)
+	b.H = max(style.MinHeight, 2*pad+max(0, body.y-b.Y-pad-body.Theme.Gap))
 	if style.BorderWidth > 0 && style.BorderColor.A > 0 {
 		u.canvas(b, func(_ *Renderer, b Rect) error {
 			return u.panelBorder(b, style.Radius, style.BorderWidth, style.BorderColor)

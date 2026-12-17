@@ -1,6 +1,8 @@
 # Toast
 
-[Widgets](README.md) · `Toast(message string, duration time.Duration)`
+[Widgets](README.md) · `Toast(message string, duration time.Duration, options ...goi.ToastOptions)`
+
+`ToastOptions` supports `Icon`, `Background`, `Text`, `Radius`, `Padding` and six positions, from `goi.ToastTopLeft` to `goi.ToastBottomRight`. The default is `goi.ToastBottomCenter`.
 
 Show a temporary, single-line message at the bottom of the window. Call **once when the event occurs**. Calling it every frame restarts the timer. The message draws above page content, takes no layout space and does not capture input.
 

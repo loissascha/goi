@@ -78,7 +78,7 @@ func (u *UI) split(n int, sizes []ColumnSize) []*UI {
 			width = scale.width(sizes[i])
 		}
 		u.children[i] = UI{Theme: u.Theme, Width: width, Height: u.Height, x: x, y: u.y, w: width,
-			frameState: u.frameState, view: u.view, finished: !valid}
+			frameState: u.frameState, input: u.input, disabled: u.disabled, view: u.view, finished: !valid}
 		cols[i] = &u.children[i]
 		x += width + gap
 	}

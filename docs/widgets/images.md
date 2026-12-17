@@ -11,6 +11,8 @@ go run ./examples/images photo.jpg       # your own PNG or JPEG
 
 ## Display a picture
 
+Use `ui.StyledImage(photo, 180, goi.ImageOptions{Fit: goi.ImageCover, Radius: 12, BorderWidth: 1, BorderColor: ui.Theme.Muted})` for rounded images. `Tint` multiplies image colors. The border follows the fitted image.
+
 Decode the file **once**, before `goi.Run`. Go's standard library uses the blank imports to register the PNG and JPEG decoders.
 
 ```go

@@ -2,6 +2,7 @@ package goi
 
 import (
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -14,8 +15,8 @@ func (u *UI) wrap(text string, width float32) []textLine {
 	start := 0
 	for {
 		line, _, more := strings.Cut(text[start:], "\n")
-		for len(line) > 0 {
-			n := u.font.advanceTo(line, width, u.scale, 1)
+		for len(line) > 0 && width >= 0 {
+			n := u.typeface().advanceTo(line, width, u.scale, 1)
 			if n == 0 {
 				_, n = utf8.DecodeRuneInString(line)
 			}
@@ -39,42 +40,79 @@ func (u *UI) wrap(text string, width float32) []textLine {
 
 // TextArea edits multiline UTF-8 text with soft wrapping. Enter inserts
 // a newline. It returns true when the text changes.
-func (u *UI) TextArea(id, placeholder string, value *string, height float32) bool {
+func (u *UI) TextArea(id, placeholder string, value *string, height float32, options ...TextAreaOptions) bool {
+	o := option(options)
 	b := u.next(max(0, height))
-	events := u.control(id, b, true)
+	s, events := u.field(id, b, o.Style, o.ReadOnly)
+	local := *u
+	u = &local
+	u.Theme.FontSize = positive(s.FontSize, u.Theme.FontSize)
+	face := u.typeface()
 	before := *value
 	sel := selection{anchor: len(before), cursor: len(before)}
 	if u.input.editor == id {
 		sel = u.input.selection
 		sel.clamp(before)
 	}
-	h := u.Theme.FontSize + 8
+	h := positive(o.LineHeight, u.Theme.FontSize+8)
 	b.Y += 4
 	b.H = max(0, b.H-8)
 	v := u.beginView(id, b, nil)
-	b = inset(b, 12)
-	b.W = max(0, b.W-2)
-	lines := u.wrap(before, b.W)
+	b = inset(b, s.Padding)
+	b.W = max(0, b.W-max(2, s.CaretWidth)-max(0, v.bar.Width-s.Padding))
+	content := b
+	var lines []textLine
+	var numbers []int
+	layout := func(text string) {
+		b = content
+		if o.LineNumbers {
+			count := strings.Count(text, "\n") + 1
+			space := min(b.W, face.width(strconv.Itoa(count), u.scale)+u.Theme.Gap)
+			b.X += space
+			b.W -= space
+		}
+		width := b.W
+		if o.NoWrap {
+			width = -1
+		}
+		lines = u.wrap(text, width)
+		if o.LineNumbers {
+			numbers = make([]int, len(lines))
+			number := 0
+			for j, line := range lines {
+				if j == 0 || line.start > lines[j-1].end {
+					number++
+					numbers[j] = number
+				}
+			}
+		}
+	}
+	layout(before)
+	if !o.NoWrap {
+		sel.offset = 0
+	}
 	lineAt := func(pos int) int {
 		return sort.Search(len(lines), func(i int) bool { return lines[i].start > pos }) - 1
 	}
 	index := func(j int, x float32) int {
 		j = max(0, min(j, len(lines)-1))
 		l := lines[j]
-		pos := l.start + u.font.indexAt((*value)[l.start:l.end], x, u.scale)
+		pos := l.start + face.indexAt((*value)[l.start:l.end], x, u.scale)
 		if pos == l.end && j+1 < len(lines) && lines[j+1].start == pos {
 			_, n := utf8.DecodeLastRuneInString((*value)[l.start:pos])
 			pos -= n
 		}
 		return pos
 	}
-	width := func(start, end int) float32 { return u.font.width((*value)[start:end], u.scale) }
+	width := func(start, end int) float32 { return face.width((*value)[start:end], u.scale) }
+	shift := func(j int) float32 { l := lines[j]; return u.fieldOffset((*value)[l.start:l.end], b, s.Align) }
 	for _, e := range events {
 		j := lineAt(sel.cursor)
 		l := lines[j]
 		switch {
 		case e.drag:
-			sel.cursor = index(int(max(0, e.y-b.Y+v.offset)/h), e.x-b.X)
+			line := min(len(lines)-1, int(max(0, e.y-b.Y+v.offset)/h))
+			sel.cursor = index(line, e.x-b.X-shift(line)+sel.offset)
 			if e.press {
 				sel.anchor = sel.cursor
 			}
@@ -84,6 +122,9 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32) boo
 				sel.cursor = l.start
 			case keyEnd:
 				sel.cursor = index(j, b.W+h)
+				if o.NoWrap {
+					sel.cursor = l.end
+				}
 			case keyUp:
 				if j > 0 {
 					sel.cursor = index(j-1, width(l.start, sel.cursor))
@@ -101,9 +142,9 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32) boo
 				e.text = "\n"
 			}
 			old := *value
-			sel.edit(value, e, u.input.copyText, true)
+			sel.fieldEdit(value, e, u.input.copyText, true, o.ReadOnly, o.MaxLength)
 			if old != *value {
-				lines = u.wrap(*value, b.W)
+				layout(*value)
 			}
 		}
 	}
@@ -111,10 +152,16 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32) boo
 	focused := u.input.focus == id
 	caret := lineAt(sel.cursor)
 	if focused {
+		if o.NoWrap {
+			x := width(lines[caret].start, sel.cursor)
+			sel.offset = max(0, min(sel.offset, x, width(lines[caret].start, lines[caret].end)-b.W), x-b.W)
+		}
 		if len(events) > 0 || u.input.editor != id {
 			v.reveal(float32(caret)*h, h)
 		}
 		u.input.editor, u.input.selection = id, sel
+	} else {
+		sel.offset = 0
 	}
 	body := *u
 	body.view = v
@@ -122,26 +169,30 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32) boo
 	for j := int(v.offset / h); j < len(lines); j++ {
 		l := lines[j]
 		row := Rect{X: b.X, Y: b.Y + float32(j)*h - v.offset, W: b.W, H: h}
+		dx := shift(j)
+		row.X += dx
+		row.W -= dx
 		if row.Y >= b.Y+b.H {
 			break
 		}
+		if o.LineNumbers && numbers[j] > 0 {
+			body.alignedLabel(Rect{X: content.X, Y: row.Y, W: b.X - content.X - u.Theme.Gap, H: h}, strconv.Itoa(numbers[j]), u.Theme.Muted, AlignRight)
+		}
 		if focused && lo != hi && lo <= l.end && hi > l.start {
-			left := width(l.start, max(lo, l.start))
-			right := width(l.start, min(hi, l.end))
+			left := max(0, width(l.start, max(lo, l.start))-sel.offset)
+			right := width(l.start, min(hi, l.end)) - sel.offset
 			if hi > l.end {
-				right = b.W
+				right = row.W
 			}
-			c := u.Theme.Accent
-			c.A = 100
-			body.fill(Rect{X: b.X + left, Y: row.Y, W: right - left, H: h}, c)
+			body.fill(Rect{X: row.X + left, Y: row.Y, W: min(right, row.W) - left, H: h}, s.Selection)
 		}
 		if *value == "" {
-			body.label(row, placeholder, u.Theme.Muted, 0)
+			body.alignedLabel(Rect{X: b.X, Y: row.Y, W: b.W, H: h}, placeholder, s.Placeholder, s.Align)
 		} else {
-			body.label(row, (*value)[l.start:l.end], u.Theme.Text, 0)
+			body.label(row, (*value)[l.start:l.end], s.Text, sel.offset)
 		}
-		if focused && j == caret {
-			body.fill(Rect{X: b.X + min(b.W, width(l.start, sel.cursor)), Y: row.Y + 2, W: 1, H: h - 4}, u.Theme.Accent)
+		if focused && j == caret && !o.ReadOnly {
+			body.fill(Rect{X: row.X + min(row.W, width(l.start, sel.cursor)-sel.offset), Y: row.Y + 2, W: s.CaretWidth, H: h - 4}, s.Caret)
 		}
 	}
 	u.scrollbar(v)

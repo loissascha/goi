@@ -33,7 +33,9 @@ func main() {
 
 `Icon` reserves the requested height and aligns left. Labels and buttons use
 `Theme.FontSize` and `Theme.Gap`. An empty button label centers the icon;
-use a [fixed column](split.md) for a compact toolbar button. All use `Theme.Text`.
+use a [fixed column](split.md) for a compact toolbar button. All default to `Theme.Text`.
+
+Pass `IconStyle{Tint: c, Align: goi.AlignRight}` to `Icon`. `IconLabel` and `IconButton` take `LabelStyle` and `ButtonStyle` respectively. Both support `IconSize`, `IconTint`, `IconGap` and `TrailingIcon`; alignment positions the icon and text together.
 
 For custom placement and color, use window coordinates inside a canvas:
 

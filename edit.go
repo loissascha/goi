@@ -123,18 +123,7 @@ func (s *selection) edit(value *string, e action, copyText func(string) bool, mu
 			hi += next
 		}
 	default:
-		if multiline {
-			e.text = strings.ReplaceAll(strings.ReplaceAll(e.text, "\r\n", "\n"), "\r", "\n")
-		}
-		insert = strings.Map(func(r rune) rune {
-			if multiline && (r == '\n' || r == '\u2028' || r == '\u2029') {
-				return '\n'
-			}
-			if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
-				return -1
-			}
-			return r
-		}, e.text)
+		insert = cleanText(e.text, multiline)
 		if insert == "" {
 			return
 		}
@@ -142,6 +131,21 @@ func (s *selection) edit(value *string, e action, copyText func(string) bool, mu
 	*value = text[:lo] + insert + text[hi:]
 	s.cursor = lo + len(insert)
 	s.anchor = s.cursor
+}
+
+func cleanText(text string, multiline bool) string {
+	if multiline {
+		text = strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
+	}
+	return strings.Map(func(r rune) rune {
+		if multiline && (r == '\n' || r == '\u2028' || r == '\u2029') {
+			return '\n'
+		}
+		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
+			return -1
+		}
+		return r
+	}, text)
 }
 
 // Match the glyph advances and kerning used in textCache.draw.

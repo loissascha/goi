@@ -1,6 +1,8 @@
 # TreeView
 
-[Widgets](README.md) · `TreeView(id string, nodes []goi.TreeNode, selected *string, height float32) bool`
+[Widgets](README.md) · `TreeView(id string, nodes []goi.TreeNode, selected *string, height float32, style ...goi.TreeStyle) bool`
+
+Nodes optionally supply `Icon` and `Disabled`. `TreeStyle.Rows` takes a `ListStyle`. Use `Indent`, `ShowGuides`, `GuideColor`, `MarkerSize`, `ExpandedIcon` and `CollapsedIcon` to customize the hierarchy. `ExpandOnMarkerOnly` lets a click on the label select a branch without toggling it.
 
 Keep the nodes outside the callback: the tree updates `Expanded` directly. Give every node a unique nonempty ID within the tree. Selection uses that ID, so it survives reordering. An empty string means no selection. A selection no longer visible in the hierarchy clears.
 

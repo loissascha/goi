@@ -1,8 +1,8 @@
 # Splitter
 
-[Widgets](README.md) · `Splitter(id string, fraction *float32, height float32) []*goi.UI`
+[Widgets](README.md) · `Splitter(id string, fraction *float32, height float32, options ...goi.SplitterOptions) []*goi.UI`
 
-Start two side-by-side panes. Initialize `fraction` to `float32(0.4)` for 40% of the usable width on the left. Drag the divider or focus it and use Left/Right for two percentage points at a time. The range is 10–90%.
+Start two side-by-side panes. Initialize `fraction` to `float32(0.4)` for 40% of the usable width on the left. Drag the divider or focus it and use Left/Right for two percentage points at a time by default. `MinLeft` and `MinRight` replace the default 10–90% range with logical widths. If they cannot fit, both shrink proportionally. `KeyboardStep` is a fraction. `HandleWidth`, `HandleColor` and `HoverColor` style the divider.
 
 ```go
 panes := ui.Splitter("divider", &fraction, 240)

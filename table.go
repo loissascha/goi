@@ -36,7 +36,7 @@ func tableCells(b Rect, columns []TableColumn, padding float32) []tableCell {
 		}
 		return w
 	}
-	scale := columnScale("Table", float64(max(0, b.W-gutter)), len(columns), size)
+	scale := columnScale("Table", float64(max(0, b.W)), len(columns), size)
 	cells := make([]tableCell, len(columns))
 	x := b.X
 	for i := range cells {
@@ -53,17 +53,15 @@ func (u *UI) Table(id string, columns []TableColumn, rows [][]string, selected *
 	if len(columns) == 0 {
 		return false
 	}
-	var s TableStyle
-	if len(style) > 0 {
-		s = style[0]
-	}
-	s = s.resolve(u.Theme)
+	s := styled(u.styles().Table, style).resolve(u.Theme)
 	b := u.next(max(0, height))
 	if _, ok := u.registerControl(id, b, false); !ok {
 		return false
 	}
 	u.rounded(b, u.Theme.Radius, u.Theme.Surface)
-	cells := tableCells(b, columns, s.CellPadding)
+	content := b
+	content.W -= u.scrollbarStyle().Width
+	cells := tableCells(content, columns, s.CellPadding)
 	header := b
 	header.H = min(s.HeaderHeight, b.H)
 	u.tablePaint(b, header, s.HeaderBackground)
@@ -77,24 +75,8 @@ func (u *UI) Table(id string, columns []TableColumn, rows [][]string, selected *
 	body := b
 	body.Y += header.H
 	body.H -= header.H
-	changed := u.rows(id, body, u.input.actions[id], selected, len(rows), s.RowHeight, func(v *UI, j int, row Rect, active bool) {
-		if j%2 != 0 {
-			v.tablePaint(b, row, s.AlternateBackground)
-		}
-		text := v.Theme.Text
-		highlight := row
-		highlight.X += 5
-		highlight.W -= 5
-		if active {
-			text = s.SelectionText
-			v.tablePaint(b, highlight, s.SelectionBackground)
-			if !s.HideSelectionIndicator {
-				highlight.W = min(3, highlight.W)
-				v.tablePaint(b, highlight, Solid(s.SelectionIndicator))
-			}
-		} else if contains(v.visible(highlight), v.input.x, v.input.y) {
-			v.tablePaint(b, highlight, s.HoverBackground)
-		}
+	changed := u.rows(id, body, u.input.actions[id], selected, len(rows), s.RowHeight, nil, func(v *UI, j int, row Rect, active bool) {
+		text := v.rowBackground(b, row, j, active, false, s)
 		for i, value := range rows[j][:min(len(rows[j]), len(cells))] {
 			v.alignedLabel(cells[i].bounds(row), value, text, columns[i].Align)
 		}

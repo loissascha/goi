@@ -37,12 +37,13 @@ var checkIcon = func() *goi.Icon {
 // Keep application state outside the frame callback. Each control below has
 // a stable ID, even when its visible label or position changes.
 type gallery struct {
-	desktop   *desktopDemo
-	page      int
-	offsets   [pageCount]float32
-	data      dataDemo
-	workspace workspaceDemo
-	pickers   pickersDemo
+	confirmReset bool
+	desktop      *desktopDemo
+	page         int
+	offsets      [pageCount]float32
+	data         dataDemo
+	workspace    workspaceDemo
+	pickers      pickersDemo
 	widgetSettings
 }
 
@@ -67,7 +68,7 @@ func defaults() gallery {
 
 func defaultSettings() widgetSettings {
 	return widgetSettings{
-		title: "Morning signal", grid: true, tipsOpen: true, pickerOpen: true,
+		title: "Morning signal", grid: true, tipsOpen: true,
 		level: 65, x: 0.65, y: 0.35,
 	}
 }
@@ -145,6 +146,12 @@ func (g *gallery) frame(ui *goi.UI) {
 		g.desktop.frame(ui)
 		return
 	}
+	styles := goi.WidgetStyles{
+		Scrollbar: goi.ScrollbarStyle{Width: 10, Padding: 2},
+		Tabs:      goi.TabsStyle{SelectedBackground: goi.Solid(ui.Theme.Hover), Gap: 2, IndicatorWidth: 2},
+		TextField: goi.TextFieldStyle{BorderWidth: 1, BorderColor: ui.Theme.Hover, FocusBorderColor: ui.Theme.Accent},
+	}
+	ui.Theme.Styles = &styles
 	ui.Tabs("pages", pages, &g.page)
 	ui.Tooltip("pages", "Use Left and Right to switch pages")
 	height := max(ui.Theme.Height, ui.Height-2*ui.Theme.Padding-ui.Theme.Height-ui.Theme.Gap)
@@ -160,6 +167,18 @@ func (g *gallery) frame(ui *goi.UI) {
 			g.pickers.frame(page)
 		case desktopPage:
 			g.desktop.frame(page)
+		}
+	})
+	ui.Modal("reset-dialog", &g.confirmReset, goi.ModalOptions{Width: 440, Height: 205, DismissOutside: true}, func(m *goi.UI) {
+		switch m.Dialog("reset-choice", "Reset all settings?", "This restores the gallery defaults.", "Reset", "Cancel", goi.DialogOptions{
+			Title: goi.LabelStyle{FontSize: 22}, Message: goi.LabelStyle{Wrap: true},
+			Accept: goi.ButtonStyle{Background: goi.Solid(m.Theme.Accent), Text: m.Theme.Background, HoverText: m.Theme.Text, Align: goi.AlignCenter},
+		}) {
+		case goi.DialogAccepted:
+			g.widgetSettings = defaultSettings()
+			g.confirmReset = false
+		case goi.DialogCanceled:
+			g.confirmReset = false
 		}
 	})
 }
@@ -199,12 +218,12 @@ func (g *gallery) header(ui *goi.UI) {
 		header := ui.Split(goi.Flex(1), goi.Fixed(215))
 		title, actions = header[0], header[1]
 	}
-	title.Label("Goi  /  Widget gallery")
+	title.Label("Goi  /  Widget gallery", goi.LabelStyle{FontSize: 23, Ellipsis: true})
 
 	// Nest a second group inside the right column, or below the title on narrow windows.
 	buttons := actions.Columns(2)
 	if buttons[0].Button("reset", "Reset all") {
-		g.widgetSettings = defaultSettings()
+		g.confirmReset = true
 	}
 	buttons[0].Tooltip("reset", "Restore widget settings")
 	if buttons[1].Button("close", "Close") {
@@ -230,27 +249,29 @@ func layoutGuide(ui *goi.UI) {
 
 // A local style change: only this label uses the accent color.
 func heading(ui *goi.UI, text string) {
-	previous := ui.Theme.Text
-	ui.Theme.Text = ui.Theme.Accent
-	ui.Label(text)
-	ui.Theme.Text = previous
+	ui.Label(text, goi.LabelStyle{Text: ui.Theme.Accent, Ellipsis: true})
 }
 
 func (g *gallery) inputs(ui *goi.UI) {
 	heading(ui, "01   /   Text field & button")
-	submit := ui.TextField("title", "Name your signal...", &g.draft)
-	// Always declare the button, even on a frame where Enter was pressed.
-	if ui.IconButton("apply", checkIcon, "Apply title") || submit {
-		if name := strings.TrimSpace(g.draft); name != "" {
-			g.title = name
-			g.draft = ""
+	submit := ui.TextField("title", "Name your signal...", &g.draft, goi.TextFieldOptions{Clearable: true, MaxLength: 60})
+	name := strings.TrimSpace(g.draft)
+	ui.Disabled(name == "", func(body *goi.UI) {
+		if body.IconButton("apply", checkIcon, "Apply title", goi.ButtonStyle{
+			Background: goi.Solid(ui.Theme.Accent), Text: ui.Theme.Background, HoverText: ui.Theme.Text,
+			DisabledBackground: goi.Solid(ui.Theme.Surface), Align: goi.AlignCenter,
+		}) {
+			submit = true
 		}
+	})
+	if submit && name != "" {
+		g.title, g.draft = name, ""
 	}
-	ui.IconLabel(checkIcon, "Label: "+g.title)
+	ui.IconLabel(checkIcon, "Label: "+g.title, goi.LabelStyle{IconTint: ui.Theme.Accent, Ellipsis: true})
 	ui.Separator()
 
 	heading(ui, "Checkbox & radio buttons")
-	ui.Checkbox("grid", "Show canvas grid", &g.grid)
+	ui.Checkbox("grid", "Show canvas grid", &g.grid, goi.ChoiceStyle{CheckIcon: checkIcon})
 	modes := ui.Columns(2)
 	if modes[0].Radio("bars", "Bars", !g.dots) {
 		g.dots = false
@@ -274,15 +295,17 @@ var accents = []goi.Color{
 
 func (g *gallery) settings(ui *goi.UI) {
 	heading(ui, "02   /   Select a palette")
-	ui.Select("palette", "Pick a color", palettes, &g.palette, &g.pickerOpen)
+	ui.Select("palette", "Pick a color", palettes, &g.palette, &g.pickerOpen, goi.SelectOptions{Mode: goi.SelectPopup, Searchable: true})
 	ui.Separator()
 
-	previous := ui.Theme.Accent
-	ui.Theme.Accent = accents[g.palette]
-	heading(ui, "Slider & progress")
-	ui.Slider("level", &g.level, 0, 100)
-	ui.Label(fmt.Sprintf("Signal level: %.0f%%", g.level))
-	// Progress expects a fraction between zero and one.
-	ui.Progress(g.level / 100)
-	ui.Theme.Accent = previous
+	t := ui.Theme
+	t.Accent = accents[g.palette]
+	ui.WithTheme(t, func(body *goi.UI) {
+		heading(body, "Slider & progress")
+		body.Slider("level", &g.level, 0, 100, goi.SliderOptions{Step: 5, ShowTicks: true, ShowValue: true,
+			Style:  goi.SliderStyle{ThumbHeight: 16, ThumbWidth: 16, ThumbRadius: 8},
+			Format: func(n float32) string { return fmt.Sprintf("%.0f%%", n) },
+		})
+		body.Progress(g.level/100, goi.ProgressStyle{Height: 12, Radius: 6})
+	})
 }

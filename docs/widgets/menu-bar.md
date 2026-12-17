@@ -1,6 +1,8 @@
 # MenuBar
 
-[Widgets](README.md) · `MenuBar(id string, menus []goi.MenuItem)`
+[Widgets](README.md) · `MenuBar(id string, menus []goi.MenuItem, style ...goi.MenuStyle)`
+
+`MenuStyle` controls bar and popup paints, text colors, borders, item height, padding, minimum popup width and visible item count. The popup retains the theme of its declaring region.
 
 Draw an in-window menu bar. A heading opens its `Submenu` or runs its `Action`. Use `Disabled` or `Separator` for inactive entries and dividers. For checkable entries supply the current `Checked` value every frame and store changes in `OnToggle`.
 

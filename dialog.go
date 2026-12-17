@@ -9,23 +9,30 @@ const (
 	DialogCanceled
 )
 
+type DialogOptions struct {
+	Title, Message LabelStyle
+	Accept, Cancel ButtonStyle
+	StackButtons   bool
+}
+
 // Dialog draws a message with an accept button and an optional cancel button.
 // For a modal prompt, call it instead of the normal UI until it returns a
 // choice. It uses ordinary Goi widgets, not a blocking OS window.
-func (u *UI) Dialog(id, title, message, accept, cancel string) DialogResult {
-	u.Label(title)
+func (u *UI) Dialog(id, title, message, accept, cancel string, options ...DialogOptions) DialogResult {
+	o := option(options)
+	u.Label(title, o.Title)
 	u.Separator()
-	u.Label(message)
+	u.Label(message, o.Message)
 	if accept == "" {
 		accept = "OK"
 	}
 	yes, no := u, u
-	if cancel != "" && u.Width >= 360 {
+	if cancel != "" && !o.StackButtons && u.Width >= 360 {
 		buttons := u.Columns(2)
 		yes, no = buttons[0], buttons[1]
 	}
-	accepted := yes.Button(id+"/accept", accept)
-	canceled := cancel != "" && no.Button(id+"/cancel", cancel)
+	accepted := yes.Button(id+"/accept", accept, o.Accept)
+	canceled := cancel != "" && no.Button(id+"/cancel", cancel, o.Cancel)
 	if accepted {
 		return DialogAccepted
 	}
@@ -33,4 +40,61 @@ func (u *UI) Dialog(id, title, message, accept, cancel string) DialogResult {
 		return DialogCanceled
 	}
 	return DialogPending
+}
+
+// ModalOptions controls a centered, scrollable overlay. Height includes padding.
+type ModalOptions struct {
+	Width, Height                float32
+	Panel                        PanelStyle
+	Backdrop                     Paint
+	DismissOutside, KeepOnEscape bool
+}
+
+// Modal queues one window-level overlay. The callback runs after the main
+// layout, before the frame ends. Use its UI handle for all modal controls.
+func (u *UI) Modal(id string, open *bool, o ModalOptions, layout func(*UI)) {
+	if !*open || u.disabled || !u.valid() || !u.reserve(id) {
+		return
+	}
+	if u.input.modalID == id && (u.input.dismissOutside && o.DismissOutside || u.input.dismissEscape && !o.KeepOnEscape) {
+		*open = false
+		return
+	}
+	theme := u.Theme
+	u.modal = func(root *UI) {
+		i := root.input
+		if i.modalID != id {
+			i.restoreFocus = i.focus
+			i.focus = ""
+			i.popup = nil
+			i.cancelDrag()
+		}
+		i.modalID = id
+		root.targets = nil
+		// Keep scroll positions while preventing wheel and thumb interaction
+		// with content underneath the overlay.
+		for _, v := range root.views {
+			v.disabled = true
+		}
+		root.tipID = ""
+		body := *root
+		body.Theme = theme
+		body.paintBox(Rect{W: root.Width, H: root.Height}, paintOr(o.Backdrop, Solid(Color{A: 120})), 0)
+		w, h := min(root.Width, positive(o.Width, 420)), min(root.Height, positive(o.Height, 250))
+		body.x, body.y = (root.Width-w)/2, (root.Height-h)/2
+		body.w, body.Width = w, w
+		i.modalBox = Rect{X: body.x, Y: body.y, W: w, H: h}
+		panel := o.Panel
+		panel.Radius = dimension(panel.Radius, theme.Radius)
+		panel.Padding = dimension(panel.Padding, theme.Padding)
+		panel.MinHeight = h
+		pad := min(h/2, dimension(panel.PaddingY, panel.Padding))
+		panel.PaddingY = pad
+		body.Panel(panel, func(p *UI) {
+			p.ScrollArea(id+"/content", h-2*pad, nil, layout)
+		})
+		if i.focus == "" && len(root.targets) > 0 {
+			i.focus = root.targets[0].id
+		}
+	}
 }

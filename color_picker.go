@@ -1,20 +1,31 @@
 package goi
 
 import (
+	"encoding/hex"
 	"fmt"
 	"math"
+	"strings"
 )
+
+type ColorPickerOptions struct {
+	HideAlpha, EditHex bool
+	PreviewHeight      float32
+}
 
 // ColorPicker edits the four straight-alpha channels of value. It returns
 // true when the color changes. IDs under id+"/" belong to the channel rows.
-func (u *UI) ColorPicker(id string, value *Color) bool {
+func (u *UI) ColorPicker(id string, value *Color, options ...ColorPickerOptions) bool {
+	o := option(options)
 	if !u.valid() || !u.reserve(id) {
 		return false
 	}
 	before := *value
-	preview := u.next(u.Theme.Height)
+	preview := u.next(positive(o.PreviewHeight, u.Theme.Height))
 	channels := []*uint8{&value.R, &value.G, &value.B, &value.A}
 	for j, name := range []string{"R", "G", "B", "A"} {
+		if o.HideAlpha && j == 3 {
+			break
+		}
 		b := u.next(u.Theme.Height)
 		targetIndex := len(u.targets)
 		events := u.control(id+"/"+name, b, false)
@@ -70,6 +81,29 @@ func (u *UI) ColorPicker(id string, value *Color) bool {
 	u.fill(swatch, *value)
 	preview.X += swatch.W + 8
 	preview.W -= swatch.W + 8
-	u.label(preview, fmt.Sprintf("#%02X%02X%02X%02X", value.R, value.G, value.B, value.A), u.Theme.Text, 0)
+	text := fmt.Sprintf("#%02X%02X%02X%02X", value.R, value.G, value.B, value.A)
+	if o.HideAlpha {
+		text = text[:7]
+	}
+	u.label(preview, text, u.Theme.Text, 0)
+	if o.EditHex {
+		key := id + "/hex"
+		i := u.input
+		draft := text
+		if i.hexID == key && i.focus == key && i.hexValue == *value {
+			draft = i.hexDraft
+		}
+		submit := u.TextField(key, "Hex color", &draft, TextFieldOptions{MaxLength: len(text)})
+		if data, err := hex.DecodeString(strings.TrimPrefix(draft, "#")); err == nil && len(data) == (len(text)-1)/2 {
+			for j, c := range data {
+				*channels[j] = c
+			}
+		}
+		if i.focus == key && !submit {
+			i.hexID, i.hexDraft, i.hexValue = key, draft, *value
+		} else if i.hexID == key {
+			i.hexID = ""
+		}
+	}
 	return before != *value
 }

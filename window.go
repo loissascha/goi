@@ -52,6 +52,8 @@ type windowState struct {
 	hoverX, hoverY float32
 	hoverSince     time.Time
 	toast          string
+	toastOptions   ToastOptions
+	toastTheme     Theme
 	toastUntil     time.Time
 }
 
@@ -171,15 +173,25 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	if err = s.cache.resize(t.FontSize * scale); err != nil {
 		return
 	}
-	u := UI{Theme: t, Width: width, Height: height,
+	u := UI{Theme: t, Width: width, Height: height, input: &s.input,
 		x: t.Padding, y: t.Padding - s.scroll, w: max(0, width-2*t.Padding),
-		frameState: &frameState{window: s, r: r, input: &s.input, font: s.cache, scale: scale, seen: make(map[string]bool)}}
+		frameState: &frameState{window: s, r: r, font: s.cache, scale: scale, seen: make(map[string]bool)}}
 	c := t.Background
 	u.check(r.SetDrawColor(c.R, c.G, c.B, c.A))
 	u.check(r.Clear())
 	s.frame(&u)
 	u.finishColumns()
-	s.cache.endImages()
+	previousModal := s.modalID
+	if u.modal != nil {
+		u.modal(&u)
+	}
+	s.dismissEscape, s.dismissOutside = false, false
+	if previousModal != "" && u.modal == nil {
+		s.modalID = ""
+		s.focus = s.restoreFocus
+		s.cancelDrag()
+		s.popup = nil
+	}
 	s.views = u.views
 	s.targets = u.targets
 	if s.toast != "" {
@@ -192,12 +204,17 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 		s.popup = nil
 		u.drawTooltip()
 	}
+	s.cache.endImages()
+	s.cache.endSizes()
 	u.ended = true
 	// A compositor can allow several input updates before one draw (Wayland).
 	// Consume queued actions only after widgets have seen them, exactly once.
 	clear(s.actions)
 	if s.focus != s.numberID {
 		s.numberID = ""
+	}
+	if s.focus != s.hexID {
+		s.hexID = ""
 	}
 	s.limit = max(0, u.y+s.scroll+t.Padding-t.Gap-height)
 	s.scroll = min(s.scroll, s.limit)

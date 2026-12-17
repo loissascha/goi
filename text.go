@@ -17,6 +17,8 @@ type glyph struct {
 }
 
 type textCache struct {
+	sizes     map[int]*textCache
+	used      bool
 	font      *opentype.Font
 	face      font.Face
 	size      int
@@ -35,6 +37,10 @@ func newTextCache(data []byte) (*textCache, error) {
 }
 
 func (c *textCache) close() {
+	for _, face := range c.sizes {
+		face.close()
+	}
+	c.sizes = nil
 	for _, entry := range c.images {
 		entry.texture.Destroy()
 	}
@@ -54,6 +60,43 @@ func (c *textCache) close() {
 		c.face = nil
 	}
 	c.glyphs = nil
+}
+
+// Keep separate glyph maps for sizes used together, including deferred panel
+// draws. Images and icons remain on the window's primary cache.
+func (u *UI) typeface() *textCache {
+	c := u.font
+	if c == nil || u.Theme.FontSize <= 0 {
+		return c
+	}
+	pixels := max(1, int(math.Round(float64(u.Theme.FontSize*u.scale))))
+	if pixels == c.size {
+		return c
+	}
+	face := c.sizes[pixels]
+	if face == nil {
+		face = &textCache{font: c.font}
+		if err := face.resize(float32(pixels)); err != nil {
+			u.check(err)
+			return c
+		}
+		if c.sizes == nil {
+			c.sizes = make(map[int]*textCache)
+		}
+		c.sizes[pixels] = face
+	}
+	face.used = true
+	return face
+}
+
+func (c *textCache) endSizes() {
+	for size, face := range c.sizes {
+		if !face.used {
+			face.close()
+			delete(c.sizes, size)
+		}
+		face.used = false
+	}
 }
 
 func (c *textCache) resize(size float32) error {

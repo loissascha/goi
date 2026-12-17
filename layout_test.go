@@ -6,8 +6,8 @@ import (
 )
 
 func layoutRoot(width float32) *UI {
-	return &UI{Theme: Dark(), Width: width, w: width, frameState: &frameState{
-		input: &input{}, seen: make(map[string]bool),
+	return &UI{Theme: Dark(), Width: width, w: width, input: &input{}, frameState: &frameState{
+		seen: make(map[string]bool),
 	}}
 }
 

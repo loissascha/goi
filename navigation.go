@@ -2,49 +2,124 @@ package goi
 
 import "time"
 
+type Tab struct {
+	Label    string
+	Icon     *Icon
+	Width    ColumnSize
+	Disabled bool
+}
+
+type TabsStyle struct {
+	Background, SelectedBackground, HoverBackground Paint
+	Text, SelectedText, HoverText, IndicatorColor   Color
+	IndicatorWidth, Height, Padding, Radius, Gap    float32
+	Align                                           TextAlign
+	ContentWidth                                    bool
+}
+
 // Tabs draws one focusable tab strip and reports a change of selection.
 // Render the selected page after calling Tabs. Left and Right wrap around.
-func (u *UI) Tabs(id string, labels []string, selected *int) bool {
-	if len(labels) == 0 {
+func (u *UI) Tabs(id string, labels []string, selected *int, style ...TabsStyle) bool {
+	tabs := make([]Tab, len(labels))
+	for i, label := range labels {
+		tabs[i].Label = label
+	}
+	return u.TabItems(id, tabs, selected, style...)
+}
+
+// TabItems accepts icons, explicit widths and disabled tabs.
+func (u *UI) TabItems(id string, tabs []Tab, selected *int, style ...TabsStyle) bool {
+	n := len(tabs)
+	if n == 0 {
 		return false
 	}
-	b := u.next(u.Theme.Height)
-	events := u.control(id, b, false)
-	n := len(labels)
-	w := b.W / float32(n)
+	s := styled(u.styles().Tabs, style)
+	b := u.next(positive(s.Height, u.Theme.Height))
+	if _, ok := u.registerControl(id, b, false); !ok {
+		return false
+	}
+	p := paintOr(s.Background, Solid(u.Theme.Surface))
+	if s.Background.kind == 0 && s.HoverBackground.kind == 0 && contains(u.visible(b), u.input.x, u.input.y) {
+		p = Solid(u.Theme.Hover)
+	}
+	r := dimension(s.Radius, u.Theme.Radius)
+	u.paintBox(b, p, r)
+	pad := dimension(s.Padding, 4)
+	gap := min(max(0, s.Gap), b.W/float32(n))
+	cols := make([]TableColumn, n)
+	for i, t := range tabs {
+		cols[i].Width = t.Width
+		if !t.Width.explicit && s.ContentWidth {
+			w := u.typeface().width(t.Label, u.scale) + pad*2
+			if t.Icon != nil {
+				w += u.Theme.FontSize + u.Theme.Gap
+			}
+			cols[i].Width = Fixed(w)
+		}
+	}
+	area := b
+	area.W -= gap * float32(n-1)
+	cells := tableCells(area, cols, pad)
+	for i := range cells {
+		cells[i].x += gap * float32(i)
+	}
 	before := *selected
-	*selected = min(n-1, max(0, before))
-	for _, e := range events {
+	find := func(start, delta int) int {
+		for range n {
+			start = (start + n) % n
+			if !tabs[start].Disabled {
+				return start
+			}
+			start += delta
+		}
+		return -1
+	}
+	*selected = find(min(n-1, max(0, before)), 1)
+	for _, e := range u.input.actions[id] {
 		switch {
-		case e.click && w > 0 && contains(b, e.x, e.y):
-			*selected = min(n-1, int((e.x-b.X)/w))
+		case e.click && contains(b, e.x, e.y):
+			for j, c := range cells {
+				if !tabs[j].Disabled && e.x >= c.x && e.x < c.x+c.width {
+					*selected = j
+					break
+				}
+			}
 		case e.key == keyLeft:
-			*selected = (*selected + n - 1) % n
+			*selected = find(*selected-1, -1)
 		case e.key == keyRight:
-			*selected = (*selected + 1) % n
+			*selected = find(*selected+1, 1)
 		case e.key == keyHome:
-			*selected = 0
+			*selected = find(0, 1)
 		case e.key == keyEnd:
-			*selected = n - 1
+			*selected = find(n-1, -1)
 		}
 	}
-	for j, label := range labels {
-		tab := Rect{X: b.X + float32(j)*w, Y: b.Y, W: w, H: b.H}
-		c := u.Theme.Muted
-		if j == *selected {
-			c = u.Theme.Text
-			u.fill(Rect{X: tab.X + 3, Y: tab.Y + tab.H - 3, W: w - 6, H: 3}, u.Theme.Accent)
+	if s.Align == AlignDefault {
+		s.Align = AlignCenter
+	}
+	for j, item := range tabs {
+		tab := Rect{X: cells[j].x, Y: b.Y, W: cells[j].width, H: b.H}
+		c := colorOr(s.Text, u.Theme.Muted)
+		if item.Disabled {
+			c = u.Theme.Muted
+		} else if j == *selected {
+			c = colorOr(s.SelectedText, u.Theme.Text)
+			u.paintBox(tab, s.SelectedBackground, r)
+			h := min(tab.H, dimension(s.IndicatorWidth, 3))
+			u.fill(Rect{X: tab.X + 3, Y: tab.Y + tab.H - h, W: tab.W - 6, H: h}, colorOr(s.IndicatorColor, u.Theme.Accent))
 		} else if contains(u.visible(tab), u.input.x, u.input.y) {
-			c = u.Theme.Accent
+			u.paintBox(tab, s.HoverBackground, r)
+			c = colorOr(s.HoverText, u.Theme.Accent)
 		}
-		u.label(inset(tab, max(4, (w-u.font.width(label, u.scale))/2)), label, c, 0)
+		u.iconLabel(cells[j].bounds(tab), item.Icon, item.Label, LabelStyle{Text: c, Align: s.Align, Ellipsis: true})
 	}
+	u.focusMark(id, b)
 	return *selected != before
 }
 
-// Tooltip attaches single-line help to an interactive widget already
+// Tooltip attaches help to an interactive widget already
 // declared in this frame. It draws above the page after a short hover.
-func (u *UI) Tooltip(id, text string) {
+func (u *UI) Tooltip(id, text string, options ...TooltipOptions) {
 	if !u.valid() {
 		return
 	}
@@ -53,6 +128,8 @@ func (u *UI) Tooltip(id, text string) {
 		if t.id == id {
 			if contains(t.box, u.input.x, u.input.y) {
 				u.tipID, u.tipText = id, text
+				u.tipOptions = option(options)
+				u.tipTheme = u.Theme
 			}
 			return
 		}
@@ -68,16 +145,36 @@ func (u *UI) drawTooltip() {
 		s.hoverX, s.hoverY = s.x, s.y
 		s.hoverID, s.hoverSince = u.tipID, time.Now()
 	}
-	if u.tipID == "" || time.Since(s.hoverSince) < 450*time.Millisecond {
+	o := u.tipOptions
+	if o.Delay == 0 {
+		o.Delay = 450 * time.Millisecond
+	}
+	if u.tipID == "" || time.Since(s.hoverSince) < o.Delay {
 		return
 	}
-	w := min(u.Width, u.font.width(u.tipText, u.scale)+24)
-	h := u.Theme.Height
+	local := *u
+	u = &local
+	u.Theme = u.tipTheme
+	pad := dimension(o.Padding, 10)
+	w := min(u.Width, positive(o.MaxWidth, u.Width), u.typeface().width(u.tipText, u.scale)+2*pad+4)
+	lines := u.wrap(u.tipText, max(1, w-2*pad))
+	h := u.Theme.Height * float32(len(lines))
 	y := s.y + 18
 	if y+h > u.Height {
 		y = max(0, s.y-h-8)
 	}
 	b := Rect{X: min(s.x, u.Width-w), Y: y, W: w, H: h}
-	u.rounded(b, u.Theme.Radius, u.Theme.Text)
-	u.label(inset(b, 10), u.tipText, u.Theme.Background, 0)
+	u.paintBox(b, paintOr(o.Background, Solid(u.Theme.Text)), dimension(o.Radius, u.Theme.Radius))
+	b.H = u.Theme.Height
+	for _, l := range lines {
+		u.label(inset(b, pad), u.tipText[l.start:l.end], colorOr(o.Text, u.Theme.Background), 0)
+		b.Y += b.H
+	}
+}
+
+type TooltipOptions struct {
+	Background                Paint
+	Text                      Color
+	Radius, Padding, MaxWidth float32
+	Delay                     time.Duration
 }

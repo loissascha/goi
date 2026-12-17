@@ -1,8 +1,18 @@
 package goi
 
+// MenuStyle applies to the bar and its popup, or to an individual ContextMenu.
+type MenuStyle struct {
+	Background, HoverBackground                           Paint
+	Text, HoverText, DisabledText, Separator, BorderColor Color
+	BorderWidth, Radius, Padding, ItemHeight, MinWidth    float32
+	MaxVisibleItems                                       int
+}
+
 // Only retain geometry and indices across frames. Resolve actions against
 // the current frame's items so closures never outlive their UI handles.
 type popup struct {
+	searchable       bool
+	query            string
 	owner            string
 	context, pressed bool
 	x, y, scroll     float32
@@ -17,6 +27,10 @@ type popup struct {
 func (i *input) escape() {
 	if i.popup != nil {
 		i.popup = nil
+		return
+	}
+	if i.modalID != "" {
+		i.dismissEscape = true
 		return
 	}
 	i.focus = ""
@@ -41,15 +55,15 @@ func (i *input) contextClick(x, y float32) {
 
 // ContextMenu attaches an in-window right-click menu to an interactive
 // widget already declared this frame. It reuses the widget's ID.
-func (u *UI) ContextMenu(id string, items []MenuItem) {
-	if !u.valid() || len(items) == 0 {
+func (u *UI) ContextMenu(id string, items []MenuItem, style ...MenuStyle) {
+	if !u.valid() || u.disabled || len(items) == 0 {
 		return
 	}
 	for j := len(u.targets) - 1; j >= 0; j-- {
 		if u.targets[j].id == id {
 			u.targets[j].context = true
 			if m := u.input.popup; m != nil && m.context && m.owner == id {
-				u.preparePopup(items, nil)
+				u.preparePopup(items, nil, styled(u.styles().Menu, style))
 			}
 			return
 		}
@@ -67,16 +81,17 @@ func runMenuItem(item MenuItem) {
 
 // MenuBar draws left-aligned headings sized to their labels. Give each heading a Submenu
 // or an Action. Enter or Down opens the first menu when focused.
-func (u *UI) MenuBar(id string, menus []MenuItem) {
+func (u *UI) MenuBar(id string, menus []MenuItem, style ...MenuStyle) {
 	if len(menus) == 0 || !u.valid() {
 		return
 	}
-	b := u.next(u.Theme.Height)
-	padding := float32(12)
+	s := styled(u.styles().Menu, style)
+	b := u.next(positive(s.ItemHeight, u.Theme.Height))
+	padding := dimension(s.Padding, 12)
 	cells := make([]Rect, len(menus))
 	var width float32
 	for j, item := range menus {
-		cells[j].W = u.font.width(item.Label, u.scale) + 2*padding
+		cells[j].W = max(1, u.typeface().width(item.Label, u.scale)+2*padding)
 		width += cells[j].W
 	}
 	// Compress only when necessary to keep every heading reachable.
@@ -123,25 +138,27 @@ func (u *UI) MenuBar(id string, menus []MenuItem) {
 	active := -1
 	if m := i.popup; m != nil && !m.context && m.owner == id && m.header < len(menus) {
 		if !menus[m.header].Disabled {
-			u.preparePopup(menus[m.header].Submenu, menus)
+			u.preparePopup(menus[m.header].Submenu, menus, s)
 			active = m.header
 			m.x, m.y = cells[active].X, b.Y+b.H
 			m.heading = u.visible(cells[active])
 		}
 	}
-	u.rounded(b, u.Theme.Radius, u.Theme.Surface)
+	r := dimension(s.Radius, u.Theme.Radius)
+	u.paintBox(b, paintOr(s.Background, Solid(u.Theme.Surface)), r)
 	for j, item := range menus {
 		cell := cells[j]
-		c := u.Theme.Text
+		c := colorOr(s.Text, u.Theme.Text)
 		if item.Disabled {
-			c = u.Theme.Muted
+			c = colorOr(s.DisabledText, u.Theme.Muted)
 		} else if active == j || contains(u.visible(cell), i.x, i.y) {
-			u.rounded(cell, u.Theme.Radius, u.Theme.Hover)
-			c = u.Theme.Accent
+			u.paintBox(cell, paintOr(s.HoverBackground, Solid(u.Theme.Hover)), r)
+			c = colorOr(s.HoverText, u.Theme.Accent)
 		}
 		u.label(inset(cell, padding), item.Label, c, 0)
 	}
 	u.focusMark(id, b)
+	u.border(b, r, s.BorderWidth, s.BorderColor)
 }
 
 func (m *popup) level(root []MenuItem) []MenuItem {
@@ -172,11 +189,11 @@ func (m *popup) move(items []MenuItem, delta int) {
 }
 
 // Invoke actions while the declaring region is still valid.
-func (u *UI) preparePopup(root, menus []MenuItem) {
+func (u *UI) preparePopup(root, menus []MenuItem, s MenuStyle) {
 	i := u.input
 	m := i.popup
 	items := m.level(root)
-	h := u.Theme.Height
+	h := positive(s.ItemHeight, u.Theme.Height)
 	m.reveal = false
 	for _, e := range m.events {
 		if len(items) == 0 {
@@ -251,36 +268,56 @@ func (u *UI) preparePopup(root, menus []MenuItem) {
 		return
 	}
 	u.menuItems = items
+	u.menuTheme, u.menuStyle = u.Theme, s
 }
 
 // Popups render last, outside the declaring widget's scroll clip.
 func (u *UI) drawPopup() {
+	local := *u
+	u = &local
+	u.Theme = u.menuTheme
+	s := u.menuStyle
 	i := u.input
 	m := i.popup
 	items := u.menuItems
-	h := u.Theme.Height
-	w := float32(160)
+	h := positive(s.ItemHeight, u.Theme.Height)
+	pad := dimension(s.Padding, 12)
+	w := positive(s.MinWidth, 160)
 	for _, item := range items {
-		w = max(w, u.font.width(item.Label, u.scale)+64)
+		w = max(w, u.typeface().width(item.Label, u.scale)+40+2*pad)
 	}
 	w = min(w, u.Width)
 	height := min(u.Height, h*float32(len(items)))
-	m.box = Rect{X: max(0, min(m.x, u.Width-w)), Y: max(0, min(m.y, u.Height-height)), W: w, H: height}
+	if s.MaxVisibleItems > 0 {
+		height = min(height, h*float32(s.MaxVisibleItems))
+	}
+	y := m.y
+	if !m.context && y+height > u.Height && m.heading.Y > u.Height-y {
+		height = min(height, m.heading.Y)
+		y = m.heading.Y - height
+	} else if !m.context {
+		height = min(height, max(0, u.Height-y))
+	}
+	m.box = Rect{X: max(0, min(m.x, u.Width-w)), Y: max(0, min(y, u.Height-height)), W: w, H: height}
 	v := &viewport{box: m.box, clip: m.box, offset: max(0, m.scroll)}
 	v.measure(h * float32(len(items)))
 	if m.reveal && m.index >= 0 {
 		v.reveal(float32(m.index)*h, h)
 	}
 	m.scroll = v.offset
-	u.fill(m.box, u.Theme.Surface)
+	u.paintBox(m.box, paintOr(s.Background, Solid(u.Theme.Surface)), s.Radius)
 	body := *u
 	body.view = v
-	for j, item := range items {
+	for j := int(m.scroll / h); j < len(items); j++ {
+		item := items[j]
 		row := Rect{X: m.box.X, Y: m.box.Y + float32(j)*h - m.scroll, W: w, H: h}
+		if row.Y >= m.box.Y+height {
+			break
+		}
 		if item.Separator {
 			row.Y += h / 2
 			row.H = 1
-			body.fill(inset(row, 10), u.Theme.Muted)
+			body.fill(inset(row, 10), colorOr(s.Separator, u.Theme.Muted))
 			continue
 		}
 		label := item.Label
@@ -290,13 +327,14 @@ func (u *UI) drawPopup() {
 		if len(item.Submenu) > 0 {
 			label += "   ›"
 		}
-		c := u.Theme.Text
+		c := colorOr(s.Text, u.Theme.Text)
 		if item.Disabled {
-			c = u.Theme.Muted
+			c = colorOr(s.DisabledText, u.Theme.Muted)
 		} else if j == m.index || contains(body.visible(row), i.x, i.y) {
-			body.fill(row, u.Theme.Hover)
-			c = u.Theme.Accent
+			body.paintBox(row, paintOr(s.HoverBackground, Solid(u.Theme.Hover)), s.Radius)
+			c = colorOr(s.HoverText, u.Theme.Accent)
 		}
-		body.label(inset(row, 12), label, c, 0)
+		body.label(inset(row, pad), label, c, 0)
 	}
+	u.border(m.box, s.Radius, s.BorderWidth, s.BorderColor)
 }

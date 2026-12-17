@@ -50,19 +50,24 @@ type action struct {
 }
 
 type input struct {
-	popup                 *popup
-	numberID, numberDraft string
-	numberValue           int
-	views                 []*viewport
-	scrollDrag            string
-	grab                  float32
-	targets               []target
-	actions               map[string][]action
-	focus, capture        string
-	x, y                  float32
-	editor                string
-	selection             selection
-	copyText              func(string) bool
+	hexID, hexDraft               string
+	hexValue                      Color
+	modalID, restoreFocus         string
+	modalBox                      Rect
+	dismissOutside, dismissEscape bool
+	popup                         *popup
+	numberID, numberDraft         string
+	numberValue                   int
+	views                         []*viewport
+	scrollDrag                    string
+	grab                          float32
+	targets                       []target
+	actions                       map[string][]action
+	focus, capture                string
+	x, y                          float32
+	editor                        string
+	selection                     selection
+	copyText                      func(string) bool
 }
 
 func (i *input) hit(x, y float32) string {
@@ -110,10 +115,14 @@ func (i *input) button(x, y float32, down bool) {
 			return
 		}
 	}
+	if i.modalID != "" && down && !contains(i.modalBox, x, y) {
+		i.dismissOutside = true
+		return
+	}
 	if down {
 		i.scrollDrag = ""
 		for _, v := range i.views {
-			if v.limit > 0 && contains(v.clip, x, y) && contains(v.track(), x, y) {
+			if !v.disabled && v.limit > 0 && contains(v.clip, x, y) && contains(v.track(), x, y) {
 				i.scrollDrag = v.id
 				thumb := v.thumb()
 				i.grab = y - thumb.Y

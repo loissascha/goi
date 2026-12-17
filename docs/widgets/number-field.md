@@ -1,6 +1,8 @@
 # NumberField
 
-[Widgets](README.md) · `NumberField(id string, value *int, low, high int) bool`
+[Widgets](README.md) · `NumberField(id string, value *int, low, high int, options ...goi.NumberFieldOptions) bool`
+
+For example, `goi.NumberFieldOptions{Step: 5, Suffix: "%", HideButtons: true}` keeps keyboard stepping. `Prefix` and `Suffix` are display-only; `Style` takes a `TextFieldStyle`.
 
 Edit a signed integer with inclusive bounds (`low <= high`). Use the −/+ buttons or Up/Down to step by one. Returns true on a value change, including clamping.
 

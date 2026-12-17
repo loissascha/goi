@@ -53,16 +53,16 @@ func (w *workspaceDemo) frame(ui *goi.UI) {
 	browser, settings := ui, ui
 	height := 8 * ui.Theme.Height
 	if ui.Width >= 600 {
-		panes := ui.Splitter("divider", &w.ratio, height+ui.Theme.Height+ui.Theme.Gap)
+		panes := ui.Splitter("divider", &w.ratio, height+ui.Theme.Height+ui.Theme.Gap, goi.SplitterOptions{MinLeft: 170, MinRight: 270})
 		browser, settings = panes[0], panes[1]
 		ui.Tooltip("divider", "Drag or use Left and Right to resize")
 	}
 	heading(browser, "Station tree")
-	browser.TreeView("locations", w.nodes, &w.selected, height)
+	browser.TreeView("locations", w.nodes, &w.selected, height, goi.TreeStyle{ShowGuides: true, Indent: 20, GuideColor: ui.Theme.Muted})
 	settings.GroupBox("Receiver settings", func(body *goi.UI) {
-		body.Toggle("monitor", "Monitor signal", &w.monitor)
-		body.Label("Gain (%)")
-		body.NumberField("gain", &w.gain, 0, 100)
+		body.Toggle("monitor", "Monitor signal", &w.monitor, goi.ToggleStyle{Leading: true})
+		body.Label("Gain")
+		body.NumberField("gain", &w.gain, 0, 100, goi.NumberFieldOptions{Step: 5, Suffix: "%"})
 		body.Progress(float32(w.gain) / 100)
 	})
 	settings.GroupBox("Output", func(body *goi.UI) {

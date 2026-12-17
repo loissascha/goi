@@ -6,12 +6,14 @@ import (
 	"image/color"
 	"math"
 	"strconv"
+	"unicode/utf8"
 )
 
 type Color = color.NRGBA
 
 // Theme dimensions use logical units and scale with the display.
 type Theme struct {
+	Styles                                          *WidgetStyles
 	Background, Surface, Hover, Accent, Text, Muted Color
 	Padding, Gap, Height, FontSize                  float32
 	Radius                                          float32 // corner radius of control surfaces; zero for square corners
@@ -51,26 +53,31 @@ type UI struct {
 	children      []UI
 	view          *viewport
 	finished      bool
+	disabled      bool
+	input         *input
 	*frameState
 }
 
 // All regions contribute to one ordered list of targets and one ID namespace.
 type frameState struct {
-	pending        []func()
-	drawing        *UI
-	menuItems      []MenuItem
-	views          []*viewport
-	tipID, tipText string
-	window         *windowState
-	r              *Renderer
-	input          *input
-	font           *textCache
-	scale          float32
-	targets        []target
-	seen           map[string]bool
-	err            error
-	closed         bool
-	ended          bool
+	modal               func(*UI)
+	pending             []func()
+	drawing             *UI
+	menuItems           []MenuItem
+	views               []*viewport
+	tipID, tipText      string
+	tipTheme, menuTheme Theme
+	tipOptions          TooltipOptions
+	menuStyle           MenuStyle
+	window              *windowState
+	r                   *Renderer
+	font                *textCache
+	scale               float32
+	targets             []target
+	seen                map[string]bool
+	err                 error
+	closed              bool
+	ended               bool
 }
 
 func (u *UI) check(err error) {
@@ -157,15 +164,23 @@ func roundedPoints(b Rect, radius float32) [21]Point {
 }
 
 func (u *UI) label(b Rect, s string, c Color, offset float32) {
-	if u.pending != nil {
-		u.pending = append(u.pending, func() { u.label(b, s, c, offset) })
+	if s == "" || b.W <= 0 || b.H <= 0 {
 		return
 	}
+	face := u.typeface()
+	if u.pending != nil {
+		u.pending = append(u.pending, func() { u.drawLabel(face, b, s, c, offset) })
+		return
+	}
+	u.drawLabel(face, b, s, c, offset)
+}
+
+func (u *UI) drawLabel(face *textCache, b Rect, s string, c Color, offset float32) {
 	visible := u.visible(b)
 	if b.Y+b.H <= 0 || b.Y >= u.Height || visible.W <= 0 || visible.H <= 0 {
 		return
 	}
-	u.check(u.font.draw(u.r, b, visible, s, c, u.scale, offset))
+	u.check(face.draw(u.r, b, visible, s, c, u.scale, offset))
 }
 
 // TextAlign positions text horizontally within its bounds.
@@ -184,7 +199,7 @@ func (u *UI) alignedLabel(b Rect, text string, c Color, align TextAlign) {
 	}
 	var offset float32
 	if align == AlignRight || align == AlignCenter {
-		offset = u.font.width(text, u.scale) - b.W
+		offset = u.typeface().width(text, u.scale) - b.W
 		if align == AlignCenter {
 			offset /= 2
 		}
@@ -192,19 +207,19 @@ func (u *UI) alignedLabel(b Rect, text string, c Color, align TextAlign) {
 	u.label(b, text, c, offset)
 }
 
-func (u *UI) Label(text string) {
-	u.label(u.next(u.Theme.Height), text, u.Theme.Text, 0)
+func (u *UI) Label(text string, style ...LabelStyle) {
+	u.IconLabel(nil, text, style...)
 }
 
 func (u *UI) reserve(id string) bool {
 	if u.finished {
 		return false
 	}
-	if id == "" || u.seen[id] {
+	if _, exists := u.seen[id]; id == "" || exists {
 		u.check(fmt.Errorf("goi: empty or duplicate widget ID %q", id))
 		return false
 	}
-	u.seen[id] = true
+	u.seen[id] = !u.disabled
 	return true
 }
 
@@ -213,26 +228,21 @@ func (u *UI) registerControl(id string, b Rect, edit bool) (Rect, bool) {
 		return Rect{}, false
 	}
 	box := u.visible(b)
+	if u.disabled {
+		return box, true
+	}
 	u.targets = append(u.targets, target{id: id, box: box, edit: edit, full: b, parent: u.view})
 	return box, true
 }
 
 func (u *UI) control(id string, b Rect, edit bool) []action {
-	return u.controlWithHover(id, b, edit, u.Theme.Hover)
+	events, _, _ := u.surface(id, b, edit, SurfaceStyle{})
+	return events
 }
 
 func (u *UI) controlWithHover(id string, b Rect, edit bool, hover Color) []action {
-	box, ok := u.registerControl(id, b, edit)
-	if !ok {
-		return nil
-	}
-	c := u.Theme.Surface
-	if contains(box, u.input.x, u.input.y) || u.input.capture == id {
-		c = hover
-	}
-	u.rounded(b, u.Theme.Radius, c)
-	u.focusMark(id, b)
-	return u.input.actions[id]
+	events, _, _ := u.surface(id, b, edit, SurfaceStyle{HoverBackground: Solid(hover)})
+	return events
 }
 
 func (u *UI) focusMark(id string, b Rect) {
@@ -251,62 +261,117 @@ func activated(events []action) bool {
 	return false
 }
 
-func (u *UI) Button(id, label string) bool {
-	return u.IconButton(id, nil, label)
+func (u *UI) Button(id, label string, style ...ButtonStyle) bool {
+	return u.IconButton(id, nil, label, style...)
 }
 
-func (u *UI) choice(id, label string, selected *bool, radio bool) bool {
+// ChoiceStyle configures the shared checkbox and radio indicator.
+type ChoiceStyle struct {
+	Background, HoverBackground                               Paint
+	Text, IndicatorColor, SelectedColor, BorderColor          Color
+	IndicatorSize, IndicatorRadius, BorderWidth, Gap, Padding float32
+	CheckIcon                                                 *Icon
+}
+
+func (u *UI) choice(id, label string, selected *bool, radio bool, style []ChoiceStyle) bool {
+	s := styled(u.styles().Choice, style)
 	b := u.next(u.Theme.Height)
-	hit := activated(u.control(id, b, false))
+	events, _, _ := u.surface(id, b, false, SurfaceStyle{Background: s.Background, HoverBackground: s.HoverBackground})
+	hit := activated(events)
 	if hit {
 		*selected = radio || !*selected
 	}
-	if b.W < 26 {
+	pad := dimension(s.Padding, 10)
+	size := min(b.H, positive(s.IndicatorSize, 16))
+	if b.W < pad+size {
 		return hit
 	}
-	box := Rect{X: b.X + 10, Y: b.Y + b.H/2 - 8, W: 16, H: 16}
+	box := Rect{X: b.X + pad, Y: b.Y + (b.H-size)/2, W: size, H: size}
 	radius := float32(3)
 	if radio {
-		radius = 8
+		radius = size / 2
 	}
-	u.rounded(box, radius, u.Theme.Muted)
-	box.X += 2
-	box.Y += 2
-	box.W -= 4
-	box.H -= 4
+	radius = dimension(s.IndicatorRadius, radius)
+	border := min(size/2, dimension(s.BorderWidth, 2))
+	if border > 0 {
+		u.rounded(box, radius, colorOr(s.BorderColor, u.Theme.Muted))
+	}
+	box.X += border
+	box.Y += border
+	box.W -= 2 * border
+	box.H -= 2 * border
 	if *selected {
-		u.rounded(box, radius, u.Theme.Accent)
+		u.rounded(box, radius, colorOr(s.SelectedColor, u.Theme.Accent))
+		if s.CheckIcon != nil {
+			u.tintIcon(s.CheckIcon, box, u.Theme.Background)
+		}
 	} else {
-		u.rounded(box, radius, u.Theme.Surface)
+		u.rounded(box, radius, colorOr(s.IndicatorColor, u.Theme.Surface))
 	}
-	b.X += 36
-	b.W -= 40
-	u.label(b, label, u.Theme.Text, 0)
+	dx := pad + size + dimension(s.Gap, 10)
+	b.X += dx
+	b.W -= dx + 4
+	u.label(b, label, colorOr(s.Text, u.Theme.Text), 0)
 	return hit
 }
 
-func (u *UI) Checkbox(id, label string, value *bool) bool {
-	return u.choice(id, label, value, false)
+func (u *UI) Checkbox(id, label string, value *bool, style ...ChoiceStyle) bool {
+	return u.choice(id, label, value, false, style)
 }
 
 // Radio returns true on activation. Store the selected option in application state.
-func (u *UI) Radio(id, label string, selected bool) bool {
-	return u.choice(id, label, &selected, true)
+func (u *UI) Radio(id, label string, selected bool, style ...ChoiceStyle) bool {
+	return u.choice(id, label, &selected, true, style)
 }
 
 // TextField edits a single line. Enter returns true for submission.
-func (u *UI) TextField(id, placeholder string, value *string) bool {
-	return u.textField(id, placeholder, value, false)
+func (u *UI) TextField(id, placeholder string, value *string, options ...TextFieldOptions) bool {
+	return u.textField(id, placeholder, value, false, option(options), "", "")
 }
 
-func (u *UI) textField(id, placeholder string, value *string, number bool) bool {
+func (u *UI) textField(id, placeholder string, value *string, number bool, o TextFieldOptions, prefix, suffix string) bool {
 	b := u.next(u.Theme.Height)
 	submit := false
-	events := u.control(id, b, true)
+	style, events := u.field(id, b, o.Style, o.ReadOnly)
 	if u.finished {
 		return false
 	}
-	b = inset(b, 12)
+	body := *u
+	u = &body
+	u.Theme.FontSize = positive(style.FontSize, u.Theme.FontSize)
+	face := u.typeface()
+	b = inset(b, style.Padding)
+	affix := func(text string, icon *Icon, leading bool) Rect {
+		box := b
+		box.W = 0
+		if icon != nil {
+			box.W = min(u.Theme.FontSize, b.H)
+		} else if text != "" {
+			box.W = face.width(text, u.scale)
+		}
+		if box.W <= 0 {
+			return box
+		}
+		box.W = min(max(0, b.W), box.W)
+		if leading {
+			b.X += box.W + u.Theme.Gap
+		} else {
+			box.X += b.W - box.W
+		}
+		b.W -= box.W + u.Theme.Gap
+		u.iconLabel(box, icon, text, LabelStyle{Text: style.Placeholder})
+		return box
+	}
+	affix(prefix, o.LeadingIcon, true)
+	affix(suffix, o.TrailingIcon, false)
+	var clear Rect
+	if o.Clearable && !o.ReadOnly && *value != "" {
+		clear = affix("×", nil, false)
+	}
+	copyText := u.input.copyText
+	if o.Password {
+		copyText = nil
+	}
 	sel := selection{cursor: len(*value), anchor: len(*value)}
 	if u.input.editor == id {
 		sel = u.input.selection
@@ -314,15 +379,32 @@ func (u *UI) textField(id, placeholder string, value *string, number bool) bool 
 	}
 	for _, e := range events {
 		if e.drag {
-			sel.cursor = u.font.indexAt(*value, e.x-b.X+sel.offset, u.scale)
+			if contains(clear, e.x, e.y) {
+				if e.click {
+					*value = ""
+					sel = selection{}
+				}
+				continue
+			}
+			display := fieldText(*value, o.Password)
+			pos := face.indexAt(display, e.x-b.X+sel.offset-u.fieldOffset(display, b, style.Align), u.scale)
+			if o.Password {
+				count := utf8.RuneCountInString(display[:pos])
+				pos = 0
+				for range count {
+					_, n := utf8.DecodeRuneInString((*value)[pos:])
+					pos += n
+				}
+			}
+			sel.cursor = pos
 			if e.press {
 				sel.anchor = sel.cursor
 			}
 		} else if e.key == keyEnter {
-			submit = true
+			submit = !o.ReadOnly
 		} else {
 			old, prev := *value, sel
-			sel.apply(value, e, u.input.copyText)
+			sel.fieldEdit(value, e, copyText, false, o.ReadOnly, o.MaxLength)
 			if number && *value != "" && *value != "-" {
 				if _, err := strconv.Atoi(*value); err != nil {
 					*value, sel = old, prev
@@ -330,36 +412,55 @@ func (u *UI) textField(id, placeholder string, value *string, number bool) bool 
 			}
 		}
 	}
-	s, c := *value, u.Theme.Text
+	s, c := fieldText(*value, o.Password), style.Text
 	if s == "" {
-		s, c = placeholder, u.Theme.Muted
+		s, c = placeholder, style.Placeholder
 	}
+	shift := u.fieldOffset(s, b, style.Align)
+	b.X += shift
+	b.W -= shift
 	var offset float32
 	if u.input.focus == id {
-		caret := u.font.width((*value)[:sel.cursor], u.scale)
+		caret := face.width(fieldText((*value)[:sel.cursor], o.Password), u.scale)
 		// Keep the visible range stable while selecting backwards in a long field.
-		offset = max(0, min(caret, sel.offset), caret-b.W+2)
+		margin := max(2, style.CaretWidth)
+		offset = max(0, min(caret, sel.offset), caret-b.W+margin)
 		if offset > 0 {
-			offset = min(offset, max(0, u.font.width(*value, u.scale)-b.W+2))
+			offset = min(offset, max(0, face.width(fieldText(*value, o.Password), u.scale)-b.W+margin))
 		}
 		sel.offset = offset
 		u.input.editor, u.input.selection = id, sel
-		if b.W >= 2 {
+		if b.W >= margin {
 			if sel.cursor != sel.anchor {
-				other := u.font.width((*value)[:sel.anchor], u.scale)
+				other := face.width(fieldText((*value)[:sel.anchor], o.Password), u.scale)
 				left, right := max(0, min(caret, other)-offset), min(b.W, max(caret, other)-offset)
-				highlight := u.Theme.Accent
-				highlight.A = 100
-				u.fill(Rect{X: b.X + left, Y: b.Y + 5, W: right - left, H: b.H - 10}, highlight)
+				u.fill(Rect{X: b.X + left, Y: b.Y + 5, W: right - left, H: b.H - 10}, style.Selection)
 			}
-			u.fill(Rect{X: b.X + caret - offset, Y: b.Y + 6, W: 1, H: b.H - 12}, u.Theme.Accent)
+			if !o.ReadOnly {
+				u.fill(Rect{X: b.X + caret - offset, Y: b.Y + 6, W: style.CaretWidth, H: b.H - 12}, style.Caret)
+			}
 		}
 	}
 	u.label(b, s, c, offset)
 	return submit
 }
 
-func (u *UI) Slider(id string, value *float32, low, high float32) bool {
+type SliderStyle struct {
+	Track, FilledTrack                                Paint
+	Thumb                                             Color
+	TrackHeight, ThumbWidth, ThumbHeight, ThumbRadius float32
+}
+
+type SliderOptions struct {
+	Style                SliderStyle
+	Step                 float32
+	ShowValue, ShowTicks bool
+	Format               func(float32) string
+}
+
+func (u *UI) Slider(id string, value *float32, low, high float32, options ...SliderOptions) bool {
+	o := option(options)
+	s := styled(u.styles().Slider, []SliderStyle{o.Style})
 	b := u.next(u.Theme.Height)
 	n := len(u.targets)
 	events := u.control(id, b, false)
@@ -369,61 +470,137 @@ func (u *UI) Slider(id string, value *float32, low, high float32) bool {
 	if high <= low || b.W < 20 {
 		return false
 	}
-	track := inset(b, 10)
+	thumbW := min(b.W, positive(s.ThumbWidth, 8))
+	track := inset(b, max(10, thumbW/2))
+	var label Rect
+	if o.ShowValue {
+		label = b
+		label.W = min(70, b.W/3)
+		label.X += b.W - label.W
+		track.W = max(0, track.W-label.W)
+	}
+	step := positive(o.Step, (high-low)/100)
 	before := *value
 	for _, e := range events {
 		switch {
 		case e.drag && track.W > 0:
 			*value = low + (high-low)*(e.x-track.X)/track.W
 		case e.key == keyLeft:
-			*value -= (high - low) / 100
+			*value -= step
 		case e.key == keyRight:
-			*value += (high - low) / 100
+			*value += step
+		case e.key == keyHome:
+			*value = low
+		case e.key == keyEnd:
+			*value = high
+		default:
+			continue
 		}
+		if o.Step > 0 && *value < high && e.drag {
+			*value = low + float32(math.Round(float64((*value-low)/step)))*step
+		}
+		*value = min(high, max(low, *value))
 	}
 	*value = min(high, max(low, *value))
-	track.Y += track.H/2 - 2
-	track.H = 4
-	u.fill(track, u.Theme.Muted)
+	track.H = min(b.H, positive(s.TrackHeight, 4))
+	track.Y += (b.H - track.H) / 2
+	u.paintBox(track, paintOr(s.Track, Solid(u.Theme.Muted)), 0)
+	if o.ShowTicks && o.Step > 0 && (high-low)/step <= min(512, track.W/2) {
+		for i := 1; float32(i)*step < high-low; i++ {
+			u.fill(Rect{X: track.X + track.W*float32(i)*step/(high-low), Y: track.Y + track.H, W: 1, H: 3}, u.Theme.Muted)
+		}
+	}
 	track.W *= (*value - low) / (high - low)
-	u.fill(track, u.Theme.Accent)
-	u.fill(Rect{X: track.X + track.W - 4, Y: track.Y - 5, W: 8, H: 14}, u.Theme.Text)
+	u.paintBox(track, paintOr(s.FilledTrack, Solid(u.Theme.Accent)), 0)
+	thumbH := min(b.H, positive(s.ThumbHeight, 14))
+	u.rounded(Rect{X: track.X + track.W - thumbW/2, Y: b.Y + (b.H-thumbH)/2, W: thumbW, H: thumbH}, s.ThumbRadius, colorOr(s.Thumb, u.Theme.Text))
+	if o.ShowValue {
+		text := strconv.FormatFloat(float64(*value), 'f', -1, 32)
+		if o.Format != nil {
+			text = o.Format(*value)
+		}
+		u.alignedLabel(inset(label, 4), text, u.Theme.Text, AlignRight)
+	}
 	return *value != before
 }
 
-func (u *UI) Progress(fraction float32) {
-	b := u.next(6)
-	u.fill(b, u.Theme.Surface)
-	b.W *= min(1, max(0, fraction))
-	u.fill(b, u.Theme.Accent)
+type ProgressStyle struct {
+	Background, Fill Paint
+	Height, Radius   float32
+	Text             Color
 }
 
-func (u *UI) Separator() { u.fill(u.next(1), u.Theme.Surface) }
+func (u *UI) Progress(fraction float32, style ...ProgressStyle) {
+	s := styled(u.styles().Progress, style)
+	b := u.next(positive(s.Height, 6))
+	u.paintBox(b, paintOr(s.Background, Solid(u.Theme.Surface)), s.Radius)
+	full := b
+	b.W *= min(1, max(0, fraction))
+	u.paintBox(b, paintOr(s.Fill, Solid(u.Theme.Accent)), s.Radius)
+	if s.Text.A != 0 {
+		u.alignedLabel(full, fmt.Sprintf("%.0f%%", min(1, max(0, fraction))*100), s.Text, AlignCenter)
+	}
+}
+
+type SeparatorStyle struct {
+	Color            Color
+	Thickness, Inset float32
+}
+
+func (u *UI) Separator(style ...SeparatorStyle) {
+	s := styled(u.styles().Separator, style)
+	u.fill(inset(u.next(positive(s.Thickness, 1)), max(0, s.Inset)), colorOr(s.Color, u.Theme.Surface))
+}
+
+type DisclosureOptions struct {
+	Style                       ButtonStyle
+	ExpandedIcon, CollapsedIcon *Icon
+}
 
 // Disclosure toggles an inline section; declare its contents when it returns true.
-func (u *UI) Disclosure(id, label string, open *bool) bool {
+func (u *UI) Disclosure(id, label string, open *bool, options ...DisclosureOptions) bool {
+	o := option(options)
+	icon := o.CollapsedIcon
 	marker := "+   "
 	if *open {
 		marker = "−   "
+		icon = o.ExpandedIcon
 	}
-	if u.Button(id, marker+label) {
+	if icon != nil {
+		marker = ""
+	}
+	if u.IconButton(id, icon, marker+label, o.Style) {
 		*open = !*open
 	}
 	return *open
 }
 
-// Select shows an expandable list of choices. It returns true on selection.
+// Select shows an inline list or a popup. It returns true on selection.
 // IDs under id+"/option/" are reserved for the list items.
-func (u *UI) Select(id, placeholder string, labels []string, selected *int, open *bool) bool {
+func (u *UI) Select(id, placeholder string, labels []string, selected *int, open *bool, options ...SelectOptions) bool {
+	o := option(options)
 	label := placeholder
 	if *selected >= 0 && *selected < len(labels) {
 		label = labels[*selected]
 	}
-	if !u.Disclosure(id, label, open) {
+	if o.Mode == SelectPopup || o.Searchable {
+		return u.popupSelect(id, label, labels, selected, open, o)
+	}
+	if !u.Disclosure(id, label, open, DisclosureOptions{Style: o.Style.Button}) {
 		return false
 	}
+	if o.Clearable && *selected >= 0 && u.Button(id+"/clear", "Clear", o.Style.Button) {
+		*selected = -1
+		*open = false
+		u.input.focus = id
+		return true
+	}
 	for j, s := range labels {
-		if u.Radio(id+"/option/"+strconv.Itoa(j), s, *selected == j) {
+		hit := false
+		u.Disabled(o.Disabled != nil && o.Disabled(j), func(row *UI) {
+			hit = row.Radio(id+"/option/"+strconv.Itoa(j), s, *selected == j, o.Style.Choice)
+		})
+		if hit {
 			*selected = j
 			*open = false
 			u.input.focus = id

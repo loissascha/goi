@@ -2,6 +2,8 @@
 
 [Widgets](README.md) · `GroupBox(title string, layout func(*goi.UI), style ...goi.PanelStyle)`
 
+`PanelStyle.Heading` accepts a `LabelStyle`. `HeadingIcon` and `HeadingSeparator` add an icon and a colored rule.
+
 Group related controls under an accent heading with a padded border. Height follows the contents, including nested columns. Use `body` only inside the callback. It inherits the theme and shares IDs with the rest of the window.
 
 ```go

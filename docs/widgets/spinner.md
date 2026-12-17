@@ -1,6 +1,8 @@
 # Spinner
 
-[Widgets](README.md) · `Spinner(label string)`
+[Widgets](README.md) · `Spinner(label string, style ...goi.SpinnerStyle)`
+
+`Size`, `Thickness`, `Color`, `Text` and `Gap` style the indicator and label. `Speed` is a multiplier.
 
 Draw an animated indicator while work is pending. The spinner occupies one standard control row and uses the theme accent. Pass `""` to omit the label.
 

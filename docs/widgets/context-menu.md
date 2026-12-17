@@ -1,6 +1,8 @@
 # ContextMenu
 
-[Widgets](README.md) · `ContextMenu(id string, items []goi.MenuItem)`
+[Widgets](README.md) · `ContextMenu(id string, items []goi.MenuItem, style ...goi.MenuStyle)`
+
+Uses the same popup styling as [MenuBar](menu-bar.md).
 
 Call after an interactive widget using its **existing ID**. Right-click the widget to open a menu at the pointer. The menu takes no layout space. Clicking outside or pressing Escape dismisses it.
 

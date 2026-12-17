@@ -22,10 +22,10 @@ func (p *pickersDemo) frame(ui *goi.UI) {
 		colors, dates = cols[0], cols[1]
 	}
 	heading(colors, "Color picker   /   Signal color")
-	colors.ColorPicker("signal-color", &p.color)
+	colors.ColorPicker("signal-color", &p.color, goi.ColorPickerOptions{EditHex: true})
 	colors.Label("Adjust the channels with Left and Right.")
 	heading(dates, "Date picker   /   Broadcast date")
-	dates.DatePicker("broadcast", &p.date, &p.month)
+	dates.DatePicker("broadcast", &p.date, &p.month, goi.DatePickerOptions{Today: ui.Theme.Accent, Weekend: ui.Theme.Muted})
 	ui.Separator()
 	ui.Label("Broadcast preview   /   " + p.date.Format("Monday, 2 January 2006"))
 	ui.Canvas(12, func(r *goi.Renderer, b goi.Rect) error { return fill(r, b, p.color) })
@@ -34,9 +34,9 @@ func (p *pickersDemo) frame(ui *goi.UI) {
 			p.finish = time.Now().Add(2 * time.Second)
 		}
 	} else if time.Now().Before(p.finish) {
-		ui.Spinner("Saving broadcast…")
+		ui.Spinner("Saving broadcast…", goi.SpinnerStyle{Size: 22})
 	} else {
 		p.finish = time.Time{}
-		ui.Toast("Demo save complete", 3*time.Second)
+		ui.Toast("Demo save complete", 3*time.Second, goi.ToastOptions{Icon: checkIcon, Position: goi.ToastBottomRight})
 	}
 }

@@ -1,6 +1,8 @@
 # DatePicker
 
-[Widgets](README.md) · `DatePicker(id string, value, month *time.Time) bool`
+[Widgets](README.md) · `DatePicker(id string, value, month *time.Time, options ...goi.DatePickerOptions) bool`
+
+Use `FirstDay` (a pointer to `time.Weekday`) to override Monday. `Weekdays` starts at Sunday, and `MonthLabel` formats the month heading. `Min` and `Max` are inclusive calendar dates; `Disabled` can reject specific dates. Customize `Today`, `Weekend`, `SelectedText`, `SelectedBackground` and `CellHeight`.
 
 Keep the selection and displayed month in **separate variables**. The header arrows browse months without changing the selection. The return value reports a change of calendar date. A zero `month` starts at the selected month or, if nothing is selected, the current month.
 

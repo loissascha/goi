@@ -2,6 +2,8 @@
 
 [Widgets](README.md) · `Panel(style goi.PanelStyle, layout func(*goi.UI))`
 
+`PaddingX` and `PaddingY` override `Padding` independently (negative removes padding on that axis). `MinHeight` includes padding.
+
 Use a panel to group related widgets on a shared background. For example, a settings section can keep its heading and controls together. Declare `showGrid` and `snapToGrid` as booleans outside the frame callback.
 
 ```go

@@ -1,6 +1,8 @@
 # ColorPicker
 
-[Widgets](README.md) · `ColorPicker(id string, value *goi.Color) bool`
+[Widgets](README.md) · `ColorPicker(id string, value *goi.Color, options ...goi.ColorPickerOptions) bool`
+
+`EditHex` adds a field accepting `#RRGGBBAA` (the hash is optional). `HideAlpha` preserves the existing alpha and uses `#RRGGBB`. `PreviewHeight` changes the swatch row.
 
 Edit red, green, blue and alpha independently. Drag a channel or use Tab to focus it, Left/Right for one-unit changes and Home/End for 0/255. The preview shows the color over black and white alongside its `#RRGGBBAA` value. The method returns true when the color changes.
 
