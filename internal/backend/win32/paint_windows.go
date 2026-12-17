@@ -1,8 +1,9 @@
-//go:build goiwin32 && !gogpu && !sdl3
+//go:build !sdl3 && !gogpu
 
 package win32
 
 import (
+	"encoding/binary"
 	"fmt"
 	"image"
 	"unsafe"
@@ -84,6 +85,21 @@ func (s *surface) resize(width, height int32) error {
 	return nil
 }
 
+// Swap red and blue in two pixels at a time. Damage can begin on either
+// pixel and may end on an odd column.
+func bgra(dst, src []byte) {
+	const lowBytes = 0x000000ff000000ff
+	for len(src) >= 8 {
+		p := binary.LittleEndian.Uint64(src)
+		swap := (p ^ (p >> 16)) & lowBytes
+		binary.LittleEndian.PutUint64(dst, p^swap^(swap<<16))
+		src, dst = src[8:], dst[8:]
+	}
+	if len(src) == 4 {
+		dst[0], dst[1], dst[2], dst[3] = src[2], src[1], src[0], src[3]
+	}
+}
+
 func (w *Window) present(im *image.RGBA, dirty image.Rectangle) error {
 	width, height := int32(im.Rect.Dx()), int32(im.Rect.Dy())
 	if w.info.width != width || w.info.height != -height {
@@ -96,11 +112,7 @@ func (w *Window) present(im *image.RGBA, dirty image.Rectangle) error {
 		i := im.PixOffset(dirty.Min.X, y)
 		end := i + 4*dirty.Dx()
 		offset := 4 * (y*int(width) + dirty.Min.X)
-		src, dst := im.Pix[i:end], w.dib[offset:offset+end-i]
-		for len(src) >= 4 && len(dst) >= 4 {
-			dst[0], dst[1], dst[2], dst[3] = src[2], src[1], src[0], src[3]
-			src, dst = src[4:], dst[4:]
-		}
+		bgra(w.dib[offset:offset+end-i], im.Pix[i:end])
 	}
 	r := windows.Rect{Left: int32(dirty.Min.X), Top: int32(dirty.Min.Y), Right: int32(dirty.Max.X), Bottom: int32(dirty.Max.Y)}
 	if ok, _, e := invalidate.Call(w.hwnd, uintptr(unsafe.Pointer(&r)), 0); ok == 0 {

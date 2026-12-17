@@ -10,8 +10,8 @@ serving that window. In a combined Linux build this is `goiwayland` or
 
 | Build flag | `goi.Backend` | When to use it |
 |---|---|---|
-| None on Windows, or `-tags gogpu` | `native` | GoGPU/wgpu with automatic graphics selection. |
-| `-tags goiwin32` on Windows | `goiwin32` | Experimental [Win32 backend](win32.md) with software rendering and GDI presentation. |
+| `-tags gogpu` | `native` | GoGPU/wgpu with automatic graphics selection. |
+| None on Windows, or `-tags goiwin32` | `goiwin32` | [Win32](win32.md) with software rendering and GDI presentation. |
 | None on macOS, or `-tags goicocoa` | `goicocoa` | Cocoa with software rendering or opt-in Metal. |
 | `-tags goiwayland` | `goiwayland` | Wayland only. |
 | `-tags goix11` | `goix11` | [X11 only](x11.md), including XWayland. |
@@ -22,14 +22,18 @@ Run these commands in your application module. Replace `.` with your main packag
 
 ```sh
 go build .
-go build -tags gogpu .       # previous Linux/macOS default
+go build -tags gogpu .       # previous desktop default
 go build -tags goiwayland .  # Linux
 go build -tags sdl3 .
 ```
 
-## GoGPU (Windows default)
+## Windows (Win32)
 
-Applications using `Renderer.Device()`, Vulkan handles or GoGPU-specific renderer names should build with `-tags gogpu` on Linux and macOS. The new defaults do not expose `Device()` and `goi.Vulkan` returns `ok == false`. See [custom graphics](graphics.md) for build constraints.
+Use Windows 10 version 1703 or later or Windows 11. Leave `Options.Renderer` empty or use `"software"`. The legacy `goiwin32` tag is optional. See the [Win32 guide](win32.md) for migration and testing.
+
+## GoGPU
+
+Applications using `Renderer.Device()`, Vulkan handles or GoGPU-specific renderer names should build with `-tags gogpu` on Linux, macOS and Windows. The defaults do not expose `Device()` and `goi.Vulkan` returns `ok == false`. See [custom graphics](graphics.md) for build constraints.
 
 This backend uses GoGPU for OS windows and wgpu for device access. No SDL code or binary is linked, embedded or extracted. Your machine still needs a desktop session and normal OS libraries/drivers. Linux uses X11 or Wayland (including system libraries such as libX11, libwayland-client and libxkbcommon as appropriate). Windows uses Win32 and macOS uses Cocoa. Graphics selection is automatic; options include Vulkan on Linux/Windows, Metal on macOS, Direct3D 12 on Windows, GLES and software where supported.
 
@@ -51,7 +55,7 @@ Goi uses X11 when `DISPLAY` is set and `WAYLAND_DISPLAY` is empty or the Wayland
 
 Both Linux backends default to software rendering. Set `Options.Renderer` to `"gles"` for [offscreen OpenGL ES 3](wayland.md#offscreen-opengl-es) with surfaceless EGL and readback to the presentation buffer.
 
-**Wayland limitations:** no public GPU device, IME, touchscreen input or fractional-scale protocol. Clipboard transfers require `wl_data_device_manager` and accept up to 1 MiB of UTF-8 text. Cursor shapes require `wp_cursor_shape_manager_v1`. Goi prefers server decorations and [draws its own title bar](windows.md#wayland-and-cocoa-title-bars) when necessary.
+**Wayland limitations:** no public GPU device, IME, touchscreen input or fractional-scale protocol. Clipboard transfers require `wl_data_device_manager` and accept up to 1 MiB of UTF-8 text. Cursor shapes require `wp_cursor_shape_manager_v1`. Goi prefers server decorations and [draws its own title bar](windows.md#title-bars) when necessary.
 
 ## SDL3 (optional fallback)
 
@@ -73,6 +77,6 @@ All backends support builds without a C compiler. To guarantee a cgo-free build,
 
 Applications import `github.com/loissascha/goi` for every backend. Build tags select one adapter in [`internal/platform`](../internal/platform). The adapter connects the UI's frame callback, input queues and window state to the selected platform.
 
-- [`internal/backend`](../internal/backend) contains Cocoa, Wayland, X11, GoGPU and SDL3 window and event handling. The UI supplies input callbacks once per window. Widgets consume queued actions when the UI draws.
+- [`internal/backend`](../internal/backend) contains Win32, Cocoa, Wayland, X11, GoGPU and SDL3 window and event handling. The UI supplies input callbacks once per window. Widgets consume queued actions when the UI draws.
 - [`internal/render`](../internal/render) holds the native display list, damage tracking and the software, wgpu, GLES and Metal rendering paths. Cocoa owns the Metal drawable and AppKit integration. SDL3 uses SDL's renderer directly.
 - [`internal/titlebar`](../internal/titlebar) lays out client decorations and handles their gestures. The root package paints them using the public style callbacks.

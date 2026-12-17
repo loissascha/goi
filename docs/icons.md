@@ -19,6 +19,7 @@ opts := goi.Options{
 | Goi X11 | X11 and XWayland window managers supporting `_NET_WM_ICON`. |
 | Goi Wayland | Wayland with `xdg-toplevel-icon-v1`. `AppID` defaults to the executable name. |
 | Goi Cocoa | macOS application Dock icon while the window is open. `AppOptions.Icon` supplies the default for both the window and the tray; override either with `Options.Icon` or `TrayOptions.Icon`. |
+| Goi Win32 | Small and large window icons. `AppOptions.Icon` defaults both the window and tray icons. Embed a separate `.ico` resource for Explorer. |
 
 If the desktop lacks runtime icon support, the app still opens. The desktop decides where icons appear. For an installed launcher, supply its icon separately through a Linux `.desktop` entry, Windows executable resource or macOS app bundle. On `goiwayland`, match the launcher filename to `AppID` (e.g. `io.example.Sketch.desktop`) and set `Icon=` in that file.
 

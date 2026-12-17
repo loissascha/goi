@@ -2,13 +2,15 @@
 
 [Application guide](guide.md) · [Widgets and layout](widgets/README.md)
 
-Run `CGO_ENABLED=0 go run ./examples/showcase` on macOS or Linux and choose **Desktop**. The [showcase code](../examples/showcase/desktop.go) includes worker lifetime, cancellation, tray removal and error reporting.
+Run `go run ./examples/showcase` on Windows, macOS or Linux and choose **Desktop**. The [showcase code](../examples/showcase/desktop.go) includes worker lifetime, cancellation, tray removal and error reporting.
 
 | API | Availability |
 |---|---|
 | `ui.Dialog` | All Goi backends. Drawn with the current theme and ordinary keyboard-accessible buttons. |
 | `goi.Options.OnDrop` | Wayland, X11, Cocoa and Win32. Leave nil to reject drops. |
-| `github.com/loissascha/goi/desktop` | All Linux builds via D-Bus, `goicocoa` on macOS and experimental [`goiwin32`](win32.md) on Windows. Other builds return `desktop.ErrUnsupported`. |
+| `github.com/loissascha/goi/desktop` | All Linux builds via D-Bus, `goicocoa` on macOS and [`goiwin32`](win32.md) on Windows. Other builds return `desktop.ErrUnsupported`. |
+
+On Windows, use a worker for native Open and Save dialogs. Pass `DesktopParent` through `WithParent` and cancel the context when the window closes. Explorer file drops use `WM_DROPFILES`. Windows controls the visibility of notification balloons.
 
 On Linux, a plain Goi window needs no session bus. File pickers and launching need `org.freedesktop.portal.Desktop` and a working portal backend, notifications need `org.freedesktop.Notifications`, and tray registration needs `org.kde.StatusNotifierWatcher`. Each service can fail independently. A missing Linux service returns its connection or D-Bus error.
 

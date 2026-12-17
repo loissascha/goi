@@ -1,4 +1,4 @@
-//go:build goiwin32 && !gogpu && !sdl3
+//go:build !sdl3 && !gogpu
 
 package win32
 
@@ -12,7 +12,9 @@ import (
 var (
 	getPlacement = user.NewProc("GetWindowPlacement")
 	setPlacement = user.NewProc("SetWindowPlacement")
-	setStyle     = user.NewProc("SetWindowLongPtrW")
+	// GWL_STYLE is a 32-bit value even on 64-bit Windows. SetWindowLongPtrW
+	// is only a macro on 32-bit Windows.
+	setStyle     = user.NewProc("SetWindowLongW")
 	getMonitor   = user.NewProc("MonitorFromWindow")
 	monitorInfo  = user.NewProc("GetMonitorInfoW")
 	dwmAttribute = windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
@@ -95,7 +97,7 @@ func (w *Window) fullscreen(enable bool) error {
 			showWindow.Call(w.hwnd, 9)
 		}
 		w.full = true
-		if prev, _, e := setStyle.Call(w.hwnd, gwlStyle, 0x90000000); prev == 0 {
+		if prev, _, e := setStyle.Call(w.hwnd, gwlStyle, 0x90000000); uint32(prev) == 0 {
 			return e
 		}
 		r := info.bounds
@@ -104,7 +106,7 @@ func (w *Window) fullscreen(enable bool) error {
 		}
 	} else {
 		w.full = false
-		if prev, _, e := setStyle.Call(w.hwnd, gwlStyle, w.style|0x10000000); prev == 0 {
+		if prev, _, e := setStyle.Call(w.hwnd, gwlStyle, w.style|0x10000000); uint32(prev) == 0 {
 			return e
 		}
 		if ok, _, e := setPlacement.Call(w.hwnd, uintptr(unsafe.Pointer(&w.placement))); ok == 0 {
@@ -164,7 +166,9 @@ func (w *Window) windowMessage(id, wp, lp uintptr) (uintptr, bool) {
 		if wp&0xffff != 0 && windows.ReadProcessMemory(windows.CurrentProcess(), lp, (*byte)(unsafe.Pointer(&r)), unsafe.Sizeof(r), nil) == nil {
 			w.dpi = wp & 0xffff
 			w.active = true
-			setPos.Call(w.hwnd, 0, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top), 0x14)
+			if ok, _, err := setPos.Call(w.hwnd, 0, uintptr(r.Left), uintptr(r.Top), uintptr(r.Right-r.Left), uintptr(r.Bottom-r.Top), 0x14); ok == 0 {
+				w.err = err
+			}
 		}
 		return 0, true
 	case 0x83: // WM_NCCALCSIZE: retain native style and let Goi draw the caption

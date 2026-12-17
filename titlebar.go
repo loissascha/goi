@@ -1,6 +1,6 @@
 package goi
 
-// DecorationMode selects the decoration policy for Goi Linux and Cocoa.
+// DecorationMode selects the decoration policy for Goi Linux, Cocoa and Win32.
 type DecorationMode uint8
 
 const (

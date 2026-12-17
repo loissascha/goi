@@ -1,10 +1,11 @@
-//go:build goiwin32 && !gogpu && !sdl3
+//go:build !sdl3 && !gogpu
 
 package platform
 
 import (
 	"fmt"
 	"image"
+	"runtime"
 
 	"github.com/loissascha/goi/desktop"
 	"github.com/loissascha/goi/internal/backend/win32"
@@ -14,6 +15,13 @@ import (
 
 const Backend = "goiwin32"
 const ClientBars = true
+
+// Keep USER32 and input-method thread state on one OS thread across
+// successive windows. Each standalone Run also locks for its own lifetime.
+func (a *App) StartLoop() (wait, stop func(), err error) {
+	runtime.LockOSThread()
+	return func() { <-a.Wake }, runtime.UnlockOSThread, nil
+}
 
 type Graphics struct{ history render.History }
 

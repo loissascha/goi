@@ -42,8 +42,10 @@ See the [Win32 guide](win32.md) for reproduction commands and measurements.
 | Pass | `TestWin32Run` covers startup failure, Unicode title change, icon installation, sequential windows, native and frame-requested close, queued edits, clicks, repeat and surrogate pairs. `TestRetainedPixels` checks color and exposure repaint. |
 | Partial | `TestWin32Controls` covers maximize, fullscreen and restoration with automatic and client bars at 1.25× UI scale. Verify physical resizing, snapping, Windows 11 and mixed DPI. |
 | Partial | `TestCaptureLoss` checks cancellation and split surrogate pairs. Physical IME, clipboard interoperability, cursor and wheel behavior still need checks. Horizontal scrolling is missing. |
-| Partial | `TestWin32WorkerWake` exercises minimized close and reopening. `TestWindowsDialogs` checks cancellation, `TestFileDrop` checks synthetic paths. Verify actual selections, Explorer drops and launches. |
-| Partial | `TestWindowLifetime`, `TestIdleRate` and `BenchmarkPresent` cover short runs on this VM. Check longer sessions and thread changes separately. |
+| Pass | `TestWin32FullscreenStartup` restores a fixed-size client-decorated window. `TestDPIAndLimits` simulates 96–192 DPI, checking client size, title bar, tracking limits and pointer coordinates. |
+| Pass | `TestEditingShortcuts` and `TestClipboardMemory` check queued commands and native Unicode text storage without replacing clipboard contents. |
+| Partial | `TestWin32WorkerWake` exercises minimized close and reopening. `TestWindowsDialogs` and `TestWindowsPickerResults` check selection, Save, dismissal and cancellation. `TestFileDrop` checks synthetic paths. Verify Explorer drops and launches. |
+| Partial | `TestWindowStress` exercises 200 windows and 1,200 size changes across UI threads. `BenchmarkPresent` covers source images through 4K. Full-resolution display tests remain open. |
 | Partial | `TestWindowsTray` registers a shell icon, simulates primary activation, checks menu toggle dispatch and cancels. `TestWin32TrayOnly` reopens a window and quits with none visible. Verify physical menu interaction, taskbar grouping and notification visibility. |
 | Missing | Optional Direct3D renderer. Horizontal scrolling is deferred across platforms. |
 

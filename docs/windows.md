@@ -17,9 +17,13 @@ if ui.Button("save", "Save") {
 
 `ui.Window()` is valid during the frame callback, including in columns. `State()` reports `Title`, `Resizable`, `Focused`, `Maximized` and `Fullscreen`. Desktop state changes are asynchronous. Call `Minimize()`, `Maximize()` or `Restore()` on user actions. `Restore()` requests normal windowed mode. Wayland has no minimized-state query or unminimize request; reopen a minimized window from the desktop.
 
-## Wayland and Cocoa title bars
+<a id="wayland-and-cocoa-title-bars"></a>
 
-`goi.DecorationsAuto` (the zero value) uses the native title bar on Cocoa and X11. On Wayland it asks the compositor for server decorations, falling back to Goi if unavailable or declined. `goi.DecorationsClient` lets Goi draw the title bar outside fullscreen on all three. GoGPU and SDL3 keep their platform decorations.
+## Title bars
+
+`goi.DecorationsAuto` (the zero value) uses the native title bar on Win32, Cocoa and X11. On Wayland it asks the compositor for server decorations, falling back to Goi if unavailable or declined. `goi.DecorationsClient` lets Goi draw the title bar outside fullscreen on all four. GoGPU and SDL3 keep their platform decorations.
+
+On [Win32](win32.md), the system caption follows the Windows app theme at startup. Custom bars use Windows hit testing for dragging and edge resizing.
 
 Try the [window demo](../examples/window/main.go) with a custom gradient bar and left-hand controls, the standard Goi style, or automatic decorations.
 

@@ -1,4 +1,4 @@
-//go:build goiwin32 && !gogpu && !sdl3
+//go:build !sdl3 && !gogpu
 
 package goi
 
@@ -89,6 +89,35 @@ func TestWin32WorkerWake(t *testing.T) {
 	}
 }
 
+func TestWin32FullscreenStartup(t *testing.T) {
+	if os.Getenv("GOI_TEST_WIN32") != "1" {
+		t.Skip("requires an interactive desktop")
+	}
+	a := NewApp(AppOptions{QuitOnLastWindowClose: true})
+	timer := time.AfterFunc(5*time.Second, a.Quit)
+	defer timer.Stop()
+	n := 0
+	a.OpenWindow(Options{Width: 480, Height: 320, FixedSize: true, Fullscreen: true, Decorations: DecorationsClient}, func(u *UI) {
+		n++
+		w := u.Window()
+		s := w.State()
+		if n == 1 {
+			if !s.Fullscreen || s.ClientDecorated || s.Resizable {
+				t.Errorf("startup: %+v", s)
+			}
+			w.Restore()
+		} else {
+			if s.Fullscreen || !s.ClientDecorated || s.Resizable || u.Width != 480 || u.Height != 320 {
+				t.Errorf("restored: %+v %v x %v", s, u.Width, u.Height)
+			}
+			u.Close()
+		}
+	})
+	if err := a.Run(); err != nil || n != 2 {
+		t.Fatalf("frames=%d: %v", n, err)
+	}
+}
+
 func TestWin32TrayOnly(t *testing.T) {
 	if os.Getenv("GOI_TEST_WIN32") != "1" {
 		t.Skip("requires an interactive desktop")
@@ -101,6 +130,7 @@ func TestWin32TrayOnly(t *testing.T) {
 	// Queue the same actions the tray worker forwards. The next action
 	// runs after the window's native resources have been released.
 	var open func()
+	var thread uint32
 	open = func() {
 		if !a.OpenWindow(Options{OnClose: func(*Renderer) {
 			closed++
@@ -109,7 +139,14 @@ func TestWin32TrayOnly(t *testing.T) {
 			} else {
 				a.actions <- open
 			}
-		}}, func(u *UI) { u.Close() }) {
+		}}, func(u *UI) {
+			tid := windows.GetCurrentThreadId()
+			if thread != 0 && thread != tid {
+				t.Error("App changed UI threads")
+			}
+			thread = tid
+			u.Close()
+		}) {
 			t.Error("could not reopen")
 			a.Quit()
 		}

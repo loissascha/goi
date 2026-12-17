@@ -8,7 +8,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 |---|---|
 | Build an app | [Frames and state](app.md), [widget IDs and keyboard input](app.md#controls-and-layout), [responsive layouts](layout.md), [panels](widgets/panel.md) |
 | Style the interface | [Themes, fonts and scaling](style.md), [images and backgrounds](widgets/images.md) |
-| Manage windows | [Sizing, fullscreen and titles](windows.md), [custom title bars](windows.md#wayland-and-cocoa-title-bars), [window and launcher icons](icons.md) |
+| Manage windows | [Sizing, fullscreen and titles](windows.md), [custom title bars](windows.md#title-bars), [window and launcher icons](icons.md) |
 | Use desktop services | [File pickers, launching and notifications](desktop.md), [messages and file drops](desktop.md#messages-and-file-drops) |
 | Keep running after a window closes | [Tray icons, menus and app lifetime](tray.md) |
 | Play audio | [Sound playback](sound.md) |
@@ -23,3 +23,4 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | All | [Code map](backends.md#where-the-backend-code-lives), [platform parity checklist](platform-parity.md) |
 | Linux | [Wayland support and limitations](wayland.md), [Wayland testing](wayland-testing.md) |
 | macOS | [Cocoa setup and testing](macos-bringup.md) |
+| Windows | [Win32 setup, migration and testing](win32.md) |

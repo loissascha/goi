@@ -1,4 +1,4 @@
-//go:build goiwin32 && !gogpu && !sdl3
+//go:build !sdl3 && !gogpu
 
 package win32
 
@@ -26,13 +26,34 @@ var (
 	globalSize     = kernel.NewProc("GlobalSize")
 )
 
-func (w *Window) copyText(text string) bool {
+// Prepare the entire payload before opening or clearing the system clipboard.
+// The caller owns the HGLOBAL until SetClipboardData succeeds.
+func textHandle(text string) uintptr {
 	s, err := windows.UTF16FromString(strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\n", "\r\n"))
 	if err != nil {
-		return false
+		return 0
 	}
 	size := uintptr(len(s) * 2)
 	h, _, _ := globalAlloc.Call(2, size) // GMEM_MOVEABLE
+	if h == 0 {
+		return 0
+	}
+	p, _, _ := globalLock.Call(h)
+	if p == 0 {
+		globalFree.Call(h)
+		return 0
+	}
+	err = windows.WriteProcessMemory(windows.CurrentProcess(), p, (*byte)(unsafe.Pointer(&s[0])), size, nil)
+	globalUnlock.Call(h)
+	if err != nil {
+		globalFree.Call(h)
+		return 0
+	}
+	return h
+}
+
+func (w *Window) copyText(text string) bool {
+	h := textHandle(text)
 	if h == 0 {
 		return false
 	}
@@ -41,15 +62,6 @@ func (w *Window) copyText(text string) bool {
 			globalFree.Call(h)
 		}
 	}()
-	p, _, _ := globalLock.Call(h)
-	if p == 0 {
-		return false
-	}
-	err = windows.WriteProcessMemory(windows.CurrentProcess(), p, (*byte)(unsafe.Pointer(&s[0])), size, nil)
-	globalUnlock.Call(h)
-	if err != nil {
-		return false
-	}
 	if ok, _, _ := openClipboard.Call(w.hwnd); ok == 0 {
 		return false
 	}
@@ -73,6 +85,10 @@ func readText() (string, error) {
 	if h == 0 {
 		return "", e
 	}
+	return handleText(h)
+}
+
+func handleText(h uintptr) (string, error) {
 	n, _, _ := globalSize.Call(h)
 	if n < 2 || n > 64<<20 {
 		return "", errors.New("invalid clipboard size")

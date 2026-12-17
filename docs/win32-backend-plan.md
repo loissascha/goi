@@ -1,4 +1,6 @@
-# Agent handoff: build Goi's native Windows backend
+# Archived plan: build Goi's native Windows backend
+
+> Historical proposal. Win32 is now the Windows default. See the [current guide](win32.md) and [verification results](platform-parity.md#win32-progress). The instructions and build tags below describe the original rollout.
 
 You are working in the Goi repository on a Windows VM. Implement a native
 Win32 backend for Goi, an immediate-mode GUI toolkit written in Go.

@@ -1,4 +1,4 @@
-//go:build !sdl3 && (gogpu || (!linux && !darwin && (!windows || !goiwin32)) || android || ios)
+//go:build !sdl3 && (gogpu || (!linux && !darwin && !windows) || android || ios)
 
 package wgpu
 

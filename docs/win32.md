@@ -1,21 +1,30 @@
 # Win32 backend
 
-This experimental Windows backend is opt-in. The default remains GoGPU.
+Win32 is the default Windows backend. No build tag is required.
 Use Go 1.27.4 or newer and an interactive Windows 10 (1703+) or Windows 11
-desktop. The tested host is amd64. Windows arm64 has only been cross-built.
+desktop. The tested host is amd64. Windows arm64 and 386 have only been cross-built.
 No C toolchain, graphics SDK or separate runtime DLL is required.
 
 ```powershell
 $env:CGO_ENABLED = '0'
-go run -tags goiwin32 ./examples/canvas -renderer software -frames 4
-go run -tags goiwin32 ./examples/showcase
-go run -tags goiwin32 ./examples/window
+go run ./examples/canvas -renderer software -frames 4
+go run ./examples/showcase
+go run ./examples/window
 ```
 
 The canvas prints `goiwin32 renderer: software`. Both `goi.Backend` and
 `WindowState.Backend` report `goiwin32`. `sdl3` takes precedence over
 `gogpu`, which takes precedence over `goiwin32`. Omit `Renderer` or use
 `software`. `Vulkan` returns false.
+
+## Migrating from GoGPU
+
+The old `goiwin32` tag still works. For portable UI and canvas code, remove
+the tag and leave the renderer empty. Check any branches comparing the
+backend name to `native`. For `Renderer.Device()`, Vulkan handles or a
+GoGPU-specific renderer, use `-tags gogpu` for tests, runs and builds.
+Update [graphics build constraints](graphics.md) as well. GoGPU and SDL3
+builds on Windows return `desktop.ErrUnsupported` for tray and picker APIs.
 
 ## How it works
 
@@ -24,7 +33,8 @@ and software renderer to `internal/backend/win32`. Each `Run` locks its OS
 thread, sets Per-Monitor V2 DPI awareness, creates a Unicode window and
 restores the previous thread context on exit. One class and callback are
 registered for the process. A window close unwinds the pump without leaving
-a quit message for the next window.
+a quit message for the next window. `App.Run` keeps the same OS thread
+across window reopenings to reuse Windows input and UI thread state.
 
 The pump uses `MsgWaitForMultipleObjectsEx`. The active target is 60 Hz.
 Eight unchanged frames back off to 100 ms. Positive `FrameInterval` sets
@@ -72,8 +82,8 @@ Notifications request a shell balloon using a temporary icon for 15 seconds;
 Windows controls visibility. A successful request cannot guarantee display.
 
 ```powershell
-go run -tags goiwin32 ./examples/showcase -tray-only
-go run -tags goiwin32 ./examples/showcase -tray
+go run ./examples/showcase -tray-only
+go run ./examples/showcase -tray
 ```
 
 In both modes try **Open**, **Pages**, **Show backend in title**, **Close
@@ -90,12 +100,15 @@ go test ./...
 go test -tags goiwin32 ./...
 go test -tags gogpu ./...
 go test -tags sdl3 ./...
-go vet -tags goiwin32 ./...
-go list -deps -tags goiwin32 ./examples/showcase
+go vet ./...
+go list -deps ./examples/showcase
 & 'C:\Program Files\Git\bin\sh.exe' scripts/check-backends.sh
 $env:GOI_TEST_WIN32 = '1'
-go test -p 1 -count=1 -tags goiwin32 ./...
-go test -tags goiwin32 -bench Present -benchtime=500ms -v ./internal/backend/win32
+go test -p 1 -count=1 ./...
+go test -run '^$' -bench Present -benchtime=500ms ./internal/backend/win32
+$env:GOI_STRESS_WIN32 = '1'
+go test -count=1 -timeout 3m -run WindowStress -v ./internal/backend/win32
+Remove-Item Env:GOI_STRESS_WIN32
 Remove-Item Env:GOI_TEST_WIN32
 ```
 
@@ -119,15 +132,23 @@ after resizing.
 
 | Check | Observation |
 |---|---|
-| `TestWindowLifetime` | 40 create/present/destroy cycles on one locked thread. Samples after 10, 20, 30 and 40: 9 GDI objects, 2–3 USER objects, 209 handles, 2 goroutines, 253–254 KiB live Go heap, 53,916–55,044 KiB private bytes. |
+| `TestWindowLifetime` | 40 create/present/destroy cycles on one locked thread. Samples after 10, 20, 30 and 40: 9 GDI objects, 2–3 USER objects, 211 handles, 2 goroutines, 253 KiB live Go heap, 53,464–53,760 KiB private bytes. |
 | `TestIdleRate` | 30 unchanged intervals in 3.20 s (9.37 Hz), 15.625 ms process CPU. This measures the pump with a retained frame, excluding widget work. |
 | `TestActiveRate` | With a single changed pixel per frame, 60 intervals measured 34.64 Hz before the timer adjustment and 56.14, 56.53 and 56.43 Hz in three subsequent runs. This measures callback cadence, not display refresh or full-frame throughput. |
-| `BenchmarkPresent` | 640×360 full frame 0.818 ms, 32×32 damage 0.161 ms; 320 B and 8 allocations per presentation. Excludes UI layout and rasterization. |
+| `BenchmarkPresent` | Full source conversion and presentation: 640×360 0.49 ms, 1080p 3.43 ms, 4K 13.01 ms. With 32×32 damage: 0.11, 0.17 and 0.35 ms respectively. 320 B and 8 allocations per presentation. |
 
-An earlier unpinned lifetime run grew from 199 to 213 handles between
-windows 5 and 40. Thread-local initialization can affect these counts.
-Repeat with thread changes and a longer session before declaring lifetime
-parity. The locked-thread result alone does not establish the cause.
+The benchmark uses a 640×360 window. Larger source images exercise conversion
+and a clipped GDI copy. It excludes layout, rasterization and full-screen
+1080p or 4K output.
+
+`TestWindowStress` ran 200 lifetimes and 1,200 size changes across five UI
+threads. GDI objects stayed at nine. Process handles rose from 217 at window
+20 to 227 at window 100 and stayed there through window 200. A second run
+used six UI threads and rose from 219 to 231 handles. These process totals
+include thread-local state; the exact attribution remains unverified. Go worker
+threads also own process handles. `TestWindowLifetime` checks GDI and USER
+counts throughout and requires 30 windows with a stable Go thread count
+to compare process handles.
 
 ### Remaining checks
 
@@ -137,9 +158,9 @@ parity. The locked-thread result alone does not establish the cause.
 - Check native cursor transitions, touchpads, alternate keyboard layouts,
   clipboard exchange and IME candidate positioning. There is no inline
   preedit or horizontal scroll path. Theme changes require reopening.
-- In showcase, verify actual file selections and dismissal, Explorer drops,
-  default handler launches and audio playback. Automated dialog tests cover
-  context cancellation. The file-drop test uses a synthetic `HDROP`.
+- In showcase, verify Explorer drops, default handler launches and audio
+  playback. Automated tests cover Open, the multi-select API with one file,
+  Save, dismissal and context cancellation. The drop test uses a synthetic `HDROP`.
 - Verify physical tray interaction, Explorer restart, taskbar grouping and
   notification visibility. Optional Direct3D 11 rendering remains open.
   No hardware GPU testing yet.

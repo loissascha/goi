@@ -2,9 +2,9 @@
 
 [Application guide](guide.md) · [Widgets and layout](widgets/README.md)
 
-Tray menus work on Linux with a StatusNotifier host, with the default Cocoa backend on macOS and with the experimental [Win32 backend](win32.md). Other platforms return `desktop.ErrUnsupported` when registering a tray icon.
+Tray menus work on Linux with a StatusNotifier host and with the default Cocoa and [Win32](win32.md) backends on macOS and Windows respectively. Other platforms return `desktop.ErrUnsupported` when registering a tray icon.
 
-On Windows, run `go run -tags goiwin32 ./examples/showcase -tray-only`. Check the notification area overflow if the icon is hidden. Left-click to activate and right-click for the menu. Choose **Quit** to remove the icon and stop the app.
+On Windows, run `go run ./examples/showcase -tray-only`. Check the notification area overflow if the icon is hidden. Left-click to activate and right-click for the menu. Choose **Quit** to remove the icon and stop the app.
 
 `goi.Run` still returns when its single window closes. Use `goi.NewApp` when the process should own the tray and outlive its windows. This example starts without a window. Pass a square `image.Image` to `runApp` from `main`.
 

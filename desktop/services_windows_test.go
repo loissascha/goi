@@ -1,12 +1,15 @@
-//go:build goiwin32 && !gogpu && !sdl3
+//go:build !sdl3 && !gogpu
 
 package desktop
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 	"unsafe"
@@ -103,6 +106,71 @@ func TestWindowsDialogs(t *testing.T) {
 		}
 		if ok, _, _ := user.NewProc("IsWindow").Call(h); ok == 0 {
 			t.Fatal("unrelated dialog closed")
+		}
+	}
+}
+
+// Drive only our own modal dialog. A unique caption and PID check keep
+// clicks away from other applications sharing this interactive session.
+func TestWindowsPickerResults(t *testing.T) {
+	if os.Getenv("GOI_TEST_WIN32") != "1" {
+		t.Skip("requires an interactive desktop")
+	}
+	dir := t.TempDir()
+	for i, mode := range []string{"open", "multiple", "save", "dismiss"} {
+		path := filepath.Join(dir, mode+"-β.txt")
+		save := mode == "save"
+		if !save {
+			if err := os.WriteFile(path, []byte("sample"), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		title := fmt.Sprintf("Goi picker %d-%d", os.Getpid(), i)
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			name, _ := windows.UTF16PtrFromString(title)
+			find := trayUser.NewProc("FindWindowW")
+			tick := time.NewTicker(100 * time.Millisecond)
+			defer tick.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-tick.C:
+					h, _, _ := find.Call(32770, uintptr(unsafe.Pointer(name)))
+					var pid uint32
+					if h == 0 {
+						continue
+					}
+					if _, err := windows.GetWindowThreadProcessId(windows.HWND(h), &pid); err != nil || pid != windows.GetCurrentProcessId() {
+						continue
+					}
+					if mode == "dismiss" {
+						postDialog.Call(h, 0x10, 0, 0)
+					} else {
+						postDialog.Call(h, 0x111, 1, 0)
+					} // WM_COMMAND, IDOK
+				}
+			}
+		}()
+		paths, err := pick(ctx, FileDialog{Title: title, Multiple: mode == "multiple"}, save, path)
+		cancel()
+		<-done
+		if mode == "dismiss" {
+			if !errors.Is(err, ErrCanceled) {
+				t.Fatalf("dismiss: %v", err)
+			}
+			continue
+		}
+		if err != nil || len(paths) != 1 || !strings.EqualFold(paths[0], path) {
+			t.Fatalf("%s: %q, %v", mode, paths, err)
+		}
+		if save {
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				t.Fatal("save picker wrote a file")
+			}
 		}
 	}
 }

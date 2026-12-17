@@ -1,4 +1,4 @@
-//go:build goiwin32 && !gogpu && !sdl3
+//go:build !sdl3 && !gogpu
 
 package win32
 
@@ -7,13 +7,50 @@ import (
 	"image/color"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"unicode/utf16"
 	"unsafe"
 
 	"github.com/loissascha/goi/internal/backend"
+	"github.com/loissascha/goi/internal/titlebar"
 	"golang.org/x/sys/windows"
 )
+
+func TestBGRA(t *testing.T) {
+	src := []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}
+	want := []byte{3, 2, 1, 4, 7, 6, 5, 8, 11, 10, 9, 12, 15, 14, 13, 16, 19, 18, 17, 20}
+	for start := 0; start < len(src); start += 4 {
+		for end := start; end <= len(src); end += 4 {
+			got := make([]byte, len(src))
+			bgra(got[start:end], src[start:end])
+			if !slices.Equal(got[start:end], want[start:end]) {
+				t.Fatalf("[%d:%d]: %v", start, end, got)
+			}
+		}
+	}
+}
+
+func TestEditingShortcuts(t *testing.T) {
+	var w Window
+	var keys []backend.Key
+	var text string
+	w.Input = backend.Input{Key: func(k backend.Key, _ bool) { keys = append(keys, k) }, Text: func(s string) { text += s },
+		Paste: func(func() (string, error)) { text += "paste" }}
+	for _, vk := range []uintptr{'A', 'C', 'X', 'V', 37, 39, 8, 46} {
+		w.pending = append(w.pending, event{id: wmKey, wp: vk, ctrl: true})
+	}
+	// TranslateMessage also emits control characters for Ctrl+C, X and V.
+	for _, ch := range []uintptr{3, 24, 22, 127} {
+		w.inputMessage(wmChar, ch, 1)
+	}
+	w.deliver(1, 100)
+	w.deliver(1, 100)
+	want := []backend.Key{backend.KeySelectAll, backend.KeyCopy, backend.KeyCut, backend.KeyWordLeft, backend.KeyWordRight, backend.KeyDeleteWordLeft, backend.KeyDeleteWordRight}
+	if !slices.Equal(keys, want) || text != "paste" {
+		t.Fatalf("keys %v, text %q", keys, text)
+	}
+}
 
 func TestCaptureLoss(t *testing.T) {
 	var w Window
@@ -69,6 +106,24 @@ func TestFileDrop(t *testing.T) {
 	w.drop(h)
 	if len(w.drops) != 1 || !slices.Equal(w.drops[0], want) {
 		t.Fatalf("drop: %q", w.drops)
+	}
+}
+
+func TestClipboardMemory(t *testing.T) {
+	for _, text := range []string{"", "Goi β\n😀", "日本語\r\nsecond line", "e\u0301\tend"} {
+		h := textHandle(text)
+		if h == 0 {
+			t.Fatal("allocating CF_UNICODETEXT")
+		}
+		got, err := handleText(h)
+		globalFree.Call(h)
+		if err != nil || got != strings.ReplaceAll(text, "\r\n", "\n") {
+			t.Fatalf("paste %q: %v", got, err)
+		}
+	}
+	if h := textHandle("bad\x00data"); h != 0 {
+		globalFree.Call(h)
+		t.Fatal("embedded NUL accepted")
 	}
 }
 
@@ -157,5 +212,46 @@ func TestDIBAllocation(t *testing.T) {
 	s.release()
 	if s.bitmap != 0 || s.dib != nil {
 		t.Fatal("DIB still referenced after release")
+	}
+}
+
+func TestDPIAndLimits(t *testing.T) {
+	if os.Getenv("GOI_TEST_WIN32") != "1" {
+		t.Skip("requires an interactive desktop")
+	}
+	bar, top, err := titlebar.New(titlebar.Style{Height: 40}, 1, 320)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var x, y float32
+	w := Window{Bar: &bar, BarHeight: top, Config: backend.Config{
+		Title: "Goi DPI", Width: 400, Height: 240, Scale: 1, MinWidth: 320, MinHeight: 160, MaxWidth: 600, MaxHeight: 360,
+		Open:  func(backend.Driver, func(string) bool) {},
+		Input: backend.Input{Motion: func(px, py float32) { x, y = px, py }, SetPosition: func(float32, float32) {}, Blur: func() {}, CancelDrag: func() {}},
+	}}
+	if err := w.Create(); err != nil {
+		t.Fatal(err)
+	}
+	defer w.Destroy()
+	for _, dpi := range []int32{96, 120, 144, 192, 96} {
+		px := func(n int32) int32 { return n * dpi / 96 }
+		r := windows.Rect{Right: px(400), Bottom: px(280)}
+		sendMessage.Call(w.hwnd, 0x2e0, uintptr(dpi)*0x10001, uintptr(unsafe.Pointer(&r)))
+		var client windows.Rect
+		getClientRect.Call(w.hwnd, uintptr(unsafe.Pointer(&client)))
+		if w.err != nil || client != r || w.Top() != int(px(40)) {
+			t.Fatalf("%d DPI: %+v top=%d: %v", dpi, client, w.Top(), w.err)
+		}
+		var info [5][2]int32
+		sendMessage.Call(w.hwnd, 0x24, 0, uintptr(unsafe.Pointer(&info)))
+		if info[3] != [2]int32{px(320), px(200)} || info[4] != [2]int32{px(600), px(400)} {
+			t.Fatalf("%d DPI: tracking limits %v", dpi, info)
+		}
+		bar.Layout(400, 40, true, false)
+		sendMessage.Call(w.hwnd, wmMoveMouse, 0, uintptr(px(80))|uintptr(px(100))<<16)
+		w.deliver(float32(w.dpi)/96, 240)
+		if x != 80 || y != 60 {
+			t.Fatalf("%d DPI: pointer %v,%v", dpi, x, y)
+		}
 	}
 }

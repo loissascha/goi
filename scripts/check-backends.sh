@@ -27,8 +27,9 @@ check linux goiwayland wayland
 check linux goix11 x11
 check darwin '' cocoa
 check darwin goicocoa cocoa
-check windows '' gogpu
+check windows '' win32
 check windows goiwin32 win32
+check windows goiwayland,goix11,goicocoa win32
 check windows goiwin32,gogpu gogpu
 check windows goiwin32,sdl3 sdl3
 check linux goiwin32 wayland,x11

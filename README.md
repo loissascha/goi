@@ -12,7 +12,7 @@ Install [Go 1.27.4 or newer](https://go.dev/dl/). In your application's Go modul
 go get github.com/loissascha/goi
 ```
 
-Starting from an empty directory? Run `go mod init example.com/hello` first. By default, Goi uses Cocoa on macOS, selects Wayland or X11 at runtime on Linux, and uses GoGPU on Windows. To keep the previous Linux or macOS backend, build with `-tags gogpu`. See [backends and renderers](docs/backends.md) for platform requirements and optional build tags.
+Starting from an empty directory? Run `go mod init example.com/hello` first. By default, Goi uses Cocoa on macOS, selects Wayland or X11 at runtime on Linux, and uses [Win32](docs/win32.md) on Windows. To keep the previous GoGPU backend, build with `-tags gogpu`. See [backends and renderers](docs/backends.md) for platform requirements and optional build tags.
 
 ## Hello, world
 
@@ -55,7 +55,7 @@ Resize the [gallery](examples/showcase/main.go) to see columns stack. Try the [w
 | `go run ./examples/todo` | [Add tasks, mark them done and clear completed tasks](examples/todo/main.go). |
 | `go run ./examples/images` | [Compare fit modes](examples/images/main.go) or pass a PNG or JPEG path. |
 | `go run ./examples/canvas` | [Drag a triangle](examples/canvas/main.go) and change the canvas height. |
-| `go run ./examples/window` | [Control a window](examples/window/main.go) and try custom title bars on Cocoa or Wayland. |
+| `go run ./examples/window` | [Control a window](examples/window/main.go) and try custom title bars on Win32, Cocoa, Wayland or X11. |
 | `go run ./examples/sound` | [Play an embedded chime](examples/sound/main.go), adjust its volume or loop it. |
 
 To try a different renderer, run `go run ./examples/canvas -renderer software -frames 4`. It prints the backend and renderer, then exits. See [backend selection](docs/backends.md) and [tray startup modes](docs/tray.md#try-both-startup-modes) for more options.

@@ -1,4 +1,4 @@
-//go:build goiwin32 && !gogpu && !sdl3
+//go:build !sdl3 && !gogpu
 
 // Package win32 owns one HWND and its message queue on the calling thread.
 package win32
