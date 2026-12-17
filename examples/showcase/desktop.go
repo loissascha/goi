@@ -164,7 +164,7 @@ func (d *desktopDemo) frame(ui *goi.UI) {
 		}
 		return
 	}
-	heading(ui, "Goi  /  Desktop  /  "+goi.Backend)
+	heading(ui, "Goi  /  Desktop  /  "+ui.Window().State().Backend)
 	ui.Separator()
 	ui.Label(d.status)
 	if d.cancel != nil {

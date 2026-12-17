@@ -63,7 +63,7 @@ func Run(o Options, draw drawFrame) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
-	c := client{wire: conn, frame: Frame{Width: o.Width, Height: o.Height, Scale: 1}}
+	c := client{wire: conn, frame: Frame{Backend: "goiwayland", Width: o.Width, Height: o.Height, Scale: 1}}
 	defer c.close()
 	if err := c.open(o); err != nil {
 		return err

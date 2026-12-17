@@ -28,7 +28,7 @@ func main() {
 				if err != nil {
 					return err
 				}
-				fmt.Println(goi.Backend, "renderer:", name)
+				fmt.Println(u.Window().State().Backend, "renderer:", name)
 				if ctx, ok := goi.Vulkan(r); ok {
 					if err := inspect(ctx); err != nil {
 						return err

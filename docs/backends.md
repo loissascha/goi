@@ -4,6 +4,10 @@
 
 Choose a window backend at **build time**. The Linux tags can be combined; `sdl3` takes precedence. `goi.Backend` reports the compiled backend. `Options.Renderer` selects a graphics API within it. Leave it empty for automatic selection.
 
+Inside a frame, `ui.Window().State().Backend` reports the backend actually
+serving that window. In a combined Linux build this is `goiwayland` or
+`goix11`, while `goi.Backend` remains `goilinux`.
+
 | Build flag | `goi.Backend` | When to use it |
 |---|---|---|
 | None | `native` | Default for Windows, Linux and macOS. |

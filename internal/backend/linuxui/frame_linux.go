@@ -33,6 +33,7 @@ type Options struct {
 }
 
 type Frame struct {
+	Backend              string
 	DesktopParent        string
 	Width, Height, Scale int
 	// CoordinateScale is the number of window units per logical unit when

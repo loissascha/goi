@@ -34,8 +34,13 @@ type client struct {
 	clipboard, target      string
 	keyTime, pasteTime     x.Timestamp
 	pasteDeadline          time.Time
+	pasteType              x.Atom
+	incoming               []byte
+	outgoing               transfer
 	dropSource             x.Window
 	dropAccepted           bool
+	dropTime               x.Timestamp
+	dropDeadline           time.Time
 }
 
 type drawFrame func(ui.Frame) (*image.RGBA, bool, error)
@@ -51,6 +56,7 @@ func Run(o ui.Options, draw drawFrame) error {
 	q := &queue{ready: make(chan struct{}, 1), done: make(chan struct{})}
 	go q.read(conn)
 	defer func() {
+		c.keys.xkb.close()
 		if c.keys.lib != 0 {
 			purego.Dlclose(c.keys.lib)
 		}
@@ -124,14 +130,15 @@ func (c *client) loop(q *queue, wake <-chan struct{}, draw drawFrame) error {
 		interval = time.Second / 60
 	}
 	for !c.closed {
+		c.expireTransfers(time.Now())
 		var tick <-chan time.Time
+		var next time.Time
 		if c.mapped && c.frame.Height > c.frame.BarHeight {
 			delay := interval
 			if !c.active {
 				delay = max(delay, c.opts.IdleInterval)
 			}
-			wait := time.Until(last.Add(delay))
-			if wait <= 0 {
+			if time.Until(last.Add(delay)) <= 0 {
 				last = time.Now()
 				if err := c.draw(draw); err != nil || c.closed {
 					return err
@@ -141,9 +148,16 @@ func (c *client) loop(q *queue, wake <-chan struct{}, draw drawFrame) error {
 				} else {
 					delay = interval
 				}
-				wait = time.Until(last.Add(delay))
 			}
-			timer.Reset(wait)
+			next = last.Add(delay)
+		}
+		for _, deadline := range []time.Time{c.pasteDeadline, c.dropDeadline, c.outgoing.deadline} {
+			if !deadline.IsZero() && (next.IsZero() || deadline.Before(next)) {
+				next = deadline
+			}
+		}
+		if !next.IsZero() {
+			timer.Reset(time.Until(next))
 			tick = timer.C
 		}
 		select {

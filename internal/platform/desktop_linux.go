@@ -64,7 +64,7 @@ func Run(o *Window) error {
 	cursor := func() linuxui.Cursor { return linuxCursor(o.Cursor()) }
 	err = runLinux(opts, func(f linuxui.Frame) (*image.RGBA, bool, error) {
 		if driver.Title == nil {
-			driver = backend.Driver{Title: f.Window.SetTitle, Minimize: f.Window.Minimize, Maximize: f.Window.Maximize, Restore: f.Window.Restore, Fullscreen: f.Window.SetFullscreen}
+			driver = backend.Driver{Backend: f.Backend, Title: f.Window.SetTitle, Minimize: f.Window.Minimize, Maximize: f.Window.Maximize, Restore: f.Window.Restore, Fullscreen: f.Window.SetFullscreen}
 		}
 		o.State(f.State.Maximized, f.State.Fullscreen, f.State.Focused)
 		o.DecorationState(f.DesktopParent, f.BarHeight > 0)

@@ -39,6 +39,7 @@ func (c *client) scale() float32 {
 
 func (c *client) open() error {
 	f := &c.frame
+	f.Backend = "goix11"
 	f.CoordinateScale = c.scale()
 	o := &c.opts
 	for _, dim := range []*int{&o.Width, &o.Height, &o.MinWidth, &o.MinHeight, &o.MaxWidth, &o.MaxHeight, &o.BarHeight} {
@@ -81,9 +82,9 @@ func (c *client) open() error {
 	}
 	x.CreateGC(c.conn, c.gc, x.Drawable(c.win), 0, nil)
 	c.atoms = make(map[string]x.Atom)
-	names := strings.Fields(`WM_PROTOCOLS WM_DELETE_WINDOW WM_CHANGE_STATE UTF8_STRING _NET_WM_NAME _NET_WM_PID _NET_WM_ICON
+	names := strings.Fields(`WM_PROTOCOLS WM_DELETE_WINDOW WM_CHANGE_STATE UTF8_STRING _NET_WM_NAME _NET_WM_PID _NET_WM_ICON _NET_WM_PING
 		_NET_WM_STATE _NET_WM_STATE_FULLSCREEN _NET_WM_STATE_MAXIMIZED_VERT _NET_WM_STATE_MAXIMIZED_HORZ
-		_NET_WM_MOVERESIZE _MOTIF_WM_HINTS CLIPBOARD TARGETS GOI_PASTE XdndAware XdndEnter XdndLeave XdndPosition
+		_NET_WM_MOVERESIZE _MOTIF_WM_HINTS CLIPBOARD TARGETS GOI_PASTE INCR text/plain;charset=utf-8 XdndAware XdndEnter XdndLeave XdndPosition
 		XdndStatus XdndActionCopy XdndDrop XdndFinished XdndSelection XdndTypeList text/uri-list GOI_DROP`)
 	requests := make([]x.InternAtomCookie, len(names))
 	for i, n := range names {
@@ -97,7 +98,7 @@ func (c *client) open() error {
 		c.atoms[names[i]] = reply.Atom
 	}
 	a := c.atoms
-	c.words(a["WM_PROTOCOLS"], x.AtomAtom, c.atom("WM_DELETE_WINDOW"))
+	c.words(a["WM_PROTOCOLS"], x.AtomAtom, c.atom("WM_DELETE_WINDOW"), c.atom("_NET_WM_PING"))
 	c.words(a["_NET_WM_PID"], x.AtomCardinal, uint32(os.Getpid()))
 	c.text(x.AtomWmClass, x.AtomString, o.AppID+"\x00"+o.AppID+"\x00")
 	if err := c.SetTitle(o.Title); err != nil {
@@ -202,6 +203,11 @@ func (c *client) message(dest x.Window, kind string, data [5]uint32) {
 		win = c.win
 	}
 	e := x.ClientMessageEvent{Window: win, Format: 32, Type: c.atoms[kind], Data: x.ClientMessageDataUnionData32New(data[:])}
+	if dest != c.screen.Root && dest != c.win {
+		// Drag sources can disappear while we are preparing a reply.
+		x.SendEventChecked(c.conn, false, dest, mask, string(e.Bytes())).Check()
+		return
+	}
 	x.SendEvent(c.conn, false, dest, mask, string(e.Bytes()))
 }
 func (c *client) Minimize() error {

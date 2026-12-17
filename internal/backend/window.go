@@ -4,6 +4,7 @@ package backend
 import "image"
 
 type Driver struct {
+	Backend                     string // concrete backend for a runtime-selected window
 	Title                       func(string) error
 	Minimize, Maximize, Restore func() error
 	Fullscreen                  func(bool) error

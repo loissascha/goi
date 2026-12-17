@@ -9,6 +9,7 @@ import (
 // WindowState reports the title and the most recent state from the desktop.
 // Window managers can delay or decline maximize and fullscreen requests.
 type WindowState struct {
+	Backend                                   string // actual backend, e.g. goix11 or goiwayland in a goilinux build
 	Title                                     string
 	DesktopParent                             string // opaque parent for desktop.WithParent, empty when unavailable
 	Resizable, Maximized, Fullscreen, Focused bool
@@ -22,8 +23,14 @@ func (s *windowState) backendConfig(o Options) backend.Config {
 		Title: o.Title, Renderer: o.Renderer, Icon: o.Icon, Width: o.Width, Height: o.Height,
 		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
 		FixedSize: o.FixedSize, Maximized: o.Maximized, Fullscreen: o.Fullscreen, Scale: o.Scale,
-		Input:    s.backendInput(),
-		Open:     func(d backend.Driver, copyText func(string) bool) { s.driver, s.copyText = d, copyText },
+		Input: s.backendInput(),
+		Open: func(d backend.Driver, copyText func(string) bool) {
+			s.driver, s.copyText = d, copyText
+			s.window.Backend = d.Backend
+			if s.window.Backend == "" {
+				s.window.Backend = Backend
+			}
+		},
 		Dispatch: func() bool { return s.app != nil && s.app.dispatch() },
 		State: func(maximized, fullscreen, focused bool) {
 			s.window.Maximized, s.window.Fullscreen, s.window.Focused = maximized, fullscreen, focused

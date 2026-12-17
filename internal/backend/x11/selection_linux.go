@@ -10,7 +10,67 @@ import (
 	"github.com/jezek/xgb"
 	x "github.com/jezek/xgb/xproto"
 	ui "github.com/loissascha/goi/internal/backend/linuxui"
+	"github.com/loissascha/goi/internal/fileuri"
 )
+
+const selectionLimit = 4 << 20
+const selectionTimeout = 5 * time.Second
+
+// INCR uses property deletion as acknowledgement. Keep only one outgoing
+// snapshot so a stalled requestor cannot pin unbounded clipboard history.
+type transfer struct {
+	window         x.Window
+	property, kind x.Atom
+	remaining      []byte
+	deadline       time.Time
+}
+
+func (c *client) expireTransfers(now time.Time) {
+	if !c.pasteDeadline.IsZero() && !now.Before(c.pasteDeadline) {
+		c.cancelPaste()
+	}
+	if !c.dropDeadline.IsZero() && !now.Before(c.dropDeadline) {
+		c.finishDrop(false)
+	}
+	if !c.outgoing.deadline.IsZero() && !now.Before(c.outgoing.deadline) {
+		c.stopSending()
+	}
+}
+
+func (c *client) stopSending() {
+	if w := c.outgoing.window; w != 0 && w != c.win {
+		x.ChangeWindowAttributesChecked(c.conn, w, x.CwEventMask, []uint32{0}).Check()
+	}
+	c.outgoing = transfer{}
+}
+
+func (c *client) sendChunk() {
+	s := &c.outgoing
+	n := min(len(s.remaining), 4*(c.buffer.maxWords-6))
+	err := x.ChangePropertyChecked(c.conn, x.PropModeReplace, s.window, s.property, s.kind, 8, uint32(n), s.remaining[:n]).Check()
+	if err != nil || n == 0 {
+		c.stopSending()
+		return
+	}
+	s.remaining = s.remaining[n:]
+}
+
+func (c *client) startSending(win x.Window, property, kind x.Atom, data []byte) bool {
+	if c.outgoing.window != 0 {
+		return false
+	}
+	if win != c.win && x.ChangeWindowAttributesChecked(c.conn, win, x.CwEventMask, []uint32{x.EventMaskPropertyChange}).Check() != nil {
+		return false
+	}
+	c.outgoing = transfer{win, property, kind, data, time.Now().Add(selectionTimeout)}
+	size := make([]byte, 4)
+	xgb.Put32(size, uint32(len(data)))
+	if x.ChangePropertyChecked(c.conn, x.PropModeReplace, win, property, c.atoms["INCR"], 32, 1, size).Check() != nil {
+		c.stopSending()
+		return false
+	}
+	return true
+}
 
 func (c *client) atomList(win x.Window, prop x.Atom) map[uint32]bool {
 	r, err := x.GetProperty(c.conn, false, win, prop, x.AtomAtom, 0, 256).Reply()
@@ -25,7 +85,7 @@ func (c *client) atomList(win x.Window, prop x.Atom) map[uint32]bool {
 }
 
 func (c *client) copyText(text string) bool {
-	if len(text) > 4*(c.buffer.maxWords-6) {
+	if len(text) > selectionLimit {
 		return false
 	}
 	selection := c.atoms["CLIPBOARD"]
@@ -44,9 +104,47 @@ func (c *client) paste(target string) {
 	}
 	c.target = target
 	c.pasteTime = c.keyTime
-	c.pasteDeadline = time.Now().Add(5 * time.Second)
+	c.pasteDeadline = time.Now().Add(selectionTimeout)
 	a := c.atoms
-	x.ConvertSelection(c.conn, c.win, a["CLIPBOARD"], a["UTF8_STRING"], a["GOI_PASTE"], c.pasteTime)
+	c.pasteType = a["UTF8_STRING"]
+	x.ConvertSelection(c.conn, c.win, a["CLIPBOARD"], c.pasteType, a["GOI_PASTE"], c.pasteTime)
+}
+
+func (c *client) cancelPaste() {
+	c.target = ""
+	c.incoming = nil
+	c.pasteDeadline = time.Time{}
+}
+
+func (c *client) readPaste() {
+	a := c.atoms
+	r, err := x.GetProperty(c.conn, true, c.win, a["GOI_PASTE"], x.AtomAny, 0, selectionLimit/4).Reply()
+	if err != nil || r.BytesAfter != 0 {
+		x.DeleteProperty(c.conn, c.win, a["GOI_PASTE"])
+		c.cancelPaste()
+		return
+	}
+	if c.incoming == nil && r.Type == a["INCR"] && r.Format == 32 {
+		// The initial size is a lower bound, not a trusted allocation size.
+		c.incoming = []byte{}
+		return
+	}
+	if r.Type != c.pasteType || r.Format != 8 || len(r.Value) > selectionLimit-len(c.incoming) {
+		c.cancelPaste()
+		return
+	}
+	data := r.Value
+	if c.incoming != nil {
+		if len(data) > 0 {
+			c.incoming = append(c.incoming, data...)
+			return
+		}
+		data = c.incoming
+	}
+	if utf8.Valid(data) {
+		c.push(ui.Event{Kind: ui.Paste, Target: c.target, Text: string(data)})
+	}
+	c.cancelPaste()
 }
 
 func (c *client) serve(e x.SelectionRequestEvent) {
@@ -62,13 +160,18 @@ func (c *client) serve(e x.SelectionRequestEvent) {
 		switch e.Target {
 		case a["TARGETS"]:
 			format, kind = 32, x.AtomAtom
-			data = make([]byte, 8)
+			data = make([]byte, 12)
 			xgb.Put32(data, c.atom("TARGETS"))
 			xgb.Put32(data[4:], c.atom("UTF8_STRING"))
-		case a["UTF8_STRING"]:
+			xgb.Put32(data[8:], c.atom("text/plain;charset=utf-8"))
+		case a["UTF8_STRING"], a["text/plain;charset=utf-8"]:
 			data = []byte(c.clipboard)
 		}
-		if data != nil && x.ChangePropertyChecked(c.conn, x.PropModeReplace, e.Requestor, prop, kind, format, uint32(len(data)/int(format/8)), data).Check() == nil {
+		if len(data) > 4*(c.buffer.maxWords-6) {
+			if c.startSending(e.Requestor, prop, kind, data) {
+				reply.Property = prop
+			}
+		} else if data != nil && x.ChangePropertyChecked(c.conn, x.PropModeReplace, e.Requestor, prop, kind, format, uint32(len(data)/int(format/8)), data).Check() == nil {
 			reply.Property = prop
 		}
 	}
@@ -81,22 +184,24 @@ func (c *client) receive(e x.SelectionNotifyEvent) {
 	if e.Requestor != c.win {
 		return
 	}
-	var event ui.Event
 	switch e.Selection {
 	case a["CLIPBOARD"]:
-		if c.target == "" || e.Target != a["UTF8_STRING"] || e.Time != c.pasteTime || time.Now().After(c.pasteDeadline) {
+		if c.target == "" || c.incoming != nil || e.Target != c.pasteType || e.Time != c.pasteTime || time.Now().After(c.pasteDeadline) {
 			return
 		}
-		event = ui.Event{Kind: ui.Paste, Target: c.target}
-		c.target = ""
-		if e.Property != a["GOI_PASTE"] {
-			return
+		if e.Property == 0 && e.Target == a["UTF8_STRING"] {
+			c.pasteType = a["text/plain;charset=utf-8"]
+			x.ConvertSelection(c.conn, c.win, e.Selection, c.pasteType, a["GOI_PASTE"], c.pasteTime)
+		} else if e.Property == a["GOI_PASTE"] {
+			c.readPaste()
+		} else {
+			c.cancelPaste()
 		}
+		return
 	case a["XdndSelection"]:
-		if !c.dropAccepted || e.Target != a["text/uri-list"] {
+		if !c.dropAccepted || c.dropDeadline.IsZero() || e.Time != c.dropTime || e.Target != a["text/uri-list"] {
 			return
 		}
-		event.Kind = ui.Drop
 		if e.Property != a["GOI_DROP"] {
 			c.finishDrop(false)
 			return
@@ -105,16 +210,13 @@ func (c *client) receive(e x.SelectionNotifyEvent) {
 		return
 	}
 	r, err := x.GetProperty(c.conn, true, c.win, e.Property, e.Target, 0, 1<<20).Reply()
-	ok := err == nil && r.Type == e.Target && r.Format == 8 && r.BytesAfter == 0 && utf8.Valid(r.Value)
+	ok := err == nil && r.Type == e.Target && r.Format == 8 && r.BytesAfter == 0 && utf8.Valid(r.Value) && len(fileuri.List(string(r.Value))) > 0
 	if ok {
-		event.Text = string(r.Value)
-		c.push(event)
+		c.push(ui.Event{Kind: ui.Drop, Text: string(r.Value)})
 	} else {
 		x.DeleteProperty(c.conn, c.win, e.Property)
 	}
-	if event.Kind == ui.Drop {
-		c.finishDrop(ok)
-	}
+	c.finishDrop(ok)
 }
 
 func (c *client) drag(e x.ClientMessageEvent) {
@@ -125,14 +227,19 @@ func (c *client) drag(e x.ClientMessageEvent) {
 	}
 	switch e.Type {
 	case a["XdndEnter"]:
+		if !c.dropDeadline.IsZero() {
+			c.finishDrop(false)
+		}
 		c.dropSource = src
 		uri := c.atom("text/uri-list")
 		c.dropAccepted = slices.Contains(d[2:], uri)
 		if d[1]&1 != 0 {
 			c.dropAccepted = c.atomList(src, a["XdndTypeList"])[uri]
 		}
+		c.dropAccepted = c.dropAccepted && d[1]>>24 >= 3
 	case a["XdndLeave"]:
 		c.dropSource, c.dropAccepted = 0, false
+		c.dropDeadline = time.Time{}
 	case a["XdndPosition"]:
 		msg := [5]uint32{uint32(c.win), 2}
 		if c.dropAccepted {
@@ -145,7 +252,9 @@ func (c *client) drag(e x.ClientMessageEvent) {
 			c.finishDrop(false)
 			return
 		}
-		x.ConvertSelection(c.conn, c.win, a["XdndSelection"], a["text/uri-list"], a["GOI_DROP"], x.Timestamp(d[2]))
+		c.dropTime = x.Timestamp(d[2])
+		c.dropDeadline = time.Now().Add(selectionTimeout)
+		x.ConvertSelection(c.conn, c.win, a["XdndSelection"], a["text/uri-list"], a["GOI_DROP"], c.dropTime)
 	}
 }
 
@@ -156,4 +265,5 @@ func (c *client) finishDrop(ok bool) {
 	}
 	c.message(c.dropSource, "XdndFinished", msg)
 	c.dropSource, c.dropAccepted = 0, false
+	c.dropDeadline = time.Time{}
 }

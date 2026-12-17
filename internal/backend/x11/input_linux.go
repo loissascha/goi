@@ -13,6 +13,7 @@ import (
 )
 
 type keyboard struct {
+	xkb       xkbState
 	first     x.Keycode
 	mapping   *x.GetKeyboardMappingReply
 	lib       uintptr
@@ -29,6 +30,7 @@ func (k *keyboard) load(conn *xgb.Conn) error {
 		return err
 	}
 	k.mapping = m
+	k.xkb.load()
 	if k.lib == 0 {
 		k.lib, _ = purego.Dlopen("libxkbcommon.so.0", purego.RTLD_LAZY|purego.RTLD_LOCAL)
 		if k.lib != 0 {
@@ -41,6 +43,11 @@ func (k *keyboard) load(conn *xgb.Conn) error {
 func (k *keyboard) key(e x.KeyPressEvent) ui.Event {
 	out := ui.Event{Kind: ui.Key, Shift: e.State&x.ModMaskShift != 0, Ctrl: e.State&x.ModMaskControl != 0,
 		Repeat: e.Detail == k.released && e.Time == k.time}
+	if k.xkb.state != 0 && k.character != nil {
+		out.Sym = k.xkb.lookup(e)
+		out.Rune = rune(k.character(out.Sym))
+		return out
+	}
 	n := int(k.mapping.KeysymsPerKeycode)
 	start := (int(e.Detail) - int(k.first)) * n
 	if n == 0 || start < 0 || start+n > len(k.mapping.Keysyms) {
@@ -127,7 +134,10 @@ func (c *client) event(event xgb.Event) error {
 		f.State.Focused = true
 	case x.FocusOutEvent:
 		f.State.Focused = false
-		c.target = ""
+		if s := &c.keys.xkb; s.compose != 0 {
+			s.reset(s.compose)
+		}
+		c.cancelPaste()
 		c.push(ui.Event{Kind: ui.Blur})
 	case x.EnterNotifyEvent:
 		c.motion(e.EventX, e.EventY)
@@ -163,8 +173,19 @@ func (c *client) event(event xgb.Event) error {
 	case x.KeyReleaseEvent:
 		c.keys.released, c.keys.time = e.Detail, e.Time
 	case x.MappingNotifyEvent:
-		return c.keys.load(c.conn)
+		if e.Request != x.MappingPointer {
+			return c.keys.load(c.conn)
+		}
 	case x.PropertyNotifyEvent:
+		if e.State == x.PropertyDelete && e.Window == c.outgoing.window && e.Atom == c.outgoing.property {
+			c.sendChunk()
+		}
+		if e.State == x.PropertyNewValue && e.Window == c.win && e.Atom == c.atoms["GOI_PASTE"] && c.incoming != nil {
+			c.readPaste()
+		}
+		if e.Window != c.win {
+			break
+		}
 		if e.Atom == c.atoms["_NET_WM_STATE"] {
 			states := c.atomList(c.win, e.Atom)
 			f.State.Maximized = states[c.atom("_NET_WM_STATE_MAXIMIZED_VERT")] && states[c.atom("_NET_WM_STATE_MAXIMIZED_HORZ")]
@@ -181,8 +202,15 @@ func (c *client) event(event xgb.Event) error {
 		if e.Format != 32 || e.Window != c.win {
 			break
 		}
-		if e.Type == c.atoms["WM_PROTOCOLS"] && e.Data.Data32[0] == c.atom("WM_DELETE_WINDOW") {
-			c.closed = true
+		if e.Type == c.atoms["WM_PROTOCOLS"] {
+			switch e.Data.Data32[0] {
+			case c.atom("WM_DELETE_WINDOW"):
+				c.closed = true
+			case c.atom("_NET_WM_PING"):
+				// Return the original timestamp and client ID even while hidden.
+				e.Window = c.screen.Root
+				x.SendEvent(c.conn, false, c.screen.Root, x.EventMaskSubstructureNotify|x.EventMaskSubstructureRedirect, string(e.Bytes()))
+			}
 		} else if c.opts.FileDrops {
 			c.drag(e)
 		}

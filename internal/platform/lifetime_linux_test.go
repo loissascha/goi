@@ -45,6 +45,29 @@ func TestLinuxAppReopen(t *testing.T) {
 	}
 }
 
+func TestLinuxBackendSelection(t *testing.T) {
+	if goi.Backend != "goilinux" || os.Getenv("GOI_X11_LIVE") != "1" || os.Getenv("GOI_WAYLAND_LIVE") != "1" {
+		t.Skip("requires a combined build with both live displays enabled")
+	}
+	// Reuse the same process, including after a failed socket connection.
+	for _, tt := range []struct{ display, want string }{
+		{os.Getenv("WAYLAND_DISPLAY"), "goiwayland"},
+		{t.TempDir() + "/missing", "goix11"},
+		{"", "goix11"},
+		{os.Getenv("WAYLAND_DISPLAY"), "goiwayland"},
+	} {
+		t.Setenv("WAYLAND_DISPLAY", tt.display)
+		got := ""
+		err := goi.Run(goi.Options{Width: 320, Height: 180}, func(ui *goi.UI) {
+			got = ui.Window().State().Backend
+			ui.Close()
+		})
+		if err != nil || got != tt.want {
+			t.Fatalf("WAYLAND_DISPLAY=%q: got %q, want %q: %v", tt.display, got, tt.want, err)
+		}
+	}
+}
+
 // Opt in on a visible desktop. Opening a new process per run would hide
 // descriptors leaked by the previous window.
 func TestLinuxRepeatedRun(t *testing.T) {

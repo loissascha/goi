@@ -130,7 +130,7 @@ func (g *gallery) frame(ui *goi.UI) {
 	if g.desktop.app != nil {
 		title := "Goi · Widget gallery"
 		if g.desktop.showBackend {
-			title += " · " + goi.Backend
+			title += " · " + ui.Window().State().Backend
 		}
 		if ui.Window().State().Title != title {
 			ui.Window().SetTitle(title)
@@ -186,9 +186,9 @@ func (g *gallery) widgets(ui *goi.UI) {
 	layoutGuide(ui)
 	ui.Separator()
 	if ui.Width >= 880 {
-		ui.Label(fmt.Sprintf("Backend: %s    /    Tab moves focus    /    Resize to stack columns", goi.Backend))
+		ui.Label(fmt.Sprintf("Backend: %s    /    Tab moves focus    /    Resize to stack columns", ui.Window().State().Backend))
 	} else {
-		ui.Label("Backend: " + goi.Backend)
+		ui.Label("Backend: " + ui.Window().State().Backend)
 	}
 }
 
