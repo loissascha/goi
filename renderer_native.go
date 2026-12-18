@@ -40,7 +40,7 @@ func run(o Options, s *windowState) error {
 	defer s.cache.close()
 	r := &Renderer{}
 	w := platform.Window{
-		Config: s.backendConfig(o), App: s.app.platformApp(), AppID: o.AppID,
+		Config: s.backendConfig(o), App: s.redraw.app.platformApp(), AppID: o.AppID,
 		FrameInterval: o.FrameInterval, IdleInterval: o.IdleInterval, OnDrop: o.OnDrop,
 		Graphics: &r.renderBackend, Frame: &r.commands.Frame,
 		Draw: func(w, h int, width, height, scale float32) (bool, error) {
@@ -53,6 +53,9 @@ func run(o Options, s *windowState) error {
 				o.OnClose(r)
 			}
 		},
+	}
+	if s.app == nil && w.App != nil {
+		w.App.Quit = nil
 	}
 	if platform.ClientBars {
 		bar, h, err := newTitleBar(o, s.theme)
@@ -73,39 +76,16 @@ func run(o Options, s *windowState) error {
 			}
 			return ""
 		}
-		w.Cursor = s.cursor
+		w.Cursor = func() platform.Cursor { return platform.Cursor(s.cursor()) }
 		w.Target = func(i int) (platform.Target, bool) {
 			if i >= len(s.targets) {
 				return platform.Target{}, false
 			}
 			t := s.targets[i]
-			return platform.Target{Box: titlebar.Rect(t.box), Cursor: t.cursor()}, true
+			return platform.Target{Box: titlebar.Rect(t.box), Cursor: platform.Cursor(t.cursor())}, true
 		}
 	}
 	return platform.Run(&w)
-}
-
-func (t target) cursor() platform.Cursor {
-	if t.edit {
-		return platform.Text
-	}
-	if t.slider {
-		return platform.ResizeHorizontal
-	}
-	return platform.Pointer
-}
-
-func (s *windowState) cursor() platform.Cursor {
-	id := s.capture
-	if id == "" {
-		id = s.hit(s.x, s.y)
-	}
-	for _, t := range s.targets {
-		if t.id == id {
-			return t.cursor()
-		}
-	}
-	return platform.Default
 }
 
 // Renderer collects triangles for the current frame. The GPU and software

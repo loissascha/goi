@@ -168,7 +168,7 @@ func TestTabletToolFrame(t *testing.T) {
 		op uint32
 		m  message
 	}{
-		{0, words(0x141)}, {6, words(1, 2, c.surface)}, {8, words(7)}, {10, words(256, 512)}, {11, words(32768)}, {18, words(22)},
+		{0, words(0x141)}, {6, words(1, 2, c.surface)}, {8, words(7)}, {10, words(256, 512)}, {11, words(32768)}, {13, words(384, 512)}, {18, words(22)},
 		{9, nil}, {7, nil}, {18, words(23)},
 	} {
 		if err := c.dispatch(tool, e.op, e.m); err != nil {
@@ -176,7 +176,7 @@ func TestTabletToolFrame(t *testing.T) {
 		}
 	}
 	got := c.frame.Events
-	if len(got) != 5 || got[0].X != 1 || !got[0].Pen.Eraser || got[0].Pen.Pressure < .5 || got[1].Kind != Press || got[3].Kind != Release || got[4].Kind != Leave {
+	if len(got) != 5 || got[0].X != 1 || !got[0].Pen.HasTilt || got[0].Pen.TiltX != 1.5 || got[0].Pen.TiltY != 2 || !got[0].Pen.Eraser || got[0].Pen.Pressure < .5 || got[1].Kind != Press || got[3].Kind != Release || got[4].Kind != Leave {
 		t.Fatal(got)
 	}
 }

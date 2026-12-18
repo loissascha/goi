@@ -18,6 +18,15 @@ var ErrUnsupported = errors.New("desktop services are unavailable on this platfo
 // ErrCanceled means the user dismissed a desktop request.
 var ErrCanceled = errors.New("desktop request canceled")
 
+// ErrUnavailable means a required desktop service or helper is missing.
+var ErrUnavailable = errors.New("desktop service unavailable")
+
+// FileFilter groups filename extensions without dots or wildcards.
+type FileFilter struct {
+	Name       string
+	Extensions []string
+}
+
 type parentKey struct{}
 
 // WithParent associates pickers and launch requests with a window. Pass the
@@ -29,19 +38,50 @@ func WithParent(ctx context.Context, handle string) context.Context {
 
 // FileDialog configures the native open picker. The zero value picks one file.
 type FileDialog struct {
+	Filters   []FileFilter
 	Title     string
 	Multiple  bool
 	Directory bool
 }
 
+func (o FileDialog) validate() error {
+	for _, f := range o.Filters {
+		if o.Directory || f.Name == "" || strings.ContainsRune(f.Name, 0) || len(f.Extensions) == 0 {
+			return errors.New("invalid file filter")
+		}
+		for _, ext := range f.Extensions {
+			if ext == "" || strings.IndexFunc(ext, func(r rune) bool {
+				return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_')
+			}) >= 0 {
+				return errors.New("expected a file extension without dots or wildcards")
+			}
+		}
+	}
+	return nil
+}
+
 // OpenFiles prompts for local files or directories and returns absolute paths.
 func OpenFiles(ctx context.Context, options FileDialog) ([]string, error) {
+	if err := options.validate(); err != nil {
+		return nil, err
+	}
 	return pick(ctx, options, false, "")
 }
 
 // SaveFile suggests a filename and returns the selected path. It writes nothing.
 func SaveFile(ctx context.Context, title, name string) (string, error) {
-	paths, err := pick(ctx, FileDialog{Title: title}, true, name)
+	return SaveFileWithOptions(ctx, FileDialog{Title: title}, name)
+}
+
+// SaveFileWithOptions opens a single-file save picker with optional filters.
+func SaveFileWithOptions(ctx context.Context, o FileDialog, name string) (string, error) {
+	if o.Multiple || o.Directory {
+		return "", errors.New("save requires a single file")
+	}
+	if err := o.validate(); err != nil {
+		return "", err
+	}
+	paths, err := pick(ctx, o, true, name)
 	if err != nil {
 		return "", err
 	}

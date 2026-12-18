@@ -35,6 +35,7 @@ func (u *UI) widgetID(id string) string {
 // WidgetState describes a declared control in the current frame. Bounds and
 // Visible use window coordinates. Pointer coordinates are local to Bounds.
 type WidgetState struct {
+	ClickModifiers                       Modifiers // modifiers at the most recent activation
 	Bounds, Visible                      Rect
 	Pointer                              Pointer
 	Hovered, Pressed, Focused, Disabled  bool
@@ -75,6 +76,12 @@ func (u *UI) State(id string) WidgetState {
 		s.Pressed = i.capture == key
 		s.Hovered = contains(s.Visible, i.x, i.y) && (i.popup == nil || !contains(i.popup.box, i.x, i.y))
 		for _, e := range i.actions[key] {
+			if t.canvas.UseSpace && e.key == keySpace {
+				continue
+			}
+			if e.click || e.right || !t.edit && (e.key == keyEnter || e.key == keySpace) {
+				s.ClickModifiers = e.mods
+			}
 			s.Clicked = s.Clicked || e.click || (!t.edit && (e.key == keyEnter || e.key == keySpace))
 			s.DoubleClicked = s.DoubleClicked || e.double
 			s.RightClicked = s.RightClicked || e.right

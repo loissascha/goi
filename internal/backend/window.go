@@ -12,6 +12,7 @@ type Driver struct {
 
 // Config carries shared window options and the UI callbacks for one window.
 type Config struct {
+	Cursor                           func() uint8
 	Title, Renderer                  string
 	Icon                             image.Image
 	Width, Height                    int
@@ -29,6 +30,7 @@ type Config struct {
 // Input delivers logical coordinates and editing commands synchronously.
 // The UI owns focus, capture and action queues across updates.
 type Input struct {
+	KeyState                 func(code uint32, key rune, down, repeat bool)
 	HeldLetters              [26]bool // for adapters without an explicit key repeat flag
 	LineHeight               float32
 	Position                 func() (float32, float32)
@@ -37,7 +39,7 @@ type Input struct {
 	Button                   func(x, y float32, down bool)
 	CancelDrag, Blur, Escape func()
 	Wheel                    func(float32)
-	Horizontal               func(float32)
+	CanvasScroll             func(float32, float32) bool
 	Aux                      func(x, y float32, middle, down bool)
 	Modifiers                func(Modifiers)
 	Shortcut                 func(rune, Modifiers)
@@ -105,8 +107,8 @@ func (in *Input) Auxiliary(x, y float32, middle, down bool) {
 }
 
 func (in *Input) Scroll(x, y float32) {
-	if x != 0 && in.Horizontal != nil {
-		in.Horizontal(x)
+	if in.CanvasScroll != nil && in.CanvasScroll(x, y) {
+		return
 	}
 	if y != 0 {
 		in.Wheel(y)
@@ -114,8 +116,55 @@ func (in *Input) Scroll(x, y float32) {
 }
 
 type PenState struct {
+	TiltX, TiltY                 float32 // degrees
+	HasTilt                      bool
 	ID                           uint64
 	InRange, Eraser, HasPressure bool
 	Pressure                     float32
 	Buttons                      uint32
+}
+
+// Negative values are outside the Unicode range.
+const (
+	Space  rune = ' '
+	Escape rune = -1 - iota
+	Enter
+	Left
+	Right
+	Up
+	Down
+	Backspace
+	Delete
+	Home
+	End
+	Tab
+)
+
+func (in *Input) Track(code uint32, ch rune, k Key, down, repeat bool) {
+	if in.KeyState == nil {
+		return
+	}
+	switch k {
+	case KeySpace:
+		ch = Space
+	case KeyEnter:
+		ch = Enter
+	case KeyLeft:
+		ch = Left
+	case KeyRight:
+		ch = Right
+	case KeyUp:
+		ch = Up
+	case KeyDown:
+		ch = Down
+	case KeyBackspace:
+		ch = Backspace
+	case KeyDelete:
+		ch = Delete
+	case KeyHome:
+		ch = Home
+	case KeyEnd:
+		ch = End
+	}
+	in.KeyState(code, ch, down, repeat)
 }

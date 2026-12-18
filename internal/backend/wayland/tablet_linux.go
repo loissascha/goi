@@ -98,6 +98,8 @@ func (c *client) tabletEvent(id, op uint32, m message) error {
 		t.x, t.y = m.fixed(0), m.fixed(1)
 	case 11:
 		t.pen.Pressure, t.pen.HasPressure = min(1, float32(m.word(0))/65535), true
+	case 13:
+		t.pen.TiltX, t.pen.TiltY, t.pen.HasTilt = m.fixed(0), m.fixed(1), true
 	case 17:
 		var bit uint32
 		switch m.word(1) {

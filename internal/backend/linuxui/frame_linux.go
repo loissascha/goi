@@ -77,9 +77,11 @@ const (
 	MiddlePress
 	MiddleRelease
 	Modifiers
+	KeyRelease
 )
 
 type Event struct {
+	Code                 uint32
 	Pen                  backend.PenState
 	WithPen              bool
 	Kind                 Kind

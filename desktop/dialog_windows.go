@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 	"unsafe"
@@ -149,6 +150,20 @@ func pick(ctx context.Context, o FileDialog, save bool, name string) ([]string, 
 		return nil, err
 	}
 	defer d.release()
+	if len(o.Filters) > 0 {
+		type spec struct{ name, pattern *uint16 }
+		var specs []spec
+		for _, f := range o.Filters {
+			label, _ := windows.UTF16PtrFromString(f.Name)
+			pattern, _ := windows.UTF16PtrFromString("*." + strings.Join(f.Extensions, ";*."))
+			specs = append(specs, spec{label, pattern})
+		}
+		err := d.call(4, uintptr(len(specs)), uintptr(unsafe.Pointer(&specs[0])))
+		runtime.KeepAlive(specs)
+		if err != nil {
+			return nil, err
+		}
+	}
 	var flags uint32
 	if err := d.call(10, uintptr(unsafe.Pointer(&flags))); err != nil {
 		return nil, err

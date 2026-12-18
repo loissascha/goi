@@ -133,13 +133,6 @@ func Run(o *Window) error {
 }
 
 func linuxCursor(c Cursor) linuxui.Cursor {
-	switch c {
-	case Pointer:
-		return linuxui.Pointer
-	case Text:
-		return linuxui.Text
-	case ResizeHorizontal:
-		return linuxui.ResizeHorizontal
-	}
-	return linuxui.Default
+	// wp_cursor_shape_device_v1.shape in public cursor order.
+	return [...]linuxui.Cursor{1, 4, 9, 26, 8, 27, 29, 28, 16, 17, 13, 15, 6}[c]
 }

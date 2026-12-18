@@ -36,12 +36,21 @@ func Deliver(in *backend.Input, e Event, zoom, height float32) {
 		in.CancelDrag()
 	case Blur:
 		in.Blur()
+	case KeyRelease:
+		in.Track(e.Code, 0, 0, false, false)
 	case Key:
 		ch := e.Rune
 		if e.Sym != 0 && e.Sym <= 255 {
 			ch = rune(e.Sym)
 		}
 		in.Command(ch, mods, e.Repeat)
+		switch e.Sym {
+		case 0xff09, 0xfe20:
+			ch = backend.Tab
+		case 0xff1b:
+			ch = backend.Escape
+		}
+		in.Track(e.Code, ch, keys[e.Sym], true, e.Repeat)
 		if e.Ctrl {
 			switch e.Sym {
 			case 'a', 'A':

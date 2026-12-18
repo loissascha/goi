@@ -15,7 +15,7 @@ type selection struct {
 
 func (s *selection) clamp(text string) {
 	boundary := func(p int) int {
-		p = min(p, len(text))
+		p = max(0, min(p, len(text)))
 		for p > 0 && p < len(text) && !utf8.RuneStart(text[p]) {
 			p--
 		}

@@ -64,7 +64,7 @@ func (c *client) keyboardLost() {
 
 func (k *keyboardState) event(code uint32) Event {
 	const effective = 1 << 3 // XKB_STATE_MODS_EFFECTIVE
-	e := Event{Kind: Key, Sym: k.symbol(k.state, code), Rune: rune(k.character(k.state, code)),
+	e := Event{Kind: Key, Code: code, Sym: k.symbol(k.state, code), Rune: rune(k.character(k.state, code)),
 		Alt: k.active(k.state, "Mod1", effective) > 0, Super: k.active(k.state, "Mod4", effective) > 0,
 		Shift: k.active(k.state, "Shift", effective) > 0, Ctrl: k.active(k.state, "Control", effective) > 0}
 	if !utf8.ValidRune(e.Rune) {
@@ -314,7 +314,7 @@ func (c *client) input(id, op uint32, m message) error {
 				if code == c.repeat.code {
 					c.repeat.stop()
 				}
-				return nil
+				return c.enqueue(Event{Kind: linuxui.KeyRelease, Code: code})
 			}
 			if k.state == 0 {
 				return nil

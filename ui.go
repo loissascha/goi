@@ -66,6 +66,8 @@ type UI struct {
 
 // All regions contribute to one ordered list of targets and one ID namespace.
 type frameState struct {
+	modalOpen           *bool
+	modalIDs            map[string]bool
 	windowWidth         float32
 	focusRequest        string
 	inModal             bool
@@ -227,11 +229,28 @@ func (u *UI) reserve(id string) bool {
 	if u.finished {
 		return false
 	}
-	if _, exists := u.seen[id]; id == "" || exists {
-		u.check(fmt.Errorf("goi: empty or duplicate widget ID %q", id))
+	if id == "" {
+		u.check(fmt.Errorf("goi: empty widget ID"))
+		return false
+	}
+	if _, exists := u.seen[id]; exists {
+		first, where := "page", "page"
+		if u.inModal {
+			where = fmt.Sprintf("modal %q", u.input.modalID)
+			if u.modalIDs[id] {
+				first = where
+			}
+		}
+		u.check(fmt.Errorf("goi: duplicate widget ID %q (first: %s, again: %s); use UI.Scope with distinct keys when reusing controls", id, first, where))
 		return false
 	}
 	u.seen[id] = !u.disabled
+	if u.inModal {
+		if u.modalIDs == nil {
+			u.modalIDs = make(map[string]bool)
+		}
+		u.modalIDs[id] = true
+	}
 	return true
 }
 
@@ -646,6 +665,7 @@ func (u *UI) Select(id, placeholder string, labels []string, selected *int, open
 // Pointer describes the primary pointer for a custom control. X and Y are
 // relative to its top-left corner, including while dragging outside the rect.
 type Pointer struct {
+	WheelAt                    Point // local position of the last captured wheel event
 	X, Y                       float32
 	Hovered, Held, Clicked     bool
 	DeltaX, DeltaY             float32

@@ -89,7 +89,7 @@ func (c *client) loadCursors() {
 	}
 	defer x.CloseFont(c.conn, font)
 	c.cursors = make(map[ui.Cursor]x.Cursor)
-	for shape, glyph := range map[ui.Cursor]uint16{ui.Pointer: 60, ui.Text: 152, ui.ResizeHorizontal: 108, 27: 116, 28: 136, 29: 134} {
+	for shape, glyph := range map[ui.Cursor]uint16{ui.Pointer: 60, ui.Text: 152, ui.ResizeHorizontal: 108, 27: 116, 28: 136, 29: 134, 8: 34, 16: 60, 17: 58, 13: 52, 15: 88, 6: 150} {
 		id, err := x.NewCursorId(c.conn)
 		if err == nil {
 			x.CreateGlyphCursor(c.conn, id, font, font, glyph, glyph+1, 0, 0, 0, 65535, 65535, 65535)
@@ -180,6 +180,9 @@ func (c *client) event(event xgb.Event) error {
 			c.push(ui.Event{Kind: ui.Scroll, Horizontal: float32(e.Detail-6)*2 - 1})
 		}
 	case x.ButtonReleaseEvent:
+		if e.Detail >= 1 && e.Detail <= 3 {
+			c.pointerMods(e.State)
+		}
 		if e.Detail == 2 || e.Detail == 3 {
 			c.motion(e.EventX, e.EventY)
 			kind := ui.MiddleRelease
@@ -194,7 +197,23 @@ func (c *client) event(event xgb.Event) error {
 		}
 	case x.KeyPressEvent:
 		c.keyTime = e.Time
-		c.push(c.keys.key(e))
+		key := c.keys.key(e)
+		key.Code = uint32(e.Detail)
+		switch key.Sym {
+		case 0xffe1, 0xffe2:
+			key.Shift = true
+		case 0xffe3, 0xffe4:
+			key.Ctrl = true
+		case 0xffe9, 0xffea:
+			key.Alt = true
+		case 0xffeb, 0xffec:
+			key.Super = true
+		}
+		// Core X11 auto-repeat is a release/press pair with the same timestamp.
+		if n := len(f.Events); key.Repeat && n > 0 && f.Events[n-1].Kind == ui.KeyRelease && f.Events[n-1].Code == key.Code {
+			f.Events = f.Events[:n-1]
+		}
+		c.push(key)
 	case x.KeyReleaseEvent:
 		c.keys.released, c.keys.time = e.Detail, e.Time
 		// X11's state describes the instant just before release.
@@ -212,6 +231,7 @@ func (c *client) event(event xgb.Event) error {
 			}
 			c.pointerMods(e.State)
 		}
+		c.push(ui.Event{Kind: ui.KeyRelease, Code: uint32(e.Detail)})
 	case x.MappingNotifyEvent:
 		if e.Request != x.MappingPointer {
 			return c.keys.load(c.conn)

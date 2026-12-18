@@ -41,6 +41,7 @@ type Options struct {
 }
 
 type windowState struct {
+	redraw *redrawState
 	input
 	allowClose     func() bool
 	deferredQuit   bool
@@ -127,7 +128,14 @@ func runWindow(o Options, frame func(*UI), app *App) error {
 	if err != nil {
 		return err
 	}
-	return run(o, &windowState{app: app, theme: theme, cache: cache, frame: frame, window: WindowState{Title: o.Title, Resizable: !o.FixedSize}})
+	s := &windowState{app: app, theme: theme, cache: cache, frame: frame, window: WindowState{Title: o.Title, Resizable: !o.FixedSize}}
+	s.redraw = &redrawState{app: app}
+	if app == nil {
+		s.redraw.app = NewApp(AppOptions{})
+		defer s.redraw.app.cancel()
+	}
+	defer s.redraw.stop()
+	return run(o, s)
 }
 
 func (s *windowState) scrollBy(dy float32) { s.scroll = min(s.limit, max(0, s.scroll+dy)) }
@@ -195,6 +203,7 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	}
 	s.dismissEscape, s.dismissOutside = false, false
 	if previousModal != "" && u.modal == nil {
+		s.resetKeyboard()
 		s.modalID = ""
 		s.focus = s.restoreFocus
 		s.cancelDrag()
@@ -218,6 +227,7 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	// A compositor can allow several input updates before one draw (Wayland).
 	// Consume queued actions only after widgets have seen them, exactly once.
 	clear(s.actions)
+	s.keyEvents = s.keyEvents[:0]
 	s.finishPointers(u.seen)
 	s.shortcuts = s.shortcuts[:0]
 	s.bindings, s.nextBindings = s.nextBindings, s.bindings
@@ -248,6 +258,9 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 			editing = target.edit
 			break
 		}
+	}
+	if editing || s.popup != nil {
+		s.resetKeyboard()
 	}
 	return u.closed && (u.confirmed || s.requestClose()), editing, u.err
 }

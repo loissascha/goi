@@ -46,6 +46,29 @@ func TestPresentationReadback(t *testing.T) {
 	}
 }
 
+// Measure upload submission separately from atlas placement and presentation.
+// The driver may complete queued work asynchronously.
+func BenchmarkGLESImageUpload(b *testing.B) {
+	for _, region := range []image.Rectangle{image.Rect(0, 0, 800, 640), image.Rect(64, 64, 192, 192)} {
+		b.Run(fmt.Sprintf("%dx%d", region.Dx(), region.Dy()), func(b *testing.B) {
+			d := openTestGPU(b)
+			defer d.Close()
+			a := image.NewRGBA(image.Rect(0, 0, 1024, 1024))
+			if err := d.Begin(a.Rect, a.Rect, 0, 0, 0, nil, a); err != nil {
+				b.Fatal(err)
+			}
+			b.SetBytes(int64(region.Dx() * region.Dy() * 4))
+			for b.Loop() {
+				a.Pix[a.PixOffset(region.Min.X, region.Min.Y)]++
+				d.uploadRegion(a, region)
+			}
+			if err := d.check(); err != nil {
+				b.Fatal(err)
+			}
+		})
+	}
+}
+
 func BenchmarkGLESUploadSource(b *testing.B) {
 	r := image.Rect(0, 0, 1920, 1080)
 	dst := make([]byte, r.Dx()*r.Dy()*4)

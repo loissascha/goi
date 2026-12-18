@@ -32,3 +32,23 @@ ui.Modal("prompt", &confirm, goi.ModalOptions{Width: 420, DismissOutside: true},
 ```
 
 The callback runs after page layout. Use its UI handle and unique IDs. `Height` includes panel padding; tall content scrolls. Pointer and keyboard focus stay inside the overlay. Escape dismisses unless `KeepOnEscape` is set. Use `Backdrop` and `Panel` for custom paints.
+
+### Modal timing
+
+Keep `open` outside the frame callback. Escape and permitted outside clicks set it to false during `Modal`. Apply and Cancel run later, so handle their effects inside the callback. `CloseModal` sets the same flag from nested layouts. Here `preview` and `saved` are strings and `open` is a bool:
+
+```go
+if ui.Button("edit", "Edit") { preview, open = saved, true }
+ui.Modal("design", &open, goi.ModalOptions{DismissOutside: true}, func(m *goi.UI) {
+    m.Scope("dialog", func(form *goi.UI) {
+        form.TextField("title", "Title", &preview)
+        if form.Button("apply", "Apply") {
+            saved = preview
+            form.CloseModal()
+        }
+        if form.Button("cancel", "Cancel") { form.CloseModal() }
+    })
+})
+```
+
+Checking `open` immediately after `Modal` misses button actions in that frame. Give a reused sidebar form a separate `ui.Scope("sidebar", ...)`; a modal shares the page's widget ID namespace.

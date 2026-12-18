@@ -1,0 +1,63 @@
+# Custom editing and input
+
+[Application guide](guide.md) · [Widget](widgets/widget.md) · [Run the editor example](../examples/editor/main.go)
+
+Run `go run ./examples/editor` from the repository root. Click inside the label, drag a selection and type or paste. Below it, try Shift and Ctrl (Command on macOS) on the rows.
+
+Keep a `goi.TextEditor` and a string per editable object across frames. Register the widget first, call `EditText` every frame, then draw the updated value. `EditText` reuses that ID. A `Widget` drawing callback may run before editing, so the example uses the returned bounds and draws afterward.
+
+```go
+box := ui.Widget("title", 48, nil, goi.CanvasOptions{
+    Cursor: goi.CursorText, UseSpace: true,
+})
+editor.HitTest = func(line string, x, y float32) int {
+    return ui.TextIndexAt(line, x)
+}
+if ui.EditText("title", &title, &editor) {
+    dirty = true
+}
+editor.HitTest = nil // release this frame's UI
+if err := ui.DrawText(title, box.Bounds); err != nil { log.Print(err) }
+```
+
+`HitTest` receives local logical coordinates. Reverse your artwork transform and subtract any text padding before measuring. Pass the same label style to `TextIndexAt`, `MeasureText` and `DrawText`. `Cursor` and `Anchor` are UTF-8 byte offsets. `Select(anchor, cursor)` changes them; `Selection()` sorts them and `SelectedText(title)` returns the selected substring. Paint your own caret and highlight. The example uses a single line without horizontal scrolling.
+
+`Multiline` enables line breaks and vertical navigation by rune column on explicit lines. Supply your own line hit test. `MaxLength` counts runes; zero is unlimited. `ReadOnly` allows selection and copying. Editing uses committed text and the normal field clipboard commands. Native IME preedit, undo history, shaping and transformed caret positioning remain outside this API.
+
+## Keys and selection
+
+Use [shortcuts](widgets/menu-bar.md#keyboard-shortcuts) for commands. Use `ui.KeyDown(goi.KeySpace)` for a held pan tool and `CanvasOptions{UseSpace: true}` to prevent Space from also activating that widget. Check `state.Focused` for a local tool. `KeyPressed` and `KeyReleased` report transitions since the last draw. `KeyEvents()` borrows the ordered slice for this frame; each entry has `Key`, `Down`, `Repeat` and `Modifiers`. Reading is non-consuming. Focus loss clears held keys; use `KeyDown` for any state that must stop on blur. Editors and popups suppress these queries and modals exclude the underlying page.
+
+Use uppercase or lowercase letters, named navigation keys such as `KeyLeft`, or printable runes where the backend supplies them. Win32 and GoGPU have narrower printable key coverage, particularly punctuation. Key events are unsuitable for reconstructing typed text.
+
+`ui.Modifiers()` reports the current state. Use `state.ClickModifiers` for the latest activation even when Shift was released before the draw. The example uses `mods.Shift()` for ranges and `mods&goi.ModShortcut != 0` for toggles. Keep the range anchor and selected item IDs in application state when sorting or filtering.
+
+## Redraws
+
+`ui.RequestRedraw()` requests another frame. `ui.RequestRedrawAfter(d)` and `ui.RequestRedrawAt(next)` schedule a wakeup. The earliest pending deadline wins. Reissue outstanding deadlines each frame; keep an absolute animation deadline to avoid drift:
+
+```go
+if playing {
+    for !now.Before(next) {
+        advance()
+        next = next.Add(105 * time.Millisecond)
+    }
+    ui.RequestRedrawAt(next)
+}
+```
+
+Initialize `next` to the current time on play or resume. To publish a worker result, use a buffered channel and capture only the waker:
+
+```go
+wake := ui.Waker()
+go func() {
+    result := renderPreview(snapshot)
+    select {
+    case results <- result:
+        wake.RequestRedraw()
+    case <-ctx.Done():
+    }
+}()
+```
+
+Start the worker once per request and poll `results` in the frame callback. The waker becomes inert after close. Native loops use their existing wake mechanisms; SDL3 and GoGPU continue their regular frame loops. Requests respect platform pacing and visibility. Frames still run periodically; a deadline is a wakeup hint, with no guarantee of exact presentation time.

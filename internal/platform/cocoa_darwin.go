@@ -205,12 +205,7 @@ func cocoaCursors(dst []cocoa.CursorRect, target func(int) (Target, bool), zoom,
 		if !ok {
 			break
 		}
-		shape := cocoa.Pointer
-		if t.Cursor == Text {
-			shape = cocoa.Text
-		} else if t.Cursor == ResizeHorizontal {
-			shape = cocoa.ResizeHorizontal
-		}
+		shape := [...]cocoa.Cursor{cocoa.Arrow, cocoa.Pointer, cocoa.Text, cocoa.ResizeHorizontal, cocoa.Crosshair, cocoa.ResizeVertical, cocoa.Arrow, cocoa.Arrow, cocoa.Grab, cocoa.Grabbing, cocoa.Grab, cocoa.NotAllowed, cocoa.Arrow}[t.Cursor]
 		b := t.Box
 		// A scrolled widget must not install a cursor over the title bar.
 		y := max(0, b.Y)

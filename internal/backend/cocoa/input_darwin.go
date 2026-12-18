@@ -8,6 +8,7 @@ import (
 )
 
 type Event struct {
+	Code                                    uint32
 	Pen                                     backend.PenState
 	Target                                  string
 	Paths                                   []string
@@ -30,6 +31,7 @@ const (
 	Move       = 5
 	Drag       = 6
 	Key        = 10
+	KeyUp      = 11
 	Scroll     = 22
 )
 
@@ -106,7 +108,12 @@ func (w *Window) input(e id) bool {
 			ev.ScrollY = -float32(objc.Send[float64](e, sel("scrollingDeltaY")))
 			ev.Precise = flag(e, "hasPreciseScrollingDeltas")
 		}
+	case KeyUp:
+		ev.Code = uint32(objc.Send[uint16](e, sel("keyCode")))
+		w.events = append(w.events, ev)
+		return false
 	case Key:
+		ev.Code = uint32(objc.Send[uint16](e, sel("keyCode")))
 		ev.Repeat = flag(e, "isARepeat")
 		ev.Text = text(msg(e, "characters"))
 		if ev.Option || ev.Command {

@@ -16,6 +16,21 @@ On Linux, a plain Goi window needs no session bus. File pickers and launching ne
 
 On macOS, file panels and tray registration require a running Cocoa loop. Request one panel at a time from a worker. `WithParent` presents it as a sheet on the current window; an expired handle returns an error. Closing the window cancels its pending picker. `NSWorkspace` launches URLs and regular files. Bundled applications request notification permission through UserNotifications. Unbundled executables such as `go run` use macOS’s `osascript display notification` command, so the sender and notification preferences may differ.
 
+## Filters and clipboard
+
+```go
+opts := desktop.FileDialog{Title: "Export", Filters: []desktop.FileFilter{
+    {Name: "PNG image", Extensions: []string{"png"}},
+}}
+path, err := desktop.SaveFileWithOptions(ctx, opts, "art.png")
+```
+
+`OpenFiles` accepts the same filters. Use bare extensions. Cocoa combines groups into one allowed list. Filters guide the picker; validate the result and handle overwrite policy before writing. Use `errors.Is` for `desktop.ErrCanceled` (dismissal), `context.Canceled`, `desktop.ErrUnsupported` and `desktop.ErrUnavailable` (including missing Linux session bus or portal service). Wrapped service errors retain diagnostics. Other errors may require user attention.
+
+`desktop.ReadImage(ctx)` and `desktop.WriteImage(ctx, img)` exchange PNG on Linux. `ReadText` and `WriteText` exchange UTF-8 on Linux and macOS. Run on a worker with a timeout. Linux uses **wl-clipboard** (`wl-copy`, `wl-paste`) when `WAYLAND_DISPLAY` is set, otherwise **xclip** with `DISPLAY`. Missing helpers return `ErrUnavailable`. A helper maintains selection ownership after successful writes. Canceling a context cannot undo a published selection. macOS text uses `pbcopy` and `pbpaste`. Other combinations return `ErrUnsupported`. Ordinary text fields continue using their backend clipboard.
+
+Transfers are limited to 64 MiB, images to 16,384 pixels per side and 32 megapixels. PNG encoding and decoding are synchronous within the worker. Keep the image stable until the call returns. See [worker wakeups](editor.md#redraws).
+
 ## Calling desktop services
 
 The calls wait for a result **on the calling goroutine**. Start them from a worker, copy inputs before starting it, and consume results on the frame goroutine. Never hold a `*goi.UI`, `goi.Window` or renderer across frames. For example:

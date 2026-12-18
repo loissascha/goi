@@ -4,7 +4,7 @@
 
 For example, `goi.NumberFieldOptions{Step: 5, Suffix: "%", HideButtons: true}` keeps keyboard stepping. `Prefix` and `Suffix` are display-only; `Style` takes a `TextFieldStyle`.
 
-Goi automatically hides both buttons when they would leave less than three digits, the prefix, suffix and editing padding. This threshold stays fixed as you type. Up/Down still work.
+Goi automatically hides both buttons to leave room for three digits (four for wider ranges), the prefix, suffix and editing padding. This threshold stays fixed as you type. Up/Down still work.
 
 Edit a signed integer with inclusive bounds (`low <= high`). Use the −/+ buttons or Up/Down to step by one. Returns true on a value change, including clamping.
 

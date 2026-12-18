@@ -15,6 +15,12 @@ const (
 	Pointer Cursor = iota
 	Text
 	ResizeHorizontal
+	Arrow
+	Crosshair
+	ResizeVertical
+	Grab
+	Grabbing
+	NotAllowed
 )
 
 // CursorRect uses top-left AppKit points, independent of the backing scale.
@@ -50,6 +56,12 @@ func resetCursorRects(view id, _ objc.SEL) {
 		Pointer:          msg(class("NSCursor"), "pointingHandCursor"),
 		Text:             msg(class("NSCursor"), "IBeamCursor"),
 		ResizeHorizontal: msg(class("NSCursor"), "resizeLeftRightCursor"),
+		Arrow:            msg(class("NSCursor"), "arrowCursor"),
+		Crosshair:        msg(class("NSCursor"), "crosshairCursor"),
+		ResizeVertical:   msg(class("NSCursor"), "resizeUpDownCursor"),
+		Grab:             msg(class("NSCursor"), "openHandCursor"),
+		Grabbing:         msg(class("NSCursor"), "closedHandCursor"),
+		NotAllowed:       msg(class("NSCursor"), "operationNotAllowedCursor"),
 	}
 	for _, r := range w.cursors {
 		left, top := max(0, r.X), max(0, r.Y)

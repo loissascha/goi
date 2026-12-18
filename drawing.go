@@ -5,6 +5,21 @@ import (
 	"math"
 )
 
+// Scale is the effective number of framebuffer pixels per logical unit.
+func (u *UI) Scale() float32 { return positive(u.scale, 1) }
+
+// SnapToPixel rounds a window coordinate to the nearest physical pixel edge.
+func (u *UI) SnapToPixel(v float32) float32 {
+	s := u.Scale()
+	return float32(math.Round(float64(v*s))) / s
+}
+
+// SnapRect aligns both edges independently, keeping adjacent tiles flush.
+func (u *UI) SnapRect(b Rect) Rect {
+	x, y := u.SnapToPixel(b.X), u.SnapToPixel(b.Y)
+	return Rect{X: x, Y: y, W: u.SnapToPixel(b.X+b.W) - x, H: u.SnapToPixel(b.Y+b.H) - y}
+}
+
 // MeasureText returns logical advance width and line height without advancing
 // layout. Explicit newlines are honored. Wrap uses the region's content width.
 func (u *UI) MeasureText(text string, style ...LabelStyle) Rect {

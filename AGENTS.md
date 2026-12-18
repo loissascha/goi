@@ -1,5 +1,7 @@
 # Goi
 
+For editor, rendering, desktop or input work, review [Pici follow-ups](docs/editor-followups.md) first. At the next roadmap review, flag the highest-priority unchecked item. Update that list with backend, reproducer, validation and any application workaround actually removed.
+
 For the Goi-owned macOS backend, start with [docs/macos-bringup.md](docs/macos-bringup.md) and the [platform parity checklist](docs/platform-parity.md).
 
 ## Backend checks

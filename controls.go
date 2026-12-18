@@ -69,7 +69,8 @@ func (u *UI) NumberField(id string, value *int, low, high int, options ...Number
 		body := *u
 		body.Theme.FontSize = positive(style.FontSize, u.Theme.FontSize)
 		face := body.typeface()
-		minimum := 2*dimension(style.Padding, 12) + face.width("000", u.scale)
+		digits := min(4, max(3, len(strconv.Itoa(low)), len(strconv.Itoa(high))))
+		minimum := 2*dimension(style.Padding, 12) + face.width("0000"[:digits], u.scale)
 		for _, affix := range []string{o.Prefix, o.Suffix} {
 			if affix != "" {
 				minimum += face.width(affix, u.scale) + u.Theme.Gap

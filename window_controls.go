@@ -21,6 +21,7 @@ type windowDriver = backend.Driver
 func (s *windowState) backendConfig(o Options) backend.Config {
 	s.allowClose = o.OnCloseRequest
 	return backend.Config{
+		Cursor:     func() uint8 { return uint8(s.cursor()) },
 		AllowClose: s.requestClose,
 		Title:      o.Title, Renderer: o.Renderer, Icon: o.Icon, Width: o.Width, Height: o.Height,
 		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,

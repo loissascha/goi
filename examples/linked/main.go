@@ -63,10 +63,6 @@ func main() {
 				owner, pan = -1, -1
 			}
 			j := pane(p.X)
-			if p.WheelY != 0 {
-				x, y := local(j, p.X, p.Y)
-				views[j].zoomAt(x, y, p.WheelY)
-			}
 			if p.JustPressed(goi.MiddleButton) {
 				pan = j
 			}
@@ -78,6 +74,12 @@ func main() {
 				pan = -1
 			}
 			for _, s := range p.Samples() {
+				if s.Kind == goi.PointerWheel {
+					j := pane(s.X)
+					x, y := local(j, s.X, s.Y)
+					views[j].zoomAt(x, y, s.WheelY)
+					continue
+				}
 				if s.Buttons&goi.LeftButton == 0 {
 					owner = -1
 					continue
@@ -129,7 +131,7 @@ func main() {
 				}
 			}
 			return nil
-		}, goi.CanvasOptions{CaptureWheel: true, Samples: true, Pen: true})
+		}, goi.CanvasOptions{CaptureWheel: true, Samples: true, Pen: true, Cursor: goi.CursorCrosshair})
 		u.Modal("confirm", &confirm, goi.ModalOptions{KeepOnEscape: true}, func(m *goi.UI) {
 			switch m.Dialog("discard", "Discard drawing?", "Closing will clear both views.", "Discard", "Cancel") {
 			case goi.DialogAccepted:

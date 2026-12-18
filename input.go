@@ -48,6 +48,7 @@ type target struct {
 }
 
 type action struct {
+	mods          Modifiers
 	double, right bool
 	key           key
 	text          string
@@ -57,6 +58,7 @@ type action struct {
 }
 
 type input struct {
+	keyboardState
 	pointerInput
 	shortcuts                     []keyPress
 	bindings, nextBindings        map[keyPress]bool
@@ -94,6 +96,7 @@ func (i *input) hit(x, y float32) string {
 }
 
 func (i *input) send(id string, a action) {
+	a.mods = i.mods
 	if m := i.popup; m != nil && id == m.owner && !a.drag {
 		m.events = append(m.events, a)
 		return
@@ -188,7 +191,7 @@ func (i *input) motion(x, y float32) {
 		return
 	}
 	i.pointerMotion(dx, dy)
-	if i.customTarget(i.capture) == nil {
+	if t := i.customTarget(i.capture); t == nil || t.edit {
 		i.send(i.capture, action{drag: true, x: x, y: y})
 	}
 }
@@ -229,11 +232,12 @@ func (s *windowState) backendInput() backend.Input {
 		Position:    func() (float32, float32) { return s.x, s.y },
 		SetPosition: func(x, y float32) { s.x, s.y = x, y },
 		Motion:      s.motion, ContextClick: s.contextClick, Button: s.button,
-		CancelDrag: s.cancelDrag, Blur: func() { s.focus = ""; s.cancelDrag(); s.mods = 0; s.pen = PenState{} },
-		Aux: s.auxiliary, Modifiers: func(m backend.Modifiers) { s.mods = m }, Shortcut: s.keyPress,
-		Horizontal: func(dx float32) { s.canvasScroll(dx, 0) },
-		Pen:        func(p backend.PenState) { s.pen = p },
-		Wheel:      s.wheel, Tab: s.tab, Escape: s.escape,
+		CancelDrag: s.cancelDrag, Blur: func() { s.focus = ""; s.cancelDrag(); s.mods = 0; s.pen = PenState{}; s.resetKeyboard() },
+		KeyState: s.keyState,
+		Aux:      s.auxiliary, Modifiers: func(m backend.Modifiers) { s.mods = m }, Shortcut: s.keyPress,
+		CanvasScroll: s.canvasScroll,
+		Pen:          func(p backend.PenState) { s.pen = p },
+		Wheel:        s.wheel, Tab: s.tab, Escape: s.escape,
 		Key:   func(k backend.Key, shift bool) { s.send(s.focus, action{key: k, shift: shift}) },
 		Text:  func(text string) { s.send(s.focus, action{text: text}) },
 		Paste: s.paste,

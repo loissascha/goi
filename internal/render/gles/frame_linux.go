@@ -28,10 +28,7 @@ func (gpu *Device) RenderSurface(r *render.Frame, h *render.History) (image.Rect
 	if r.AtlasDirty {
 		atlas = r.Atlas
 		if sub := r.AtlasUpdate; !sub.Empty() {
-			g := &gpu.gl
-			g.pixelStorei(0x0cf2, int32(atlas.Stride/4)) // GL_UNPACK_ROW_LENGTH
-			g.texSubImage2D(texture2D, 0, int32(sub.Min.X), int32(sub.Min.Y), int32(sub.Dx()), int32(sub.Dy()), rgba, unsignedByte, &atlas.Pix[atlas.PixOffset(sub.Min.X, sub.Min.Y)])
-			g.pixelStorei(0x0cf2, 0)
+			gpu.uploadRegion(atlas, sub)
 			atlas = nil
 		}
 	}
@@ -47,4 +44,11 @@ func (gpu *Device) RenderSurface(r *render.Frame, h *render.History) (image.Rect
 	r.AtlasDirty = false
 	h.Save(r)
 	return dirty, nil
+}
+
+func (gpu *Device) uploadRegion(atlas *image.RGBA, sub image.Rectangle) {
+	g := &gpu.gl
+	g.pixelStorei(0x0cf2, int32(atlas.Stride/4)) // GL_UNPACK_ROW_LENGTH
+	g.texSubImage2D(texture2D, 0, int32(sub.Min.X), int32(sub.Min.Y), int32(sub.Dx()), int32(sub.Dy()), rgba, unsignedByte, &atlas.Pix[atlas.PixOffset(sub.Min.X, sub.Min.Y)])
+	g.pixelStorei(0x0cf2, 0)
 }

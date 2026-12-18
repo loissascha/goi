@@ -46,6 +46,7 @@ func Events(in *backend.Input, app nativeInput, zoom float32) {
 				p := backend.PenState{}
 				if e.PointerType == gc.PointerTypePen && e.Type != gc.PointerCancel && e.Type != gc.PointerLeave {
 					p = backend.PenState{ID: uint64(e.PointerID), InRange: true, Eraser: e.Buttons.HasEraser(), HasPressure: true, Pressure: min(1, max(0, e.Pressure))}
+					p.TiltX, p.TiltY, p.HasTilt = e.TiltX, e.TiltY, e.TiltX != 0 || e.TiltY != 0
 				}
 				in.Pen(p)
 			}
@@ -73,13 +74,22 @@ func Events(in *backend.Input, app nativeInput, zoom float32) {
 			in.Scroll(float32(e.DeltaX)*unit, float32(e.DeltaY)*unit)
 		case gc.KeyEvent:
 			in.SetMods(backend.Modifiers(e.Mods))
+			var ch rune
+			switch e.Key {
+			case gc.KeyEscape:
+				ch = backend.Escape
+			case gc.KeyTab:
+				ch = backend.Tab
+			}
 			if e.Key >= gc.KeyA && e.Key <= gc.KeyZ {
 				index := e.Key - gc.KeyA
+				ch = 'A' + rune(index)
 				if e.Pressed {
 					in.Command('A'+rune(index), backend.Modifiers(e.Mods), in.HeldLetters[index])
 				}
 				in.HeldLetters[index] = e.Pressed
 			}
+			in.Track(uint32(e.Key), ch, nativeKeys[e.Key], e.Pressed, false)
 			if !e.Pressed {
 				continue
 			}

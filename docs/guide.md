@@ -8,15 +8,21 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 |---|---|
 | Build an app | [Frames and state](app.md), [widget IDs and keyboard input](app.md#controls-and-layout), [responsive layouts](layout.md), [panels](widgets/panel.md) |
 | Build reusable controls | [Local IDs, widget state and focus](widgets/widget.md), [custom widgets](widgets/widget.md#custom-widgets) |
+| Edit text on a canvas | [Caret placement, selection and custom drawing](editor.md), [runnable example](../examples/editor/main.go) |
+| Handle held keys and multi-selection | [Key transitions, temporary tools and click modifiers](editor.md#keys-and-selection) |
+| Schedule animation or wake a worker result | [Redraw deadlines and thread-safe wakeups](editor.md#redraws) |
+| Manage overlays | [Modal timing, dismissal and scoped IDs](widgets/dialog.md#modal-timing) |
 | Add keyboard shortcuts | [Window shortcuts, focused controls and menu accelerators](widgets/menu-bar.md#keyboard-shortcuts) |
 | Style the interface | [Themes, fonts and scaling](style.md), [button and label presets](style.md#presets), [images and backgrounds](widgets/images.md) |
 | Manage windows | [Sizing, fullscreen and titles](windows.md), [custom title bars](windows.md#title-bars), [window and launcher icons](icons.md) |
 | Protect unsaved work | [Intercept close requests and prompt to save, discard or cancel](widgets/window.md#protect-unsaved-changes) |
 | Use desktop services | [File pickers, launching and notifications](desktop.md), [messages and file drops](desktop.md#messages-and-file-drops) |
+| Exchange files and clipboard content | [Extension filters, chooser errors, PNG and text](desktop.md#filters-and-clipboard) |
 | Keep running after a window closes | [Tray icons, menus and app lifetime](tray.md) |
 | Play audio | [Sound playback](sound.md) |
 | Draw custom content | [Custom graphics](graphics.md), [Canvas](widgets/canvas.md), [InteractiveCanvas](widgets/interactive-canvas.md) |
 | Pan, zoom and paint | [Mouse buttons, wheel capture, stylus pressure and motion samples](widgets/interactive-canvas.md#navigation-and-painting) |
+| Position precise artwork | [Cursors, tilt and pixel alignment](widgets/interactive-canvas.md#cursors-and-pixel-alignment) |
 | Update live previews | [Reuse image buffers and mark changed regions with `DynamicImage`](widgets/images.md#frequently-changing-pixels) |
 | Choose a platform backend | [Backends, renderers and build tags](backends.md) |
 | Ship to users | [Build and package for Windows, Linux and macOS](shipping.md), [sign and notarize a macOS app](macos-packaging.md) |

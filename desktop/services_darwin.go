@@ -14,8 +14,13 @@ import (
 
 func pick(ctx context.Context, o FileDialog, save bool, name string) ([]string, error) {
 	parent, _ := ctx.Value(parentKey{}).(string)
+	var extensions []string
+	for _, f := range o.Filters {
+		extensions = append(extensions, f.Extensions...)
+	}
 	paths, err := cocoa.Pick(ctx, cocoa.PanelOptions{
-		Parent: parent, Title: o.Title, Name: name, Save: save,
+		Extensions: extensions,
+		Parent:     parent, Title: o.Title, Name: name, Save: save,
 		Multiple: o.Multiple, Directory: o.Directory,
 	})
 	if err == nil && len(paths) == 0 {

@@ -67,6 +67,7 @@ func (u *UI) Modal(id string, open *bool, o ModalOptions, layout func(*UI)) {
 		i := root.input
 		opening := i.modalID != id
 		if opening {
+			i.resetKeyboard()
 			i.restoreFocus = i.focus
 			i.focus = ""
 			i.popup = nil
@@ -83,6 +84,7 @@ func (u *UI) Modal(id string, open *bool, o ModalOptions, layout func(*UI)) {
 		}
 		root.tipID = ""
 		body := *root
+		body.modalOpen = open
 		body.scope = scope
 		body.Theme = theme
 		body.paintBox(Rect{W: root.Width, H: root.Height}, paintOr(o.Backdrop, Solid(Color{A: 120})), 0)
@@ -103,5 +105,13 @@ func (u *UI) Modal(id string, open *bool, o ModalOptions, layout func(*UI)) {
 		if opening && i.focus == "" && len(root.targets) > 0 {
 			i.focus = root.targets[0].id
 		}
+	}
+}
+
+// CloseModal closes the current overlay. Its layout callback is deferred,
+// so handle the result inside that callback. The next frame restores focus.
+func (u *UI) CloseModal() {
+	if u.valid() && u.modalOpen != nil {
+		*u.modalOpen = false
 	}
 }

@@ -55,10 +55,21 @@ func Deliver(in *backend.Input, e Event, zoom, height float32) {
 		} else {
 			in.Scroll(e.ScrollX*in.LineHeight, e.ScrollY*in.LineHeight)
 		}
+	case KeyUp:
+		in.Track(e.Code, 0, 0, false, false)
 	case Key:
+		var logical rune
 		if ch, n := utf8.DecodeRuneInString(e.Text); n > 0 && n == len(e.Text) {
 			in.Command(ch, mods, e.Repeat)
+			logical = ch
 		}
+		switch e.Text {
+		case "\t", "\x19":
+			logical = backend.Tab
+		case "\x1b":
+			logical = backend.Escape
+		}
+		in.Track(e.Code, logical, cocoaKeys[e.Text], true, e.Repeat)
 		if e.Command {
 			if k := cocoaCommandKeys[e.Text]; k != backend.KeyNone {
 				in.Key(k, e.Shift)

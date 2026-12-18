@@ -54,7 +54,7 @@ func request(ctx context.Context, method string, target any, opts map[string]dbu
 	}
 	conn, err := dbus.ConnectSessionBus()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	defer conn.Close()
 	signals := make(chan *dbus.Signal, 8)
@@ -67,6 +67,13 @@ func request(ctx context.Context, method string, target any, opts map[string]dbu
 	parent, _ := ctx.Value(parentKey{}).(string)
 	call := conn.Object(portal, portalPath).CallWithContext(ctx, "org.freedesktop.portal."+method, 0, parent, target, opts)
 	if err = call.Store(&path); err != nil {
+		var e dbus.Error
+		if errors.As(err, &e) {
+			switch e.Name {
+			case "org.freedesktop.DBus.Error.ServiceUnknown", "org.freedesktop.DBus.Error.NameHasNoOwner", "org.freedesktop.DBus.Error.UnknownMethod", "org.freedesktop.DBus.Error.UnknownInterface":
+				return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
+			}
+		}
 		return nil, err
 	}
 	var owner string
@@ -107,6 +114,33 @@ func request(ctx context.Context, method string, target any, opts map[string]dbu
 func pick(ctx context.Context, o FileDialog, save bool, name string) ([]string, error) {
 	method := "FileChooser.OpenFile"
 	opts := map[string]dbus.Variant{}
+	if len(o.Filters) > 0 {
+		type pattern struct {
+			Kind uint32
+			Glob string
+		}
+		type filter struct {
+			Name     string
+			Patterns []pattern
+		}
+		var filters []filter
+		for _, f := range o.Filters {
+			v := filter{Name: f.Name}
+			for _, ext := range f.Extensions {
+				glob := "*."
+				for _, r := range strings.ToLower(ext) {
+					if r >= 'a' && r <= 'z' {
+						glob += fmt.Sprintf("[%c%c]", r, r-32)
+					} else {
+						glob += string(r)
+					}
+				}
+				v.Patterns = append(v.Patterns, pattern{0, glob})
+			}
+			filters = append(filters, v)
+		}
+		opts["filters"] = dbus.MakeVariant(filters)
+	}
 	if save {
 		method = "FileChooser.SaveFile"
 		if name != "" {

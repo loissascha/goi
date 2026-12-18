@@ -80,6 +80,18 @@ func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32
 		return err
 	}
 	defer w.Destroy()
+	shapes := [...]sdl.SystemCursor{0, 11, 1, 7, 3, 8, 5, 6, 11, 9, 9, 10, 2}
+	cursors := map[uint8]*sdl.Cursor{}
+	cursors[0], _ = sdl.GetDefaultCursor()
+	defer func() {
+		_ = sdl.SetCursor(cursors[0])
+		for i, c := range cursors {
+			if i != 0 && c != nil {
+				c.Destroy()
+			}
+		}
+	}()
+	var current uint8
 	if o.MinWidth != 0 || o.MinHeight != 0 {
 		if err := w.SetMinimumSize(int32(o.MinWidth), int32(o.MinHeight)); err != nil {
 			return err
@@ -114,6 +126,9 @@ func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32
 	}
 	r.SetVSync(1) // Frame pacing below also handles backends without vsync.
 	in := &o.Input
+	// Replay modifiers in event order. GetModState during polling may
+	// already reflect a key release queued after a click.
+	in.SetMods(modifiers(sdl.GetModState()))
 	var pen backend.PenState
 	o.Open(driver, func(text string) bool { return sdl.SetClipboardText(text) == nil })
 	for {
@@ -160,7 +175,6 @@ func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32
 					pen = backend.PenState{}
 					in.Pen(pen)
 				}
-				in.SetMods(modifiers(sdl.GetModState()))
 				if err = r.ConvertEventToRenderCoordinates(&e); err != nil {
 					return err
 				}
@@ -179,7 +193,6 @@ func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32
 					return err
 				}
 				in.SetPosition(x, y)
-				in.SetMods(modifiers(sdl.GetModState()))
 				dx, dy := m.X, m.Y
 				if m.Direction == sdl.MOUSEWHEEL_FLIPPED {
 					dy = -dy
@@ -190,9 +203,18 @@ func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32
 				in.Text(e.TextInputEvent().Text)
 			case sdl.EVENT_KEY_UP:
 				in.SetMods(modifiers(e.KeyboardEvent().Mod))
+				in.Track(uint32(e.KeyboardEvent().Scancode), 0, 0, false, false)
 			case sdl.EVENT_KEY_DOWN:
 				k := e.KeyboardEvent()
 				in.Command(rune(k.Key), modifiers(k.Mod), k.Repeat)
+				ch := rune(k.Key)
+				switch k.Key {
+				case sdl.K_ESCAPE:
+					ch = backend.Escape
+				case sdl.K_TAB:
+					ch = backend.Tab
+				}
+				in.Track(uint32(k.Scancode), ch, sdlKeys[k.Key], true, k.Repeat)
 				if k.Mod&(sdl.KMOD_CTRL|sdl.KMOD_GUI) != 0 {
 					switch k.Key {
 					case sdl.K_A:
@@ -219,6 +241,17 @@ func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32
 		flags = w.Flags()
 		o.State(flags&sdl.WINDOW_MAXIMIZED != 0, flags&sdl.WINDOW_FULLSCREEN != 0, flags&sdl.WINDOW_INPUT_FOCUS != 0)
 		closed, edit, err := drawFrame(r, width, height, scale)
+		if next := o.Cursor(); next != current {
+			current = next
+			if _, ok := cursors[next]; !ok {
+				cursors[next], _ = sdl.CreateSystemCursor(shapes[next])
+			}
+			c := cursors[next]
+			if c == nil {
+				c = cursors[0]
+			}
+			_ = sdl.SetCursor(c)
+		}
 		if err != nil {
 			return err
 		}
@@ -263,6 +296,12 @@ func deliverPen(in *backend.Input, r *sdl.Renderer, p *backend.PenState, e *sdl.
 	switch e.Type {
 	case sdl.EVENT_PEN_AXIS:
 		a := e.PenAxisEvent()
+		switch a.Axis {
+		case sdl.PEN_AXIS_XTILT:
+			p.TiltX, p.HasTilt = a.Value, true
+		case sdl.PEN_AXIS_YTILT:
+			p.TiltY, p.HasTilt = a.Value, true
+		}
 		if a.Axis == sdl.PEN_AXIS_PRESSURE {
 			p.Pressure, p.HasPressure = min(1, max(0, a.Value)), true
 		}

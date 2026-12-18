@@ -5,6 +5,7 @@ package goi
 import (
 	"image"
 	"testing"
+	"time"
 
 	"github.com/loissascha/goi/internal/render"
 )
@@ -35,7 +36,7 @@ func TestCanvasInputRouting(t *testing.T) {
 	if !p.JustPressed(MiddleButton) || !p.Down(MiddleButton) || p.Hovered || p.DeltaX != 420 || p.WheelY != 8 || p.WheelX != 3.25 || !p.Modifiers.Shift() {
 		t.Fatalf("drag: %+v", p)
 	}
-	if len(samples) != 3 || samples[0].X != 10 || samples[2].X != 430 || samples[2].Time.Before(samples[0].Time) {
+	if len(samples) != 4 || samples[0].Kind != PointerWheel || samples[1].Kind != PointerPress || samples[0].X != 10 || samples[3].X != 430 || samples[3].Time.Before(samples[0].Time) {
 		t.Fatalf("samples: %+v", samples)
 	}
 	in.Auxiliary(450, 60, true, false)
@@ -63,6 +64,167 @@ func TestCanvasInputRouting(t *testing.T) {
 	draw()
 	if !p.Cancelled || p.Held || p.Pen.HasPressure || p.Modifiers != 0 {
 		t.Fatalf("blur: %+v", p)
+	}
+}
+
+func TestOrderedStrokeAndKeyboard(t *testing.T) {
+	var events []PointerSample
+	var down, pressed, released, clicked bool
+	var mods Modifiers
+	s, draw := widgetFrames(t, func(u *UI) {
+		state := u.Widget("paint", 80, nil, CanvasOptions{Samples: true, UseSpace: true, Cursor: CursorCrosshair})
+		events = append(events[:0], state.Pointer.Samples()...)
+		clicked, mods = state.Clicked, state.ClickModifiers
+		down, pressed, released = u.KeyDown(KeySpace), u.KeyPressed(KeySpace), u.KeyReleased(KeySpace)
+	})
+	in := s.backendInput()
+	in.Button(30, 40, true)
+	in.Motion(60, 40)
+	in.Motion(60, 60)
+	in.Button(470, 60, false)
+	draw()
+	if len(events) != 4 || events[0].Kind != PointerPress || events[1].Y != 20 || events[2].Y != 40 || events[3].Kind != PointerRelease || events[3].X != 450 || events[3].Buttons != 0 || s.capture != "" {
+		t.Fatal(events)
+	}
+	in.SetMods(ModShift)
+	in.Button(30, 40, true)
+	in.Button(30, 40, false)
+	in.SetMods(0)
+	in.Track(1, ' ', keySpace, true, false)
+	draw()
+	if !clicked || mods != ModShift || !down || !pressed || released || s.cursor() != CursorCrosshair {
+		t.Fatal(clicked, mods, down, pressed, released)
+	}
+	in.Key(keySpace, false)
+	in.Track(1, ' ', keySpace, true, true)
+	draw()
+	if clicked || !down || pressed {
+		t.Fatal("Space repeated activation")
+	}
+	in.Track(1, 0, 0, false, false)
+	draw()
+	if down || !released {
+		t.Fatal("missing release")
+	}
+	in.Track(1, ' ', keySpace, true, false)
+	in.Button(30, 40, true)
+	in.Auxiliary(30, 40, true, true)
+	in.Blur()
+	draw()
+	if down || pressed || len(events) != 3 || events[2].Kind != PointerCancel || events[2].Button != LeftButton|MiddleButton {
+		t.Fatal(events)
+	}
+}
+
+func TestCustomEditing(t *testing.T) {
+	text := "ab"
+	e := TextEditor{Multiline: true, HitTest: func(_ string, x, y float32) int { return int(x / 10) }}
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.Widget("text", 80, nil)
+		u.EditText("text", &text, &e)
+		if u.KeyDown('a') {
+			t.Fatal("editor leaked key")
+		}
+		if u.TextIndexAt("é", 100) != 2 {
+			t.Fatal("expected UTF-8 byte position")
+		}
+	})
+	in := s.backendInput()
+	in.Button(30, 40, true)
+	in.Button(30, 40, false)
+	in.Track(1, 'a', 0, true, false)
+	in.Text("界")
+	in.Key(keyEnter, false)
+	in.Text("z")
+	draw()
+	if text != "a界\nzb" || e.Cursor != 6 {
+		t.Fatal(text, e)
+	}
+	in.Key(keyUp, true)
+	draw()
+	if e.SelectedText(text) != "界\nz" {
+		t.Fatal(e)
+	}
+	e.ReadOnly = true
+	in.Key(keyDelete, false)
+	in.Text("lost")
+	draw()
+	if text != "a界\nzb" {
+		t.Fatal(text)
+	}
+}
+
+func TestModalCloseTiming(t *testing.T) {
+	open, after := true, false
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.Modal("design", &open, ModalOptions{}, func(m *UI) {
+			if m.Button("apply", "Apply") {
+				m.CloseModal()
+			}
+		})
+		after = open
+	})
+	s.send("apply", action{click: true})
+	draw()
+	if open || !after {
+		t.Fatal(open, after)
+	}
+	draw()
+	if s.modalID != "" {
+		t.Fatal(s.modalID)
+	}
+	open = true
+	draw()
+	s.backendInput().Escape()
+	draw()
+	if open || after {
+		t.Fatal(open, after)
+	}
+}
+
+func TestPixelEdgesAndWake(t *testing.T) {
+	a := NewApp(AppOptions{})
+	defer a.cancel()
+	s := &windowState{}
+	s.redraw = &redrawState{app: a}
+	defer s.redraw.stop()
+	u := &UI{frameState: &frameState{window: s, scale: 1.25}}
+	if b := u.SnapRect(Rect{X: 1, W: 1}); b.X != 0.8 || b.X+b.W != 2.4 {
+		t.Fatal(b)
+	}
+	u.RequestRedrawAfter(time.Hour)
+	u.RequestRedrawAfter(time.Millisecond)
+	u.RequestRedrawAfter(time.Hour)
+	select {
+	case <-a.wake:
+	case <-time.After(time.Second):
+		t.Fatal("deadline missed")
+	}
+	w := u.Waker()
+	go w.RequestRedraw()
+	select {
+	case <-a.wake:
+	case <-time.After(time.Second):
+		t.Fatal("worker wake missed")
+	}
+	s.redraw.stop()
+	w.RequestRedraw()
+	select {
+	case <-a.wake:
+		t.Fatal("wake after close")
+	default:
+	}
+}
+
+func TestNumberFieldSuffixes(t *testing.T) {
+	s, _ := widgetFrames(t, func(u *UI) {
+		u.w = 110
+		a, b := 100, 8192
+		u.NumberField("zoom", &a, 0, 100, NumberFieldOptions{Suffix: "%"})
+		u.NumberField("width", &b, 1, 8192, NumberFieldOptions{Suffix: "px"})
+	})
+	if len(s.targets) != 2 || s.targets[1].full.W != 110 {
+		t.Fatal(s.targets)
 	}
 }
 
