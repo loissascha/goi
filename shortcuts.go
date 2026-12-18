@@ -30,6 +30,11 @@ func (s *windowState) keyPress(key rune, mods Modifiers) {
 	}
 	key = unicode.ToUpper(key)
 	if s.editing() {
+		if mods == ModShortcut && (key == 'Z' || key == 'Y') || mods == ModShortcut|ModShift && key == 'Z' {
+			redo := key == 'Y' || mods.Shift()
+			s.send(s.focus, action{undo: !redo, redo: redo})
+			return
+		}
 		if mods&ModShortcut == 0 || mods&ModAlt != 0 {
 			return
 		}
@@ -38,6 +43,10 @@ func (s *windowState) keyPress(key rune, mods Modifiers) {
 			return
 		}
 	}
+	s.queueShortcut(key, mods)
+}
+
+func (s *windowState) queueShortcut(key rune, mods Modifiers) {
 	k := Shortcut{Key: key, Mods: mods}
 	id := ""
 	if s.focus != "" && s.bindings[keyPress{k, s.focus}] {
@@ -47,7 +56,8 @@ func (s *windowState) keyPress(key rune, mods Modifiers) {
 }
 
 // Shortcut consumes one matching non-repeating key press. Use a logical
-// character, e.g. ui.Shortcut(goi.ModShortcut, 'S'). Modifiers match exactly.
+// character, e.g. ui.Shortcut(goi.ModShortcut, 'S'), or KeySpace/KeyEscape.
+// Focused controls have first use of Space and Escape. Modifiers match exactly.
 func (u *UI) Shortcut(mods Modifiers, key rune) bool {
 	return u.consumeShortcut("", mods, key)
 }

@@ -13,13 +13,15 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Schedule animation or wake a worker result | [Redraw deadlines and thread-safe wakeups](editor.md#redraws) |
 | Manage overlays | [Modal timing, dismissal and scoped IDs](widgets/dialog.md#modal-timing) |
 | Add keyboard shortcuts | [Window shortcuts, focused controls and menu accelerators](widgets/menu-bar.md#keyboard-shortcuts) |
+| Edit precise values | [FloatField and edit lifecycle](widgets/float-field.md), [nonlinear sliders](widgets/slider.md), [text undo and redo](editor.md#undo-and-redo) |
+| Build a draggable curve | [Envelope, grouped undo and keyboard editing](../examples/envelope/main.go), [save with overwrite confirmation](../examples/envelope/save.go) |
 | Style the interface | [Themes, fonts and scaling](style.md), [button and label presets](style.md#presets), [images and backgrounds](widgets/images.md) |
 | Manage windows | [Sizing, fullscreen and titles](windows.md), [custom title bars](windows.md#title-bars), [window and launcher icons](icons.md) |
 | Protect unsaved work | [Intercept close requests and prompt to save, discard or cancel](widgets/window.md#protect-unsaved-changes) |
 | Use desktop services | [File pickers, launching and notifications](desktop.md), [messages and file drops](desktop.md#messages-and-file-drops) |
 | Exchange files and clipboard content | [Extension filters, chooser errors, PNG and text](desktop.md#filters-and-clipboard) |
 | Keep running after a window closes | [Tray icons, menus and app lifetime](tray.md) |
-| Play audio | [Sound playback](sound.md) |
+| Play audio | [WAV clips](sound.md), [generated PCM, position and fades](sound.md#generated-clips), [continuous streaming](sound.md#persistent-output) |
 | Draw custom content | [Custom graphics](graphics.md), [Canvas](widgets/canvas.md), [InteractiveCanvas](widgets/interactive-canvas.md) |
 | Pan, zoom and paint | [Mouse buttons, wheel capture, stylus pressure and motion samples](widgets/interactive-canvas.md#navigation-and-painting) |
 | Position precise artwork | [Cursors, tilt and pixel alignment](widgets/interactive-canvas.md#cursors-and-pixel-alignment) |

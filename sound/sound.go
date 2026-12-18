@@ -1,26 +1,29 @@
-// Package sound plays short PCM WAV clips on the default desktop audio device.
+// Package sound plays WAV clips, generated samples and continuous PCM streams.
 // Playback is independent of Goi windows and needs no frame callbacks.
 package sound
 
 import (
 	"context"
 	"errors"
-	"math"
 	"os"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // Sound is a reusable clip. Methods are safe to call from different goroutines.
 // Do not copy a Sound. Use separate Sounds for overlapping playback.
 type Sound struct {
-	mu     sync.Mutex
-	clip   wave
-	loop   atomic.Bool
-	gain   atomic.Uint32
-	cancel context.CancelFunc
-	done   chan struct{}
-	err    error // written by the worker, read after done closes
+	mu   sync.Mutex
+	clip wave
+	loop atomic.Bool
+	gainControl
+	stream    *Stream
+	startByte int
+	submitted atomic.Int64
+	cancel    context.CancelFunc
+	done      chan struct{}
+	err       error // written by the worker, read after done closes
 }
 
 // Load reads a WAV file into memory without opening the audio device.
@@ -59,30 +62,67 @@ func Play(path string) error {
 // SetLoop enables repetition. Disabling it lets the current pass finish.
 func (s *Sound) SetLoop(loop bool) { s.loop.Store(loop) }
 
-// SetVolume sets linear gain, clamped to [0,1]. The default is 1.
-func (s *Sound) SetVolume(volume float32) {
-	if !(volume > 0) {
-		volume = 0
-	}
-	s.gain.Store(math.Float32bits(min(volume, 1)))
+// Duration is the length of one pass through the clip.
+func (s *Sound) Duration() time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return frameTime(s.clip.frames(), s.clip.rate)
 }
 
-func (s *Sound) volume() float32 { return math.Float32frombits(s.gain.Load()) }
+// Position is the submitted frame cursor within the current pass, which
+// can lead audible playback by the device queue. Stop freezes it; Play resets it.
+func (s *Sound) Position() time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return frameTime(s.PositionFrames(), s.clip.rate)
+}
+
+// PositionFrames returns the submitted cursor in sample frames. It wraps
+// at loop boundaries and reaches Frames at the end of one-shot playback.
+func (s *Sound) PositionFrames() int64 { return s.submitted.Load() }
+
+func (s *Sound) submittedBlock(n, pos int) {
+	if s.stream != nil {
+		s.submitted.Add(int64(n / (2 * s.clip.channels)))
+		return
+	}
+	if pos == len(s.clip.pcm) && s.loop.Load() {
+		pos = 0
+	}
+	s.submitted.Store(int64(pos / (s.clip.channels * s.clip.bits / 8)))
+}
+
+// Frames returns the number of sample frames in a single pass.
+func (s *Sound) Frames() int64   { s.mu.Lock(); defer s.mu.Unlock(); return s.clip.frames() }
+func (s *Sound) SampleRate() int { s.mu.Lock(); defer s.mu.Unlock(); return s.clip.rate }
+func (s *Sound) Channels() int   { s.mu.Lock(); defer s.mu.Unlock(); return s.clip.channels }
 
 // Play starts or restarts the clip. It waits for device setup, not completion.
 func (s *Sound) Play() error {
+	return s.PlayFromFrame(0)
+}
+
+// PlayFromFrame restarts playback at a zero-based frame offset. Subsequent
+// loops cover the whole clip. Invalid offsets leave current playback alone.
+func (s *Sound) PlayFromFrame(frame int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.stop()
-	if s.clip.data == nil {
+	if s.clip.pcm == nil {
 		return errors.New("sound: closed or uninitialized")
 	}
+	if frame < 0 || frame >= s.clip.frames() {
+		return errors.New("sound: frame outside clip")
+	}
+	s.stop()
 	ctx, cancel := context.WithCancel(context.Background())
+	s.ramp.reset(s.target.Load())
 	run, err := s.open(ctx)
 	if err != nil {
 		cancel()
 		return err
 	}
+	s.startByte = int(frame) * (s.clip.channels * s.clip.bits / 8)
+	s.submitted.Store(frame)
 	s.cancel = cancel
 	s.done = make(chan struct{})
 	go func() {
@@ -142,5 +182,6 @@ func (s *Sound) Close() error {
 	defer s.mu.Unlock()
 	s.stop()
 	s.clip = wave{}
+	s.submitted.Store(0)
 	return nil
 }

@@ -36,6 +36,15 @@ type NumberFieldOptions struct {
 	Prefix, Suffix string
 }
 
+type FloatFieldOptions struct {
+	Style          TextFieldStyle
+	Step           float32              // default 1
+	Precision      int                  // decimal places when unfocused; zero uses shortest representation
+	Format         func(float32) string // optional unfocused display override
+	HideButtons    bool
+	Prefix, Suffix string
+}
+
 func (u *UI) field(id string, b Rect, style TextFieldStyle, readOnly bool) (TextFieldStyle, []action) {
 	s := styled(u.styles().TextField, []TextFieldStyle{style})
 	s.Padding = dimension(s.Padding, 12)

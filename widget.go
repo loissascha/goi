@@ -35,12 +35,13 @@ func (u *UI) widgetID(id string) string {
 // WidgetState describes a declared control in the current frame. Bounds and
 // Visible use window coordinates. Pointer coordinates are local to Bounds.
 type WidgetState struct {
-	ClickModifiers                       Modifiers // modifiers at the most recent activation
-	Bounds, Visible                      Rect
-	Pointer                              Pointer
-	Hovered, Pressed, Focused, Disabled  bool
-	Clicked, DoubleClicked, RightClicked bool
-	Changed, FocusGained, FocusLost      bool
+	EditStarted, EditCommitted, EditCanceled bool
+	ClickModifiers                           Modifiers // modifiers at the most recent activation
+	Bounds, Visible                          Rect
+	Pointer                                  Pointer
+	Hovered, Pressed, Focused, Disabled      bool
+	Clicked, DoubleClicked, RightClicked     bool
+	Changed, FocusGained, FocusLost          bool
 }
 
 // State returns a snapshot, or the zero value for an undeclared ID.
@@ -63,6 +64,8 @@ func (u *UI) State(id string) WidgetState {
 			continue
 		}
 		s := WidgetState{Bounds: t.full, Visible: t.box, Disabled: !enabled, Changed: u.changed[key]}
+		flags := u.edits[key]
+		s.EditStarted, s.EditCommitted, s.EditCanceled = flags&editStarted != 0, flags&editCommitted != 0, flags&editCanceled != 0
 		if u.window != nil {
 			s.Visible = intersectRect(Rect{W: u.windowWidth, H: u.Height}, t.box)
 			s.FocusLost = u.window.lastFocus == key && u.input.focus != key
@@ -91,6 +94,22 @@ func (u *UI) State(id string) WidgetState {
 		return s
 	}
 	return WidgetState{Disabled: !enabled, Changed: u.changed[key]}
+}
+
+const (
+	editStarted uint8 = 1 << iota
+	editCommitted
+	editCanceled
+)
+
+func (u *UI) editEvent(id string, flags uint8) {
+	if u.disabled {
+		return
+	}
+	if u.edits == nil {
+		u.edits = make(map[string]uint8)
+	}
+	u.edits[id] |= flags
 }
 
 func (u *UI) markChanged(id string, changed bool) bool {

@@ -170,7 +170,7 @@ func (s *windowState) revealFocus(height float32) {
 func (s *windowState) paste(read func() (string, error)) {
 	if s.editing() {
 		if text, err := read(); err == nil {
-			s.send(s.focus, action{text: text})
+			s.send(s.focus, action{text: text, paste: true})
 		}
 	}
 }
@@ -232,8 +232,18 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	s.shortcuts = s.shortcuts[:0]
 	s.bindings, s.nextBindings = s.nextBindings, s.bindings
 	clear(s.nextBindings)
-	if s.focus != s.numberID {
-		s.numberID = ""
+	for id := range s.histories {
+		if !u.seen[id] {
+			delete(s.histories, id)
+		}
+	}
+	for id := range s.numbers {
+		if !u.seen[id] {
+			delete(s.numbers, id)
+		}
+	}
+	if !u.seen[s.sliderID] {
+		s.sliderID = ""
 	}
 	if s.focus != s.hexID {
 		s.hexID = ""

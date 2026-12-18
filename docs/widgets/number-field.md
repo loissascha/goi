@@ -14,4 +14,4 @@ ui.NumberField("gain", &gain, 0, 100)
 ui.Progress(float32(gain) / 100)
 ```
 
-During editing an empty string or a minus sign leaves the last value intact. Out-of-range drafts update the value to the nearest bound. Enter or leaving the field restores the normalized display. Reserve `id+"/less"` and `id+"/more"` for its buttons. For fractional values use [Slider](slider.md).
+During editing an empty string or a minus sign leaves the last value intact. Out-of-range drafts update the value to the nearest bound. Enter or leaving commits a valid draft. Escape or finishing an incomplete draft restores the starting value. Reserve `id+"/less"` and `id+"/more"` for its buttons. For fractional values use [FloatField](float-field.md) or [Slider](slider.md).

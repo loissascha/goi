@@ -1,6 +1,9 @@
 package goi
 
-import "strconv"
+import (
+	"math"
+	"strconv"
+)
 
 type ToggleStyle struct {
 	Background, HoverBackground                  Paint
@@ -48,18 +51,71 @@ func (u *UI) Toggle(id, label string, value *bool, style ...ToggleStyle) bool {
 // step by one. Enter or leaving the field normalizes the draft.
 // The IDs id+"/less" and id+"/more" are reserved.
 func (u *UI) NumberField(id string, value *int, low, high int, options ...NumberFieldOptions) bool {
-	localID := id
-	id = u.widgetID(id)
 	o := option(options)
 	if low > high {
 		panic("goi: inverted NumberField range")
 	}
+	digits := min(4, max(3, len(strconv.Itoa(low)), len(strconv.Itoa(high))))
+	return numericField(u, id, value, low, high, o, max(1, o.Step), "0000"[:digits], strconv.Itoa, strconv.Atoi, nil)
+}
+
+// FloatField edits a bounded decimal. Enter, stepping or leaving commits;
+// Escape restores the value at the start of the draft.
+func (u *UI) FloatField(id string, value *float32, low, high float32, options ...FloatFieldOptions) bool {
+	o := option(options)
+	if !(low <= high) || math.IsInf(float64(low), 0) || math.IsInf(float64(high), 0) {
+		panic("goi: invalid FloatField range")
+	}
+	precision := o.Precision
+	if precision <= 0 {
+		precision = -1
+	} else {
+		precision = min(precision, 9)
+	}
+	format := func(v float32) string { return strconv.FormatFloat(float64(v), 'f', -1, 32) }
+	display := o.Format
+	if display == nil {
+		display = func(v float32) string { return strconv.FormatFloat(float64(v), 'f', precision, 32) }
+	}
+	parse := func(text string) (float32, error) {
+		n, err := strconv.ParseFloat(text, 32)
+		if math.IsNaN(n) || math.IsInf(n, 0) {
+			return 0, strconv.ErrRange
+		}
+		return float32(n), err
+	}
+	style := NumberFieldOptions{Style: o.Style, HideButtons: o.HideButtons, Prefix: o.Prefix, Suffix: o.Suffix}
+	return numericField(u, id, value, low, high, style, positive(o.Step, 1), "000.00", format, parse, display)
+}
+
+type numberDraft struct {
+	text          string
+	initial, last any
+}
+
+func numericField[T int | float32](u *UI, localID string, value *T, low, high T, o NumberFieldOptions, delta T, measure string, format func(T) string, parse func(string) (T, error), display func(T) string) bool {
+	id := u.widgetID(localID)
 	before := *value
+	if before != before {
+		*value = low
+	}
 	*value = min(high, max(low, *value))
 	i := u.input
-	draft := strconv.Itoa(*value)
-	if i.numberID == id && i.numberValue == *value {
-		draft = i.numberDraft
+	d, active := i.numbers[id]
+	if active && d.last != *value {
+		delete(i.numbers, id)
+		active = false
+	}
+	draft := format(*value)
+	if active {
+		draft = d.text
+	} else if display != nil && i.focus != id && len(i.actions[id]) == 0 {
+		draft = display(*value)
+	}
+	original := draft
+	initial := *value
+	if active {
+		initial = d.initial.(T)
 	}
 	parts := []*UI{u}
 	// Reserve a stable editing width even as the draft gains digits.
@@ -69,8 +125,7 @@ func (u *UI) NumberField(id string, value *int, low, high int, options ...Number
 		body := *u
 		body.Theme.FontSize = positive(style.FontSize, u.Theme.FontSize)
 		face := body.typeface()
-		digits := min(4, max(3, len(strconv.Itoa(low)), len(strconv.Itoa(high))))
-		minimum := 2*dimension(style.Padding, 12) + face.width("0000"[:digits], u.scale)
+		minimum := 2*dimension(style.Padding, 12) + face.width(measure, u.scale)
 		for _, affix := range []string{o.Prefix, o.Suffix} {
 			if affix != "" {
 				minimum += face.width(affix, u.scale) + u.Theme.Gap
@@ -82,7 +137,9 @@ func (u *UI) NumberField(id string, value *int, low, high int, options ...Number
 		parts = u.Split(Flex(1), Fixed(u.Theme.Height), Fixed(u.Theme.Height))
 	}
 	step := 0
+	cancel := false
 	for _, e := range i.actions[id] {
+		cancel = cancel || e.cancel
 		switch e.key {
 		case keyUp:
 			step++
@@ -90,8 +147,16 @@ func (u *UI) NumberField(id string, value *int, low, high int, options ...Number
 			step--
 		}
 	}
-	submit := parts[0].textField(localID, "", &draft, true, TextFieldOptions{Style: o.Style}, o.Prefix, o.Suffix)
-	if n, err := strconv.Atoi(draft); err == nil {
+	nTargets := len(u.targets)
+	submit := parts[0].textField(localID, "", &draft, display == nil, TextFieldOptions{Style: o.Style}, o.Prefix, o.Suffix)
+	// Report changes to the bound number, independently of draft text.
+	delete(u.changed, id)
+	if len(u.targets) > nTargets {
+		u.targets[nTargets].numeric = true
+	}
+	edited := draft != original
+	n, err := parse(draft)
+	if edited && err == nil {
 		*value = min(high, max(low, n))
 	}
 	if buttons && parts[1].Button(localID+"/less", "−") {
@@ -100,10 +165,20 @@ func (u *UI) NumberField(id string, value *int, low, high int, options ...Number
 	if buttons && parts[2].Button(localID+"/more", "+") {
 		step++
 	}
-	normalize := submit || step != 0
-	delta := max(1, o.Step)
+	normalize := submit || step != 0 || i.focus != id
+	if !active && (edited || step != 0) {
+		active = true
+		u.editEvent(id, editStarted)
+	}
+	if active && (cancel || normalize && err != nil && step == 0) {
+		*value = initial
+		u.editEvent(id, editCanceled)
+		delete(i.numbers, id)
+		delete(i.histories, id)
+		return u.markChanged(id, before != *value)
+	}
 	for step > 0 && *value < high {
-		if uint(high)-uint(*value) <= uint(delta) {
+		if display == nil && uint(high)-uint(*value) <= uint(delta) {
 			*value = high
 			break
 		}
@@ -111,21 +186,26 @@ func (u *UI) NumberField(id string, value *int, low, high int, options ...Number
 		step--
 	}
 	for step < 0 && *value > low {
-		if uint(*value)-uint(low) <= uint(delta) {
+		if display == nil && uint(*value)-uint(low) <= uint(delta) {
 			*value = low
 			break
 		}
 		*value -= delta
 		step++
 	}
-	if i.focus == id {
-		if normalize {
-			draft = strconv.Itoa(*value)
+	*value = min(high, max(low, *value))
+	if active && normalize {
+		u.editEvent(id, editCommitted)
+		delete(i.numbers, id)
+		if i.focus == id {
+			draft = format(*value)
 			i.selection = selection{cursor: len(draft), anchor: len(draft)}
 		}
-		i.numberID, i.numberDraft, i.numberValue = id, draft, *value
-	} else if i.numberID == id {
-		i.numberID = ""
+	} else if active {
+		if i.numbers == nil {
+			i.numbers = make(map[string]numberDraft)
+		}
+		i.numbers[id] = numberDraft{draft, initial, *value}
 	}
 	return u.markChanged(id, before != *value)
 }

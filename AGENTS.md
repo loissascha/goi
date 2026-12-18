@@ -2,6 +2,8 @@
 
 For editor, rendering, desktop or input work, review [Pici follow-ups](docs/editor-followups.md) first. At the next roadmap review, flag the highest-priority unchecked item. Update that list with backend, reproducer, validation and any application workaround actually removed.
 
+For sound or numeric editing work, review [Soundi follow-ups](docs/audio-followups.md) and flag outstanding hardware checks. Keep `goi/sound` optional and test the queue without a device. Native sound tests are opt-in and muted.
+
 For the Goi-owned macOS backend, start with [docs/macos-bringup.md](docs/macos-bringup.md) and the [platform parity checklist](docs/platform-parity.md).
 
 ## Backend checks

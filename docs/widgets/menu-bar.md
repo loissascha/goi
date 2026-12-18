@@ -35,3 +35,5 @@ if ui.LocalShortcut("view", goi.ModNone, 'B') { selectBrush() }
 Declare local bindings every frame in the widget's scope. The previous frame's focused binding takes precedence over a window binding. Each press is consumed once. Letters match case-insensitively with exact modifiers. `ModShortcut` means Cmd on macOS and Ctrl elsewhere. Use letters for portability: GoGPU exposes key identifiers, Win32 maps letters and digits, and other backends depend on the active layout. System shortcuts can take precedence.
 
 Text editors reserve typing, clipboard and undo/redo combinations. An active popup blocks application shortcuts and a modal limits shortcuts to its own UI. Keep actions short.
+
+`ui.Shortcut(goi.ModNone, goi.KeySpace)` works with no focused control, a focused slider, or a widget with `CanvasOptions.UseSpace`. Focused buttons retain Space activation. `KeyEscape` first dismisses a popup, cancels captured input or leaves an editor. A modal keeps Escape inside the overlay. Use `Shortcut` for one action per press; `KeyPressed` observes input without consuming it. See [streaming playback](../../examples/stream/main.go).

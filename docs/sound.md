@@ -36,4 +36,48 @@ func run() error {
 
 For a [tray app](tray.md), keep the clip outside the window callback and call `Play` from a timer goroutine. Playback needs a running process but no open window or frame updates. A Go timer won't wake a sleeping computer.
 
-Use short, uncompressed **8- or 16-bit PCM WAV** files with one or two channels. macOS uses AVFoundation, Windows uses WinMM, and Linux connects to PulseAudio or PipeWire's PulseAudio-compatible server. No external player or C compiler is required. To check the local audio device with muted playback, run `GOI_TEST_SOUND=1 CGO_ENABLED=0 go test -count=1 ./sound`.
+Use uncompressed **8- or 16-bit PCM WAV** files with one or two channels. macOS uses Audio Queue Services, Windows uses WinMM, and Linux connects to PulseAudio or PipeWire's PulseAudio-compatible server. No external player or C compiler is required. To check the local audio device with muted playback, run `GOI_TEST_SOUND=1 CGO_ENABLED=0 go test -count=1 ./sound`.
+
+## Generated clips
+
+`sound.NewPCM` copies signed `[]int16` samples. The input may be reused immediately. Pass the sample rate in Hz (1–384000, subject to device support) and channel count (1 or 2). A frame contains one mono sample or an interleaved left/right pair. Empty and incomplete frames are rejected.
+
+```go
+samples := make([]int16, 44100/4)
+for i := range samples {
+    samples[i] = int16(4000 * math.Sin(2*math.Pi*440*float64(i)/44100))
+}
+tone, err := sound.NewPCM(samples, 44100, 1)
+if err != nil { return err }
+defer tone.Close() // keep the owning function alive through playback
+if err := tone.Play(); err != nil { return err }
+```
+
+`SampleRate()`, `Channels()`, `Frames()` and `Duration()` describe one pass. `PlayFromFrame(n)` restarts at frame `n`, corresponding to sample `2*n` in stereo. Later loops cover the whole clip. Use a worker for frequent restarts: both `Play` and `PlayFromFrame` open the default device.
+
+`PositionFrames()` and `Position()` report the cursor **submitted to the backend**. This may lead what you hear. At a loop boundary the cursor wraps; a finished one-shot reaches its duration. `Stop` freezes it. A successful `Play` resets it. For completion check `Playing()` and `Err()`.
+
+Both clips and streams support `SetVolume` and `FadeTo(gain, duration)`, with linear gain clamped to 0–1. A fade advances once per frame across all channels. A new target interrupts the ramp. Changes apply when filling upcoming blocks; already submitted audio cannot be changed. Set the initial clip gain before `Play`, then call `FadeTo` during playback.
+
+## Persistent output
+
+Run `go run ./examples/stream` to try the [stereo tone generator](../examples/stream/main.go). It starts muted. One worker maintains oscillator phase while the UI updates pitch and ramps gain. For layered audio, mix upcoming frames against a shared application-owned frame counter.
+
+```go
+out, err := sound.NewStream(sound.StreamOptions{
+    SampleRate: 44100, Channels: 2, QueueFrames: 2205,
+})
+if err != nil { return err }
+defer out.Close()
+block := make([]int16, 512*2)
+for {
+    renderStereo(block)
+    if _, err := out.Write(ctx, block); err != nil { return err }
+}
+```
+
+- `NewStream` waits for device setup and starts one output. Use a single producer outside the UI callback. `Write` copies interleaved samples and waits for space in a bounded queue. Reuse the block on return. The count is in **frames**, including partial success on cancellation.
+- `QueueFrames` defaults to 50 ms and is capped at ten seconds. Smaller queues reduce queued work but tolerate shorter producer stalls. Device buffers add latency. `QueuedFrames()` excludes frames already submitted.
+- Short requests are padded with silence. `Underruns()` counts short requests after the first write. `SubmittedFrames()` includes silence from startup. These counters do not measure physical device dropouts or speaker latency.
+- `Done()` closes on exit. Check `Err()` for a backend failure. Cancel the producer context to interrupt a blocked write. `Close()` stops output, discards pending frames and unblocks writers; it is safe to repeat. Join the producer during shutdown. For a finite sound that should finish naturally, use a clip.
+- The package works without a window. Applications own stream lifetime. See [audio follow-ups](audio-followups.md) for platform validation and performance checks.

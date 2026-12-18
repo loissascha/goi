@@ -48,7 +48,7 @@ func run() error {
 		case playErr != nil:
 			ui.Label(playErr.Error())
 		case clip.Playing():
-			ui.Label("Playing")
+			ui.Label("Submitted " + clip.Position().String() + " / " + clip.Duration().String())
 		case clip.Err() != nil:
 			ui.Label(clip.Err().Error())
 		default:

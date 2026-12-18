@@ -75,10 +75,12 @@ func (s *Sound) open(ctx context.Context) (func() error, error) {
 		}
 		t := time.NewTicker(5 * time.Millisecond)
 		defer t.Stop()
-		pos, head, pending := 0, 0, 0
+		pos, head, pending := s.startByte, 0, 0
+		lastProgress := time.Now()
 		for {
 			const done = 1
 			for pending > 0 && atomic.LoadUint32(&headers[head].flags)&done != 0 {
+				lastProgress = time.Now()
 				head = (head + 1) % len(headers)
 				pending--
 			}
@@ -92,10 +94,14 @@ func (s *Sound) open(ctx context.Context) (func() error, error) {
 				if code, _, _ := waveWrite.Call(out, uintptr(unsafe.Pointer(h)), unsafe.Sizeof(*h)); code != 0 {
 					return fmt.Errorf("sound: waveOutWrite: %d", code)
 				}
+				s.submittedBlock(n, pos)
 				pending++
 			}
 			if pending == 0 {
 				return nil
+			}
+			if time.Since(lastProgress) > 5*time.Second {
+				return fmt.Errorf("sound: WinMM playback stalled")
 			}
 			select {
 			case <-ctx.Done():

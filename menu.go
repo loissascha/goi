@@ -29,6 +29,18 @@ func (i *input) escape() {
 		i.popup = nil
 		return
 	}
+	for _, t := range i.targets {
+		if t.id == i.capture && t.slider {
+			i.cancelDrag()
+			return
+		}
+		if t.id == i.focus && t.numeric {
+			i.send(t.id, action{cancel: true})
+			i.focus = ""
+			i.cancelDrag()
+			return
+		}
+	}
 	if i.modalID != "" {
 		i.dismissEscape = true
 		return

@@ -51,7 +51,12 @@ func (u *UI) EditText(id string, value *string, editor *TextEditor) bool {
 		old := *value
 		s := selection{anchor: editor.Anchor, cursor: editor.Cursor}
 		s.clamp(old)
+		u.input.history(id, *value, editor.ReadOnly)
 		for _, a := range u.input.actions[id] {
+			if u.input.restore(id, value, &s, a, editor.ReadOnly) {
+				continue
+			}
+			snapshot := editSnapshot{*value, s}
 			switch {
 			case a.drag:
 				if editor.HitTest == nil {
@@ -69,6 +74,7 @@ func (u *UI) EditText(id string, value *string, editor *TextEditor) bool {
 					a.text = "\n"
 				}
 				s.fieldEdit(value, a, u.input.copyText, editor.Multiline, editor.ReadOnly, editor.MaxLength)
+				u.input.record(id, snapshot, *value, s, a, editor.ReadOnly)
 			}
 		}
 		editor.Select(s.anchor, s.cursor)

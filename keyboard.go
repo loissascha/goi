@@ -29,17 +29,20 @@ type KeyEvent struct {
 }
 
 type keyboardState struct {
-	held      map[uint32]rune
-	keyEvents []KeyEvent
+	repeatActivation bool
+	held             map[uint32]rune
+	keyEvents        []KeyEvent
 }
 
 func (i *keyboardState) resetKeyboard() {
+	i.repeatActivation = false
 	clear(i.held)
 	i.keyEvents = i.keyEvents[:0]
 }
 
 func (s *windowState) keyState(code uint32, key rune, down, repeat bool) {
 	prev, held := s.held[code]
+	s.repeatActivation = down && (held || repeat)
 	if !down {
 		delete(s.held, code)
 	}
@@ -57,6 +60,20 @@ func (s *windowState) keyState(code uint32, key rune, down, repeat bool) {
 			s.held = make(map[uint32]rune)
 		}
 		s.held[code] = key
+		if key == KeySpace || key == KeyEscape {
+			owned := key == KeyEscape && (s.modalID != "" || s.capture != "")
+			if key == KeySpace {
+				for _, t := range s.targets {
+					if t.id == s.focus {
+						owned = !t.slider && !t.canvas.UseSpace
+						break
+					}
+				}
+			}
+			if !owned {
+				s.queueShortcut(key, s.mods)
+			}
+		}
 	}
 	s.keyEvents = append(s.keyEvents, KeyEvent{key, down, repeat, s.mods})
 }

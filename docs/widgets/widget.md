@@ -36,6 +36,19 @@ the zero value. Use the actual control ID for composite widgets, e.g.
   `TextField` still returns submission while `State(id).Changed` reports edits.
 - `FocusGained` and `FocusLost` compare the current focus with the last frame.
   `Focused(id)` is a shortcut for querying focus.
+- [EditStarted, EditCommitted and EditCanceled](float-field.md#edit-lifecycle) group slider and numeric edits.
+
+For initial keyboard focus, keep `initialized` outside the frame callback and request focus once the window is active, in the same scope as the target:
+
+```go
+if !initialized && ui.Window().State().Focused {
+    ui.Focus("play")
+    initialized = true
+}
+if ui.Button("play", "Play") { play() }
+```
+
+See the [draggable envelope](../../examples/envelope/main.go) for local handle hit tests, captured releases, clipping in a scroll area and drawing with the window-relative bounds.
 
 Call `Focus("city")` on an event, before or after declaring the target. It
 requests focus for this frame and reveals the control in its scroll area.

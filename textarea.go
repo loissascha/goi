@@ -114,7 +114,13 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 	}
 	width := func(start, end int) float32 { return face.width((*value)[start:end], u.scale) }
 	shift := func(j int) float32 { l := lines[j]; return u.fieldOffset((*value)[l.start:l.end], b, s.Align) }
+	u.input.history(id, *value, o.ReadOnly)
 	for _, e := range events {
+		if u.input.restore(id, value, &sel, e, o.ReadOnly) {
+			layout(*value)
+			continue
+		}
+		snapshot := editSnapshot{*value, sel}
 		j := lineAt(sel.cursor)
 		l := lines[j]
 		switch {
@@ -152,6 +158,7 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 			old := *value
 			sel.fieldEdit(value, e, u.input.copyText, true, o.ReadOnly, o.MaxLength)
 			if old != *value {
+				u.input.record(id, snapshot, *value, sel, e, o.ReadOnly)
 				layout(*value)
 			}
 		}

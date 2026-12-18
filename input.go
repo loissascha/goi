@@ -36,6 +36,7 @@ func contains(r Rect, x, y float32) bool {
 }
 
 type target struct {
+	numeric bool
 	canvas  CanvasOptions
 	custom  bool
 	context bool
@@ -48,16 +49,21 @@ type target struct {
 }
 
 type action struct {
-	mods          Modifiers
-	double, right bool
-	key           key
-	text          string
-	click, drag   bool
-	press, shift  bool
-	x, y          float32
+	undo, redo, paste, release, cancel bool
+	mods                               Modifiers
+	double, right                      bool
+	key                                key
+	text                               string
+	click, drag                        bool
+	press, shift                       bool
+	x, y                               float32
 }
 
 type input struct {
+	histories   map[string]*editHistory
+	numbers     map[string]numberDraft
+	sliderID    string
+	sliderStart float32
 	keyboardState
 	pointerInput
 	shortcuts                     []keyPress
@@ -71,8 +77,6 @@ type input struct {
 	modalBox                      Rect
 	dismissOutside, dismissEscape bool
 	popup                         *popup
-	numberID, numberDraft         string
-	numberValue                   int
 	views                         []*viewport
 	scrollDrag                    string
 	grab                          float32
@@ -161,7 +165,7 @@ func (i *input) button(x, y float32, down bool) {
 		i.send(id, action{drag: true, press: true, x: x, y: y})
 		return
 	}
-	a := action{drag: true, x: x, y: y, click: id != "" && id == i.capture}
+	a := action{drag: true, release: true, x: x, y: y, click: id != "" && id == i.capture}
 	if a.click {
 		now := time.Now()
 		dx, dy := x-i.lastClickX, y-i.lastClickY
@@ -197,6 +201,14 @@ func (i *input) motion(x, y float32) {
 }
 
 func (i *input) cancelDrag() {
+	if i.capture != "" {
+		for _, t := range i.targets {
+			if t.id == i.capture && t.slider {
+				i.send(t.id, action{cancel: true})
+				break
+			}
+		}
+	}
 	i.cancelPointers()
 	i.capture, i.scrollDrag = "", ""
 }
@@ -237,13 +249,22 @@ func (s *windowState) backendInput() backend.Input {
 		Aux:      s.auxiliary, Modifiers: func(m backend.Modifiers) { s.mods = m }, Shortcut: s.keyPress,
 		CanvasScroll: s.canvasScroll,
 		Pen:          func(p backend.PenState) { s.pen = p },
-		Wheel:        s.wheel, Tab: s.tab, Escape: s.escape,
-		Key:   func(k backend.Key, shift bool) { s.send(s.focus, action{key: k, shift: shift}) },
+		Wheel:        s.wheel, Tab: s.tab, Escape: func() {
+			if !s.repeatActivation {
+				s.escape()
+			}
+		},
+		Key: func(k backend.Key, shift bool) {
+			if s.repeatActivation && (k == keySpace || k == keyEnter) && !s.editing() {
+				return
+			}
+			s.send(s.focus, action{key: k, shift: shift})
+		},
 		Text:  func(text string) { s.send(s.focus, action{text: text}) },
 		Paste: s.paste,
 		PasteTo: func(target, text string) {
 			if s.focus == target && s.editing() {
-				s.send(s.focus, action{text: text})
+				s.send(s.focus, action{text: text, paste: true})
 			}
 		},
 	}

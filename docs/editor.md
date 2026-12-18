@@ -22,7 +22,11 @@ if err := ui.DrawText(title, box.Bounds); err != nil { log.Print(err) }
 
 `HitTest` receives local logical coordinates. Reverse your artwork transform and subtract any text padding before measuring. Pass the same label style to `TextIndexAt`, `MeasureText` and `DrawText`. `Cursor` and `Anchor` are UTF-8 byte offsets. `Select(anchor, cursor)` changes them; `Selection()` sorts them and `SelectedText(title)` returns the selected substring. Paint your own caret and highlight. The example uses a single line without horizontal scrolling.
 
-`Multiline` enables line breaks and vertical navigation by rune column on explicit lines. Supply your own line hit test. `MaxLength` counts runes; zero is unlimited. `ReadOnly` allows selection and copying. Editing uses committed text and the normal field clipboard commands. Native IME preedit, undo history, shaping and transformed caret positioning remain outside this API.
+`Multiline` enables line breaks and vertical navigation by rune column on explicit lines. Supply your own line hit test. `MaxLength` counts runes; zero is unlimited. `ReadOnly` allows selection and copying. Editing uses committed text and the normal field clipboard commands. Native IME preedit, shaping and transformed caret positioning remain outside this API.
+
+## Undo and redo
+
+Focused `TextField`, `TextArea`, numeric drafts and `EditText` handle Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y before document shortcuts. History restores the selection and groups consecutive typing within 750 ms. Paste and cut form separate edits. Each undo or redo stack retains up to 64 snapshots and 1 MiB of text. Larger edits, external value changes and removing the control clear history. Password and read-only fields retain no history.
 
 ## Keys and selection
 

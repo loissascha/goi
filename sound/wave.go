@@ -6,10 +6,10 @@ import (
 )
 
 type wave struct {
-	data, pcm []byte
-	rate      int
-	channels  int
-	bits      int
+	pcm      []byte
+	rate     int
+	channels int
+	bits     int
 }
 
 func parse(b []byte) (wave, error) {
@@ -22,7 +22,7 @@ func parse(b []byte) (wave, error) {
 	if size < 12 || size > int64(len(b)) {
 		return wave{}, invalid
 	}
-	w := wave{data: b[:size]}
+	var w wave
 	for chunks := b[12:size]; len(chunks) > 0; {
 		if len(chunks) < 8 {
 			return wave{}, invalid
@@ -64,7 +64,12 @@ func parse(b []byte) (wave, error) {
 
 // fill writes signed 16-bit little-endian samples. pos is a byte offset in pcm.
 func (s *Sound) fill(dst []byte, pos *int) int {
-	gain := s.volume()
+	s.beginBlock(s.clip.rate)
+	if s.stream != nil {
+		return s.stream.read(dst)
+	}
+	var gain float32
+	frame := 2 * max(1, s.clip.channels)
 	src := s.clip.pcm
 	for i := 0; i < len(dst); i += 2 {
 		if *pos == len(src) {
@@ -72,6 +77,9 @@ func (s *Sound) fill(dst []byte, pos *int) int {
 				return i
 			}
 			*pos = 0
+		}
+		if i%frame == 0 {
+			gain = s.ramp.next()
 		}
 		var v int16
 		if s.clip.bits == 8 {

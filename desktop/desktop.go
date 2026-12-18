@@ -134,6 +134,12 @@ func (s Shortcut) String() string {
 			label += "Super+"
 		}
 	}
+	switch s.Key {
+	case backend.Space:
+		return label + "Space"
+	case backend.Escape:
+		return label + "Esc"
+	}
 	return label + strings.ToUpper(string(s.Key))
 }
 

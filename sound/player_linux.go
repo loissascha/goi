@@ -66,7 +66,9 @@ func (s *Sound) open(ctx context.Context) (func() error, error) {
 	requested.Add(int64(reply.Missing))
 	return func() error {
 		buf := make([]byte, target)
-		pos := 0
+		stall := time.NewTimer(5 * time.Second)
+		defer stall.Stop()
+		pos := s.startByte
 		for {
 			for left := requested.Swap(0); left > 0; {
 				if ctx.Err() != nil {
@@ -81,18 +83,20 @@ func (s *Sound) open(ctx context.Context) (func() error, error) {
 					if err := c.Send(reply.StreamIndex, buf[:n]); err != nil {
 						return err
 					}
+					s.submittedBlock(n, pos)
 				}
-				if n < size || (pos == len(w.pcm) && !s.loop.Load()) {
+				if s.stream == nil && (n < size || (pos == len(w.pcm) && !s.loop.Load())) {
 					return c.Request(&proto.DrainPlaybackStream{StreamIndex: reply.StreamIndex}, nil)
 				}
 				left -= int64(n)
 			}
+			stall.Reset(5 * time.Second)
 			select {
 			case <-ctx.Done():
 				return nil
 			case <-lost:
 				return errors.New("sound: PulseAudio disconnected")
-			case <-time.After(5 * time.Second):
+			case <-stall.C:
 				return errors.New("sound: PulseAudio stalled")
 			case <-wake:
 			}

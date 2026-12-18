@@ -66,6 +66,7 @@ type UI struct {
 
 // All regions contribute to one ordered list of targets and one ID namespace.
 type frameState struct {
+	edits               map[string]uint8
 	modalOpen           *bool
 	modalIDs            map[string]bool
 	windowWidth         float32
@@ -417,12 +418,19 @@ func (u *UI) textField(id, placeholder string, value *string, number bool, o Tex
 		sel = u.input.selection
 		sel.clamp(*value)
 	}
+	noHistory := o.Password || o.ReadOnly
+	u.input.history(id, *value, noHistory)
 	for _, e := range events {
+		if u.input.restore(id, value, &sel, e, noHistory) {
+			continue
+		}
+		snapshot := editSnapshot{*value, sel}
 		if e.drag {
 			if contains(clear, e.x, e.y) {
 				if e.click {
 					*value = ""
 					sel = selection{}
+					u.input.record(id, snapshot, *value, sel, e, noHistory)
 				}
 				continue
 			}
@@ -450,6 +458,7 @@ func (u *UI) textField(id, placeholder string, value *string, number bool, o Tex
 					*value, sel = old, prev
 				}
 			}
+			u.input.record(id, snapshot, *value, sel, e, noHistory)
 		}
 	}
 	s, c := fieldText(*value, o.Password), style.Text
@@ -527,7 +536,22 @@ func (u *UI) Slider(id string, value *float32, low, high float32, options ...Sli
 	before := *value
 	for _, e := range events {
 		switch {
+		case e.cancel:
+			if u.input.sliderID == id {
+				*value = u.input.sliderStart
+				u.input.sliderID = ""
+				u.editEvent(id, editCanceled)
+			}
+			continue
 		case e.drag && track.W > 0:
+			if e.press {
+				u.input.sliderID, u.input.sliderStart = id, *value
+				u.editEvent(id, editStarted)
+			}
+			if e.release {
+				u.input.sliderID = ""
+				u.editEvent(id, editCommitted)
+			}
 			*value = low + (high-low)*(e.x-track.X)/track.W
 		case e.key == keyLeft:
 			*value -= step
@@ -539,6 +563,9 @@ func (u *UI) Slider(id string, value *float32, low, high float32, options ...Sli
 			*value = high
 		default:
 			continue
+		}
+		if !e.drag && u.input.sliderID != id {
+			u.editEvent(id, editStarted|editCommitted)
 		}
 		if o.Step > 0 && *value < high && e.drag {
 			*value = low + float32(math.Round(float64((*value-low)/step)))*step
