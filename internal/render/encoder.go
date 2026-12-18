@@ -123,8 +123,18 @@ type glyphAtlas struct{ x, y, bottom int }
 func (r *Encoder) ResetAtlas() {
 	a := &r.atlas
 	r.Frame.Atlas = image.NewRGBA(image.Rect(0, 0, AtlasSize, AtlasSize))
+	r.Frame.AtlasUpdate = image.Rectangle{}
 	copy(r.Frame.Atlas.Pix, []byte{255, 255, 255, 255})
 	a.x, a.y, a.bottom = 1, 2, 2
+	r.Frame.AtlasDirty = true
+}
+
+func (r *Encoder) changedAtlas(area image.Rectangle) {
+	if !r.Frame.AtlasDirty {
+		r.Frame.AtlasUpdate = area
+	} else if !r.Frame.AtlasUpdate.Empty() {
+		r.Frame.AtlasUpdate = r.Frame.AtlasUpdate.Union(area)
+	}
 	r.Frame.AtlasDirty = true
 }
 
@@ -142,9 +152,9 @@ func (r *Encoder) Glyph(w, h int, pixels []byte) (Rect, error) {
 		copy(r.Frame.Atlas.Pix[start:start+w*4], pixels[row*w*4:])
 	}
 	uv := Rect{float32(a.x) / AtlasSize, float32(a.y) / AtlasSize, float32(w) / AtlasSize, float32(h) / AtlasSize}
+	r.changedAtlas(image.Rect(a.x, a.y, a.x+w, a.y+h))
 	a.bottom = max(a.bottom, a.y+h+1)
 	a.x += w + 1
-	r.Frame.AtlasDirty = true
 	return uv, nil
 }
 
@@ -162,7 +172,7 @@ func (r *Encoder) DrawImage(uv Rect, tint FloatColor, b Rect) error {
 // PlaceImage packs the current frame's images below the glyphs. Reusing the
 // same rectangle on consecutive frames needs no upload: earlier placements
 // in this frame cannot overlap it. UVs use the same units as cached glyphs.
-func (r *Encoder) PlaceImage(src image.Image, previous image.Rectangle) (image.Rectangle, error) {
+func (r *Encoder) PlaceImage(src image.Image, previous, dirty image.Rectangle) (image.Rectangle, error) {
 	const limit = 8192
 	size := src.Bounds().Size()
 	a := &r.images
@@ -174,7 +184,7 @@ func (r *Encoder) PlaceImage(src image.Image, previous image.Rectangle) (image.R
 	}
 	b := image.Rectangle{Min: image.Pt(a.x, a.y), Max: image.Pt(a.x+size.X, a.y+size.Y)}
 	a.x, a.bottom = b.Max.X+1, max(a.bottom, b.Max.Y+1)
-	if b == previous {
+	if b == previous && dirty.Empty() {
 		return b, nil
 	}
 	atlas := r.Frame.Atlas
@@ -185,11 +195,25 @@ func (r *Encoder) PlaceImage(src image.Image, previous image.Rectangle) (image.R
 		next := image.NewRGBA(image.Rect(0, 0, w, h))
 		draw.Draw(next, atlas.Rect, atlas, image.Point{}, draw.Src)
 		r.Frame.Atlas, atlas = next, next
+		r.Frame.AtlasDirty, r.Frame.AtlasUpdate = true, image.Rectangle{}
 	}
 	// The GPU consumes straight RGBA bytes, just like glyph masks.
-	dst := &image.NRGBA{Pix: atlas.Pix, Stride: atlas.Stride, Rect: atlas.Rect}
-	draw.Draw(dst, b, src, src.Bounds().Min, draw.Src)
+	update := b
+	if b == previous {
+		update = dirty.Sub(src.Bounds().Min).Add(b.Min).Intersect(b)
+	}
+	start := src.Bounds().Min.Add(update.Min.Sub(b.Min))
+	if pixels, ok := src.(*image.NRGBA); ok {
+		for row := 0; row < update.Dy(); row++ {
+			to := atlas.PixOffset(update.Min.X, update.Min.Y+row)
+			from := pixels.PixOffset(start.X, start.Y+row)
+			copy(atlas.Pix[to:to+4*update.Dx()], pixels.Pix[from:])
+		}
+	} else {
+		dst := &image.NRGBA{Pix: atlas.Pix, Stride: atlas.Stride, Rect: atlas.Rect}
+		draw.Draw(dst, update, src, start, draw.Src)
+	}
 	r.Frame.ImageVersion++
-	r.Frame.AtlasDirty = true
+	r.changedAtlas(update)
 	return b, nil
 }

@@ -214,6 +214,10 @@ func (u *UI) IconLabel(icon *Icon, text string, style ...LabelStyle) {
 
 // IconButton behaves like Button. An empty label centers the icon.
 func (u *UI) IconButton(id string, icon *Icon, label string, style ...ButtonStyle) bool {
+	return u.buttonContent(id, icon, label, false, style...)
+}
+
+func (u *UI) buttonContent(id string, icon *Icon, label string, arrow bool, style ...ButtonStyle) bool {
 	id = u.widgetID(id)
 	s := styled(u.styles().Button, style)
 	b := u.next(positive(s.Height, u.Theme.Height))
@@ -240,6 +244,19 @@ func (u *UI) IconButton(id string, icon *Icon, label string, style ...ButtonStyl
 	}
 	body := *u
 	body.Theme.FontSize = positive(s.FontSize, u.Theme.FontSize)
+	if arrow && b.W > 0 {
+		size := min(b.W, b.H/3, body.Theme.FontSize*.75)
+		x, y := b.X+b.W-size, b.Y+b.H/2-size/4
+		color := floatColor(colorOr(s.Text, u.Theme.Text))
+		u.canvas(b, func(r *Renderer, _ Rect) error {
+			return r.RenderGeometry(nil, []Vertex{
+				{Position: Point{X: x, Y: y}, Color: color},
+				{Position: Point{X: x + size, Y: y}, Color: color},
+				{Position: Point{X: x + size/2, Y: y + size/2}, Color: color},
+			}, []int32{0, 1, 2})
+		})
+		b.W = max(0, b.W-size-6)
+	}
 	body.iconLabel(b, icon, label, LabelStyle{Text: s.Text, Align: s.Align, IconSize: s.IconSize, IconGap: s.IconGap, IconTint: s.IconTint, TrailingIcon: s.TrailingIcon, Ellipsis: s.Ellipsis})
 	return activated(events)
 }

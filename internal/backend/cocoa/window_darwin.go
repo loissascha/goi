@@ -21,6 +21,7 @@ type Window struct {
 	events            []Event
 	closed            bool
 	quit              func()
+	allowClose        func() bool
 	customIcon        bool
 	cursors           []CursorRect
 	dragArea          func(x, y float32) bool
@@ -43,6 +44,7 @@ type Options struct {
 	AppName     string
 	Icon        image.Image
 	Quit        func()
+	AllowClose  func() bool
 	DisplaySync bool
 	// DragArea is set only for a Goi-drawn title bar. Coordinates are
 	// top-left points in the full window, including the bar.
@@ -127,7 +129,7 @@ func Open(o Options) (*Window, error) {
 	windowSerial++
 	w := &Window{
 		obj: obj, view: view, Parent: "cocoa:" + strconv.FormatUint(windowSerial, 10),
-		stopServices: StartServices(), quit: o.Quit, customIcon: icon != 0, dragArea: o.DragArea,
+		stopServices: StartServices(), quit: o.Quit, allowClose: o.AllowClose, customIcon: icon != 0, dragArea: o.DragArea,
 	}
 	activeWindow = w
 	if o.DisplaySync && objc.Send[bool](view, sel("respondsToSelector:"), sel("displayLinkWithTarget:selector:")) {

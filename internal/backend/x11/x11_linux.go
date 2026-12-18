@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"image"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/ebitengine/purego"
@@ -29,6 +30,7 @@ type client struct {
 	damage, exposed    image.Rectangle
 	buffer             buffer
 	keys               keyboard
+	tablet             tablet
 	cursors            map[ui.Cursor]x.Cursor
 	cursor             ui.Cursor
 	rootX, rootY       int16
@@ -83,6 +85,7 @@ func Run(o ui.Options, draw drawFrame) error {
 
 type queue struct {
 	sync.Mutex
+	samples     atomic.Bool
 	events      []xgb.Event
 	err         error
 	ready, done chan struct{}
@@ -102,7 +105,7 @@ func (q *queue) read(conn *xgb.Conn) {
 			case len(q.events) >= 16384:
 				q.err = errors.New("X event queue full")
 			default:
-				if _, ok := e.(x.MotionNotifyEvent); ok && len(q.events) > 0 {
+				if _, ok := e.(x.MotionNotifyEvent); ok && len(q.events) > 0 && (len(q.events) >= 4096 || !q.samples.Load()) {
 					if _, ok := q.events[len(q.events)-1].(x.MotionNotifyEvent); ok {
 						q.events = q.events[:len(q.events)-1]
 					}
@@ -137,6 +140,9 @@ func (c *client) loop(q *queue, wake <-chan struct{}, draw drawFrame) error {
 				last = time.Now()
 				if err := c.draw(draw); err != nil || c.closed {
 					return err
+				}
+				if c.opts.WantSamples != nil {
+					q.samples.Store(c.opts.WantSamples())
 				}
 				if c.buffer.busy {
 					next = time.Time{}
@@ -187,6 +193,7 @@ func (c *client) loop(q *queue, wake <-chan struct{}, draw drawFrame) error {
 func (c *client) draw(draw drawFrame) error {
 	f := &c.frame
 	c.damage = image.Rect(0, 0, f.Width, f.Height)
+	c.updateTablet()
 	pixels, closed, err := draw(*f)
 	clear(f.Events)
 	f.Events = f.Events[:0]

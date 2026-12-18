@@ -157,7 +157,8 @@ to compare process handles.
   Snap Layouts, and movement between displays at different DPI.
 - Check native cursor transitions, touchpads, alternate keyboard layouts,
   clipboard exchange and IME candidate positioning. There is no inline
-  preedit or horizontal scroll path. Theme changes require reopening.
+  preedit. Test horizontal wheel input in a canvas that captures scrolling.
+  Theme changes require reopening.
 - In showcase, verify Explorer drops, default handler launches and audio
   playback. Automated tests cover Open, the multi-select API with one file,
   Save, dismissal and context cancellation. The drop test uses a synthetic `HDROP`.

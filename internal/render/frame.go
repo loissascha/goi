@@ -29,6 +29,7 @@ type Frame struct {
 	Batches      []Batch
 	Atlas        *image.RGBA
 	AtlasDirty   bool
+	AtlasUpdate  image.Rectangle // union since last upload; empty on full replacement
 	ImageVersion uint64
 	gpuVertices  []Vertex
 	Pixels       *image.RGBA

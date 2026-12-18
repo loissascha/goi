@@ -32,7 +32,7 @@ type TextAreaOptions struct {
 type NumberFieldOptions struct {
 	Style          TextFieldStyle
 	Step           int
-	HideButtons    bool
+	HideButtons    bool // Always omit steppers. Narrow fields also omit them automatically.
 	Prefix, Suffix string
 }
 

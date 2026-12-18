@@ -41,13 +41,13 @@ See the [Win32 guide](win32.md) for reproduction commands and measurements.
 | Pass | Manual VM smoke check: the developer ran all examples and confirmed tray and application icons worked. |
 | Pass | `TestWin32Run` covers startup failure, Unicode title change, icon installation, sequential windows, native and frame-requested close, queued edits, clicks, repeat and surrogate pairs. `TestRetainedPixels` checks color and exposure repaint. |
 | Partial | `TestWin32Controls` covers maximize, fullscreen and restoration with automatic and client bars at 1.25× UI scale. Verify physical resizing, snapping, Windows 11 and mixed DPI. |
-| Partial | `TestCaptureLoss` checks cancellation and split surrogate pairs. Physical IME, clipboard interoperability, cursor and wheel behavior still need checks. Horizontal scrolling is missing. |
+| Partial | `TestCaptureLoss` checks cancellation and split surrogate pairs. Physical IME, clipboard interoperability, cursor and both wheel axes still need checks. |
 | Pass | `TestWin32FullscreenStartup` restores a fixed-size client-decorated window. `TestDPIAndLimits` simulates 96–192 DPI, checking client size, title bar, tracking limits and pointer coordinates. |
 | Pass | `TestEditingShortcuts` and `TestClipboardMemory` check queued commands and native Unicode text storage without replacing clipboard contents. |
 | Partial | `TestWin32WorkerWake` exercises minimized close and reopening. `TestWindowsDialogs` and `TestWindowsPickerResults` check selection, Save, dismissal and cancellation. `TestFileDrop` checks synthetic paths. Verify Explorer drops and launches. |
 | Partial | `TestWindowStress` exercises 200 windows and 1,200 size changes across UI threads. `BenchmarkPresent` covers source images through 4K. Full-resolution display tests remain open. |
 | Partial | `TestWindowsTray` registers a shell icon, simulates primary activation, checks menu toggle dispatch and cancels. `TestWin32TrayOnly` reopens a window and quits with none visible. Verify physical menu interaction, taskbar grouping and notification visibility. |
-| Missing | Optional Direct3D renderer. Horizontal scrolling is deferred across platforms. |
+| Missing | Optional Direct3D renderer. |
 
 ## Windows and lifetime
 
@@ -79,6 +79,8 @@ See the [Win32 guide](win32.md) for reproduction commands and measurements.
 | ☐ | Dark/light and local themes, custom fonts, rounded controls | Compare label, separator, button, checkbox, radio, slider, progress, text field, disclosure, select and dialog in showcase. |
 | ☐ | Vertical layout, `Row`, equal `Columns`, fixed/flexible `Split`, nesting and scrolling | Resize through breakpoints. Sibling order must not affect layout. Resume below the tallest child; share input and IDs. |
 | ☐ | `Canvas` and `InteractiveCanvas` | Check clipping and drag coordinates. Pointer coordinates are local; drawing adds the canvas origin. |
+| ☐ | [Linked views](../examples/linked) | Paint in the second pane; verify the first updates immediately. Cross the divider, pan with middle drag, zoom at the cursor and reset with R. Test pressure, zero pressure, mouse fallback and cancellation on focus loss. |
+| ☐ | Shortcuts and close requests | Check Save, undo/redo priority, modal blocking, layouts and held keys. Close a modified drawing, cancel, then discard. Verify teardown once. |
 
 ## Rendering and presentation
 
@@ -103,4 +105,4 @@ See the [Win32 guide](win32.md) for reproduction commands and measurements.
 | ☐ | Optional tray image with primary activation | Verify registration, click, removal, shutdown and missing-host behavior without coupling to the window icon. |
 | ☐ | Tray actions, separators, disabled items, checkboxes and nested menus | Test `-tray-only` and `-tray`. Verify updated checkmarks, submenu actions and callbacks serialized with UI frames. |
 
-**Outside the current baseline:** multiple simultaneous windows, unminimize requests, IME/compose and grapheme editing, touch, horizontal scrolling, extra mouse buttons, fractional output scale protocol, rich clipboard data, outgoing drags, dynamic tray menu replacement, direct GPU presentation and public GPU device access. Track these separately from parity work.
+**Outside the current baseline:** multiple simultaneous windows, unminimize requests, IME/compose and grapheme editing, touch, horizontal scroll containers, mouse buttons beyond left/middle/right, fractional output scale protocol, rich clipboard data, outgoing drags, dynamic tray menu replacement, direct GPU presentation and public GPU device access. Track these separately from parity work.

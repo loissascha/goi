@@ -101,6 +101,10 @@ func Start(name string) error {
 				fn()
 			}
 		}},
+		{Cmd: sel("windowShouldClose:"), Fn: func(_ id, _ objc.SEL, obj id) bool {
+			w := activeWindow
+			return w == nil || w.obj != obj || w.allowClose == nil || w.allowClose()
+		}},
 		{Cmd: sel("windowWillClose:"), Fn: func(_ id, _ objc.SEL, note id) {
 			if w := activeWindow; w != nil && msg(note, "object") == w.obj {
 				w.closed = true
@@ -132,9 +136,10 @@ func Start(name string) error {
 		// App.Quit, instead of letting AppKit exit the process immediately.
 		{Cmd: sel("applicationShouldTerminate:"), Fn: func(id, objc.SEL, id) uintptr {
 			if w := activeWindow; w != nil {
-				w.closed = true
 				if w.quit != nil {
 					w.quit()
+				} else {
+					w.closed = w.allowClose == nil || w.allowClose()
 				}
 				Wake()
 			} else if quitWhileWaiting != nil {

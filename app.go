@@ -51,6 +51,7 @@ type App struct {
 	mu                       sync.Mutex
 	tray                     *TrayOptions
 	started, active, closing bool
+	quitting                 bool
 	next                     *windowRequest
 	wakeWindow               func()
 	err                      error
@@ -141,9 +142,13 @@ func (a *App) CloseWindow() {
 
 // Quit stops the app, including while no window is open. Safe from any goroutine.
 func (a *App) Quit() {
-	a.cancel()
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.active {
+		a.closing, a.quitting = true, true
+	} else {
+		a.cancel()
+	}
 	a.signalLocked()
 }
 
@@ -245,6 +250,9 @@ func (a *App) Run() error {
 		err := runWindow(req.options, req.frame, a)
 		a.mu.Lock()
 		a.active, a.closing = false, false
+		if a.quitting {
+			a.cancel()
+		}
 		last := a.next == nil && a.options.QuitOnLastWindowClose
 		a.mu.Unlock()
 		if err != nil {

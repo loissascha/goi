@@ -41,10 +41,14 @@ func (c *client) setCursor(shape Cursor) {
 	}
 }
 
-type scrollAxis struct{ pixels, lines float32 }
+type scrollAxis struct{ pixels, lines, x, horizontal float32 }
 
 func (a *scrollAxis) finish() Event {
 	e := Event{Kind: Scroll, Lines: a.lines}
+	e.Horizontal = a.horizontal
+	if a.horizontal == 0 {
+		e.X = a.x
+	}
 	if a.lines == 0 {
 		e.Y = a.pixels
 	}
@@ -61,6 +65,7 @@ func (c *client) keyboardLost() {
 func (k *keyboardState) event(code uint32) Event {
 	const effective = 1 << 3 // XKB_STATE_MODS_EFFECTIVE
 	e := Event{Kind: Key, Sym: k.symbol(k.state, code), Rune: rune(k.character(k.state, code)),
+		Alt: k.active(k.state, "Mod1", effective) > 0, Super: k.active(k.state, "Mod4", effective) > 0,
 		Shift: k.active(k.state, "Shift", effective) > 0, Ctrl: k.active(k.state, "Control", effective) > 0}
 	if !utf8.ValidRune(e.Rune) {
 		e.Rune = 0
@@ -72,7 +77,7 @@ func (k *keyboardState) event(code uint32) Event {
 // consecutive motion, but never move it across a button or focus transition.
 func (c *client) enqueue(e Event) error {
 	events := c.frame.Events
-	if n := len(events); n > 0 && e.Kind == Motion && events[n-1].Kind == Motion {
+	if n := len(events); n > 0 && e.Kind == Motion && events[n-1].Kind == Motion && (n >= 4096 || c.geometry.WantSamples == nil || !c.geometry.WantSamples()) {
 		events[n-1] = e
 		return nil
 	}
@@ -151,6 +156,19 @@ func (c *client) forgetKeyboard() {
 }
 
 func (c *client) removeSeat() error {
+	if c.tablet.id != 0 {
+		for id := range c.tablet.tools {
+			c.send(id, 1)
+		}
+		for id := range c.tablet.devices {
+			c.send(id, 0)
+		}
+		c.destroy(c.tablet.id, 0)
+		c.tablet = tabletSeat{manager: c.tablet.manager}
+		if err := c.enqueue(Event{Kind: Leave, WithPen: true}); err != nil {
+			return err
+		}
+	}
 	c.clipboard.detach()
 	if err := c.updateSeat(0); err != nil {
 		return err
@@ -201,8 +219,17 @@ func (c *client) input(id, op uint32, m message) error {
 			if len(m) < 16 {
 				return io.ErrUnexpectedEOF
 			}
-			if m.word(2) == 0x111 && m.word(3) != 0 { // BTN_RIGHT
-				e.Kind = RightPress
+			if m.word(2) == 0x111 || m.word(2) == 0x112 {
+				e.Kind = linuxui.RightRelease
+				if m.word(3) != 0 {
+					e.Kind = RightPress
+				}
+				if m.word(2) == 0x112 {
+					e.Kind = linuxui.MiddleRelease
+					if m.word(3) != 0 {
+						e.Kind = linuxui.MiddlePress
+					}
+				}
 				break
 			}
 			if m.word(2) != 0x110 {
@@ -218,8 +245,12 @@ func (c *client) input(id, op uint32, m message) error {
 			if len(m) < 12 {
 				return io.ErrUnexpectedEOF
 			}
-			if m.word(1) != 0 {
-				return nil
+			if m.word(1) == 1 {
+				if c.seatVersion >= 5 {
+					c.axis.x += m.fixed(2)
+					return nil
+				}
+				return c.enqueue(Event{Kind: Scroll, X: m.fixed(2)})
 			}
 			if c.seatVersion >= 5 {
 				c.axis.pixels += m.fixed(2)
@@ -228,19 +259,23 @@ func (c *client) input(id, op uint32, m message) error {
 			e = Event{Kind: Scroll, Y: m.fixed(2)}
 		case 5: // frame: prefer wheel steps over duplicate axis distances
 			e = c.axis.finish()
-			if e.Lines == 0 && e.Y == 0 {
+			if e.Lines == 0 && e.Y == 0 && e.X == 0 && e.Horizontal == 0 {
 				return nil
 			}
 		case 8, 9: // axis_discrete, axis_value120
 			if len(m) < 8 {
 				return io.ErrUnexpectedEOF
 			}
-			if m.word(0) == 0 {
+			if m.word(0) <= 1 {
 				lines := float32(int32(m.word(1)))
 				if op == 9 {
 					lines /= 120
 				}
-				c.axis.lines += lines
+				if m.word(0) == 0 {
+					c.axis.lines += lines
+				} else {
+					c.axis.horizontal += lines
+				}
 			}
 			return nil
 		default:
@@ -293,6 +328,8 @@ func (c *client) input(id, op uint32, m message) error {
 			}
 			if k.state != 0 {
 				k.update(k.state, m.word(1), m.word(2), m.word(3), 0, 0, m.word(4))
+				const effective = 1 << 3
+				return c.enqueue(Event{Kind: linuxui.Modifiers, Shift: k.active(k.state, "Shift", effective) > 0, Ctrl: k.active(k.state, "Control", effective) > 0, Alt: k.active(k.state, "Mod1", effective) > 0, Super: k.active(k.state, "Mod4", effective) > 0})
 			}
 			return nil
 		case 5: // repeat_info: characters per second, delay in milliseconds
@@ -304,6 +341,9 @@ func (c *client) input(id, op uint32, m message) error {
 		default:
 			return nil
 		}
+	}
+	if id == c.pointer && c.tablet.id != 0 && e.Kind == Motion {
+		e.WithPen = true
 	}
 	return c.enqueue(e)
 }

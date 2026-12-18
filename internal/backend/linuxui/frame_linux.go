@@ -6,6 +6,8 @@ package linuxui
 import (
 	"image"
 	"time"
+
+	"github.com/loissascha/goi/internal/backend"
 )
 
 type Toplevel interface {
@@ -24,6 +26,10 @@ type Options struct {
 	ReadPixels                               func(region image.Rectangle, dst []byte, stride int, bgra bool) error
 	SetWake                                  func(func())
 	Dispatch                                 func() bool
+	AllowClose                               func() bool
+	WantSamples                              func() bool
+	WantPen                                  func() bool
+	Pen                                      func(backend.PenState)
 	FrameInterval, IdleInterval              time.Duration
 	Title, AppID                             string
 	Width, Height                            int
@@ -67,17 +73,25 @@ const (
 	Paste
 	Drop
 	RightPress
+	RightRelease
+	MiddlePress
+	MiddleRelease
+	Modifiers
 )
 
 type Event struct {
-	Kind                Kind
-	X, Y                float32
-	Sym                 uint32
-	Rune                rune
-	Shift, Ctrl, Repeat bool
-	Lines               float32
-	Target, Text        string
-	Serial, Time        uint32 // pointer button serial and milliseconds
+	Pen                  backend.PenState
+	WithPen              bool
+	Kind                 Kind
+	X, Y                 float32
+	Sym                  uint32
+	Rune                 rune
+	Shift, Ctrl, Repeat  bool
+	Alt, Super, WithMods bool
+	Horizontal           float32
+	Lines                float32
+	Target, Text         string
+	Serial, Time         uint32 // pointer button serial and milliseconds
 }
 
 // Values from wp_cursor_shape_device_v1.shape.

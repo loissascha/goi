@@ -2,27 +2,35 @@
 
 package cocoa
 
-import "github.com/ebitengine/purego/objc"
+import (
+	"github.com/ebitengine/purego/objc"
+	"github.com/loissascha/goi/internal/backend"
+)
 
 type Event struct {
+	Pen                                     backend.PenState
 	Target                                  string
 	Paths                                   []string
 	Kind                                    int
 	X, Y                                    float32
-	ScrollY                                 float32
+	ScrollX, ScrollY                        float32
+	Control                                 bool
 	Text                                    string
 	Shift, Command, Option, Repeat, Precise bool
 }
 
 // NSEventType values.
 const (
-	Down      = 1
-	Up        = 2
-	RightDown = 3
-	Move      = 5
-	Drag      = 6
-	Key       = 10
-	Scroll    = 22
+	Down       = 1
+	Up         = 2
+	RightDown  = 3
+	RightUp    = 4
+	MiddleDown = 25
+	MiddleUp   = 26
+	Move       = 5
+	Drag       = 6
+	Key        = 10
+	Scroll     = 22
 )
 
 // Synthetic event kinds outside the NSEventType range.
@@ -48,11 +56,28 @@ func trackPointer(_ id, action objc.SEL, e id) {
 
 func (w *Window) input(e id) bool {
 	ev := Event{Kind: int(msg(e, "type"))}
+	flags := msg(e, "modifierFlags")
+	ev.Shift, ev.Command = flags&(1<<17) != 0, flags&(1<<20) != 0
+	ev.Option, ev.Control = flags&(1<<19) != 0, flags&(1<<18) != 0
 	switch ev.Kind {
-	case Down, Up, RightDown, Move, Drag, Scroll:
+	case 12: // flagsChanged
+		w.events = append(w.events, ev)
+		return false
+	case Down, Up, RightDown, RightUp, MiddleDown, MiddleUp, 7, 27, Move, Drag, Scroll:
+		if ev.Kind != Scroll && objc.Send[int16](e, sel("subtype")) == 1 { // NSEventSubtypeTabletPoint
+			ev.Pen = backend.PenState{ID: uint64(msg(e, "deviceID")), InRange: true,
+				HasPressure: true, Pressure: min(1, max(0, objc.Send[float32](e, sel("pressure")))),
+				Buttons: uint32(msg(e, "buttonMask")) >> 1}
+		}
+		if ev.Kind >= MiddleDown && msg(e, "buttonNumber") != 2 {
+			return false
+		}
+		if ev.Kind == 7 || ev.Kind == 27 {
+			ev.Kind = Drag
+		}
 		p := objc.Send[point](e, sel("locationInWindow"))
 		b := objc.Send[rect](w.view, sel("bounds"))
-		if !w.dragging && (p.X < 0 || p.Y < 0 || p.X >= b.W || p.Y >= b.H) {
+		if !w.dragging && ev.Kind != Drag && ev.Kind != MiddleUp && ev.Kind != RightUp && (p.X < 0 || p.Y < 0 || p.X >= b.W || p.Y >= b.H) {
 			return false
 		}
 		ev.X, ev.Y = float32(p.X), float32(b.H-p.Y)
@@ -77,13 +102,11 @@ func (w *Window) input(e id) bool {
 			}
 			w.dragging = false
 		} else if ev.Kind == Scroll {
+			ev.ScrollX = -float32(objc.Send[float64](e, sel("scrollingDeltaX")))
 			ev.ScrollY = -float32(objc.Send[float64](e, sel("scrollingDeltaY")))
 			ev.Precise = flag(e, "hasPreciseScrollingDeltas")
 		}
 	case Key:
-		flags := msg(e, "modifierFlags")
-		ev.Shift, ev.Command = flags&(1<<17) != 0, flags&(1<<20) != 0
-		ev.Option = flags&(1<<19) != 0
 		ev.Repeat = flag(e, "isARepeat")
 		ev.Text = text(msg(e, "characters"))
 		if ev.Option || ev.Command {
@@ -109,9 +132,12 @@ func (w *Window) input(e id) bool {
 			case "w":
 				msg(w.obj, "performClose:", 0)
 				return true
+			case "q", "m", "h", ",":
+				return false
 			case "a", "c", "x", "v", "\uf702", "\uf703", "\x7f", "\uf728":
 			default:
-				return false
+				w.events = append(w.events, ev)
+				return false // also let AppKit process its menu equivalents
 			}
 		}
 	default:

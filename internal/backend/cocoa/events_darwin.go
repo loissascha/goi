@@ -25,6 +25,14 @@ var cocoaOptionKeys = map[string]backend.Key{
 }
 
 func Deliver(in *backend.Input, e Event, zoom, height float32) {
+	mods := backend.Mods(e.Shift, e.Control, e.Option, e.Command)
+	in.SetMods(mods)
+	if in.Pen != nil {
+		switch e.Kind {
+		case Down, Up, RightDown, RightUp, MiddleDown, MiddleUp, Move, Drag, Leave:
+			in.Pen(e.Pen)
+		}
+	}
 	switch e.Kind {
 	case Leave, Blur:
 		// A drag may continue outside the view until mouse-up.
@@ -36,18 +44,21 @@ func Deliver(in *backend.Input, e Event, zoom, height float32) {
 		in.PasteTo(e.Target, e.Text)
 	case Down, Up:
 		in.Button(e.X/zoom, e.Y/zoom, e.Kind == Down)
-	case RightDown:
-		in.ContextClick(e.X/zoom, e.Y/zoom)
+	case RightDown, RightUp, MiddleDown, MiddleUp:
+		in.Auxiliary(e.X/zoom, e.Y/zoom, e.Kind == MiddleDown || e.Kind == MiddleUp, e.Kind == MiddleDown || e.Kind == RightDown)
 	case Move, Drag:
 		in.Motion(e.X/zoom, e.Y/zoom)
 	case Scroll:
 		in.SetPosition(e.X/zoom, e.Y/zoom)
 		if e.Precise {
-			in.Wheel(e.ScrollY / zoom)
+			in.Scroll(e.ScrollX/zoom, e.ScrollY/zoom)
 		} else {
-			in.Wheel(e.ScrollY * in.LineHeight)
+			in.Scroll(e.ScrollX*in.LineHeight, e.ScrollY*in.LineHeight)
 		}
 	case Key:
+		if ch, n := utf8.DecodeRuneInString(e.Text); n > 0 && n == len(e.Text) {
+			in.Command(ch, mods, e.Repeat)
+		}
 		if e.Command {
 			if k := cocoaCommandKeys[e.Text]; k != backend.KeyNone {
 				in.Key(k, e.Shift)

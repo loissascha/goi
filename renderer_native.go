@@ -63,7 +63,7 @@ func run(o Options, s *windowState) error {
 		w.Bar, w.BarHeight = &bar.Bar, h
 		w.PaintBar = func(top int) error { return bar.paint(r, s, top) }
 		w.DecorationState = func(parent string, client bool) { s.window.DesktopParent, s.window.ClientDecorated = parent, client }
-		w.Captured = func() bool { return s.capture != "" }
+		w.Captured = func() bool { return s.capture != "" || s.middle != "" || s.right != "" }
 		w.Editor = func() (bool, bool) {
 			return s.focus != "" && s.focus == s.editor, s.selection.anchor != s.selection.cursor
 		}
@@ -159,11 +159,11 @@ type Texture struct {
 	bounds image.Rectangle
 }
 
-func placeImage(r *Renderer, src image.Image, t *Texture) (*Texture, error) {
+func placeImage(r *Renderer, src image.Image, t *Texture, dirty image.Rectangle, _ bool) (*Texture, error) {
 	if t == nil {
 		t = &Texture{}
 	}
-	b, err := r.commands.PlaceImage(src, t.bounds)
+	b, err := r.commands.PlaceImage(src, t.bounds, dirty)
 	if err != nil {
 		return nil, err
 	}

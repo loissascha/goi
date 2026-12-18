@@ -114,6 +114,7 @@ func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32
 	}
 	r.SetVSync(1) // Frame pacing below also handles backends without vsync.
 	in := &o.Input
+	var pen backend.PenState
 	o.Open(driver, func(text string) bool { return sdl.SetClipboardText(text) == nil })
 	for {
 		if o.Dispatch() {
@@ -140,10 +141,26 @@ func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32
 		for sdl.PollEvent(&e) {
 			switch e.Type {
 			case sdl.EVENT_QUIT, sdl.EVENT_WINDOW_CLOSE_REQUESTED:
-				return nil
+				if o.AllowClose == nil || o.AllowClose() {
+					return nil
+				}
 			case sdl.EVENT_WINDOW_FOCUS_LOST:
+				pen = backend.PenState{}
 				in.Blur()
+			case sdl.EVENT_PEN_PROXIMITY_IN, sdl.EVENT_PEN_PROXIMITY_OUT, sdl.EVENT_PEN_AXIS, sdl.EVENT_PEN_DOWN, sdl.EVENT_PEN_UP, sdl.EVENT_PEN_BUTTON_DOWN, sdl.EVENT_PEN_BUTTON_UP, sdl.EVENT_PEN_MOTION:
+				if err := deliverPen(in, r, &pen, &e); err != nil {
+					return err
+				}
 			case sdl.EVENT_MOUSE_MOTION, sdl.EVENT_MOUSE_BUTTON_DOWN, sdl.EVENT_MOUSE_BUTTON_UP:
+				const penMouseID = sdl.MouseID(0xfffffffe)
+				if e.Type == sdl.EVENT_MOUSE_MOTION && e.MouseMotionEvent().Which == penMouseID || e.Type != sdl.EVENT_MOUSE_MOTION && e.MouseButtonEvent().Which == penMouseID {
+					continue
+				}
+				if pen.InRange {
+					pen = backend.PenState{}
+					in.Pen(pen)
+				}
+				in.SetMods(modifiers(sdl.GetModState()))
 				if err = r.ConvertEventToRenderCoordinates(&e); err != nil {
 					return err
 				}
@@ -152,20 +169,30 @@ func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32
 					in.Motion(m.X, m.Y)
 				} else if m := e.MouseButtonEvent(); m.Button == uint8(sdl.BUTTON_LEFT) {
 					in.Button(m.X, m.Y, m.Down)
-				} else if m.Button == uint8(sdl.BUTTON_RIGHT) && m.Down {
-					in.ContextClick(m.X, m.Y)
+				} else if m.Button == uint8(sdl.BUTTON_RIGHT) || m.Button == uint8(sdl.BUTTON_MIDDLE) {
+					in.Auxiliary(m.X, m.Y, m.Button == uint8(sdl.BUTTON_MIDDLE), m.Down)
 				}
 			case sdl.EVENT_MOUSE_WHEEL:
 				m := e.MouseWheelEvent()
-				dy := m.Y
+				x, y, err := r.RenderCoordinatesFromWindow(m.MouseX, m.MouseY)
+				if err != nil {
+					return err
+				}
+				in.SetPosition(x, y)
+				in.SetMods(modifiers(sdl.GetModState()))
+				dx, dy := m.X, m.Y
 				if m.Direction == sdl.MOUSEWHEEL_FLIPPED {
 					dy = -dy
+					dx = -dx
 				}
-				in.Wheel(-dy * in.LineHeight)
+				in.Scroll(dx*in.LineHeight, -dy*in.LineHeight)
 			case sdl.EVENT_TEXT_INPUT:
 				in.Text(e.TextInputEvent().Text)
+			case sdl.EVENT_KEY_UP:
+				in.SetMods(modifiers(e.KeyboardEvent().Mod))
 			case sdl.EVENT_KEY_DOWN:
 				k := e.KeyboardEvent()
+				in.Command(rune(k.Key), modifiers(k.Mod), k.Repeat)
 				if k.Mod&(sdl.KMOD_CTRL|sdl.KMOD_GUI) != 0 {
 					switch k.Key {
 					case sdl.K_A:
@@ -213,6 +240,65 @@ func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32
 		}
 		time.Sleep(time.Second/60 - time.Since(start))
 	}
+}
+
+func modifiers(m sdl.Keymod) backend.Modifiers {
+	return backend.Mods(m&sdl.KMOD_SHIFT != 0, m&sdl.KMOD_CTRL != 0, m&sdl.KMOD_ALT != 0, m&sdl.KMOD_GUI != 0)
+}
+
+func deliverPen(in *backend.Input, r *sdl.Renderer, p *backend.PenState, e *sdl.Event) error {
+	id := uint64(e.PenProximityEvent().Which) // shared SDL pen event prefix
+	if e.Type == sdl.EVENT_PEN_PROXIMITY_OUT {
+		if p.ID == id {
+			*p = backend.PenState{}
+			in.CancelDrag()
+			in.Pen(*p)
+		}
+		return nil
+	}
+	if p.ID != id {
+		*p = backend.PenState{ID: id}
+	}
+	p.InRange = true
+	switch e.Type {
+	case sdl.EVENT_PEN_AXIS:
+		a := e.PenAxisEvent()
+		if a.Axis == sdl.PEN_AXIS_PRESSURE {
+			p.Pressure, p.HasPressure = min(1, max(0, a.Value)), true
+		}
+	case sdl.EVENT_PEN_BUTTON_DOWN, sdl.EVENT_PEN_BUTTON_UP:
+		b := e.PenButtonEvent()
+		mask := uint32(1) << (b.Button - 1)
+		if b.Down {
+			p.Buttons |= mask
+		} else {
+			p.Buttons &^= mask
+		}
+	case sdl.EVENT_PEN_DOWN, sdl.EVENT_PEN_UP:
+		t := e.PenTouchEvent()
+		p.Eraser = t.Eraser
+		if !t.Down {
+			p.Pressure, p.HasPressure = 0, false
+		}
+		in.Pen(*p)
+		x, y, err := r.RenderCoordinatesFromWindow(t.X, t.Y)
+		if err != nil {
+			return err
+		}
+		in.Button(x, y, t.Down)
+		return nil
+	case sdl.EVENT_PEN_MOTION:
+		m := e.PenMotionEvent()
+		x, y, err := r.RenderCoordinatesFromWindow(m.X, m.Y)
+		if err != nil {
+			return err
+		}
+		in.Pen(*p)
+		in.Motion(x, y)
+		return nil
+	}
+	in.Pen(*p)
+	return nil
 }
 
 var sdlKeys = map[sdl.Keycode]backend.Key{

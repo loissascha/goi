@@ -239,7 +239,7 @@ func (w *Window) barInput(id uintptr, x, y float32) bool {
 		if button == b.Hit() {
 			switch button {
 			case titlebar.CloseButton:
-				w.closed = true
+				w.closed = w.AllowClose == nil || w.AllowClose()
 			case titlebar.MinimizeButton:
 				showWindow.Call(w.hwnd, 6)
 			case titlebar.MaximizeButton:

@@ -88,7 +88,7 @@ type frameState struct {
 	targets             []target
 	seen                map[string]bool
 	err                 error
-	closed              bool
+	closed, confirmed   bool
 	ended               bool
 }
 
@@ -646,16 +646,25 @@ func (u *UI) Select(id, placeholder string, labels []string, selected *int, open
 // Pointer describes the primary pointer for a custom control. X and Y are
 // relative to its top-left corner, including while dragging outside the rect.
 type Pointer struct {
-	X, Y                   float32
-	Hovered, Held, Clicked bool
+	X, Y                       float32
+	Hovered, Held, Clicked     bool
+	DeltaX, DeltaY             float32
+	WheelX, WheelY             float32
+	Buttons, Pressed, Released MouseButtons
+	Modifiers                  Modifiers
+	Device                     PointerDevice
+	DeviceID                   uint64
+	Pen                        PenState
+	Cancelled                  bool
+	history                    *pointerFrame
 }
 
 // InteractiveCanvas adds hit testing, capture and keyboard activation to Canvas.
-func (u *UI) InteractiveCanvas(id string, height float32, draw func(*Renderer, Rect, Pointer) error) {
-	id = u.widgetID(id)
+func (u *UI) InteractiveCanvas(id string, height float32, draw func(*Renderer, Rect, Pointer) error, options ...CanvasOptions) {
 	b := u.next(height)
-	events := u.control(id, b, false)
-	p := Pointer{u.input.x - b.X, u.input.y - b.Y, contains(u.visible(b), u.input.x, u.input.y), u.input.capture == id, activated(events)}
+	u.control(u.widgetID(id), b, false)
+	u.configurePointer(id, option(options))
+	p := u.State(id).Pointer
 	u.canvas(b, func(r *Renderer, b Rect) error { return draw(r, b, p) })
 }
 

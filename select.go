@@ -59,7 +59,7 @@ func (u *UI) popupSelect(id, label string, labels []string, selected *int, open 
 		label = "Search: " + m.query
 	}
 	n := len(u.targets)
-	hit := u.Button(localID, label+"   ▾", o.Style.Button)
+	hit := u.buttonContent(localID, nil, label, true, o.Style.Button)
 	if len(u.targets) == n {
 		return false
 	}

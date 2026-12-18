@@ -9,16 +9,26 @@ import (
 )
 
 func Deliver(in *backend.Input, e Event, zoom, height float32) {
+	if e.WithPen && in.Pen != nil {
+		in.Pen(e.Pen)
+	}
+	mods := backend.Mods(e.Shift, e.Ctrl, e.Alt, e.Super)
 	switch e.Kind {
+	case Modifiers:
+		in.SetMods(mods)
 	case Motion:
+		if e.WithMods {
+			in.SetMods(mods)
+		}
 		in.Motion(e.X/zoom, e.Y/zoom)
 	case Press, Release:
 		x, y := in.Position()
 		in.Button(x, y, e.Kind == Press)
-	case RightPress:
-		in.ContextClick(in.Position())
+	case RightPress, RightRelease, MiddlePress, MiddleRelease:
+		x, y := in.Position()
+		in.Auxiliary(x, y, e.Kind == MiddlePress || e.Kind == MiddleRelease, e.Kind == MiddlePress || e.Kind == RightPress)
 	case Scroll:
-		in.Wheel(e.Y/zoom + e.Lines*in.LineHeight)
+		in.Scroll(e.X/zoom+e.Horizontal*in.LineHeight, e.Y/zoom+e.Lines*in.LineHeight)
 	case Paste:
 		in.PasteTo(e.Target, e.Text)
 	case Leave:
@@ -27,6 +37,11 @@ func Deliver(in *backend.Input, e Event, zoom, height float32) {
 	case Blur:
 		in.Blur()
 	case Key:
+		ch := e.Rune
+		if e.Sym != 0 && e.Sym <= 255 {
+			ch = rune(e.Sym)
+		}
+		in.Command(ch, mods, e.Repeat)
 		if e.Ctrl {
 			switch e.Sym {
 			case 'a', 'A':

@@ -127,6 +127,7 @@ type Window struct {
 	hwnd, oldDPI, icon, style   uintptr
 	dpi                         uintptr
 	closed, active, resizing    bool
+	closeRequested              bool
 	inputState
 	err error
 	surface
@@ -286,7 +287,12 @@ func wndProc(h, id, wp, lp uintptr) uintptr {
 				return 0
 			}
 		case 0x10, 0x02: // WM_CLOSE, WM_DESTROY: unwind Run, never leave WM_QUIT behind
-			w.closed = true
+			if id == 0x02 {
+				w.closed = true
+			} else {
+				w.closeRequested = true
+			}
+			w.active = true
 			return 0
 		case 0x14: // WM_ERASEBKGND
 			return 1
@@ -334,6 +340,10 @@ func (w *Window) Run(draw drawFrame) error {
 			if w.closed || w.err != nil {
 				break
 			}
+		}
+		if w.closeRequested && !w.closed {
+			w.closeRequested = false
+			w.closed = w.AllowClose == nil || w.AllowClose()
 		}
 		if w.closed || w.err != nil || w.Dispatch() {
 			return w.err

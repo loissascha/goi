@@ -62,6 +62,7 @@ func Run(o *Window) (runErr error) {
 	bar, barHeight := o.Bar, o.BarHeight
 
 	opts := cocoa.Options{
+		AllowClose:  o.AllowClose,
 		DisplaySync: o.FrameInterval <= 0,
 		Title:       o.Title, Icon: o.Icon, Width: o.Width, Height: o.Height, Fixed: o.FixedSize,
 		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
@@ -142,7 +143,7 @@ func Run(o *Window) (runErr error) {
 				continue
 			}
 			handled, closed, err := bar.Input(e, driver, o.Captured(), o.Scale)
-			if closed || err != nil {
+			if err != nil || closed && o.AllowClose() {
 				return closed, err
 			}
 			if handled {

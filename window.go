@@ -36,11 +36,14 @@ type Options struct {
 	IdleInterval        time.Duration   // longer interval after unchanged frames; see backend defaults
 	Library             string          // SDL3 library path (only with -tags sdl3)
 	OnClose             func(*Renderer) // release resources before renderer destruction
+	OnCloseRequest      func() bool     // return false to keep the window open; see UI.ConfirmClose
 	OnDrop              func([]string)  // Goi Linux, Cocoa and Win32: receive local file drops before the frame
 }
 
 type windowState struct {
 	input
+	allowClose     func() bool
+	deferredQuit   bool
 	app            *App
 	window         WindowState
 	driver         windowDriver
@@ -215,6 +218,10 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	// A compositor can allow several input updates before one draw (Wayland).
 	// Consume queued actions only after widgets have seen them, exactly once.
 	clear(s.actions)
+	s.finishPointers(u.seen)
+	s.shortcuts = s.shortcuts[:0]
+	s.bindings, s.nextBindings = s.nextBindings, s.bindings
+	clear(s.nextBindings)
 	if s.focus != s.numberID {
 		s.numberID = ""
 	}
@@ -242,5 +249,29 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 			break
 		}
 	}
-	return u.closed, editing, u.err
+	return u.closed && (u.confirmed || s.requestClose()), editing, u.err
+}
+
+func (s *windowState) requestClose() bool {
+	return s.allowClose == nil || s.allowClose()
+}
+
+// ConfirmClose accepts a previously vetoed request without asking again.
+// Call after a successful save or explicit discard. A deferred application
+// quit also stops a tray app. Use CancelClose when dismissing the prompt.
+func (u *UI) ConfirmClose() {
+	if !u.valid() {
+		return
+	}
+	u.closed, u.confirmed = true, true
+	if s := u.window; s != nil && s.deferredQuit && s.app != nil {
+		s.app.cancel()
+	}
+}
+
+// CancelClose forgets a vetoed quit; the window stays open.
+func (u *UI) CancelClose() {
+	if u.valid() && u.window != nil {
+		u.window.deferredQuit = false
+	}
 }

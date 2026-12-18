@@ -1,6 +1,6 @@
 # InteractiveCanvas
 
-[Widgets](README.md) · `InteractiveCanvas(id string, height float32, draw func(*goi.Renderer, goi.Rect, goi.Pointer) error)`
+[Widgets](README.md) · `InteractiveCanvas(id string, height float32, draw func(*goi.Renderer, goi.Rect, goi.Pointer) error, options ...goi.CanvasOptions)`
 
 Adds focus, hit testing and pointer capture to [Canvas](canvas.md). `Hovered` tracks the visible area. `Held` continues outside during a drag. `Clicked` includes keyboard activation. Pointer coordinates are **local**: add the canvas origin before drawing.
 
@@ -12,3 +12,25 @@ ui.InteractiveCanvas("marker", 100, func(r *goi.Renderer, b goi.Rect, p goi.Poin
     return r.RenderFillRect(&mark)
 })
 ```
+
+### Navigation and painting
+
+```go
+ui.InteractiveCanvas("view", 300, func(r *goi.Renderer, b goi.Rect, p goi.Pointer) error {
+    if p.Down(goi.MiddleButton) {
+        if p.Modifiers.Shift() { pan(p.DeltaX, p.DeltaY) } else { orbit(p.DeltaX, p.DeltaY) }
+    }
+    if p.WheelY != 0 { zoomAt(p.X, p.Y, p.WheelY) }
+    return drawView(r, b)
+}, goi.CanvasOptions{CaptureWheel: true})
+```
+
+`Widget` accepts the same options. Buttons capture independently. `JustPressed` and `JustReleased` can both be true after a quick click. Clear a drag on `Cancelled` (for example after focus loss). `DeltaX/Y` accumulate motion; `WheelX/Y` accumulate logical scroll distances, positive right and down. Wheel capture only consumes scrolling over the visible control. Leave it off for ordinary scrolling in a parent view.
+
+For strokes, enable `Samples: true` and iterate `p.Samples()` in order. Each sample has local coordinates, button state, modifiers, pen data and a delivery timestamp. The slice lasts through the current draw. Up to 4,096 samples are retained per control; further samples replace the last entry. The [linked views example](../../examples/linked/main.go) locks a stroke to its starting pane and updates the shared image before drawing either pane.
+
+Set `Pen: true` for tablet input on Linux. Use `p.Pen.HasPressure` before reading `p.Pen.Pressure` (0–1 including zero). Keep a default brush size when unavailable. IDs are local to the backend and may change after reconnection. Tool buttons, eraser and proximity depend on the driver.
+
+- X11 samples the last active stylus via XI2 once per pointer input frame. This adds a server round trip for detected tablets. Samples in a frame share pressure. Detection relies on the device name and `Abs Pressure` axis. Proximity is inferred from the active device.
+- Wayland uses `zwp_tablet_manager_v2` where advertised. SDL3 consumes pen events directly. Win32 uses pointer pen messages, Cocoa uses tablet-point mouse events and GoGPU depends on its event provider.
+- Hardware and compositors can combine events. Test with your intended tablet and retain mouse controls.

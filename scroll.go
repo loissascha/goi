@@ -54,6 +54,9 @@ func (s *windowState) wheel(dy float32) {
 		return
 	}
 	// Children are registered after parents. Pass excess motion up at edges.
+	if s.canvasScroll(0, dy) {
+		return
+	}
 	for j := len(s.views) - 1; j >= 0 && dy != 0; j-- {
 		v := s.views[j]
 		if !v.disabled && contains(v.clip, s.x, s.y) {

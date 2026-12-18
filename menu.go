@@ -91,6 +91,7 @@ func (u *UI) MenuBar(id string, menus []MenuItem, style ...MenuStyle) {
 	}
 	s := styled(u.styles().Menu, style)
 	b := u.next(positive(s.ItemHeight, u.Theme.Height))
+	u.menuShortcuts(menus)
 	padding := dimension(s.Padding, 12)
 	cells := make([]Rect, len(menus))
 	var width float32
@@ -288,7 +289,7 @@ func (u *UI) drawPopup() {
 	pad := dimension(s.Padding, 12)
 	w := positive(s.MinWidth, 160)
 	for _, item := range items {
-		w = max(w, u.typeface().width(item.Label, u.scale)+40+2*pad)
+		w = max(w, u.typeface().width(item.Label+item.Shortcut.String(), u.scale)+40+2*pad)
 	}
 	w = min(w, u.Width)
 	height := min(u.Height, h*float32(len(items)))
@@ -338,7 +339,12 @@ func (u *UI) drawPopup() {
 			body.paintBox(row, paintOr(s.HoverBackground, Solid(u.Theme.Hover)), s.Radius)
 			c = colorOr(s.HoverText, u.Theme.Accent)
 		}
-		body.label(inset(row, pad), label, c, 0)
+		content := inset(row, pad)
+		if shortcut := item.Shortcut.String(); shortcut != "" {
+			body.alignedLabel(content, shortcut, c, AlignRight)
+			content.W -= body.typeface().width(shortcut, body.scale) + 12
+		}
+		body.label(content, label, c, 0)
 	}
 	u.border(m.box, s.Radius, s.BorderWidth, s.BorderColor)
 }

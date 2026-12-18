@@ -27,6 +27,13 @@ func (gpu *Device) RenderSurface(r *render.Frame, h *render.History) (image.Rect
 	var atlas *image.RGBA
 	if r.AtlasDirty {
 		atlas = r.Atlas
+		if sub := r.AtlasUpdate; !sub.Empty() {
+			g := &gpu.gl
+			g.pixelStorei(0x0cf2, int32(atlas.Stride/4)) // GL_UNPACK_ROW_LENGTH
+			g.texSubImage2D(texture2D, 0, int32(sub.Min.X), int32(sub.Min.Y), int32(sub.Dx()), int32(sub.Dy()), rgba, unsignedByte, &atlas.Pix[atlas.PixOffset(sub.Min.X, sub.Min.Y)])
+			g.pixelStorei(0x0cf2, 0)
+			atlas = nil
+		}
 	}
 	c := r.Background
 	if err := gpu.Begin(r.Bounds, dirty, c.R, c.G, c.B, r.VertexBytes(), atlas); err != nil {

@@ -106,6 +106,7 @@ func (u *UI) DrawImage(src image.Image, b Rect, fit ...ImageFit) error {
 
 type cachedImage struct {
 	texture *Texture
+	version uint64
 	used    bool
 }
 
@@ -134,7 +135,7 @@ func (u *UI) ImageTexture(src image.Image) (*Texture, error) {
 	}
 	c := u.font
 	if !reflect.ValueOf(src).Comparable() {
-		t, err := placeImage(u.r, src, nil)
+		t, err := placeImage(u.r, src, nil, image.Rectangle{}, false)
 		if err == nil {
 			c.transient = append(c.transient, t)
 		}
@@ -149,10 +150,29 @@ func (u *UI) ImageTexture(src image.Image) (*Texture, error) {
 		c.images[src] = entry
 	}
 	if !entry.used {
-		t, err := placeImage(u.r, src, entry.texture)
+		var dirty image.Rectangle
+		dynamic, ok := src.(*DynamicImage)
+		pixels := src
+		if ok {
+			pixels = dynamic.src
+			if dynamic.version != entry.version {
+				dirty = dynamic.dirty
+				if dirty.Empty() {
+					dirty = src.Bounds()
+				}
+			}
+		}
+		t, err := placeImage(u.r, pixels, entry.texture, dirty, ok)
 		if err != nil {
+			if entry.texture != nil {
+				entry.texture.Destroy()
+			}
 			delete(c.images, src)
 			return nil, err
+		}
+		if ok {
+			entry.version = dynamic.version
+			dynamic.dirty = image.Rectangle{}
 		}
 		entry.texture, entry.used = t, true
 	}

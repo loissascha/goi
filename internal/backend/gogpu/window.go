@@ -37,16 +37,25 @@ func Events(in *backend.Input, app nativeInput, zoom float32) {
 		switch e := ev.(type) {
 		case gc.FocusEvent:
 			if !e.Focused {
+				in.HeldLetters = [26]bool{}
 				in.Blur()
 			}
 		case gc.PointerEvent:
+			in.SetMods(backend.Modifiers(e.Modifiers))
+			if in.Pen != nil {
+				p := backend.PenState{}
+				if e.PointerType == gc.PointerTypePen && e.Type != gc.PointerCancel && e.Type != gc.PointerLeave {
+					p = backend.PenState{ID: uint64(e.PointerID), InRange: true, Eraser: e.Buttons.HasEraser(), HasPressure: true, Pressure: min(1, max(0, e.Pressure))}
+				}
+				in.Pen(p)
+			}
 			x, y := float32(e.X)/zoom, float32(e.Y)/zoom
 			switch e.Type {
 			case gc.PointerDown, gc.PointerUp:
 				if e.Button == gc.ButtonLeft {
 					in.Button(x, y, e.Type == gc.PointerDown)
-				} else if e.Button == gc.ButtonRight && e.Type == gc.PointerDown {
-					in.ContextClick(x, y)
+				} else if e.Button == gc.ButtonRight || e.Button == gc.ButtonMiddle {
+					in.Auxiliary(x, y, e.Button == gc.ButtonMiddle, e.Type == gc.PointerDown)
 				}
 			case gc.PointerMove:
 				in.Motion(x, y)
@@ -61,8 +70,16 @@ func Events(in *backend.Input, app nativeInput, zoom float32) {
 			case gc.ScrollDeltaPage:
 				unit = height
 			}
-			in.Wheel(float32(e.DeltaY) * unit)
+			in.Scroll(float32(e.DeltaX)*unit, float32(e.DeltaY)*unit)
 		case gc.KeyEvent:
+			in.SetMods(backend.Modifiers(e.Mods))
+			if e.Key >= gc.KeyA && e.Key <= gc.KeyZ {
+				index := e.Key - gc.KeyA
+				if e.Pressed {
+					in.Command('A'+rune(index), backend.Modifiers(e.Mods), in.HeldLetters[index])
+				}
+				in.HeldLetters[index] = e.Pressed
+			}
 			if !e.Pressed {
 				continue
 			}

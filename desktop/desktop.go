@@ -6,6 +6,10 @@ import (
 	"context"
 	"errors"
 	"image"
+	"runtime"
+	"strings"
+
+	"github.com/loissascha/goi/internal/backend"
 )
 
 // ErrUnsupported indicates that this platform has no implementation.
@@ -54,12 +58,43 @@ type TrayIcon struct {
 // MenuItem describes a tray menu entry. Submenus and separators have no
 // action. Checkable entries toggle before OnToggle is delivered.
 type MenuItem struct {
+	Shortcut            Shortcut // Goi window menus only; does not register a system hotkey.
 	Label               string
 	Separator, Disabled bool
 	Checkable, Checked  bool
 	Action              func()
 	OnToggle            func(bool)
 	Submenu             []MenuItem
+}
+
+// Shortcut matches a logical character with an exact modifier combination.
+type Shortcut struct {
+	Key  rune
+	Mods backend.Modifiers
+}
+
+func (s Shortcut) String() string {
+	if s.Key == 0 {
+		return ""
+	}
+	label := ""
+	if s.Mods&backend.Control != 0 {
+		label += "Ctrl+"
+	}
+	if s.Mods&backend.Alt != 0 {
+		label += "Alt+"
+	}
+	if s.Mods&backend.Shift != 0 {
+		label += "Shift+"
+	}
+	if s.Mods&backend.Super != 0 {
+		if runtime.GOOS == "darwin" {
+			label += "Cmd+"
+		} else {
+			label += "Super+"
+		}
+	}
+	return label + strings.ToUpper(string(s.Key))
 }
 
 // Tray is an optional status icon. Activations coalesce while unread.

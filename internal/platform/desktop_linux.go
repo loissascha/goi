@@ -52,6 +52,9 @@ func Run(o *Window) error {
 		}
 	}()
 	opts := linuxui.Options{Title: o.Title, AppID: o.AppID, Icon: o.Icon, Width: o.Width, Height: o.Height,
+		AllowClose:  o.AllowClose,
+		WantSamples: in.WantSamples,
+		WantPen:     in.WantPen, Pen: in.Pen,
 		FileDrops:     o.OnDrop != nil,
 		FrameInterval: o.FrameInterval, IdleInterval: o.IdleInterval,
 		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
@@ -87,7 +90,7 @@ func Run(o *Window) error {
 				continue
 			}
 			handled, close, err := bar.Input(e, f, o.Captured(), zoom)
-			if err != nil || close {
+			if err != nil || close && o.AllowClose() {
 				return nil, close, err
 			}
 			if handled {

@@ -11,12 +11,13 @@ import (
 )
 
 var (
-	setCapture     = user.NewProc("SetCapture")
-	releaseCapture = user.NewProc("ReleaseCapture")
-	trackMouse     = user.NewProc("TrackMouseEvent")
-	setCursor      = user.NewProc("SetCursor")
-	keyState       = user.NewProc("GetKeyState")
-	screenToClient = user.NewProc("ScreenToClient")
+	setCapture        = user.NewProc("SetCapture")
+	releaseCapture    = user.NewProc("ReleaseCapture")
+	trackMouse        = user.NewProc("TrackMouseEvent")
+	setCursor         = user.NewProc("SetCursor")
+	keyState          = user.NewProc("GetKeyState")
+	screenToClient    = user.NewProc("ScreenToClient")
+	getPointerPenInfo = user.NewProc("GetPointerPenInfo")
 )
 
 const (
@@ -30,12 +31,17 @@ const (
 	wmDown      = 0x201
 	wmUp        = 0x202
 	wmRight     = 0x204
+	wmRightUp   = 0x205
+	wmMiddle    = 0x207
+	wmMiddleUp  = 0x208
 	wmWheel     = 0x20a
+	wmHWheel    = 0x20e
 	wmLost      = 0x215
 	wmLeave     = 0x2a3
 )
 
 type event struct {
+	pen         backend.PenState
 	id, wp, lp  uintptr
 	x, y        int32
 	shift, ctrl bool
@@ -74,13 +80,38 @@ func (w *Window) SetCursor(cursor int) {
 func (w *Window) inputMessage(id, wp, lp uintptr) (uintptr, bool) {
 	e := event{id: id, wp: wp, lp: lp}
 	switch id {
+	case 0x245, 0x246, 0x247, 0x24a: // WM_POINTERUPDATE, DOWN, UP, LEAVE
+		if w.Input.Pen == nil || getPointerPenInfo.Find() != nil {
+			return 0, false
+		}
+		var info pointerPenInfo
+		if ok, _, _ := getPointerPenInfo.Call(wp&0xffff, uintptr(unsafe.Pointer(&info))); ok == 0 {
+			return 0, false
+		}
+		e.pen = backend.PenState{ID: uint64(info.id), InRange: info.flags&2 != 0, Eraser: info.penFlags&6 != 0, Buttons: info.penFlags & 1,
+			HasPressure: info.mask&1 != 0, Pressure: min(1, float32(info.pressure)/1024)}
+		e.x, e.y = info.x, info.y
+		screenToClient.Call(w.hwnd, uintptr(unsafe.Pointer(&e.x)))
+		e.wp = uintptr(info.keys)
+		// Handling the entire pointer sequence suppresses promoted mouse events.
+		switch id {
+		case 0x246:
+			e.id = wmDown
+		case 0x247:
+			e.id = wmUp
+		case 0x24a:
+			e.id = wmLeave
+			e.pen = backend.PenState{}
+		default:
+			e.id = wmMoveMouse
+		}
 	case wmCursor:
 		if uint16(lp) != 1 {
 			return 0, false
 		}
 		w.applyCursor()
 		return 1, true
-	case wmMoveMouse, wmDown, wmUp, wmRight, wmWheel:
+	case wmMoveMouse, wmDown, wmUp, wmRight, wmRightUp, wmMiddle, wmMiddleUp, wmWheel, wmHWheel:
 		e.x, e.y = int32(int16(lp)), int32(int16(lp>>16))
 		switch id {
 		case wmMoveMouse:
@@ -94,16 +125,18 @@ func (w *Window) inputMessage(id, wp, lp uintptr) (uintptr, bool) {
 				ok, _, _ := trackMouse.Call(uintptr(unsafe.Pointer(&t)))
 				w.tracking = ok != 0
 			}
-		case wmDown:
+		case wmDown, wmRight, wmMiddle:
 			setCapture.Call(w.hwnd)
 			w.captured = true
-		case wmUp:
+		case wmUp, wmRightUp, wmMiddleUp:
 			if !w.captured {
 				return 0, true
 			}
-			w.captured = false
-			releaseCapture.Call()
-		case wmWheel:
+			if wp&0x13 == 0 {
+				w.captured = false
+				releaseCapture.Call()
+			}
+		case wmWheel, wmHWheel:
 			screenToClient.Call(w.hwnd, uintptr(unsafe.Pointer(&e.x)))
 		}
 	case wmLeave:
@@ -121,7 +154,7 @@ func (w *Window) inputMessage(id, wp, lp uintptr) (uintptr, bool) {
 				releaseCapture.Call()
 			}
 		}
-	case wmKey:
+	case wmKey, 0x101: // WM_KEYUP also updates modifier state
 		e.shift = pressed(0x10)
 		e.ctrl = pressed(0x11) && !pressed(0x12) // AltGr also sets Ctrl
 	case wmUniChar:
@@ -158,17 +191,30 @@ func (w *Window) deliver(scale, height float32) {
 			continue
 		}
 		y -= float32(w.Top()) / scale
+		if in.Pen != nil && (e.id == wmMoveMouse || e.id == wmDown || e.id == wmUp || e.id == wmLeave) {
+			in.Pen(e.pen)
+		}
+		if e.id >= wmMoveMouse && e.id <= wmHWheel {
+			in.SetMods(backend.Mods(e.wp&4 != 0, e.wp&8 != 0, false, false))
+		}
 		switch e.id {
 		case wmMoveMouse:
 			in.Motion(x, y)
 		case wmDown, wmUp:
-			w.contentDrag = e.id == wmDown
+			w.contentDrag = e.id == wmDown || e.wp&0x13 != 0
 			in.Button(x, y, e.id == wmDown)
-		case wmRight:
-			in.ContextClick(x, y)
-		case wmWheel:
+		case wmRight, wmRightUp, wmMiddle, wmMiddleUp:
+			down := e.id == wmRight || e.id == wmMiddle
+			w.contentDrag = down || e.wp&0x13 != 0
+			in.Auxiliary(x, y, e.id == wmMiddle || e.id == wmMiddleUp, down)
+		case wmWheel, wmHWheel:
 			in.SetPosition(x, y)
-			in.Wheel(-float32(int16(e.wp>>16)) / 120 * in.LineHeight)
+			delta := float32(int16(e.wp>>16)) / 120 * in.LineHeight
+			if e.id == wmHWheel {
+				in.Scroll(delta, 0)
+			} else {
+				in.Wheel(-delta)
+			}
 		case wmLeave:
 			in.SetPosition(-1, -1)
 		case wmBlur:
@@ -180,6 +226,10 @@ func (w *Window) deliver(scale, height float32) {
 			w.contentDrag = false
 			in.CancelDrag()
 		case wmKey:
+			in.SetMods(backend.Mods(e.shift, e.ctrl, false, false))
+			if e.wp >= 'A' && e.wp <= 'Z' || e.wp >= '0' && e.wp <= '9' {
+				in.Command(rune(e.wp), backend.Mods(e.shift, e.ctrl, false, false), e.lp&(1<<30) != 0)
+			}
 			for range max(1, int(uint16(e.lp))) {
 				switch {
 				case e.ctrl && e.wp == 'V':
@@ -198,6 +248,8 @@ func (w *Window) deliver(scale, height float32) {
 					}
 				}
 			}
+		case 0x101:
+			in.SetMods(backend.Mods(e.shift, e.ctrl, false, false))
 		case wmChar, wmUniChar:
 			r := rune(e.wp)
 			if e.id == wmChar && r >= 0xd800 && r <= 0xdbff {

@@ -7,20 +7,46 @@ import (
 	"image"
 	"image/draw"
 
+	"github.com/Zyko0/go-sdl3/sdl"
 	"github.com/loissascha/goi/internal/platform"
 )
 
-func placeImage(r *Renderer, src image.Image, t *Texture) (*Texture, error) {
-	if t != nil {
+func placeImage(r *Renderer, src image.Image, t *Texture, dirty image.Rectangle, dynamic bool) (*Texture, error) {
+	if t != nil && dirty.Empty() {
 		return t, nil
 	}
 	b := src.Bounds()
 	if b.Dx() <= 0 || b.Dy() <= 0 || b.Dx() > 8192 || b.Dy() > 8192 {
 		return nil, fmt.Errorf("goi: unsupported image dimensions %dx%d", b.Dx(), b.Dy())
 	}
-	pixels := image.NewNRGBA(b)
-	draw.Draw(pixels, b, src, b.Min, draw.Src)
-	return platform.NewGlyphTexture(r, b.Dx(), b.Dy(), pixels.Pix)
+	region := b
+	if t != nil {
+		region = dirty
+	}
+	pixels, ok := src.(*image.NRGBA)
+	if !ok {
+		pixels = image.NewNRGBA(region)
+		draw.Draw(pixels, region, src, region.Min, draw.Src)
+	}
+	data := pixels.Pix[pixels.PixOffset(region.Min.X, region.Min.Y):]
+	if t != nil {
+		sub := region.Sub(b.Min)
+		rect := sdl.Rect{X: int32(sub.Min.X), Y: int32(sub.Min.Y), W: int32(sub.Dx()), H: int32(sub.Dy())}
+		return t, t.Update(&rect, data, int32(pixels.Stride))
+	}
+	if pixels.Stride != 4*b.Dx() {
+		packed := image.NewNRGBA(b)
+		draw.Draw(packed, b, pixels, b.Min, draw.Src)
+		data = packed.Pix
+	}
+	t, err := platform.NewGlyphTexture(r, b.Dx(), b.Dy(), data)
+	if err == nil && dynamic {
+		if err = t.SetScaleMode(sdl.SCALEMODE_NEAREST); err != nil {
+			t.Destroy()
+			return nil, err
+		}
+	}
+	return t, err
 }
 
 type Renderer = platform.Renderer

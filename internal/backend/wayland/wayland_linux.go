@@ -32,6 +32,7 @@ type client struct {
 	keys                                                             keyboardState
 	repeat                                                           keyRepeat
 	clipboard                                                        clipboard
+	tablet                                                           tabletSeat
 	axis                                                             scrollAxis
 	enterSerial                                                      uint32
 	shape                                                            Cursor
@@ -196,6 +197,7 @@ func (c *client) present(b *buffer, draw drawFrame) error {
 	}
 	clear(c.frame.Events) // pasted text can be substantially larger than a key event
 	c.frame.Events = c.frame.Events[:0]
+	c.bindTablet()
 	if c.geometry.ReadPixels == nil && (pixels == nil || pixels.Rect.Dx() != b.width || pixels.Rect.Dy() != b.height) {
 		return errors.New("Wayland frame size does not match presentation buffer")
 	}
@@ -326,6 +328,8 @@ func (c *client) bind(m message) error {
 		if *target == 0 {
 			c.clipboard.version = version
 		}
+	case "zwp_tablet_manager_v2":
+		target = &c.tablet.manager
 	case "xdg_wm_base":
 		target = &c.wm
 	case "zxdg_exporter_v2":
@@ -428,7 +432,7 @@ func (c *client) dispatch(id, op uint32, m message) error {
 		case 0:
 			return c.configureTop(m)
 		case 1:
-			c.closed = true
+			c.closed = c.geometry.AllowClose == nil || c.geometry.AllowClose()
 		}
 	case c.shell:
 		if op == 0 {
@@ -465,6 +469,9 @@ func (c *client) dispatch(id, op uint32, m message) error {
 	case c.seat, c.pointer, c.keyboard:
 		return c.input(id, op, m)
 	default:
+		if id == c.tablet.id || c.tablet.tools[id] != nil || c.tablet.devices[id] {
+			return c.tabletEvent(id, op, m)
+		}
 		return c.clipboard.event(id, op, m)
 	}
 	return c.err

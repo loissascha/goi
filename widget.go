@@ -80,6 +80,7 @@ func (u *UI) State(id string) WidgetState {
 			s.RightClicked = s.RightClicked || e.right
 		}
 		s.Pointer = Pointer{X: i.x - t.full.X, Y: i.y - t.full.Y, Hovered: s.Hovered, Held: s.Pressed, Clicked: s.Clicked}
+		i.populate(&s.Pointer, key)
 		return s
 	}
 	return WidgetState{Disabled: !enabled, Changed: u.changed[key]}
@@ -146,11 +147,12 @@ type WidgetContext struct {
 
 // Widget reserves a focusable control without painting a default surface.
 // The clipped draw may be deferred or skipped; state is always synchronous.
-func (u *UI) Widget(id string, height float32, draw func(WidgetContext) error) WidgetState {
+func (u *UI) Widget(id string, height float32, draw func(WidgetContext) error, options ...CanvasOptions) WidgetState {
 	b := u.next(max(0, height))
 	if _, ok := u.registerControl(u.widgetID(id), b, false); !ok {
 		return WidgetState{}
 	}
+	u.configurePointer(id, option(options))
 	s := u.State(id)
 	if draw != nil {
 		body := *u

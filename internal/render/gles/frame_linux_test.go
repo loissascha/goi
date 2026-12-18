@@ -137,7 +137,12 @@ func TestGLESReadback(t *testing.T) {
 		}
 		r.RenderFillRect(&render.Rect{X: x, Y: 1, W: 6, H: 4})
 		r.DrawGlyph(glyph, tint, render.Rect{X: 8, Y: 7, W: 2, H: 1})
-		previous, err = r.PlaceImage(img, previous)
+		var update image.Rectangle
+		if i == 3 {
+			img.SetNRGBA(0, 0, color.NRGBA{R: 204, A: 255})
+			update = img.Bounds()
+		}
+		previous, err = r.PlaceImage(img, previous, update)
 		if err != nil {
 			t.Fatal(err)
 		}

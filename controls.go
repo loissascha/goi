@@ -62,7 +62,22 @@ func (u *UI) NumberField(id string, value *int, low, high int, options ...Number
 		draft = i.numberDraft
 	}
 	parts := []*UI{u}
-	if !o.HideButtons {
+	// Reserve a stable editing width even as the draft gains digits.
+	buttons := !o.HideButtons
+	if buttons {
+		style := styled(u.styles().TextField, []TextFieldStyle{o.Style})
+		body := *u
+		body.Theme.FontSize = positive(style.FontSize, u.Theme.FontSize)
+		face := body.typeface()
+		minimum := 2*dimension(style.Padding, 12) + face.width("000", u.scale)
+		for _, affix := range []string{o.Prefix, o.Suffix} {
+			if affix != "" {
+				minimum += face.width(affix, u.scale) + u.Theme.Gap
+			}
+		}
+		buttons = u.w >= 2*(u.Theme.Height+u.Theme.Gap)+minimum
+	}
+	if buttons {
 		parts = u.Split(Flex(1), Fixed(u.Theme.Height), Fixed(u.Theme.Height))
 	}
 	step := 0
@@ -78,10 +93,10 @@ func (u *UI) NumberField(id string, value *int, low, high int, options ...Number
 	if n, err := strconv.Atoi(draft); err == nil {
 		*value = min(high, max(low, n))
 	}
-	if !o.HideButtons && parts[1].Button(localID+"/less", "−") {
+	if buttons && parts[1].Button(localID+"/less", "−") {
 		step--
 	}
-	if !o.HideButtons && parts[2].Button(localID+"/more", "+") {
+	if buttons && parts[2].Button(localID+"/more", "+") {
 		step++
 	}
 	normalize := submit || step != 0

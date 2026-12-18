@@ -43,6 +43,7 @@ func (k *keyboard) load(conn *xgb.Conn) error {
 
 func (k *keyboard) key(e x.KeyPressEvent) ui.Event {
 	out := ui.Event{Kind: ui.Key, Shift: e.State&x.ModMaskShift != 0, Ctrl: e.State&x.ModMaskControl != 0,
+		Alt: e.State&(x.ModMask1|x.ModMask5) != 0, Super: e.State&x.ModMask4 != 0,
 		Repeat: e.Detail == k.released && e.Time == k.time}
 	if k.xkb.state != 0 && k.character != nil {
 		out.Sym = k.xkb.lookup(e)
@@ -106,7 +107,7 @@ func (c *client) setCursor(shape ui.Cursor) {
 
 func (c *client) push(e ui.Event) {
 	events := c.frame.Events
-	if n := len(events); n > 0 && e.Kind == ui.Motion && events[n-1].Kind == ui.Motion {
+	if n := len(events); n > 0 && e.Kind == ui.Motion && events[n-1].Kind == ui.Motion && (n >= 4096 || c.opts.WantSamples == nil || !c.opts.WantSamples()) {
 		events[n-1] = e
 		return
 	}
@@ -115,6 +116,10 @@ func (c *client) push(e ui.Event) {
 
 func (c *client) motion(x, y int16) {
 	c.push(ui.Event{Kind: ui.Motion, X: float32(x), Y: float32(y)})
+}
+
+func (c *client) pointerMods(state uint16) {
+	c.push(ui.Event{Kind: ui.Modifiers, Shift: state&x.ModMaskShift != 0, Ctrl: state&x.ModMaskControl != 0, Alt: state&x.ModMask1 != 0, Super: state&x.ModMask4 != 0})
 }
 
 func (c *client) event(event xgb.Event) error {
@@ -150,26 +155,39 @@ func (c *client) event(event xgb.Event) error {
 		c.motion(e.EventX, e.EventY)
 	case x.LeaveNotifyEvent:
 		// During the implicit button grab we still receive motion and release.
-		if e.State&x.ButtonMask1 == 0 {
+		if e.State&(x.ButtonMask1|x.ButtonMask2|x.ButtonMask3) == 0 {
 			c.push(ui.Event{Kind: ui.Leave})
 		}
 	case x.MotionNotifyEvent:
 		c.rootX, c.rootY = e.RootX, e.RootY
-		c.motion(e.EventX, e.EventY)
+		c.push(ui.Event{Kind: ui.Motion, X: float32(e.EventX), Y: float32(e.EventY), Shift: e.State&x.ModMaskShift != 0, Ctrl: e.State&x.ModMaskControl != 0, Alt: e.State&x.ModMask1 != 0, Super: e.State&x.ModMask4 != 0, WithMods: true})
 	case x.ButtonPressEvent:
 		c.rootX, c.rootY = e.RootX, e.RootY
+		c.pointerMods(e.State)
 		c.motion(e.EventX, e.EventY)
 		switch e.Detail {
 		case 1:
 			c.push(ui.Event{Kind: ui.Press, Time: uint32(e.Time)})
+		case 2:
+			c.push(ui.Event{Kind: ui.MiddlePress})
 		case 3:
 			c.push(ui.Event{Kind: ui.RightPress})
 		case 4:
 			c.push(ui.Event{Kind: ui.Scroll, Lines: -1})
 		case 5:
 			c.push(ui.Event{Kind: ui.Scroll, Lines: 1})
+		case 6, 7:
+			c.push(ui.Event{Kind: ui.Scroll, Horizontal: float32(e.Detail-6)*2 - 1})
 		}
 	case x.ButtonReleaseEvent:
+		if e.Detail == 2 || e.Detail == 3 {
+			c.motion(e.EventX, e.EventY)
+			kind := ui.MiddleRelease
+			if e.Detail == 3 {
+				kind = ui.RightRelease
+			}
+			c.push(ui.Event{Kind: kind})
+		}
 		if e.Detail == 1 {
 			c.motion(e.EventX, e.EventY)
 			c.push(ui.Event{Kind: ui.Release, Time: uint32(e.Time)})
@@ -179,6 +197,21 @@ func (c *client) event(event xgb.Event) error {
 		c.push(c.keys.key(e))
 	case x.KeyReleaseEvent:
 		c.keys.released, c.keys.time = e.Detail, e.Time
+		// X11's state describes the instant just before release.
+		if c.keys.xkb.state != 0 {
+			k := &c.keys.xkb
+			switch k.symbol(k.state, uint32(e.Detail)) {
+			case 0xffe1, 0xffe2:
+				e.State &^= x.ModMaskShift
+			case 0xffe3, 0xffe4:
+				e.State &^= x.ModMaskControl
+			case 0xffe9, 0xffea:
+				e.State &^= x.ModMask1
+			case 0xffeb, 0xffec:
+				e.State &^= x.ModMask4
+			}
+			c.pointerMods(e.State)
+		}
 	case x.MappingNotifyEvent:
 		if e.Request != x.MappingPointer {
 			return c.keys.load(c.conn)
@@ -212,7 +245,7 @@ func (c *client) event(event xgb.Event) error {
 		if e.Type == c.atoms["WM_PROTOCOLS"] {
 			switch e.Data.Data32[0] {
 			case c.atom("WM_DELETE_WINDOW"):
-				c.closed = true
+				c.closed = c.opts.AllowClose == nil || c.opts.AllowClose()
 			case c.atom("_NET_WM_PING"):
 				// Return the original timestamp and client ID even while hidden.
 				e.Window = c.screen.Root

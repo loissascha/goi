@@ -36,6 +36,8 @@ func contains(r Rect, x, y float32) bool {
 }
 
 type target struct {
+	canvas  CanvasOptions
+	custom  bool
 	context bool
 	parent  *viewport
 	full    Rect
@@ -55,6 +57,9 @@ type action struct {
 }
 
 type input struct {
+	pointerInput
+	shortcuts                     []keyPress
+	bindings, nextBindings        map[keyPress]bool
 	lastClickID                   string
 	lastClickTime                 time.Time
 	lastClickX, lastClickY        float32
@@ -149,6 +154,7 @@ func (i *input) button(x, y float32, down bool) {
 	id := i.hit(x, y)
 	if down {
 		i.capture, i.focus = id, id
+		i.transition(id, LeftButton, true)
 		i.send(id, action{drag: true, press: true, x: x, y: y})
 		return
 	}
@@ -162,11 +168,13 @@ func (i *input) button(x, y float32, down bool) {
 	if !a.click || a.double {
 		i.lastClickID = ""
 	}
+	i.transition(i.capture, LeftButton, false)
 	i.send(i.capture, a)
 	i.capture = ""
 }
 
 func (i *input) motion(x, y float32) {
+	dx, dy := x-i.x, y-i.y
 	i.x, i.y = x, y
 	if i.scrollDrag != "" {
 		for _, v := range i.views {
@@ -179,10 +187,14 @@ func (i *input) motion(x, y float32) {
 		}
 		return
 	}
-	i.send(i.capture, action{drag: true, x: x, y: y})
+	i.pointerMotion(dx, dy)
+	if i.customTarget(i.capture) == nil {
+		i.send(i.capture, action{drag: true, x: x, y: y})
+	}
 }
 
 func (i *input) cancelDrag() {
+	i.cancelPointers()
 	i.capture, i.scrollDrag = "", ""
 }
 
@@ -211,12 +223,17 @@ func (i *input) tab(reverse bool) {
 
 func (s *windowState) backendInput() backend.Input {
 	return backend.Input{
+		WantPen:     func() bool { return s.wantPen },
+		WantSamples: func() bool { return s.wantSamples },
 		LineHeight:  s.theme.Height,
 		Position:    func() (float32, float32) { return s.x, s.y },
 		SetPosition: func(x, y float32) { s.x, s.y = x, y },
 		Motion:      s.motion, ContextClick: s.contextClick, Button: s.button,
-		CancelDrag: s.cancelDrag, Blur: func() { s.focus = ""; s.cancelDrag() },
-		Wheel: s.wheel, Tab: s.tab, Escape: s.escape,
+		CancelDrag: s.cancelDrag, Blur: func() { s.focus = ""; s.cancelDrag(); s.mods = 0; s.pen = PenState{} },
+		Aux: s.auxiliary, Modifiers: func(m backend.Modifiers) { s.mods = m }, Shortcut: s.keyPress,
+		Horizontal: func(dx float32) { s.canvasScroll(dx, 0) },
+		Pen:        func(p backend.PenState) { s.pen = p },
+		Wheel:      s.wheel, Tab: s.tab, Escape: s.escape,
 		Key:   func(k backend.Key, shift bool) { s.send(s.focus, action{key: k, shift: shift}) },
 		Text:  func(text string) { s.send(s.focus, action{text: text}) },
 		Paste: s.paste,

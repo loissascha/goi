@@ -22,12 +22,14 @@ type Config struct {
 	Input                            Input
 	Open                             func(Driver, func(string) bool)
 	Dispatch                         func() bool
+	AllowClose                       func() bool
 	State                            func(maximized, fullscreen, focused bool)
 }
 
 // Input delivers logical coordinates and editing commands synchronously.
 // The UI owns focus, capture and action queues across updates.
 type Input struct {
+	HeldLetters              [26]bool // for adapters without an explicit key repeat flag
 	LineHeight               float32
 	Position                 func() (float32, float32)
 	SetPosition              func(x, y float32)
@@ -35,9 +37,85 @@ type Input struct {
 	Button                   func(x, y float32, down bool)
 	CancelDrag, Blur, Escape func()
 	Wheel                    func(float32)
+	Horizontal               func(float32)
+	Aux                      func(x, y float32, middle, down bool)
+	Modifiers                func(Modifiers)
+	Shortcut                 func(rune, Modifiers)
+	Pen                      func(PenState)
+	WantSamples              func() bool
+	WantPen                  func() bool
 	Tab                      func(reverse bool, height float32)
 	Key                      func(Key, bool)
 	Text                     func(string)
 	Paste                    func(func() (string, error))
 	PasteTo                  func(target, text string)
+}
+
+type Modifiers uint8
+
+const (
+	Shift Modifiers = 1 << iota
+	Control
+	Alt
+	Super
+)
+
+func Mods(shift, ctrl, alt, super bool) (m Modifiers) {
+	if shift {
+		m |= Shift
+	}
+	if ctrl {
+		m |= Control
+	}
+	if alt {
+		m |= Alt
+	}
+	if super {
+		m |= Super
+	}
+	return
+}
+
+func (m Modifiers) Shift() bool { return m&Shift != 0 }
+
+func (m Modifiers) Ctrl() bool  { return m&Control != 0 }
+func (m Modifiers) Alt() bool   { return m&Alt != 0 }
+func (m Modifiers) Super() bool { return m&Super != 0 }
+
+func (in *Input) SetMods(m Modifiers) {
+	if in.Modifiers != nil {
+		in.Modifiers(m)
+	}
+}
+
+func (in *Input) Command(key rune, m Modifiers, repeat bool) {
+	in.SetMods(m)
+	if in.Shortcut != nil && !repeat {
+		in.Shortcut(key, m)
+	}
+}
+
+func (in *Input) Auxiliary(x, y float32, middle, down bool) {
+	if in.Aux != nil {
+		in.Aux(x, y, middle, down)
+	}
+	if down && !middle {
+		in.ContextClick(x, y)
+	}
+}
+
+func (in *Input) Scroll(x, y float32) {
+	if x != 0 && in.Horizontal != nil {
+		in.Horizontal(x)
+	}
+	if y != 0 {
+		in.Wheel(y)
+	}
+}
+
+type PenState struct {
+	ID                           uint64
+	InRange, Eraser, HasPressure bool
+	Pressure                     float32
+	Buttons                      uint32
 }

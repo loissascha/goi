@@ -101,4 +101,23 @@ For square corners you can simply call `ui.DrawImage(photo, corner, goi.ImageCov
 
 Reuse the same decoded image across frames. Goi caches standard Go image pointers while they're in use. Treat their pixels as immutable; supply a **new image** when the picture changes. Custom image values that can't be compared are uploaded on each use.
 
+### Frequently changing pixels
+
+For a preview, video frame or painting, keep a fixed-size buffer and wrap it once:
+
+```go
+pixels := image.NewNRGBA(image.Rect(0, 0, 800, 640))
+preview := goi.NewDynamicImage(pixels)
+// In the frame, before drawing the image:
+if changed {
+    renderInto(pixels)
+    preview.MarkDirty()
+}
+ui.Image(preview, 320)
+```
+
+`MarkDirtyRect(region)` limits the source copy to the union of changes in source coordinates. Use `MarkDirty()` after a full render. Both take effect on the next use in a new frame. `DrawImage` and `ImageTexture` accept the same wrapper. Keep the buffer stable during the frame; transfer worker results to the frame goroutine before updating it. Create a new wrapper when resizing.
+
+`*image.NRGBA` avoids conversion and supports allocation-free native atlas updates. Native renderers and SDL dynamic images use nearest sampling. GLES and SDL can upload subregions. Atlas growth, relocation or other renderers may require larger transfers or full redraws. Run `go test . -bench=BenchmarkViewportPixels -benchmem` to measure CPU placement separately from presentation.
+
 Fit modes affect display size, not memory use. Resize large originals before passing them to Goi, especially for thumbnail grids. Native renderers pack visible pictures into a shared texture up to 8192 × 8192 pixels, with the first 1024 rows reserved for text and icons. Device limits may be lower. A texture that cannot fit returns an error through `Run` or the drawing helper.

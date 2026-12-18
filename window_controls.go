@@ -19,8 +19,10 @@ type WindowState struct {
 type windowDriver = backend.Driver
 
 func (s *windowState) backendConfig(o Options) backend.Config {
+	s.allowClose = o.OnCloseRequest
 	return backend.Config{
-		Title: o.Title, Renderer: o.Renderer, Icon: o.Icon, Width: o.Width, Height: o.Height,
+		AllowClose: s.requestClose,
+		Title:      o.Title, Renderer: o.Renderer, Icon: o.Icon, Width: o.Width, Height: o.Height,
 		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
 		FixedSize: o.FixedSize, Maximized: o.Maximized, Fullscreen: o.Fullscreen, Scale: o.Scale,
 		Input: s.backendInput(),
@@ -31,7 +33,23 @@ func (s *windowState) backendConfig(o Options) backend.Config {
 				s.window.Backend = Backend
 			}
 		},
-		Dispatch: func() bool { return s.app != nil && s.app.dispatch() },
+		Dispatch: func() bool {
+			a := s.app
+			if a == nil || !a.dispatch() {
+				return false
+			}
+			if a.ctx.Err() != nil {
+				return true
+			}
+			if s.requestClose() {
+				return true
+			}
+			a.mu.Lock()
+			s.deferredQuit = s.deferredQuit || a.quitting
+			a.closing, a.quitting, a.next = false, false, nil
+			a.mu.Unlock()
+			return false
+		},
 		State: func(maximized, fullscreen, focused bool) {
 			s.window.Maximized, s.window.Fullscreen, s.window.Focused = maximized, fullscreen, focused
 		},

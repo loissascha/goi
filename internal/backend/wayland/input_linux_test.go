@@ -143,14 +143,41 @@ func TestWheelAndTouchpadFrames(t *testing.T) {
 	}{
 		{9, words(0, 60)}, {4, words(0, 0, 2560)}, {5, nil},
 		{4, words(0, 0, 160)}, {4, words(0, 0, 32)}, {5, nil},
+		{9, words(1, 120)}, {4, words(0, 1, 2560)}, {5, nil},
 	} {
 		if err := c.input(c.pointer, ev.op, ev.m); err != nil {
 			t.Fatal(err)
 		}
 	}
 	got := c.frame.Events
-	if len(got) != 2 || got[0] != (Event{Kind: Scroll, Lines: 0.5}) || got[1] != (Event{Kind: Scroll, Y: 0.75}) {
+	if len(got) != 3 || got[0] != (Event{Kind: Scroll, Lines: 0.5}) || got[1] != (Event{Kind: Scroll, Y: 0.75}) || got[2] != (Event{Kind: Scroll, Horizontal: 1}) {
 		t.Fatalf("duplicate wheel distance or lost fractional motion: %+v", got)
+	}
+}
+
+func TestTabletToolFrame(t *testing.T) {
+	c, _ := pair(t)
+	c.tablet.manager, c.seat, c.surface = 12, 13, 14
+	c.geometry.WantPen = func() bool { return true }
+	c.bindTablet()
+	const tool = 0xff000005
+	if err := c.dispatch(c.tablet.id, 1, words(tool)); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range []struct {
+		op uint32
+		m  message
+	}{
+		{0, words(0x141)}, {6, words(1, 2, c.surface)}, {8, words(7)}, {10, words(256, 512)}, {11, words(32768)}, {18, words(22)},
+		{9, nil}, {7, nil}, {18, words(23)},
+	} {
+		if err := c.dispatch(tool, e.op, e.m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := c.frame.Events
+	if len(got) != 5 || got[0].X != 1 || !got[0].Pen.Eraser || got[0].Pen.Pressure < .5 || got[1].Kind != Press || got[3].Kind != Release || got[4].Kind != Leave {
+		t.Fatal(got)
 	}
 }
 

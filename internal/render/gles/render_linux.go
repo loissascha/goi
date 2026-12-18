@@ -41,6 +41,7 @@ type glAPI struct {
 	blendFuncSeparate                      func(uint32, uint32, uint32, uint32)
 	texParameteri                          func(uint32, uint32, int32)
 	texImage2D                             func(uint32, int32, int32, int32, int32, int32, uint32, uint32, *byte)
+	texSubImage2D                          func(uint32, int32, int32, int32, int32, int32, uint32, uint32, *byte)
 	viewport, scissor                      func(int32, int32, int32, int32)
 	clearColor                             func(float32, float32, float32, float32)
 	drawArrays                             func(uint32, int32, int32)
@@ -61,7 +62,8 @@ func (g *glAPI) load(lib uintptr) error {
 		"glVertexAttribPointer": &g.vertexAttribPointer, "glEnableVertexAttribArray": &g.enableVertexAttribArray,
 		"glEnable": &g.enable, "glClear": &g.clear, "glBlendFuncSeparate": &g.blendFuncSeparate,
 		"glTexParameteri": &g.texParameteri, "glTexImage2D": &g.texImage2D,
-		"glViewport": &g.viewport, "glScissor": &g.scissor, "glClearColor": &g.clearColor,
+		"glTexSubImage2D": &g.texSubImage2D,
+		"glViewport":      &g.viewport, "glScissor": &g.scissor, "glClearColor": &g.clearColor,
 		"glDrawArrays": &g.drawArrays, "glPixelStorei": &g.pixelStorei, "glReadPixels": &g.readPixels,
 	})
 }
