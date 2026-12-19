@@ -67,6 +67,7 @@ type UI struct {
 
 // All regions contribute to one ordered list of targets and one ID namespace.
 type frameState struct {
+	dockPreview         func()
 	drawPanel           func()
 	inPanel             bool
 	edits               map[string]uint8

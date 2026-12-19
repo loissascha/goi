@@ -8,6 +8,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 |---|---|
 | Build an app | [Frames and state](app.md), [widget IDs and keyboard input](app.md#controls-and-layout), [responsive layouts](layout.md), [panels](widgets/panel.md) |
 | Share a document between windows | [WindowGroup, focus, redraw and close requests](multiple-windows.md), [postcard editor and preview](../examples/windows/main.go) |
+| Arrange detachable tools | [DockSpace, tab groups and saved layouts](widgets/docking.md), [High country print studio](../examples/docking/main.go) |
 | Build reusable controls | [Local IDs, widget state and focus](widgets/widget.md), [custom widgets](widgets/widget.md#custom-widgets) |
 | Edit images and captions | [ImageViewer, pan, zoom and pixel inspection](widgets/image-viewer.md), [GradientEditor, DrawGradient and FontPicker](widgets/studio.md) |
 | Edit and search documents | [TextEditor selection, Find, indentation and TextSpan highlights](widgets/text-area.md#search-and-highlighting), [IME composition and caret positioning](editor.md#composition) |
@@ -37,6 +38,8 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Update live previews | [Reuse image buffers and mark changed regions with `DynamicImage`](widgets/images.md#frequently-changing-pixels) |
 | Choose a platform backend | [Backends, renderers and build tags](backends.md) |
 | Ship to users | [Build and package for Windows, Linux and macOS](shipping.md), [sign and notarize a macOS app](macos-packaging.md) |
+
+Try [Round 8C docking](widgets/docking.md) with `go run ./examples/docking`. Drag **Sky** to the opposite edge. Drop **Terrain** in the center to float it on native Linux or Win32. Choose **Save layout**, **Reset**, then **Restore**. To keep the layout between runs, pass `-layout workspace.json` and click **Save layout**.
 
 Try [Round 8B multiple windows](multiple-windows.md) with `go run ./examples/windows`. Change the destination in the editor, then click **Next palette** in the preview. Close either window and reopen it from the other. Native Linux and Win32 use two windows. Other builds show both views side by side.
 

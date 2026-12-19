@@ -220,6 +220,9 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	u.check(r.Clear())
 	s.frame(&u)
 	u.finishColumns()
+	if u.dockPreview != nil {
+		u.dockPreview()
+	}
 	previousModal := s.modalID
 	if u.modal != nil {
 		u.modal(&u)

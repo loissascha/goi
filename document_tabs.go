@@ -69,6 +69,10 @@ func moveDocument(tabs []DocumentTab, from, to int) {
 // DocumentTabs draws a single focus stop. Dragging reorders tabs in place;
 // closing always requires the caller to remove the document.
 func (u *UI) DocumentTabs(id string, tabs []DocumentTab, active *string, options ...DocumentTabsOptions) DocumentTabsResult {
+	return u.documentTabs(id, tabs, active, option(options), nil)
+}
+
+func (u *UI) documentTabs(id string, tabs []DocumentTab, active *string, o DocumentTabsOptions, drop func(string, float32, float32)) DocumentTabsResult {
 	var result DocumentTabsResult
 	before := *active
 	n := len(tabs)
@@ -78,7 +82,6 @@ func (u *UI) DocumentTabs(id string, tabs []DocumentTab, active *string, options
 		return result
 	}
 	key := u.widgetID(id)
-	o := option(options)
 	style := styled(u.styles().Tabs, []TabsStyle{o.Style})
 	box := u.next(positive(style.Height, u.Theme.Height))
 	if _, ok := u.registerControl(key, box, false); !ok {
@@ -138,6 +141,9 @@ func (u *UI) DocumentTabs(id string, tabs []DocumentTab, active *string, options
 			from := index(strip.pressed)
 			strip.pressed = ""
 			if !e.click {
+				if drop != nil && from >= 0 && !strip.closing && !tabs[from].Disabled && !contains(box, e.x, e.y) {
+					drop(tabs[from].ID, e.x, e.y)
+				}
 				continue
 			}
 			if from < 0 {

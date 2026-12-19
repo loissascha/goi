@@ -14,10 +14,12 @@ func (u *UI) Scope(key string, layout func(*UI)) {
 	}
 	u.WithTheme(u.Theme, func(body *UI) {
 		// Length-prefix segments so that keys containing separators are safe.
-		body.scope += "\x00" + strconv.Itoa(len(key)) + ":" + key
+		body.scope += scopeKey(key)
 		layout(body)
 	})
 }
+
+func scopeKey(key string) string { return "\x00" + strconv.Itoa(len(key)) + ":" + key }
 
 func (u *UI) widgetID(id string) string {
 	if id == "" {

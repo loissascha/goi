@@ -8,6 +8,8 @@ Run `go run ./examples/windows`. Type a destination, resize the title and toggle
 
 ## One model, two views
 
+For tools that can move between a tab group and a separate native window, [DockSpace](widgets/docking.md) manages the tool windows in your group.
+
 Use one group per application. Queue the initial windows and call `Run` once from `main`. Each frame receives its own `UI`. Here both views capture the same string:
 
 ```go

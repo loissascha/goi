@@ -48,6 +48,8 @@ The application can persist a list of IDs separately from the tools. A nil order
 
 ## Sidebar
 
+For multiple tools sharing a resizable edge, including detachable tabs and layout restoration, see [DockSpace](docking.md).
+
 Keep a `goi.SidebarState` across frames. Its zero value opens a right sidebar at 30% of usable width. `Fraction` always describes the sidebar share, including on the left. Set `SidebarOptions.Left` for a navigation pane.
 
 ```go
