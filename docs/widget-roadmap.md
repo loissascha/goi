@@ -2,7 +2,7 @@
 
 [Application guide](guide.md) · [Widget reference](widgets/README.md) · [Editor follow-ups](editor-followups.md) · [Audio follow-ups](audio-followups.md)
 
-**Current: [Round 6 — Desktop integration](#round-6--desktop-integration).** Rounds 1–5 delivered the widget set. Rounds 6–11 focus on using it in desktop applications. Each checkpoint includes a runnable example or reproducer, a reference, automated checks and a list of remaining platform tests. Checkmarks indicate implementation with the documented scope. Record runtime coverage separately from [build and dependency checks](../AGENTS.md).
+**Current: [Round 7 — Rendering and graphics](#round-7--rendering-and-graphics).** Rounds 1–5 delivered the widget set. Rounds 6–11 focus on using it in desktop applications. Each checkpoint includes a runnable example or reproducer, a reference, automated checks and a list of remaining platform tests. Checkmarks indicate implementation with the documented scope. Record runtime coverage separately from [build and dependency checks](../AGENTS.md).
 
 Keep existing simple calls working. Leave filesystem operations, document history, painting and synthesis with applications. Native clipboard interoperability is the highest outstanding editor priority. Native audio device, loopback latency and device-loss checks remain open.
 
@@ -60,7 +60,13 @@ Keep existing simple calls working. Leave filesystem operations, document histor
 
 ## Round 7 — Rendering and graphics
 
-- [ ] Compare [studio](../examples/studio/main.go) CPU smoothing with per-image GPU filtering. Check alpha, atlas edges, image reuse and tiled large images at multiple display scales.
+### 7A · Image filtering
+
+- [x] [DrawImageLinear and smooth previews](widgets/images.md#bilinear-filtering) on GLES and Metal, with cached CPU fallback. Large GPU sources use a tile-aligned visible region. Compare [Studio](../examples/studio/main.go) and test GLES readback against software at 1×, 1.25× and 2×.
+- [ ] Verify Metal shaders and physical Retina displays. Measure pan and zoom with real editor documents. [Validation details](editor-followups.md#advanced-editor-validation).
+
+### Next stages
+
 - [ ] Add transforms, paths and Bézier curves, masks, offscreen surfaces and blend modes in stages. Compare pixels across software and accelerated renderers.
 - [ ] Investigate font fallback, shaping and Unicode text coverage. Verify real IME candidate placement on SDL3 and extend composition to native backends.
 

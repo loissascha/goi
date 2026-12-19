@@ -172,6 +172,53 @@ func TestImageViewerTransform(t *testing.T) {
 	}
 }
 
+func TestLinearCanvasCache(t *testing.T) {
+	pixels := image.NewNRGBA(image.Rect(4, 6, 8, 8))
+	for y := 6; y < 8; y++ {
+		for x := 4; x < 8; x++ {
+			pixels.SetNRGBA(x, y, Color{R: uint8((x - 4) * 80), A: 255})
+		}
+	}
+	img := NewDynamicImage(pixels)
+	show := true
+	s, draw := widgetFrames(t, func(u *UI) {
+		if !show {
+			return
+		}
+		u.Canvas(64, func(_ *Renderer, b Rect) error {
+			b.W = 64
+			if err := u.DrawImageLinear(img, b, ImageCover); err != nil {
+				return err
+			}
+			b.X += 80
+			return u.DrawImageLinear(img, b, ImageContain)
+		})
+	})
+	previews := s.cache.previews
+	if len(previews) != 2 || previews[0].pixels.Rect.Dy() != 64 || previews[1].pixels.Rect.Dy() != 32 {
+		t.Fatal("fit or coverage")
+	}
+	a, b := previews[0].pixels.NRGBAAt(0, 0), previews[1].pixels.NRGBAAt(0, 0)
+	if a.R < 35 || a.R > 45 || b.R != 0 {
+		t.Fatal("cover crop", a, b)
+	}
+	v := previews[0].image.version
+	draw()
+	if s.cache.previews[0].image.version != v {
+		t.Fatal("unchanged canvas preview rebuilt")
+	}
+	img.MarkDirty()
+	draw()
+	if s.cache.previews[0].image.version == v {
+		t.Fatal("missed dynamic change")
+	}
+	show = false
+	draw()
+	if len(s.cache.previews) != 0 || len(s.cache.images) != 0 {
+		t.Fatal("retained unused previews")
+	}
+}
+
 func TestViewerSampling(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(12, 14, 14, 16))
 	img.SetNRGBA(12, 14, Color{R: 255, A: 255})

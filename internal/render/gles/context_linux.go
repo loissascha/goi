@@ -35,6 +35,7 @@ type Device struct {
 	display, config, context, surface uintptr
 	width, height                     int
 	sizeLocation                      int32
+	filterLocation                    int32
 	name                              string
 	readBGRA                          bool
 }

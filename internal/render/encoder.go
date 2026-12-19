@@ -21,6 +21,7 @@ type Encoder struct {
 	color  FloatColor
 	atlas  glyphAtlas
 	images glyphAtlas
+	linear image.Rectangle
 }
 
 func (r *Encoder) Begin(w, h int, scale float32) {
@@ -110,10 +111,10 @@ func (r *Encoder) Geometry(n int, indices []int32, textured bool, vertexAt func(
 }
 
 func (r *Encoder) batch(n int) {
-	if l := len(r.Frame.Batches); l > 0 && r.Frame.Batches[l-1].Clip == r.Clip {
+	if l := len(r.Frame.Batches); l > 0 && r.Frame.Batches[l-1].Clip == r.Clip && r.Frame.Batches[l-1].Linear == r.linear {
 		r.Frame.Batches[l-1].Count += n
 	} else {
-		r.Frame.Batches = append(r.Frame.Batches, Batch{Clip: r.Clip, First: len(r.Frame.Vertices) - n, Count: n})
+		r.Frame.Batches = append(r.Frame.Batches, Batch{Clip: r.Clip, Linear: r.linear, First: len(r.Frame.Vertices) - n, Count: n})
 	}
 }
 
@@ -169,13 +170,21 @@ func (r *Encoder) DrawImage(uv Rect, tint FloatColor, b Rect) error {
 	return r.quad(b, tint, uv)
 }
 
+// DrawLinearImage keeps the clamp rectangle independent of cropped UVs.
+func (r *Encoder) DrawLinearImage(bounds image.Rectangle, uv, dst Rect) error {
+	r.linear = bounds
+	err := r.quad(dst, FloatColor{1, 1, 1, 1}, uv)
+	r.linear = image.Rectangle{}
+	return err
+}
+
 // PlaceImage packs the current frame's images below the glyphs. Reusing the
 // same rectangle on consecutive frames needs no upload: earlier placements
 // in this frame cannot overlap it. UVs use the same units as cached glyphs.
 func (r *Encoder) PlaceImage(src image.Image, previous, dirty image.Rectangle) (image.Rectangle, error) {
 	const limit = 8192
 	size := src.Bounds().Size()
-	a := &r.images
+	a := r.images
 	if a.x+size.X > max(4096, r.Frame.Atlas.Rect.Dx()) {
 		a.x, a.y = 0, a.bottom
 	}
@@ -184,6 +193,7 @@ func (r *Encoder) PlaceImage(src image.Image, previous, dirty image.Rectangle) (
 	}
 	b := image.Rectangle{Min: image.Pt(a.x, a.y), Max: image.Pt(a.x+size.X, a.y+size.Y)}
 	a.x, a.bottom = b.Max.X+1, max(a.bottom, b.Max.Y+1)
+	r.images = a
 	if b == previous && dirty.Empty() {
 		return b, nil
 	}

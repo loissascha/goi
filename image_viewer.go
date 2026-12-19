@@ -18,13 +18,13 @@ type ImageView struct {
 }
 
 type ImageViewerOptions struct {
-	Smooth           bool // CPU-resample the visible image with bilinear interpolation.
+	Smooth           bool // Bilinear sampling on GLES/Metal, cached CPU preview elsewhere.
 	MinZoom, MaxZoom float32
 	Background       Color
 	Overlay          func(*UI, ImageViewResult) error
 }
 
-// Resample only the visible region, independently of the atlas sampler.
+// Resample only the visible region on renderers without a linear image batch.
 // The previous target owns this cache, so hiding the viewer releases it.
 type viewerPreview struct {
 	source  image.Image
@@ -176,11 +176,13 @@ func (u *UI) ImageViewer(id string, src image.Image, height float32, view *Image
 	body := *u
 	body.finished = true
 	body.canvas(b, func(_ *Renderer, _ Rect) error {
+		var err error
 		if preview != nil {
-			visible := intersectRect(intersectRect(dst, body.canvasClip), Rect{W: body.windowWidth, H: body.Height})
-			src, dst = preview.render(src, dst, visible, body.Scale())
+			err = body.drawLinear(src, dst, ImageStretch, preview)
+		} else {
+			err = body.DrawImage(src, dst, ImageStretch)
 		}
-		if err := body.DrawImage(src, dst, ImageStretch); err != nil {
+		if err != nil {
 			return err
 		}
 		if o.Overlay != nil {

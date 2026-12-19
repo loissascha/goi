@@ -2,6 +2,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"image"
 	"log"
@@ -145,14 +146,18 @@ func (a *studio) frame(u *goi.UI) {
 }
 
 func main() {
+	renderer := flag.String("renderer", "", "renderer (e.g. software, gles or metal)")
+	smooth := flag.Bool("smooth", false, "start with bilinear image filtering")
+	flag.Parse()
 	a := studio{pixels: image.NewNRGBA(image.Rect(0, 0, 480, 320)), split: .63,
 		faces: []*goi.Typeface{nil, face("Go Bold", gobold.TTF), face("Go Italic", goitalic.TTF), face("Go Mono", gomono.TTF)}, face: 2,
 		sky: goi.Gradient{{Position: 0, Color: goi.Color{R: 50, G: 57, B: 109, A: 255}}, {Position: .45, Color: goi.Color{R: 231, G: 127, B: 130, A: 255}}, {Position: 1, Color: goi.Color{R: 255, G: 219, B: 146, A: 255}}}, stop: 1,
 		caption: "Evening on the ridge\nThe last light settles over the hills.", query: "the",
 	}
 	a.src = goi.NewDynamicImage(a.pixels)
+	a.smooth = *smooth
 	a.paint()
-	if err := goi.Run(goi.Options{Title: "Goi studio", Width: 1030, Height: 700, MinWidth: 640, MinHeight: 400}, a.frame); err != nil {
+	if err := goi.Run(goi.Options{Title: "Goi studio", Renderer: *renderer, Width: 1030, Height: 700, MinWidth: 640, MinHeight: 400}, a.frame); err != nil {
 		log.Fatal(err)
 	}
 }

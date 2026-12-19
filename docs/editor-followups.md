@@ -16,8 +16,11 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Advanced editor validation
 
+- [x] Round 7A: `GOI_GLES_LIVE=1 EGL_PLATFORM=surfaceless go test -count=1 . -run 'TestLinearImageGLES|TestLargeLinearWindowGLES'` on Linux AMD radeonsi. Compared GLES readback to software at 1×, 1.25× and 2× with transparent colored pixels, filter changes, nearest draws and dynamic updates. Panned a 10,000-pixel-wide source across a tile boundary with a 1,024-pixel-wide atlas. `TestLinearCanvasCache` checks crop, fit, refresh and release.
+- [x] X11 on Xvfb: [Studio comparison](widgets/images.md#bilinear-filtering) at fit and after eight wheel steps. In the 530×315 landscape sample, RGB channels differed by at most one level between software and GLES. No Pici workaround removal verified.
+
 - [x] Linux X11 and SDL3 on Xvfb: `go run ./examples/studio` (add `-tags sdl3` before the package). Drag a gradient stop, toggle Smooth, wheel over the landscape and drag to pan. Try the searchable font list, Next and Tab in the caption. `advanced_editor_test.go` covers selection, undo, a 100,001-line layout, synthetic preedit/commit/cancel, font cache cleanup, stop cancellation, source coordinates, dynamic preview reuse and software checkerboards at 1×, 1.25× and 2×. No Pici workaround removal verified.
-- [ ] Repeat on physical fractional-DPI displays, Wayland, Cocoa and Win32. Compare smooth preview cost and alpha against application resampling. `ImageViewer` smooths on the CPU; general renderer filtering remains open.
+- [ ] Repeat on physical fractional-DPI displays, Wayland, Cocoa and Win32. Verify the Metal shader on macOS; Go cross-compilation only embeds its source. Compare smooth preview cost and alpha against application resampling.
 
 ## Desktop workspace validation
 
@@ -54,7 +57,7 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Rendering and desktop
 
-- [ ] **Per-image nearest/linear filtering.** Address atlas padding, batch samplers, alpha and software parity first. Test a checkerboard beside unrelated atlas pixels at 1×, 1.25× and 2×. Check dynamic image reuse, release, resizing and unchanged frames. Compare `BenchmarkViewportPixels` with `GOI_GLES_LIVE=1 go test ./internal/render/gles -bench BenchmarkGLESImageUpload`; add SDL and end-to-end present timing. Pici currently resamples on the CPU.
+- [ ] **Per-image filtering follow-up.** Verify Metal and evaluate native SDL and GoGPU sampling. Compare `BenchmarkViewportPixels` with `GOI_GLES_LIVE=1 go test ./internal/render/gles -bench BenchmarkGLESImageUpload`; add SDL and end-to-end present timing. Pici currently resamples on the CPU.
 - [ ] **Cursors.** Add GoGPU shapes when supported; test Cocoa capture, missing Wayland cursor-shape protocol, fallback shapes and restoration. For image cursors define hotspot, DPI and resource ownership.
 - [ ] **Choosers and close.** Live-test filters, missing portal, cancellation, parent ownership and overwrite prompts. Avoid inferring guaranteed overwrite status from a filesystem check. Exercise OS close and application quit with multiple dirty tabs, canceled Save As and resource retention. GoGPU needs an earlier OS close notification for veto.
 - [ ] **Controls and layout.** Test 100% and 8192 px at multiple font sizes and scales. Consider minimum-width measurement and compact steppers. Extend modal diagnostics beyond page/modal if useful; define same-frame submission and external-close semantics before adding a dismissal callback. Test reusable selection anchors after filtering/reordering. Build an example with resizable, keyboard-adjustable splits, persistent inspector position and Tab order before designing docking.

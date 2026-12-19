@@ -43,6 +43,7 @@ func Run(o *Window) error {
 			return fmt.Errorf("goi: "+Backend+" gles: %w", err)
 		}
 		defer r.gpu.Close()
+		o.Frame.LinearImages = true
 	default:
 		return fmt.Errorf("goi: "+Backend+" supports software or gles, got %q", o.Renderer)
 	}

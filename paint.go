@@ -104,6 +104,53 @@ func (u *UI) DrawImage(src image.Image, b Rect, fit ...ImageFit) error {
 	return u.DrawPaint(ImageBackground(src, mode), b)
 }
 
+// DrawImageLinear draws a bilinearly filtered image under the current clip.
+// The default fit is ImageContain. CPU previews are reused in draw order.
+func (u *UI) DrawImageLinear(src image.Image, b Rect, fit ...ImageFit) error {
+	if !u.canDraw() {
+		return fmt.Errorf("goi: expired UI")
+	}
+	return u.drawLinear(src, b, option(fit), nil)
+}
+
+func (u *UI) drawLinear(src image.Image, b Rect, fit ImageFit, preview *viewerPreview) error {
+	if src == nil || src.Bounds().Empty() || b.W <= 0 || b.H <= 0 {
+		return nil
+	}
+	dst, uv := fitImage(b, src.Bounds().Size(), fit)
+	visible := intersectRect(dst, Rect{W: u.windowWidth, H: u.Height})
+	if u.drawing != nil {
+		visible = intersectRect(visible, u.canvasClip)
+	}
+	if visible.W <= 0 || visible.H <= 0 {
+		return nil
+	}
+	if ok, err := u.drawLinearGPU(src, dst, uv, visible); ok {
+		if preview != nil {
+			*preview = viewerPreview{}
+		}
+		return err
+	}
+	if preview == nil {
+		// Each canvas draw needs its own snapshot until presentation.
+		// render also checks source, transform, size and dynamic version.
+		c := u.font
+		if c.previewCount == len(c.previews) {
+			c.previews = append(c.previews, viewerPreview{})
+		}
+		preview = &c.previews[c.previewCount]
+		c.previewCount++
+	}
+	// Reconstruct the uncropped rectangle for ImageCover, then resample
+	// only the visible destination in physical pixels.
+	dst.W /= uv.W
+	dst.H /= uv.H
+	dst.X -= uv.X * dst.W
+	dst.Y -= uv.Y * dst.H
+	pixels, rect := preview.render(src, dst, visible, u.Scale())
+	return u.DrawImage(pixels, rect, ImageStretch)
+}
+
 type cachedImage struct {
 	texture *Texture
 	version uint64
@@ -115,6 +162,9 @@ type cachedImage struct {
 type nearestImage struct{ image.Image }
 
 func (c *textCache) endImages() {
+	clear(c.previews[c.previewCount:])
+	c.previews = c.previews[:c.previewCount]
+	c.previewCount = 0
 	for src, entry := range c.images {
 		if !entry.used {
 			entry.texture.Destroy()
@@ -139,6 +189,15 @@ func (u *UI) ImageTexture(src image.Image) (*Texture, error) {
 	}
 	c := u.font
 	pixels := src
+	if region, ok := src.(imageRegion); ok {
+		base := region.Image
+		if d, ok := base.(*DynamicImage); ok {
+			base = d.src
+		}
+		if p, ok := base.(*image.NRGBA); ok {
+			pixels = p.SubImage(region.bounds)
+		}
+	}
 	nearest, forceNearest := src.(nearestImage)
 	if forceNearest {
 		pixels = nearest.Image
@@ -186,6 +245,16 @@ func (u *UI) ImageTexture(src image.Image) (*Texture, error) {
 	}
 	return entry.texture, nil
 }
+
+// A region is a cache key as well as an image. Keep the original source
+// identity even when SubImage would return a new pointer on every frame.
+type imageRegion struct {
+	image.Image
+	bounds  image.Rectangle
+	version uint64
+}
+
+func (r imageRegion) Bounds() image.Rectangle { return r.bounds }
 
 // fitImage returns the destination and the visible portion of the source
 // in normalized coordinates. Cropping UVs preserves the caller's clip.

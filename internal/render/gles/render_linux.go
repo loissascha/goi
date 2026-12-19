@@ -33,6 +33,7 @@ type glAPI struct {
 	useProgram                             func(uint32)
 	getUniformLocation                     func(uint32, string) int32
 	uniform2f                              func(int32, float32, float32)
+	uniform4i                              func(int32, int32, int32, int32, int32)
 	genBuffers, genTextures                func(int32, *uint32)
 	bindBuffer, bindTexture                func(uint32, uint32)
 	bufferData                             func(uint32, uintptr, unsafe.Pointer, uint32)
@@ -57,6 +58,7 @@ func (g *glAPI) load(lib uintptr) error {
 		"glCreateProgram": &g.createProgram, "glAttachShader": &g.attachShader,
 		"glLinkProgram": &g.linkProgram, "glGetProgramiv": &g.getProgramiv, "glGetProgramInfoLog": &g.getProgramInfoLog,
 		"glUseProgram": &g.useProgram, "glGetUniformLocation": &g.getUniformLocation, "glUniform2f": &g.uniform2f,
+		"glUniform4i":  &g.uniform4i,
 		"glGenBuffers": &g.genBuffers, "glGenTextures": &g.genTextures,
 		"glBindBuffer": &g.bindBuffer, "glBindTexture": &g.bindTexture, "glBufferData": &g.bufferData,
 		"glVertexAttribPointer": &g.vertexAttribPointer, "glEnableVertexAttribArray": &g.enableVertexAttribArray,
@@ -85,12 +87,28 @@ void main() {
 
 const fragmentShader = `#version 300 es
 precision highp float;
-uniform sampler2D atlas;
+precision highp int;
+uniform highp sampler2D atlas;
+uniform ivec4 bounds;
 in vec4 tint;
 in vec2 texcoord;
 out vec4 pixel;
+vec4 tap(ivec2 p) {
+    vec4 c = texelFetch(atlas, p, 0);
+    return vec4(c.rgb * c.a, c.a);
+}
 void main() {
-    pixel = tint * texture(atlas, texcoord);
+    if (bounds.z == 0) {
+        pixel = tint * texture(atlas, texcoord);
+        return;
+    }
+    vec2 p = clamp(texcoord * vec2(textureSize(atlas, 0)) - 0.5,
+                   vec2(bounds.xy), vec2(bounds.zw - 1));
+    ivec2 a = ivec2(floor(p)), b = min(a + 1, bounds.zw - 1);
+    vec2 f = fract(p);
+    vec4 c = mix(mix(tap(a), tap(ivec2(b.x, a.y)), f.x),
+                 mix(tap(ivec2(a.x, b.y)), tap(b), f.x), f.y);
+    pixel = tint * vec4(c.rgb / max(c.a, 1e-8), c.a);
 }`
 
 func (d *Device) pipeline() error {
@@ -119,6 +137,7 @@ func (d *Device) pipeline() error {
 	}
 	g.useProgram(program)
 	d.sizeLocation = g.getUniformLocation(program, "size")
+	d.filterLocation = g.getUniformLocation(program, "bounds")
 	var buffer, texture uint32
 	g.genBuffers(1, &buffer)
 	g.bindBuffer(arrayBuffer, buffer)

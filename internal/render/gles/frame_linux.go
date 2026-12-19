@@ -36,10 +36,21 @@ func (gpu *Device) RenderSurface(r *render.Frame, h *render.History) (image.Rect
 	if err := gpu.Begin(r.Bounds, dirty, c.R, c.G, c.B, r.VertexBytes(), atlas); err != nil {
 		return dirty, err
 	}
+	var linear image.Rectangle
+	setFilter := func(rect image.Rectangle) {
+		gpu.gl.uniform4i(gpu.filterLocation, int32(rect.Min.X), int32(rect.Min.Y), int32(rect.Max.X), int32(rect.Max.Y))
+		linear = rect
+	}
 	for _, b := range r.Batches {
 		if clip := b.Clip.Intersect(dirty); !clip.Empty() {
+			if linear != b.Linear {
+				setFilter(b.Linear)
+			}
 			gpu.Draw(clip, b.First, b.Count)
 		}
+	}
+	if !linear.Empty() {
+		setFilter(image.Rectangle{})
 	}
 	r.AtlasDirty = false
 	h.Save(r)

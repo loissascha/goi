@@ -18,11 +18,13 @@ type Vertex struct {
 
 type Batch struct {
 	Clip         image.Rectangle
+	Linear       image.Rectangle // bilinear sampling bounds in atlas pixels; empty selects nearest
 	First, Count int
 }
 
 // Frame owns reusable storage. Coordinates and clips are in physical pixels.
 type Frame struct {
+	LinearImages bool // active renderer supports per-batch bilinear filtering
 	Bounds       image.Rectangle
 	Background   FloatColor
 	Vertices     []Vertex

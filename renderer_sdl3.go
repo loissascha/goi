@@ -13,6 +13,8 @@ import (
 
 const separateNearestTexture = true
 
+func (u *UI) drawLinearGPU(image.Image, Rect, Rect, Rect) (bool, error) { return false, nil }
+
 func placeImage(r *Renderer, src image.Image, t *Texture, dirty image.Rectangle, nearest bool) (*Texture, error) {
 	if t != nil && dirty.Empty() {
 		return t, nil

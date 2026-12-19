@@ -96,6 +96,7 @@ func Run(o *Window) (runErr error) {
 	in := &o.Input
 	r := o.Graphics
 	if o.Renderer == "metal" {
+		o.Frame.LinearImages = true
 		r.gpu, err = w.NewMetal()
 		if err != nil {
 			return err

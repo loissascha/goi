@@ -15,6 +15,57 @@ type Rect struct{ X, Y, W, H float32 }
 
 const separateNearestTexture = false
 
+func (u *UI) drawLinearGPU(src image.Image, dst, uv, visible Rect) (bool, error) {
+	r := &u.r.commands
+	if !r.Frame.LinearImages {
+		return false, nil
+	}
+	size := src.Bounds().Size()
+	if size.X > 2048 || size.Y > 2048 {
+		src, dst, uv = visibleSource(src, dst, uv, visible)
+		size = src.Bounds().Size()
+		// At fit zoom the CPU preview may be much smaller than the source.
+		if size.X > 8192 || size.Y > 8192-render.AtlasSize || size.X*size.Y > 16<<20 {
+			return false, nil
+		}
+	}
+	t, err := u.ImageTexture(src)
+	if err != nil {
+		return false, nil // try the smaller preview if the atlas is crowded
+	}
+	region := render.Rect{X: t.uv.X + uv.X*t.uv.W, Y: t.uv.Y + uv.Y*t.uv.H, W: uv.W * t.uv.W, H: uv.H * t.uv.H}
+	return true, r.DrawLinearImage(t.bounds, region, render.Rect(dst))
+}
+
+// Use a single tile-aligned source window. A one-texel margin supplies
+// both taps at each edge, and small pans reuse the same atlas placement.
+func visibleSource(src image.Image, dst, uv, visible Rect) (image.Image, Rect, Rect) {
+	const tile = 256
+	axis := func(origin, span, start, length, lo, extent float32, n int) (int, int, float32, float32) {
+		slope := float64(length) * float64(n) / float64(span)
+		first := float64(start)*float64(n) + float64(lo-origin)*slope
+		width := float64(extent) * slope
+		l := max(0, (int(math.Floor(first))-1)/tile*tile)
+		h := min(n, (int(math.Ceil(first+width))+tile)/tile*tile)
+		return l, h, float32((first - float64(l)) / float64(h-l)), float32(width / float64(h-l))
+	}
+	b := src.Bounds()
+	x0, x1, x, w := axis(dst.X, dst.W, uv.X, uv.W, visible.X, visible.W, b.Dx())
+	y0, y1, y, h := axis(dst.Y, dst.H, uv.Y, uv.H, visible.Y, visible.H, b.Dy())
+	if x1 <= x0 || y1 <= y0 {
+		return src, dst, uv
+	}
+	region := image.Rect(x0, y0, x1, y1).Add(b.Min)
+	if region == b {
+		return src, dst, uv
+	}
+	part := imageRegion{Image: src, bounds: region}
+	if d, ok := src.(*DynamicImage); ok {
+		part.version = d.version
+	}
+	return part, visible, Rect{X: x, Y: y, W: w, H: h}
+}
+
 type clipRect struct{ X, Y, W, H int32 }
 
 type Point struct{ X, Y float32 }

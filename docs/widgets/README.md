@@ -14,7 +14,7 @@ See [widget defaults and scoped styles](../style.md#widget-styles-and-scoped-def
 | Advanced editors | [ImageViewer](image-viewer.md), [FontPicker, GradientEditor and DrawGradient](studio.md), [selection, search, indentation and styled spans](text-area.md#search-and-highlighting), [TextComposition](../editor.md#composition) |
 | Desktop workspaces | [DocumentTabs](document-tabs.md), [Toolbar, StatusBar, PropertyGroup and Property](workspace.md), [MixedCheckbox](checkbox.md#mixed-values), [Popover](popover.md) |
 | Display | [Label](label.md), [SVG icons](icons.md), [Separator](separator.md), [Progress](progress.md), [Spinner](spinner.md), [Toast](toast.md) |
-| Images and backgrounds | [Image](images.md), [Background and gradients](images.md#window-backgrounds) |
+| Images and backgrounds | [Image](images.md), [DrawImageLinear](images.md#bilinear-filtering), [Background and gradients](images.md#window-backgrounds) |
 | Actions and help | [Button](button.md), [IconButton](icons.md), [Dialog](dialog.md), [Tooltip](tooltip.md) |
 | Choices | [Checkbox](checkbox.md), [Toggle](toggle.md), [Radio](radio.md), [Select](select.md), [Slider and RangeSlider](slider.md) |
 | Input | [TextField](text-field.md), [TextArea](text-area.md), [NumberField](number-field.md), [FloatField](float-field.md) |

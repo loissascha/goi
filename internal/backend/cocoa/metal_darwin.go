@@ -240,10 +240,18 @@ func (m *Metal) encode(f MetalFrame, texture id) (id, error) {
 		msg(enc, "setVertexBuffer:offset:atIndex:", s.vertices, 0, 0)
 		msg(enc, "setVertexBytes:length:atIndex:", &size[0], 8, 1)
 		msg(enc, "setFragmentTexture:atIndex:", m.atlas, 0)
+		var previous image.Rectangle
+		bound := false
 		for _, b := range f.Batches {
 			r := b.Clip.Intersect(image.Rectangle{Max: f.Size})
 			if r.Empty() {
 				continue
+			}
+			if !bound || previous != b.Linear {
+				p := b.Linear
+				limits := [4]uint32{uint32(p.Min.X), uint32(p.Min.Y), uint32(p.Max.X), uint32(p.Max.Y)}
+				msg(enc, "setFragmentBytes:length:atIndex:", &limits[0], 16, 0)
+				previous, bound = p, true
 			}
 			msg(enc, "setScissorRect:", scissor{uintptr(r.Min.X), uintptr(r.Min.Y), uintptr(r.Dx()), uintptr(r.Dy())})
 			msg(enc, "drawPrimitives:vertexStart:vertexCount:", 3, b.First, b.Count) // triangles

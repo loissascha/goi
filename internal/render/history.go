@@ -59,7 +59,7 @@ func (h *History) SurfaceDamage(r *Frame) image.Rectangle {
 		}
 		old := h.vertices[before.First : before.First+before.Count]
 		cur := r.Vertices[after.First : after.First+after.Count]
-		if before.Clip == after.Clip {
+		if before.Clip == after.Clip && before.Linear == after.Linear {
 			for len(old) > 0 && len(cur) > 0 && [3]Vertex(old) == [3]Vertex(cur) {
 				old, cur = old[3:], cur[3:]
 			}

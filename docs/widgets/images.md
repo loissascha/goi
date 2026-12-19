@@ -99,6 +99,32 @@ ui.BackgroundCanvas(func(_ *goi.Renderer, b goi.Rect) error {
 
 For square corners you can simply call `ui.DrawImage(photo, corner, goi.ImageCover)`. For textured triangles, borrow `tex, err := ui.ImageTexture(photo)` and pass `tex` to `r.RenderGeometry`. Use `TexCoord` from `(0,0)` at the top left to `(1,1)` at the bottom right and white vertex colors (`R`, `G`, `B`, `A` all `1`) to preserve the image colors. The texture belongs to Goi; don't modify, destroy or keep it after the frame.
 
+## Bilinear filtering
+
+Use `DrawImageLinear` for a photo, gradient or illustration that changes scale. The optional fit argument works like `DrawImage` and defaults to `ImageContain`. For an interactive preview, set `ImageViewerOptions{Smooth: true}`. Leave **Smooth** off for pixel art.
+
+```go
+ui.Canvas(240, func(_ *goi.Renderer, bounds goi.Rect) error {
+    return ui.DrawImageLinear(photo, bounds, goi.ImageCover)
+})
+```
+
+GLES and Metal sample four neighboring pixels and weight their colors by alpha. Each draw clamps samples to its own atlas rectangle. You can draw the same image with different filters in one frame. Ordinary images, text and overlays keep their existing sampling.
+
+For sources wider or taller than 2,048 pixels, the GPU path can upload just the visible source region, rounded out to 256-pixel boundaries with room for neighboring samples. Small pans within that region reuse the upload. A region change or `DynamicImage` update can refresh the entire region. This still requires an application-supplied `image.Image`; Goi does not stream tiles from disk.
+
+Software, SDL3 and GoGPU cache a CPU-resampled preview of the visible destination. This fallback also handles oversized GPU regions (over 16 megapixels or too large for the atlas). Canvas previews are reused in draw order; the viewer uses its widget ID. Large moving views cost more on the CPU. Strong reductions may differ between renderers because bilinear sampling has no mipmaps. Normal texture limits apply to the preview itself.
+
+Compare the same [Studio](../../examples/studio/main.go) scene:
+
+```sh
+go run ./examples/studio -renderer software -smooth
+go run ./examples/studio -renderer gles -smooth   # native Linux
+go run ./examples/studio -renderer metal -smooth  # native macOS
+```
+
+Wheel over the sun, pan, toggle **Smooth** and change a sky color. Check the original pixel readout and the caption while zoomed. Use **1:1** to restore physical pixel size.
+
 ## Image lifetime and size
 
 Reuse the same decoded image across frames. Goi caches standard Go image pointers while they're in use. Treat their pixels as immutable; supply a **new image** when the picture changes. Custom image values that can't be compared are uploaded on each use.
@@ -120,6 +146,6 @@ ui.Image(preview, 320)
 
 `MarkDirtyRect(region)` limits the source copy to the union of changes in source coordinates. Use `MarkDirty()` after a full render. Both take effect on the next use in a new frame. `DrawImage` and `ImageTexture` accept the same wrapper. Keep the buffer stable during the frame; transfer worker results to the frame goroutine before updating it. Create a new wrapper when resizing.
 
-`*image.NRGBA` avoids conversion and supports allocation-free native atlas updates. Native renderers and SDL dynamic images use nearest sampling. GLES and SDL can upload subregions. Atlas growth, relocation or other renderers may require larger transfers or full redraws. Run `go test . -bench=BenchmarkViewportPixels -benchmem` to measure CPU placement separately from presentation.
+`*image.NRGBA` avoids conversion and supports allocation-free native atlas updates. Native renderers and SDL dynamic images default to nearest sampling. `DrawImageLinear` also accepts `DynamicImage`. GLES and SDL can upload subregions. Atlas growth, relocation or other renderers may require larger transfers or full redraws. Run `go test . -bench=BenchmarkViewportPixels -benchmem` to measure CPU placement separately from presentation.
 
 Fit modes affect display size, not memory use. Resize large originals before passing them to Goi, especially for thumbnail grids. Native renderers pack visible pictures into a shared texture up to 8192 × 8192 pixels, with the first 1024 rows reserved for text and icons. Device limits may be lower. A texture that cannot fit returns an error through `Run` or the drawing helper.
