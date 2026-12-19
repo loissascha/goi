@@ -19,13 +19,14 @@ Keep existing simple calls working. Put specialized workflows in runnable exampl
 - [x] [Two-axis scrolling](widgets/scroll-area.md#two-axis-scrolling), programmatic reveal, [stacked splitters](widgets/splitter.md), pane collapse, minimum sizes and reset. [Resizable inspector](../examples/inspector/main.go) with persistent layout.
 - [ ] Check physical trackpads, fractional scaling and capture loss on native desktops. Evaluate custom mappings, vertical range editing on narrow tracks and default-value reset for paired ranges in real applications.
 
-## Round 3 — Data and forms (next)
+## Round 3 — Data and forms
 
-- [ ] Build an interactive data grid on the selection model: sortable and resizable headers, column visibility/order, frozen columns, custom cells, editing, copy and large data sources. Try a file details view.
-- [ ] Add editable combo boxes, autocomplete, rich choices and multiple selection.
-- [ ] Add compact date entry with an anchored calendar, year/month navigation, ranges and clearable values. Explore time and date-time fields. Reuse shared popup behavior from Round 4 as needed.
+- [x] [DataGrid](widgets/data-grid.md) with sortable, resizable and reorderable headers, hidden and frozen columns, custom cells, edit requests, copy and virtualized rows. [File details](../examples/files/details.go).
+- [x] [ComboBox and MultiSelect](widgets/combo-box.md) with autocomplete, rich suggestions and filtering.
+- [x] [Date, range, time and date-time fields](widgets/date-picker.md#compact-fields) with a shared anchored panel, month/year entry and clearing. [Schedule example](../examples/forms/main.go).
+- [ ] Check native clipboard exchange, large selections, keyboard access in narrow grids and localized date entry on physical desktops.
 
-## Round 4 — Desktop workspaces
+## Round 4 — Desktop workspaces (next)
 
 - [ ] Document tabs with stable IDs, dirty indicators, vetoable close, reordering, overflow and keyboard cycling.
 - [ ] Compose toolbars, status bars and grouped property inspectors, including mixed checkbox states.

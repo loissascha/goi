@@ -32,7 +32,10 @@ func (o DatePickerOptions) allowed(d time.Time) bool {
 // month independently of the selected date. A zero month starts at value
 // or today. Selection preserves value's location and time of day.
 func (u *UI) DatePicker(id string, value, month *time.Time, options ...DatePickerOptions) bool {
-	o := option(options)
+	return u.calendar(id, value, month, option(options), nil)
+}
+
+func (u *UI) calendar(id string, value, month *time.Time, o DatePickerOptions, accepted *bool) bool {
 	first := time.Monday
 	if o.FirstDay != nil && *o.FirstDay >= time.Sunday && *o.FirstDay <= time.Saturday {
 		first = *o.FirstDay
@@ -80,6 +83,9 @@ func (u *UI) DatePicker(id string, value, month *time.Time, options ...DatePicke
 			day := row*7 + col - leading() + 1
 			if day >= 1 && day <= days() && o.allowed(at(day)) {
 				*value = at(day)
+				if accepted != nil {
+					*accepted = true
+				}
 			}
 			continue
 		}
@@ -108,6 +114,9 @@ func (u *UI) DatePicker(id string, value, month *time.Time, options ...DatePicke
 			continue
 		}
 		*value = current
+		if accepted != nil && (e.key == keyEnter || e.key == keySpace) {
+			*accepted = true
+		}
 		*month = firstOfMonth(current)
 	}
 	name := month.Format("January 2006")

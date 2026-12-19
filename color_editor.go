@@ -52,7 +52,7 @@ func (p *pickerState) applyHSV() {
 }
 
 func (u *UI) pickerEdit(owner string, flags uint8) {
-	if !u.inColorPanel {
+	if !u.inPanel {
 		u.editEvent(owner, flags)
 	}
 }
@@ -191,9 +191,9 @@ func (u *UI) colorEditor(id string, p *pickerState, o ColorPickerOptions) {
 		}
 	}
 	var current Rect
-	if u.inColorPanel {
+	if u.inPanel {
 		cols := u.Columns(2)
-		original := u.input.colorPanel.original
+		original := u.input.panel.state.(pickerColor)
 		if cols[0].ColorSwatch(base+"/original", original.last) {
 			p.pickerColor = original
 		}

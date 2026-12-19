@@ -43,7 +43,7 @@ func (s *windowState) keyPress(key rune, mods Modifiers) {
 			return
 		}
 	}
-	if s.colorPanel == nil {
+	if s.panel == nil {
 		s.queueShortcut(key, mods)
 	}
 }

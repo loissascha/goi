@@ -66,12 +66,14 @@ type action struct {
 }
 
 type input struct {
+	grids                    map[string]*gridInteraction
+	dateDrafts               map[string]dateDraft
 	sliderRelative           bool
 	numberDrag               numberDrag
 	itemDrag                 *itemDrag
 	lastItem                 string
 	pickers                  map[string]*pickerState
-	colorPanel               *colorPanel
+	panel                    *popupPanel
 	histories                map[string]*editHistory
 	numbers                  map[string]numberDraft
 	sliderID                 string
@@ -159,11 +161,11 @@ func (i *input) button(x, y float32, down bool) {
 			return
 		}
 	}
-	if p := i.colorPanel; p != nil && down && !contains(p.box, x, y) {
+	if p := i.panel; p != nil && down && !contains(p.box, x, y) && !contains(p.anchor, x, y) {
 		p.done = true
 		return
 	}
-	if i.colorPanel == nil && i.modalID != "" && down && !contains(i.modalBox, x, y) {
+	if i.panel == nil && i.modalID != "" && down && !contains(i.modalBox, x, y) {
 		i.dismissOutside = true
 		return
 	}

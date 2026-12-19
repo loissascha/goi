@@ -78,7 +78,7 @@ func (s *windowState) wheel(dy float32) {
 			dy -= v.offset - old
 		}
 	}
-	if s.modalID == "" && s.colorPanel == nil {
+	if s.modalID == "" && s.panel == nil {
 		s.scrollBy(dy)
 	}
 }

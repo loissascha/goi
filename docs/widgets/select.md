@@ -1,5 +1,7 @@
 # Select
 
+For autocomplete, free text or several checked items, see [ComboBox and MultiSelect](combo-box.md).
+
 [Widgets](README.md) · `Select(id, placeholder string, labels []string, selected *int, open *bool, options ...goi.SelectOptions) bool`
 
 Initialize `selected` to `-1` for the placeholder and `open` to false. The list expands inline. Selecting an option closes it, returns true and restores focus to the header. IDs below `id+"/option/"` belong to the picker.

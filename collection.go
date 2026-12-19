@@ -37,6 +37,7 @@ func (s *Selection) Set(ids ...string) {
 
 // CollectionOptions is shared by ListCollection, GridView and TreeCollection.
 type CollectionOptions struct {
+	ToggleOnClick        bool // With Multi, plain clicks toggle one item.
 	Multi                bool
 	Style                ListStyle
 	MinCellWidth         float32 // Grid only; default 120. Style.RowHeight sets tile height.
@@ -95,8 +96,9 @@ type collectionRow struct {
 // Flat views access the caller's slice directly. Only trees need an index
 // over the expanded hierarchy.
 type collectionRows struct {
-	items []CollectionItem
-	tree  []collectionRow
+	source *GridSource
+	items  []CollectionItem
+	tree   []collectionRow
 }
 
 func (r *collectionRows) flatten() {
@@ -114,12 +116,19 @@ func (r *collectionRows) flatten() {
 	visit(r.items, 0, -1)
 }
 func (r collectionRows) len() int {
+	if r.source != nil {
+		return r.source.Count
+	}
 	if r.tree != nil {
 		return len(r.tree)
 	}
 	return len(r.items)
 }
 func (r collectionRows) at(j int) collectionRow {
+	if r.source != nil {
+		item := r.source.Row(j)
+		return collectionRow{&item, 0, -1}
+	}
 	if r.tree != nil {
 		return r.tree[j]
 	}
@@ -127,6 +136,13 @@ func (r collectionRows) at(j int) collectionRow {
 }
 func (r collectionRows) index(id string) int {
 	if id != "" {
+		if r.source != nil && r.source.Index != nil {
+			j := r.source.Index(id)
+			if j >= 0 && j < r.len() && r.at(j).item.ID == id {
+				return j
+			}
+			return -1
+		}
 		for j := 0; j < r.len(); j++ {
 			if r.at(j).item.ID == id {
 				return j
@@ -335,7 +351,7 @@ func (r *collectionRows) events(events []action, v *viewport, layout collectionL
 				continue
 			}
 			if e.click || e.key == keySpace {
-				if e.key == keySpace && o.Multi {
+				if (e.key == keySpace || o.ToggleOnClick && !mods.Shift()) && o.Multi {
 					mods |= ModShortcut
 				}
 				r.choose(s, j, o.Multi, mods, false)
@@ -355,6 +371,9 @@ func (r *collectionRows) events(events []action, v *viewport, layout collectionL
 			j = r.next(j, cols, e.key)
 		}
 		if j >= 0 {
+			if o.Multi && o.ToggleOnClick && !mods.Shift() {
+				mods |= ModShortcut
+			}
 			r.choose(s, j, o.Multi, mods, true)
 			reveal = s.Cursor
 		}

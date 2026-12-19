@@ -1,5 +1,25 @@
 # DatePicker
 
+## Compact fields
+
+```go
+var start, end time.Time
+var scheduled = time.Now()
+
+func frame(ui *goi.UI) {
+    ui.DateRangeField("dates", &start, &end, goi.DateFieldOptions{Clearable: true})
+    ui.DateTimeField("scheduled", &scheduled)
+}
+```
+
+`DateField("day", &day)` accepts `YYYY-MM-DD` by default. Set `DateFieldOptions.Layout` to a Go date layout and `Calendar` to the options below. Use the arrow button or Down to open the calendar. Type a month or year, use the calendar arrows, or select Today. A day click, Enter or Space accepts the highlighted date; Escape dismisses the popup. `Clearable` permits a zero `time.Time`.
+
+`DateRangeField` uses two distinct variables and enforces inclusive bounds on edits. A zero endpoint leaves that side open. `DateTimeField` pairs a date with a 24-hour clock, enabled once a date is set. Both stack in narrow layouts.
+
+`TimePicker("clock", &when, goi.TimePickerOptions{TwelveHour: true, Seconds: true})` accepts e.g. `03:15:30 PM`. The default is `15:04`. Editing preserves the date, location, hidden seconds and nanoseconds. A standalone empty clock starts on today's local date. Typed drafts commit on Enter or focus loss. Escape and invalid input restore the previous value. See [the schedule](../../examples/forms/main.go).
+
+## Inline calendar
+
 [Widgets](README.md) · `DatePicker(id string, value, month *time.Time, options ...goi.DatePickerOptions) bool`
 
 Use `FirstDay` (a pointer to `time.Weekday`) to override Monday. `Weekdays` starts at Sunday, and `MonthLabel` formats the month heading. `Min` and `Max` are inclusive calendar dates; `Disabled` can reject specific dates. Customize `Today`, `Weekend`, `SelectedText`, `SelectedBackground` and `CellHeight`.

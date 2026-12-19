@@ -76,10 +76,10 @@ func TestCompactColorPanel(t *testing.T) {
 	})
 	click := func(x, y float32) { s.button(x, y, true); s.button(x, y, false); draw() }
 	click(40, 35)
-	if !state.EditStarted || changed || s.colorPanel == nil || len(s.views) != 2 || !s.views[0].disabled {
+	if !state.EditStarted || changed || s.panel == nil || len(s.views) != 2 || !s.views[0].disabled {
 		t.Fatal("open", state)
 	}
-	owner := s.colorPanel.owner
+	owner := s.panel.owner
 	b := s.targets[0].full
 	if b.H != 200 || s.targets[0].id != owner+"/editor/plane" {
 		t.Fatal("panel was clipped or unscoped")
@@ -92,7 +92,7 @@ func TestCompactColorPanel(t *testing.T) {
 	}
 	s.escape()
 	draw()
-	if c != original || !changed || !state.EditCanceled || s.focus != owner || s.colorPanel != nil {
+	if c != original || !changed || !state.EditCanceled || s.focus != owner || s.panel != nil {
 		t.Fatal("cancel", state, c)
 	}
 	s.send(owner, action{key: keyEnter})
@@ -102,7 +102,7 @@ func TestCompactColorPanel(t *testing.T) {
 		t.Fatal("center", c)
 	}
 	click(370, 91)
-	if !state.EditCommitted || state.EditCanceled || s.focus != owner || s.colorPanel != nil {
+	if !state.EditCommitted || state.EditCanceled || s.focus != owner || s.panel != nil {
 		t.Fatal("commit", state)
 	}
 }
@@ -179,7 +179,7 @@ func TestColorPickerInsideModal(t *testing.T) {
 	s.button(140, 110, true)
 	s.button(140, 110, false)
 	draw()
-	if s.colorPanel == nil {
+	if s.panel == nil {
 		t.Fatal("slider preview")
 	}
 	b := s.targets[0].full
@@ -191,7 +191,7 @@ func TestColorPickerInsideModal(t *testing.T) {
 	}
 	s.escape()
 	draw()
-	if !open || s.colorPanel != nil || c != (Color{A: 120}) {
+	if !open || s.panel != nil || c != (Color{A: 120}) {
 		t.Fatal("Escape should cancel only the picker")
 	}
 }

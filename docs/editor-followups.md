@@ -2,6 +2,11 @@
 
 Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5b` (v1.1.1 plus one commit). See [application guide](guide.md) for available APIs. Check off work only with evidence. Pici is a separate application; its tests and workaround removals have **not** been verified here.
 
+## Data and forms
+
+- [x] X11 and SDL3 on Xvfb: `go run ./examples/forms` (add `-tags sdl3` before the package). Pick an owner, open the date popup, press Right and Enter, double-click a title, type a replacement, press Enter and sort by Task. `go run ./examples/files` also shows Details. `data_forms_test.go` covers 100,000 virtual rows, copy through a test callback, editing, keyboard navigation and cancellation. No application workaround removal verified.
+- [ ] Check actual clipboard exchange across applications, native Wayland, Cocoa and Win32, scaled fonts and IME. Native clipboard ownership remains the first editor priority.
+
 ## Creative controls and layout
 
 - [x] Linux X11 and SDL3 on Xvfb: `go run ./examples/inspector` (add `-tags sdl3` before the package). Reveal channel 12, drag a fader and the playback range, adjust numeric grips, move both splitters, save layout and relaunch with the same temporary configuration directory. Both backends saved and restored the divider positions. `creative_test.go` covers nested wheel capture, focus reveal, range constraints and cancellation. No application workaround removal verified.

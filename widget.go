@@ -124,7 +124,7 @@ func (u *UI) markChanged(id string, changed bool) bool {
 }
 
 func (u *UI) canFocus() bool {
-	return !u.disabled && (u.input.modalID == "" || u.inModal) && (u.input.colorPanel == nil || u.inColorPanel)
+	return !u.disabled && (u.input.modalID == "" || u.inModal) && (u.input.panel == nil || u.inPanel)
 }
 
 func (u *UI) setFocus(id string) {

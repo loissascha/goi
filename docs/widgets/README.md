@@ -16,10 +16,11 @@ See [widget defaults and scoped styles](../style.md#widget-styles-and-scoped-def
 | Actions and help | [Button](button.md), [IconButton](icons.md), [Dialog](dialog.md), [Tooltip](tooltip.md) |
 | Choices | [Checkbox](checkbox.md), [Toggle](toggle.md), [Radio](radio.md), [Select](select.md), [Slider and RangeSlider](slider.md) |
 | Input | [TextField](text-field.md), [TextArea](text-area.md), [NumberField](number-field.md), [FloatField](float-field.md) |
-| Pickers | [ColorPicker, ColorSwatch and ColorWheel](color-picker.md), [DatePicker](date-picker.md) |
+| Editable choices | [ComboBox and MultiSelect](combo-box.md) |
+| Pickers | [ColorPicker, ColorSwatch and ColorWheel](color-picker.md), [DatePicker, DateField, DateRangeField, TimePicker and DateTimeField](date-picker.md) |
 | Menus | [MenuBar](menu-bar.md), [ContextMenu](context-menu.md) |
 | Navigation | [Tabs](tabs.md), [Disclosure](disclosure.md), [ScrollArea and ScrollArea2D](scroll-area.md) |
-| Data | [ListView](list-view.md), [Table](table.md), [TreeView](tree-view.md) |
+| Data | [ListView](list-view.md), [Table](table.md), [DataGrid](data-grid.md), [TreeView](tree-view.md) |
 | File and asset browsers | [ListCollection, TreeCollection, GridView, Selection and drag-and-drop](collections.md) |
 | Layout | [Panel](panel.md), [GroupBox](group-box.md), [Columns](columns.md), [Split](split.md), [SplitVertical, Center and available space](../layout.md#remaining-space), [Splitter](splitter.md), [Row](row.md) |
 | Drawing | [Canvas and drawing helpers](canvas.md), [InteractiveCanvas](interactive-canvas.md), [Widget](widget.md#custom-widgets) |

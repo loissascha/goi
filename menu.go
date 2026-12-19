@@ -29,7 +29,7 @@ func (i *input) escape() {
 		i.cancelDrag()
 		return
 	}
-	if p := i.colorPanel; p != nil {
+	if p := i.panel; p != nil {
 		p.cancel = true
 		i.cancelDrag()
 		return

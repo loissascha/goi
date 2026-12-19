@@ -27,6 +27,7 @@ var (
 )
 
 type browser struct {
+	details                         fileDetails
 	root, dir, filter, status       string
 	tree, entries, shown, bookmarks []goi.CollectionItem
 	directory, selection, marked    goi.Selection
@@ -68,6 +69,7 @@ func (b *browser) filterItems() {
 			b.shown = append(b.shown, it)
 		}
 	}
+	b.details.sort(b.shown)
 }
 
 func (b *browser) open(path string) {
@@ -89,6 +91,8 @@ func (b *browser) open(path string) {
 		return
 	}
 	b.dir, b.entries, b.filter, b.status = path, items, "", ""
+	b.details.info = nil
+	b.details.by = ""
 	b.selection.Set()
 	b.directory.Set(path)
 	b.filterItems()
@@ -161,14 +165,14 @@ func (b *browser) bookmark(d *goi.CollectionDrop) {
 }
 
 func (b *browser) frame(u *goi.UI) {
-	bar := u.Split(goi.Fixed(68), goi.Flex(1), goi.Fixed(156))
+	bar := u.Split(goi.Fixed(68), goi.Flex(1), goi.Fixed(234))
 	bar[0].Disabled(b.dir == b.root, func(v *goi.UI) {
 		if v.Button("up", "Up") {
 			b.open(filepath.Dir(b.dir))
 		}
 	})
 	bar[1].Label(b.dir, goi.LabelStyle{Ellipsis: true})
-	switchView := bar[2].Tabs("view", []string{"List", "Grid"}, &b.view)
+	switchView := bar[2].Tabs("view", []string{"List", "Grid", "Details"}, &b.view)
 	h := max(260, u.AvailableHeight()-2*(u.Theme.Height+u.Theme.Gap))
 	cols := u.Split(goi.Fixed(224), goi.Flex(1))
 	left, right := cols[0], cols[1]
@@ -210,6 +214,10 @@ func (b *browser) frame(u *goi.UI) {
 	}
 	var result goi.CollectionResult
 	right.Scope(b.dir, func(v *goi.UI) {
+		if b.view == 2 {
+			result = b.details.frame(v, b, h, o)
+			return
+		}
 		view := v.ListCollection
 		if b.view == 1 {
 			view = v.GridView

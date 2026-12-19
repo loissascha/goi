@@ -1,5 +1,7 @@
 # Table
 
+For sorting, editing and resizable columns, see [DataGrid](data-grid.md).
+
 [Widgets](README.md) · `Table(id string, columns []goi.TableColumn, rows [][]string, selected *int, height float32, style ...goi.TableStyle) bool`
 
 Supply at least one column. Missing cells are blank and extras are ignored. Height includes the fixed header. Selection, scrolling and change reporting match [ListView](list-view.md).

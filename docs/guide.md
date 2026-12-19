@@ -9,6 +9,8 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Build an app | [Frames and state](app.md), [widget IDs and keyboard input](app.md#controls-and-layout), [responsive layouts](layout.md), [panels](widgets/panel.md) |
 | Build reusable controls | [Local IDs, widget state and focus](widgets/widget.md), [custom widgets](widgets/widget.md#custom-widgets) |
 | Build a file or asset browser | [ListCollection, TreeCollection, GridView, multiple selection and drag-and-drop](widgets/collections.md), [read-only file browser](../examples/files/main.go) |
+| Display and edit rows | [DataGrid: sorting, frozen columns, custom cells and copying](widgets/data-grid.md), [file details example](../examples/files/details.go) |
+| Build a scheduling form | [ComboBox and MultiSelect](widgets/combo-box.md), [date ranges, time and date-time fields](widgets/date-picker.md#compact-fields), [schedule example](../examples/forms/main.go) |
 | Pick and edit colors | [Compact swatches, wheels, squares, HEX/RGB/HSV/HSL entry](widgets/color-picker.md), [palette and recent colors example](../examples/colors/main.go) |
 | Edit text on a canvas | [Caret placement, selection and custom drawing](editor.md), [runnable example](../examples/editor/main.go) |
 | Handle held keys and multi-selection | [Key transitions, temporary tools and click modifiers](editor.md#keys-and-selection) |
@@ -31,6 +33,8 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Update live previews | [Reuse image buffers and mark changed regions with `DynamicImage`](widgets/images.md#frequently-changing-pixels) |
 | Choose a platform backend | [Backends, renderers and build tags](backends.md) |
 | Ship to users | [Build and package for Windows, Linux and macOS](shipping.md), [sign and notarize a macOS app](macos-packaging.md) |
+
+Run `go run ./examples/forms` to schedule a task in memory. Type an owner or choose a suggestion, pick a date and enter the time. Double-click a task or owner to edit it. Try hiding a column, dragging a header and sorting by date. In `go run ./examples/files`, switch to **Details** to try the same grid on a read-only directory listing.
 
 Run `go run ./examples/linked` from the repository root to try the [linked painting example](../examples/linked/main.go). Paint in either pane to update both views, zoom with the wheel, then close the window to try the discard prompt.
 
