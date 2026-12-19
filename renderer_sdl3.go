@@ -11,7 +11,9 @@ import (
 	"github.com/loissascha/goi/internal/platform"
 )
 
-func placeImage(r *Renderer, src image.Image, t *Texture, dirty image.Rectangle, dynamic bool) (*Texture, error) {
+const separateNearestTexture = true
+
+func placeImage(r *Renderer, src image.Image, t *Texture, dirty image.Rectangle, nearest bool) (*Texture, error) {
 	if t != nil && dirty.Empty() {
 		return t, nil
 	}
@@ -40,7 +42,7 @@ func placeImage(r *Renderer, src image.Image, t *Texture, dirty image.Rectangle,
 		data = packed.Pix
 	}
 	t, err := platform.NewGlyphTexture(r, b.Dx(), b.Dy(), data)
-	if err == nil && dynamic {
+	if err == nil && nearest {
 		if err = t.SetScaleMode(sdl.SCALEMODE_NEAREST); err != nil {
 			t.Destroy()
 			return nil, err

@@ -10,13 +10,17 @@ import (
 func main() {
 	text := "Click or drag to edit this label"
 	var editor goi.TextEditor
+	size := float32(20)
+	var scroll float32
 	names := []string{"Sky", "Mountains", "Forest", "Lake", "Foreground"}
 	selected := make([]bool, len(names))
 	anchor := 0
 	if err := goi.Run(goi.Options{Title: "Custom text and selection", Width: 540, Height: 420}, func(u *goi.UI) {
 		u.Label("Click to place the caret. Drag to select. Try copy and paste.")
+		u.Slider("size", &size, 12, 36, goi.SliderOptions{ShowValue: true, Step: 1})
+		style := goi.LabelStyle{FontSize: size}
 		box := u.Widget("title", 54, nil, goi.CanvasOptions{Cursor: goi.CursorText, UseSpace: true})
-		editor.HitTest = func(line string, x, y float32) int { return u.TextIndexAt(line, x-8) }
+		editor.HitTest = func(line string, x, y float32) int { return u.TextIndexAt(line, x-8+scroll, style) }
 		u.EditText("title", &text, &editor)
 		editor.HitTest = nil // the UI is frame-scoped
 		b := box.Bounds
@@ -24,16 +28,31 @@ func main() {
 		_ = u.DrawBorder(b, ink, 1)
 		b.X += 8
 		b.W -= 16
+		width := func(n int) float32 { return u.MeasureText(text[:n], style).W }
+		caret := width(editor.Cursor)
+		scroll = max(0, min(scroll, caret, width(len(text))-b.W), caret-b.W+2)
+		var preedit goi.Composition
 		if box.Focused {
 			lo, hi := editor.Selection()
-			x := min(b.W, u.MeasureText(text[:lo]).W)
-			end := min(b.W, u.MeasureText(text[:hi]).W)
+			x := max(0, min(b.W, width(lo)-scroll))
+			end := min(b.W, width(hi)-scroll)
+			preedit = u.TextComposition("title", goi.Rect{X: b.X + caret - scroll, Y: b.Y + 6, W: 1, H: b.H - 12})
 			if hi != lo {
 				ink.A = 100
 			}
 			_ = u.DrawRect(u.SnapRect(goi.Rect{X: b.X + x, Y: b.Y + 8, W: max(1/u.Scale(), end-x), H: b.H - 16}), ink)
 		}
-		_ = u.DrawText(text, b)
+		start := u.TextIndexAt(text, scroll, style)
+		line := b
+		line.X += width(start) - scroll
+		line.W += b.X - line.X
+		_ = u.DrawText(text[start:], line, style)
+		if preedit.Text != "" {
+			b.X += caret - scroll
+			b.W -= caret - scroll
+			_ = u.DrawRect(b, u.Theme.Hover)
+			_ = u.DrawText(preedit.Text, b, style)
+		}
 		u.Label("Shift selects a range. Ctrl or Command toggles a row.")
 		for i, name := range names {
 			row := u.Widget(name, 32, nil)

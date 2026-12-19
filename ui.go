@@ -13,6 +13,7 @@ type Color = color.NRGBA
 
 // Theme dimensions use logical units and scale with the display.
 type Theme struct {
+	Typeface                                        *Typeface // nil uses Options.Font or the built-in Go font.
 	Styles                                          *WidgetStyles
 	Background, Surface, Hover, Accent, Text, Muted Color
 	Danger, OnAccent                                Color // OnAccent defaults to contrasting black or white.
@@ -432,11 +433,7 @@ func (u *UI) textField(id, placeholder string, value *string, number bool, o Tex
 	if o.Password {
 		copyText = nil
 	}
-	sel := selection{cursor: len(*value), anchor: len(*value)}
-	if u.input.editor == id {
-		sel = u.input.selection
-		sel.clamp(*value)
-	}
+	sel, _ := u.input.fieldSelection(id, *value, o.Editor)
 	noHistory := o.Password || o.ReadOnly
 	u.input.history(id, *value, noHistory)
 	for _, e := range events {
@@ -464,7 +461,7 @@ func (u *UI) textField(id, placeholder string, value *string, number bool, o Tex
 				}
 			}
 			sel.cursor = pos
-			if e.press {
+			if e.press && !e.mods.Shift() {
 				sel.anchor = sel.cursor
 			}
 		} else if e.key == keyEnter {
@@ -480,6 +477,9 @@ func (u *UI) textField(id, placeholder string, value *string, number bool, o Tex
 			u.input.record(id, snapshot, *value, sel, e, noHistory)
 		}
 	}
+	if o.Editor != nil {
+		o.Editor.Select(sel.anchor, sel.cursor)
+	}
 	s, c := fieldText(*value, o.Password), style.Text
 	if s == "" {
 		s, c = placeholder, style.Placeholder
@@ -488,6 +488,7 @@ func (u *UI) textField(id, placeholder string, value *string, number bool, o Tex
 	b.X += shift
 	b.W -= shift
 	var offset float32
+	var caretX float32
 	if u.input.focus == id {
 		caret := face.width(fieldText((*value)[:sel.cursor], o.Password), u.scale)
 		// Keep the visible range stable while selecting backwards in a long field.
@@ -497,6 +498,7 @@ func (u *UI) textField(id, placeholder string, value *string, number bool, o Tex
 			offset = min(offset, max(0, face.width(fieldText(*value, o.Password), u.scale)-b.W+margin))
 		}
 		sel.offset = offset
+		caretX = b.X + caret - offset
 		u.input.editor, u.input.selection = id, sel
 		if b.W >= margin {
 			if sel.cursor != sel.anchor {
@@ -510,6 +512,9 @@ func (u *UI) textField(id, placeholder string, value *string, number bool, o Tex
 		}
 	}
 	u.label(b, s, c, offset)
+	if !o.ReadOnly && u.input.focus == id {
+		u.drawPreedit(id, b, caretX, o.Password)
+	}
 	if !number {
 		u.markChanged(id, before != *value)
 	}

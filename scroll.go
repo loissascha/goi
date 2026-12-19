@@ -26,6 +26,7 @@ func (s ScrollbarStyle) resolve(t Theme) ScrollbarStyle {
 // Keep the last drawn geometry for hit testing. Input can change offset
 // several times before the next draw; start is the offset on screen.
 type viewport struct {
+	textLayout           *areaLayout
 	horizontal           bool
 	xAxis                *viewport
 	prefix               string
@@ -163,6 +164,7 @@ func (u *UI) beginView(id string, b Rect, offset *float32) *viewport {
 	for _, old := range u.input.views {
 		if old.id == id {
 			v.prefix, v.searchAt = old.prefix, old.searchAt
+			v.textLayout = old.textLayout
 			v.selected = old.selected
 			v.limit = old.limit
 			if offset == nil || *offset == old.start {

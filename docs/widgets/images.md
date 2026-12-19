@@ -2,6 +2,8 @@
 
 [Widgets](README.md) · [Runnable example](../../examples/images/main.go)
 
+For interactive preview, use [ImageViewer](image-viewer.md). For multiple color stops, see [GradientEditor and DrawGradient](studio.md).
+
 Use `Image` for a picture in the layout or `Background` for a layer behind the window's controls. Both work without a canvas.
 
 ```sh

@@ -13,3 +13,24 @@ if ui.TextArea("notes", "Write here…", &notes, 160) {
 ```
 
 Use separate IDs for separate documents. See [station notes](../../examples/showcase/data.go).
+
+## Search and highlighting
+
+Keep `var editor goi.TextEditor` beside the document. The [studio example](../../examples/studio/main.go) combines search, highlighting and line numbers.
+
+```go
+if ui.Button("next", "Next") && editor.Find(notes, query, false) {
+    ui.Focus("notes")
+}
+ui.TextArea("notes", "Write here…", &notes, 220, goi.TextAreaOptions{
+    Editor: &editor, LineNumbers: true, Indent: 2, Spans: highlights,
+})
+```
+
+`Find` selects the next exact, case-sensitive match after the selection. Pass `true` to search backward. It wraps once and leaves the selection unchanged on failure. `Select(anchor, cursor)`, `Selection()` and `SelectedText(notes)` use UTF-8 byte positions. Focus the area to reveal a programmatic selection. Shift-click extends it.
+
+`Indent` opts into Tab insertion and block indentation (up to 32 spaces per step). Shift+Tab removes up to one step or one leading tab. A selection ending at the next line's start leaves that line alone. Zero keeps normal focus traversal.
+
+Pass sorted, non-overlapping `[]goi.TextSpan` values with byte ranges `[Start, End)`. Set `Text` for color and `Underline` for diagnostics or search marks. Zero colors keep the normal text and omit the underline. Compute spans from the incoming string; the area skips stale decorations on the frame that changes it.
+
+Unchanged areas reuse line breaks and line numbers. Text or metric changes can rebuild the entire layout. Very large documents still use a single string and [bounded field history](../editor.md#undo-and-redo). See [composition](../editor.md#composition) for SDL3 input.

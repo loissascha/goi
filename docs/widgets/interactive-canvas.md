@@ -13,6 +13,8 @@ ui.InteractiveCanvas("marker", 100, func(r *goi.Renderer, b goi.Rect, p goi.Poin
 })
 ```
 
+`PointerMove` samples include `DeltaX` and `DeltaY` in logical units since the preceding pointer event. For ready-made image navigation, see [ImageViewer](image-viewer.md).
+
 ### Navigation and painting
 
 ```go

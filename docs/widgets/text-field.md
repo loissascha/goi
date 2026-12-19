@@ -11,6 +11,8 @@ if ui.Button("apply", "Apply") || submitted {
 }
 ```
 
+Pass `TextFieldOptions{Editor: &editor}` to keep an application-owned `goi.TextEditor` selection. Only `Anchor` and `Cursor` are shared; field options still control editing. Use [Select and Find](text-area.md#search-and-highlighting) with UTF-8 byte offsets. Shift-click extends selection. SDL3 displays [IME composition](../editor.md#composition) and masks provisional password text.
+
 Declare the button first in the `||` expression so Enter never skips drawing it. See [TextArea](text-area.md) for paragraphs.
 
 ```go

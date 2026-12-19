@@ -25,6 +25,10 @@ type popup struct {
 }
 
 func (i *input) escape() {
+	if i.composing() {
+		i.clearComposition()
+		return
+	}
 	if i.itemDrag != nil && i.itemDrag.active {
 		i.cancelDrag()
 		return

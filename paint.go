@@ -110,6 +110,10 @@ type cachedImage struct {
 	used    bool
 }
 
+// Keep nearest-neighbor previews separate from ordinary SDL image textures.
+// Dynamic images already use nearest sampling on all renderers.
+type nearestImage struct{ image.Image }
+
 func (c *textCache) endImages() {
 	for src, entry := range c.images {
 		if !entry.used {
@@ -134,8 +138,13 @@ func (u *UI) ImageTexture(src image.Image) (*Texture, error) {
 		return nil, fmt.Errorf("goi: empty image")
 	}
 	c := u.font
+	pixels := src
+	nearest, forceNearest := src.(nearestImage)
+	if forceNearest {
+		pixels = nearest.Image
+	}
 	if !reflect.ValueOf(src).Comparable() {
-		t, err := placeImage(u.r, src, nil, image.Rectangle{}, false)
+		t, err := placeImage(u.r, pixels, nil, image.Rectangle{}, forceNearest)
 		if err == nil {
 			c.transient = append(c.transient, t)
 		}
@@ -152,7 +161,6 @@ func (u *UI) ImageTexture(src image.Image) (*Texture, error) {
 	if !entry.used {
 		var dirty image.Rectangle
 		dynamic, ok := src.(*DynamicImage)
-		pixels := src
 		if ok {
 			pixels = dynamic.src
 			if dynamic.version != entry.version {
@@ -162,7 +170,7 @@ func (u *UI) ImageTexture(src image.Image) (*Texture, error) {
 				}
 			}
 		}
-		t, err := placeImage(u.r, pixels, entry.texture, dirty, ok)
+		t, err := placeImage(u.r, pixels, entry.texture, dirty, ok || forceNearest)
 		if err != nil {
 			if entry.texture != nil {
 				entry.texture.Destroy()

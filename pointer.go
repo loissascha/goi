@@ -107,6 +107,7 @@ const (
 // PointerSample records delivery time, local coordinates and state after
 // a movement or button transition. Times are not hardware timestamps.
 type PointerSample struct {
+	DeltaX, DeltaY float32 // Logical motion since the preceding pointer event.
 	Kind           PointerEventKind
 	Button         MouseButtons // changed button for press/release; canceled mask for cancel
 	WheelX, WheelY float32      // logical pixels, positive right/down
@@ -272,7 +273,7 @@ func (i *input) pointerMotion(dx, dy float32) {
 			f := i.pointerFrame(id)
 			f.dx += dx
 			f.dy += dy
-			i.sample(t, f, PointerSample{Kind: PointerMove, Buttons: i.buttons(id)})
+			i.sample(t, f, PointerSample{Kind: PointerMove, Buttons: i.buttons(id), DeltaX: dx, DeltaY: dy})
 		}
 	}
 }

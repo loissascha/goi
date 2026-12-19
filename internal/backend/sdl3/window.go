@@ -130,6 +130,8 @@ func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32
 	// already reflect a key release queued after a click.
 	in.SetMods(modifiers(sdl.GetModState()))
 	var pen backend.PenState
+	var lastCaret sdl.Rect
+	var composing bool
 	o.Open(driver, func(text string) bool { return sdl.SetClipboardText(text) == nil })
 	for {
 		if o.Dispatch() {
@@ -199,13 +201,28 @@ func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32
 					dx = -dx
 				}
 				in.Scroll(dx*in.LineHeight, -dy*in.LineHeight)
+			case sdl.EVENT_TEXT_EDITING:
+				if in.Preedit != nil {
+					e := e.TextEditingEvent()
+					in.Preedit(e.Text, int(e.Start), int(e.Length))
+					composing = e.Text != ""
+				}
 			case sdl.EVENT_TEXT_INPUT:
+				composing = false
 				in.Text(e.TextInputEvent().Text)
 			case sdl.EVENT_KEY_UP:
 				in.SetMods(modifiers(e.KeyboardEvent().Mod))
 				in.Track(uint32(e.KeyboardEvent().Scancode), 0, 0, false, false)
 			case sdl.EVENT_KEY_DOWN:
 				k := e.KeyboardEvent()
+				if in.Composing != nil && in.Composing() {
+					if k.Key == sdl.K_ESCAPE {
+						_ = w.ClearComposition()
+						in.Preedit("", 0, 0)
+						composing = false
+					}
+					continue
+				}
 				in.Command(rune(k.Key), modifiers(k.Mod), k.Repeat)
 				ch := rune(k.Key)
 				switch k.Key {
@@ -260,6 +277,25 @@ func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32
 		}
 		if closed {
 			return nil
+		}
+		if composing && in.Composing != nil && !in.Composing() {
+			_ = w.ClearComposition()
+			composing = false
+		}
+		if edit && in.TextCaret != nil {
+			x, y, cw, ch := in.TextCaret()
+			if ch > 0 {
+				left, top, e1 := r.RenderCoordinatesToWindow(x, y)
+				right, bottom, e2 := r.RenderCoordinatesToWindow(x+cw, y+ch)
+				rect := sdl.Rect{X: int32(left), Y: int32(top), W: max(1, int32(right-left)), H: max(1, int32(bottom-top))}
+				if e1 == nil && e2 == nil && rect != lastCaret {
+					if w.SetTextInputArea(&rect, 0) == nil {
+						lastCaret = rect
+					}
+				}
+			}
+		} else {
+			lastCaret = sdl.Rect{}
 		}
 		if edit != w.TextInputActive() {
 			if edit {

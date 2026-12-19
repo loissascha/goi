@@ -13,6 +13,8 @@ import (
 
 type Rect struct{ X, Y, W, H float32 }
 
+const separateNearestTexture = false
+
 type clipRect struct{ X, Y, W, H int32 }
 
 type Point struct{ X, Y float32 }

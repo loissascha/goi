@@ -17,6 +17,7 @@ type glyph struct {
 }
 
 type textCache struct {
+	families  map[*Typeface]*textCache
 	sizes     map[int]*textCache
 	used      bool
 	font      *opentype.Font
@@ -37,6 +38,10 @@ func newTextCache(data []byte) (*textCache, error) {
 }
 
 func (c *textCache) close() {
+	for _, family := range c.families {
+		family.close()
+	}
+	c.families = nil
 	for _, face := range c.sizes {
 		face.close()
 	}
@@ -70,6 +75,15 @@ func (u *UI) typeface() *textCache {
 		return c
 	}
 	pixels := max(1, int(math.Round(float64(u.Theme.FontSize*u.scale))))
+	if f := u.Theme.Typeface; f != nil && f.font != nil {
+		if c.families == nil {
+			c.families = make(map[*Typeface]*textCache)
+		}
+		if c.families[f] == nil {
+			c.families[f] = &textCache{font: f.font}
+		}
+		c = c.families[f]
+	}
 	if pixels == c.size {
 		return c
 	}
@@ -90,6 +104,12 @@ func (u *UI) typeface() *textCache {
 }
 
 func (c *textCache) endSizes() {
+	for f, family := range c.families {
+		family.endSizes()
+		if len(family.sizes) == 0 {
+			delete(c.families, f)
+		}
+	}
 	for size, face := range c.sizes {
 		if !face.used {
 			face.close()
@@ -157,6 +177,10 @@ func drawMask(r *Renderer, t *Texture, dst Rect, col Color) error {
 }
 
 func (c *textCache) draw(r *Renderer, b, visible Rect, s string, col Color, scale, offset float32) error {
+	return c.drawSpans(r, b, visible, s, col, scale, offset, 0, nil)
+}
+
+func (c *textCache) drawSpans(r *Renderer, b, visible Rect, s string, col Color, scale, offset float32, start int, spans []TextSpan) error {
 	if s == "" {
 		return nil
 	}
@@ -168,7 +192,7 @@ func (c *textCache) draw(r *Renderer, b, visible Rect, s string, col Color, scal
 	baseline := b.Y + b.H/2 + float32(metrics.Ascent-metrics.Descent)/(128*scale)
 	x := b.X - offset
 	var prev rune
-	for _, ch := range s {
+	for at, ch := range s {
 		if prev != 0 {
 			x += float32(c.face.Kern(prev, ch)) / (64 * scale)
 		}
@@ -180,8 +204,15 @@ func (c *textCache) draw(r *Renderer, b, visible Rect, s string, col Color, scal
 			return err
 		}
 		dst := Rect{X: x + float32(g.bounds.Min.X)/scale, Y: baseline + float32(g.bounds.Min.Y)/scale, W: float32(g.bounds.Dx()) / scale, H: float32(g.bounds.Dy()) / scale}
+		ink := col
+		for len(spans) > 0 && spans[0].End <= start+at {
+			spans = spans[1:]
+		}
+		if len(spans) > 0 && spans[0].Start <= start+at {
+			ink = colorOr(spans[0].Text, col)
+		}
 		if g.texture != nil && dst.X+dst.W > b.X {
-			if err := drawMask(r, g.texture, dst, col); err != nil {
+			if err := drawMask(r, g.texture, dst, ink); err != nil {
 				return err
 			}
 		}

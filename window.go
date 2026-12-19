@@ -144,6 +144,14 @@ func (s *windowState) tab(reverse bool, height float32) {
 	if s.documentCycle() != "" {
 		return
 	}
+	if s.popup == nil && s.mods&^ModShift == 0 {
+		for _, t := range s.targets {
+			if t.id == s.focus && t.indent {
+				s.send(t.id, action{indent: true, shift: reverse})
+				return
+			}
+		}
+	}
 	s.input.tab(reverse)
 	s.revealFocus(height)
 }
@@ -192,6 +200,7 @@ func (s *windowState) editing() bool {
 
 func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, editing bool, err error) {
 	t := s.theme
+	s.textCaret = Rect{}
 	if err = s.cache.resize(t.FontSize * scale); err != nil {
 		return
 	}
@@ -315,6 +324,9 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 			editing = target.edit
 			break
 		}
+	}
+	if !editing || s.preeditID != s.focus {
+		s.clearComposition()
 	}
 	if editing || s.popup != nil {
 		s.resetKeyboard()

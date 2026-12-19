@@ -30,6 +30,9 @@ type Config struct {
 // Input delivers logical coordinates and editing commands synchronously.
 // The UI owns focus, capture and action queues across updates.
 type Input struct {
+	Preedit                  func(text string, start, length int) // Character offsets, before commit.
+	TextCaret                func() (x, y, w, h float32)
+	Composing                func() bool
 	KeyState                 func(code uint32, key rune, down, repeat bool)
 	HeldLetters              [26]bool // for adapters without an explicit key repeat flag
 	LineHeight               float32

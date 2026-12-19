@@ -15,6 +15,7 @@ type TextFieldStyle struct {
 }
 
 type TextFieldOptions struct {
+	Editor                        *TextEditor // Optional application-owned selection, in UTF-8 bytes.
 	Style                         TextFieldStyle
 	ReadOnly, Password, Clearable bool
 	MaxLength                     int // Unicode code points; zero is unlimited.
@@ -22,11 +23,21 @@ type TextFieldOptions struct {
 }
 
 type TextAreaOptions struct {
+	Spans               []TextSpan  // Sorted, non-overlapping decorations for the input text.
+	Editor              *TextEditor // Optional application-owned selection, in UTF-8 bytes.
+	Indent              int         // Positive: Tab indents by this many spaces; Shift+Tab outdents.
 	Style               TextFieldStyle
 	ReadOnly            bool
 	NoWrap, LineNumbers bool
 	MaxLength           int
 	LineHeight          float32
+}
+
+// TextSpan decorates a half-open range of UTF-8 bytes. Zero colors inherit
+// the normal text and omit the underline respectively.
+type TextSpan struct {
+	Start, End      int
+	Text, Underline Color
 }
 
 type NumberFieldOptions struct {

@@ -8,6 +8,8 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 |---|---|
 | Build an app | [Frames and state](app.md), [widget IDs and keyboard input](app.md#controls-and-layout), [responsive layouts](layout.md), [panels](widgets/panel.md) |
 | Build reusable controls | [Local IDs, widget state and focus](widgets/widget.md), [custom widgets](widgets/widget.md#custom-widgets) |
+| Edit images and captions | [ImageViewer, pan, zoom and pixel inspection](widgets/image-viewer.md), [GradientEditor, DrawGradient and FontPicker](widgets/studio.md) |
+| Edit and search documents | [TextEditor selection, Find, indentation and TextSpan highlights](widgets/text-area.md#search-and-highlighting), [IME composition and caret positioning](editor.md#composition) |
 | Build a desktop workspace | [Document tabs and unsaved changes](widgets/document-tabs.md), [toolbars, status bars and grouped properties](widgets/workspace.md), [mixed checkboxes](widgets/checkbox.md#mixed-values) |
 | Build a file or asset browser | [ListCollection, TreeCollection, GridView, multiple selection and drag-and-drop](widgets/collections.md), [read-only file browser](../examples/files/main.go) |
 | Display and edit rows | [DataGrid: sorting, frozen columns, custom cells and copying](widgets/data-grid.md), [file details example](../examples/files/details.go) |
@@ -34,6 +36,8 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Update live previews | [Reuse image buffers and mark changed regions with `DynamicImage`](widgets/images.md#frequently-changing-pixels) |
 | Choose a platform backend | [Backends, renderers and build tags](backends.md) |
 | Ship to users | [Build and package for Windows, Linux and macOS](shipping.md), [sign and notarize a macOS app](macos-packaging.md) |
+
+Run `go run ./examples/studio` for the [landscape editor](../examples/studio/main.go). Drag a sky color stop, zoom in with the wheel and toggle **Smooth**. Hover to read the original pixel color. Pick a caption font, search for `the` and use **Next** to select each match. The artwork and caption live in memory.
 
 Run `go run ./examples/workspace` to try the [multi-document notebook](../examples/workspace/main.go). Drag a tab, switch with Ctrl+Tab, edit a note and press Ctrl/Cmd+W to test the discard prompt. Open **View** or change **Line numbers** for all documents. **Checkpoint** keeps a copy in memory until you close the note or exit. The example writes no files.
 

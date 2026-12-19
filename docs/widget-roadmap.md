@@ -33,8 +33,14 @@ Keep existing simple calls working. Put specialized workflows in runnable exampl
 - [x] [Popover](widgets/popover.md) shares anchored positioning, scrolling, focus restoration and dismissal with the color, date and choice panels.
 - [ ] Check scaled displays and native desktop input. Evaluate docking with real applications that need to move tabs between panes or windows. The current notebook uses a splitter and a single document strip.
 
-## Round 5 — Advanced editors (next)
+## Round 5 — Advanced editors
 
-- [ ] Improve shared text editing, including IME, selection APIs, search, indentation and large documents. Evaluate styled spans, gutters and diagnostics in a separate editor.
-- [ ] Add an image viewer with pan, zoom, fit, pixel inspection and overlays after validating per-image filtering.
-- [ ] Explore font picking and gradient editing using real editor examples. Keep painting, synthesis and document history in applications.
+- [x] [Shared selection, search, indentation, cached line layout and styled spans](widgets/text-area.md#search-and-highlighting). TextArea's existing line numbers and optional underlines cover the studio's needs. [SDL3 composition](editor.md#composition) separates drafts from committed input.
+- [x] [ImageViewer](widgets/image-viewer.md) with fit, pan, cursor-centered zoom, pixel inspection, clipped overlays and optional CPU smoothing. Software tests compare nearest and smooth previews at 1×, 1.25× and 2×.
+- [x] [FontPicker and GradientEditor](widgets/studio.md) in the [studio](../examples/studio/main.go). The application supplies fonts, paints the picture and owns document history.
+
+## Next review
+
+- [ ] Prioritize [native clipboard ownership and interoperability](editor-followups.md#next-priorities). Verify real IME candidate placement on SDL3 and extend composition to native backends.
+- [ ] Profile edits in large wrapped documents and very long lines. Revisit incremental layout, interactive diagnostic gutters and a dedicated editor with a real application.
+- [ ] Measure smooth pan and zoom on high-DPI displays before adding renderer-level filtering. Check the [remaining backend and hardware work](editor-followups.md) before retiring application workarounds.

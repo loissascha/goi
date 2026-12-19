@@ -36,6 +36,8 @@ func contains(r Rect, x, y float32) bool {
 }
 
 type target struct {
+	preview     *viewerPreview
+	indent      bool
 	documents   *documentStrip
 	rangeSlider bool
 	collection  *collectionHits
@@ -53,6 +55,7 @@ type target struct {
 }
 
 type action struct {
+	indent                             bool
 	item                               string
 	marker                             bool
 	drop                               *collectionDrop
@@ -67,6 +70,9 @@ type action struct {
 }
 
 type input struct {
+	preedit                  Composition
+	preeditID                string
+	textCaret                Rect
 	grids                    map[string]*gridInteraction
 	dateDrafts               map[string]dateDraft
 	sliderRelative           bool
@@ -308,7 +314,14 @@ func (s *windowState) backendInput() backend.Input {
 		Position:    func() (float32, float32) { return s.x, s.y },
 		SetPosition: func(x, y float32) { s.x, s.y = x, y },
 		Motion:      s.motion, ContextClick: s.contextClick, Button: s.button,
-		CancelDrag: s.cancelDrag, Blur: func() { s.focus = ""; s.cancelDrag(); s.mods = 0; s.pen = PenState{}; s.resetKeyboard() },
+		CancelDrag: s.cancelDrag, Blur: func() {
+			s.clearComposition()
+			s.focus = ""
+			s.cancelDrag()
+			s.mods = 0
+			s.pen = PenState{}
+			s.resetKeyboard()
+		},
 		KeyState: s.keyState,
 		Aux:      s.auxiliary, Modifiers: func(m backend.Modifiers) { s.mods = m }, Shortcut: s.keyPress,
 		CanvasScroll: s.scrollAxes,
@@ -324,8 +337,11 @@ func (s *windowState) backendInput() backend.Input {
 			}
 			s.send(s.focus, action{key: k, shift: shift})
 		},
-		Text:  func(text string) { s.send(s.focus, action{text: text}) },
-		Paste: s.paste,
+		Composing: s.composing,
+		Preedit:   s.setPreedit,
+		TextCaret: func() (float32, float32, float32, float32) { b := s.textCaret; return b.X, b.Y, b.W, b.H },
+		Text:      func(text string) { s.clearComposition(); s.send(s.focus, action{text: text}) },
+		Paste:     s.paste,
 		PasteTo: func(target, text string) {
 			if s.focus == target && s.editing() {
 				s.send(s.focus, action{text: text, paste: true})

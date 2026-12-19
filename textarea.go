@@ -1,6 +1,7 @@
 package goi
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -9,6 +10,22 @@ import (
 
 // A visual line excludes the newline; soft wraps share a byte boundary.
 type textLine struct{ start, end int }
+
+// Retain just the last layout for each live area. Wrapping a large unchanged
+// document should cost nothing when scrolling or moving the caret.
+type areaLayoutKey struct {
+	text                                                   string
+	font                                                   *textCache
+	pixels                                                 int
+	scale, width, height, lineHeight, gap, gutter, padding float32
+	noWrap, numbered                                       bool
+}
+type areaLayout struct {
+	key              areaLayoutKey
+	inset, bodyWidth float32
+	lines            []textLine
+	numbers          []int
+}
 
 func (u *UI) wrap(text string, width float32) []textLine {
 	var lines []textLine
@@ -50,10 +67,9 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 	u.Theme.FontSize = positive(s.FontSize, u.Theme.FontSize)
 	face := u.typeface()
 	before := *value
-	sel := selection{anchor: len(before), cursor: len(before)}
-	if u.input.editor == id {
-		sel = u.input.selection
-		sel.clamp(before)
+	sel, moved := u.input.fieldSelection(id, before, o.Editor)
+	if o.Indent > 0 && !o.ReadOnly && !u.disabled && len(u.targets) > 0 && u.targets[len(u.targets)-1].id == id {
+		u.targets[len(u.targets)-1].indent = true
 	}
 	h := positive(o.LineHeight, u.Theme.FontSize+8)
 	b.Y += 4
@@ -64,8 +80,18 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 	content := b
 	var lines []textLine
 	var numbers []int
+	cached := v.textLayout
+	key := areaLayoutKey{font: face, pixels: face.size, scale: u.scale, width: content.W, height: b.H, lineHeight: h, gap: u.Theme.Gap, gutter: v.bar.Width, padding: s.Padding, noWrap: o.NoWrap, numbered: o.LineNumbers}
 	layout := func(text string) {
 		b = content
+		key.text = text
+		if c := cached; c != nil && c.key == key {
+			lines, numbers = c.lines, c.numbers
+			b.X += c.inset
+			b.W = c.bodyWidth
+			v.textLayout = c
+			return
+		}
 		if o.LineNumbers {
 			count := strings.Count(text, "\n") + 1
 			space := min(b.W, face.width(strconv.Itoa(count), u.scale)+u.Theme.Gap)
@@ -94,6 +120,7 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 				}
 			}
 		}
+		v.textLayout = &areaLayout{key: key, inset: b.X - content.X, bodyWidth: b.W, lines: lines, numbers: numbers}
 	}
 	layout(before)
 	if !o.NoWrap {
@@ -124,10 +151,16 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 		j := lineAt(sel.cursor)
 		l := lines[j]
 		switch {
+		case e.indent:
+			if !o.ReadOnly {
+				sel.indent(value, o.Indent, o.MaxLength, e.shift)
+				u.input.record(id, snapshot, *value, sel, e, false)
+				layout(*value)
+			}
 		case e.drag:
 			line := min(len(lines)-1, int(max(0, e.y-b.Y+v.offset)/h))
 			sel.cursor = index(line, e.x-b.X-shift(line)+sel.offset)
-			if e.press {
+			if e.press && !e.mods.Shift() {
 				sel.anchor = sel.cursor
 			}
 		case e.key == keyHome || e.key == keyEnd || e.key == keyUp || e.key == keyDown:
@@ -163,6 +196,9 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 			}
 		}
 	}
+	if o.Editor != nil {
+		o.Editor.Select(sel.anchor, sel.cursor)
+	}
 	v.measure(float32(len(lines)) * h)
 	focused := u.input.focus == id
 	caret := lineAt(sel.cursor)
@@ -171,7 +207,7 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 			x := width(lines[caret].start, sel.cursor)
 			sel.offset = max(0, min(sel.offset, x, width(lines[caret].start, lines[caret].end)-b.W), x-b.W)
 		}
-		if len(events) > 0 || u.input.editor != id {
+		if moved || len(events) > 0 || u.input.editor != id {
 			v.reveal(float32(caret)*h, h)
 		}
 		u.input.editor, u.input.selection = id, sel
@@ -203,11 +239,41 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 		}
 		if *value == "" {
 			body.alignedLabel(Rect{X: b.X, Y: row.Y, W: b.W, H: h}, placeholder, s.Placeholder, s.Align)
+		} else if len(o.Spans) > 0 && before == *value {
+			// Find the first span overlapping this visible line. The glyph
+			// loop keeps kerning across adjacent color changes.
+			at := sort.Search(len(o.Spans), func(i int) bool { return o.Spans[i].End > l.start })
+			spans := o.Spans[at:]
+			end := sort.Search(len(spans), func(i int) bool { return spans[i].Start >= l.end })
+			spans = spans[:end]
+			for _, span := range spans {
+				if span.Underline.A == 0 || span.End <= span.Start {
+					continue
+				}
+				left := max(0, width(l.start, max(l.start, span.Start))-sel.offset)
+				right := min(row.W, width(l.start, min(l.end, span.End))-sel.offset)
+				if right > left {
+					body.fill(Rect{X: row.X + left, Y: row.Y + h - 3, W: right - left, H: 1}, span.Underline)
+				}
+			}
+			line := (*value)[l.start:l.end]
+			visible := body.visible(row)
+			if visible.W > 0 && visible.H > 0 {
+				draw := func() { u.check(face.drawSpans(u.r, row, visible, line, s.Text, u.scale, sel.offset, l.start, spans)) }
+				if u.pending != nil {
+					spans = slices.Clone(spans)
+					u.pending = append(u.pending, draw)
+				} else {
+					draw()
+				}
+			}
 		} else {
 			body.label(row, (*value)[l.start:l.end], s.Text, sel.offset)
 		}
 		if focused && j == caret && !o.ReadOnly {
-			body.fill(Rect{X: row.X + min(row.W, width(l.start, sel.cursor)-sel.offset), Y: row.Y + 2, W: s.CaretWidth, H: h - 4}, s.Caret)
+			x := row.X + min(row.W, width(l.start, sel.cursor)-sel.offset)
+			body.fill(Rect{X: x, Y: row.Y + 2, W: s.CaretWidth, H: h - 4}, s.Caret)
+			body.drawPreedit(id, row, x, false)
 		}
 	}
 	u.scrollbar(v)

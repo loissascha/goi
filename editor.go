@@ -17,7 +17,108 @@ type TextEditor struct {
 }
 
 func (e *TextEditor) Select(anchor, cursor int) { e.Anchor, e.Cursor = anchor, cursor }
-func (e TextEditor) Selection() (int, int)      { return min(e.Anchor, e.Cursor), max(e.Anchor, e.Cursor) }
+
+// Find selects the next exact match, wrapping once. A failed search leaves
+// the selection unchanged. Backward searches start before the selection.
+func (e *TextEditor) Find(text, query string, backward bool) bool {
+	if query == "" || !utf8.ValidString(query) {
+		return false
+	}
+	lo, hi := e.Selection()
+	lo = max(0, min(lo, len(text)))
+	hi = max(0, min(hi, len(text)))
+	var j int
+	if backward {
+		j = strings.LastIndex(text[:lo], query)
+		if j < 0 {
+			j = strings.LastIndex(text, query)
+		}
+	} else {
+		j = strings.Index(text[hi:], query)
+		if j < 0 {
+			j = strings.Index(text, query)
+		} else {
+			j += hi
+		}
+	}
+	if j < 0 {
+		return false
+	}
+	e.Select(j, j+len(query))
+	return true
+}
+
+func (i *input) fieldSelection(id, text string, editor *TextEditor) (selection, bool) {
+	s := selection{anchor: len(text), cursor: len(text)}
+	if i.editor == id {
+		s = i.selection
+	}
+	old := s
+	if editor != nil {
+		s.anchor, s.cursor = editor.Anchor, editor.Cursor
+	}
+	s.clamp(text)
+	return s, s != old
+}
+
+// Indent complete logical lines, excluding a selection's trailing newline.
+// Preserve selection direction and make the operation one history entry.
+func (s *selection) indent(value *string, spaces, limit int, reverse bool) {
+	if spaces <= 0 {
+		return
+	}
+	pad := strings.Repeat(" ", min(spaces, 32))
+	text := *value
+	lo, hi := min(s.anchor, s.cursor), max(s.anchor, s.cursor)
+	if lo == hi && !reverse {
+		s.fieldEdit(value, action{text: pad}, nil, true, false, limit)
+		return
+	}
+	start := strings.LastIndexByte(text[:lo], '\n') + 1
+	end := hi
+	if end > lo && text[end-1] == '\n' {
+		end--
+	}
+	line, _, _ := strings.Cut(text[end:], "\n")
+	end += len(line)
+	var out strings.Builder
+	anchor, cursor := s.anchor, s.cursor
+	for at := start; ; {
+		row, _, more := strings.Cut(text[at:end], "\n")
+		delta := len(pad)
+		if reverse {
+			n := min(len(pad), len(row)-len(strings.TrimLeft(row, " ")))
+			if strings.HasPrefix(row, "\t") {
+				n = 1
+			}
+			delta = -n
+			row = row[n:]
+		} else {
+			out.WriteString(pad)
+		}
+		out.WriteString(row)
+		adjust := func(pos int) int {
+			if pos < at {
+				return 0
+			}
+			return max(at-pos, delta)
+		}
+		anchor += adjust(s.anchor)
+		cursor += adjust(s.cursor)
+		if !more {
+			break
+		}
+		out.WriteByte('\n')
+		at += strings.IndexByte(text[at:end], '\n') + 1
+	}
+	next := text[:start] + out.String() + text[end:]
+	if !reverse && limit > 0 && utf8.RuneCountInString(next) > limit {
+		return
+	}
+	*value = next
+	s.anchor, s.cursor = anchor, cursor
+}
+func (e TextEditor) Selection() (int, int) { return min(e.Anchor, e.Cursor), max(e.Anchor, e.Cursor) }
 func (e TextEditor) SelectedText(text string) string {
 	s := selection{anchor: e.Anchor, cursor: e.Cursor}
 	s.clamp(text)

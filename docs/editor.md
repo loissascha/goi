@@ -22,7 +22,13 @@ if err := ui.DrawText(title, box.Bounds); err != nil { log.Print(err) }
 
 `HitTest` receives local logical coordinates. Reverse your artwork transform and subtract any text padding before measuring. Pass the same label style to `TextIndexAt`, `MeasureText` and `DrawText`. `Cursor` and `Anchor` are UTF-8 byte offsets. `Select(anchor, cursor)` changes them; `Selection()` sorts them and `SelectedText(title)` returns the selected substring. Paint your own caret and highlight. The example uses a single line without horizontal scrolling.
 
-`Multiline` enables line breaks and vertical navigation by rune column on explicit lines. Supply your own line hit test. `MaxLength` counts runes; zero is unlimited. `ReadOnly` allows selection and copying. Editing uses committed text and the normal field clipboard commands. Native IME preedit, shaping and transformed caret positioning remain outside this API.
+`Multiline` enables line breaks and vertical navigation by rune column on explicit lines. Supply your own line hit test. `MaxLength` counts runes; zero is unlimited. `ReadOnly` allows selection and copying. See [search and highlighting](widgets/text-area.md#search-and-highlighting) for sharing a selection with standard fields.
+
+## Composition
+
+SDL3 delivers provisional IME text separately from committed edits. `TextField` and `TextArea` display it automatically. After `EditText`, custom controls can call `draft := ui.TextComposition("title", caret)` every frame. Pass a logical window rectangle after applying zoom, scroll and padding. Draw `draft.Text` separately, highlighting `draft.Text[draft.Start:draft.End]` (UTF-8 bytes). Never append it to the document. Commit arrives through normal input; cancellation or focus loss clears the draft.
+
+Try `go run -tags sdl3 ./examples/editor` and adjust the font size to exercise caret tracking and horizontal scrolling. Other backends keep their existing text input paths and return empty composition. Candidate placement depends on the platform IME. Use a font covering your input language; editing still works by code point and lacks complex shaping.
 
 ## Undo and redo
 
