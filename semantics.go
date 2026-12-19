@@ -146,6 +146,13 @@ func (u *UI) semanticControl(id, role, name string, b Rect) *a11y.Node {
 			k = keyLeft
 		}
 		if k != keyNone {
+			if role == "tabs" && u.Direction == RightToLeft {
+				if k == keyLeft {
+					k = keyRight
+				} else {
+					k = keyLeft
+				}
+			}
 			u.input.send(id, action{key: k})
 		}
 	}

@@ -107,14 +107,14 @@ type ButtonStyle struct {
 	TrailingIcon, Ellipsis                                             bool
 }
 
-// Icon draws an icon in logical units, left aligned by default.
+// Icon draws an icon in logical units, aligned to the starting edge by default.
 func (u *UI) Icon(icon *Icon, size float32, style ...IconStyle) {
 	s := styled(u.styles().Icon, style)
 	b := u.next(max(0, size))
 	if s.Align == AlignCenter {
 		b.X += max(0, (b.W-size)/2)
 	}
-	if s.Align == AlignRight {
+	if u.alignment(s.Align) == AlignRight {
 		b.X += max(0, b.W-size)
 	}
 	b.W = min(b.W, size)
@@ -128,6 +128,7 @@ func (u *UI) tintIcon(icon *Icon, b Rect, tint Color) {
 }
 
 func (u *UI) iconLabel(b Rect, icon *Icon, text string, s LabelStyle) {
+	s.Align = u.alignment(s.Align)
 	if b.W <= 0 || b.H <= 0 {
 		return
 	}
@@ -149,7 +150,7 @@ func (u *UI) iconLabel(b Rect, icon *Icon, text string, s LabelStyle) {
 			b.X += free
 		}
 		box := Rect{X: b.X, Y: b.Y, W: size, H: b.H}
-		if s.TrailingIcon {
+		if s.TrailingIcon != (u.Direction == RightToLeft) {
 			box.X += width + gap
 		} else {
 			b.X += size + gap
@@ -202,7 +203,7 @@ func (u *UI) IconLabel(icon *Icon, text string, style ...LabelStyle) {
 		if i > 0 {
 			icon = nil
 			row.W -= indent
-			if !s.TrailingIcon {
+			if s.TrailingIcon == (u.Direction == RightToLeft) {
 				row.X += indent
 			}
 		}
@@ -263,6 +264,9 @@ func (u *UI) buttonContent(id string, icon *Icon, label string, arrow bool, styl
 	if arrow && b.W > 0 {
 		size := min(b.W, b.H/3, body.Theme.FontSize*.75)
 		x, y := b.X+b.W-size, b.Y+b.H/2-size/4
+		if u.Direction == RightToLeft {
+			x = b.X
+		}
 		color := floatColor(colorOr(s.Text, u.Theme.Text))
 		u.canvas(b, func(r *Renderer, _ Rect) error {
 			return r.RenderGeometry(nil, []Vertex{
@@ -272,6 +276,9 @@ func (u *UI) buttonContent(id string, icon *Icon, label string, arrow bool, styl
 			}, []int32{0, 1, 2})
 		})
 		b.W = max(0, b.W-size-6)
+		if u.Direction == RightToLeft {
+			b.X += size + 6
+		}
 	}
 	body.iconLabel(b, icon, label, LabelStyle{Text: s.Text, Align: s.Align, IconSize: s.IconSize, IconGap: s.IconGap, IconTint: s.IconTint, TrailingIcon: s.TrailingIcon, Ellipsis: s.Ellipsis})
 	return activated(events)

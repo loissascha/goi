@@ -64,6 +64,7 @@ func (u *UI) TabItems(id string, tabs []Tab, selected *int, style ...TabsStyle) 
 	cells := tableCells(area, cols, pad)
 	for i := range cells {
 		cells[i].x += gap * float32(i)
+		cells[i].x = u.rowX(b, cells[i].x, cells[i].width)
 	}
 	before := *selected
 	find := func(start, delta int) int {
@@ -86,10 +87,12 @@ func (u *UI) TabItems(id string, tabs []Tab, selected *int, style ...TabsStyle) 
 					break
 				}
 			}
-		case e.key == keyLeft:
-			*selected = find(*selected-1, -1)
-		case e.key == keyRight:
-			*selected = find(*selected+1, 1)
+		case e.key == keyLeft || e.key == keyRight:
+			step := 1
+			if (e.key == keyLeft) != (u.Direction == RightToLeft) {
+				step = -1
+			}
+			*selected = find(*selected+step, step)
 		case e.key == keyHome:
 			*selected = find(0, 1)
 		case e.key == keyEnd:

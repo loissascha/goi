@@ -40,7 +40,7 @@ func (u *UI) Toolbar(tools []Tool, style ...ButtonStyle) string {
 			row = u.next(h)
 			x = row.X
 		}
-		child := u.child(x, row.Y, w, row.Y+h, u.view)
+		child := u.child(u.rowX(row, x, w), row.Y, w, row.Y+h, u.view)
 		child.Disabled(tool.Disabled, func(v *UI) {
 			button := s
 			if tool.Active {

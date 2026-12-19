@@ -8,6 +8,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 |---|---|
 | Support keyboard navigation and visual preferences | [Focus outlines, high contrast and reduced motion](accessibility.md), [keyboard walkthrough](accessibility.md#try-it-without-a-mouse) |
 | Expose controls to assistive technology | [Linux AT-SPI](accessibility.md#linux-screen-reader-support), [naming fields and custom widgets](accessibility.md#names-and-custom-controls) |
+| Customize shortcuts and localize the interface | [Shortcut overrides, longer labels and mirrored rows](preferences.md) |
 | Build an app | [Frames and state](app.md), [widget IDs and keyboard input](app.md#controls-and-layout), [responsive layouts](layout.md), [panels](widgets/panel.md) |
 | Share a document between windows | [WindowGroup, focus, redraw and close requests](multiple-windows.md), [postcard editor and preview](../examples/windows/main.go) |
 | Arrange detachable tools | [DockSpace, tab groups and saved layouts](widgets/docking.md), [High country print studio](../examples/docking/main.go) |
@@ -40,6 +41,8 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Update live previews | [Reuse image buffers and mark changed regions with `DynamicImage`](widgets/images.md#frequently-changing-pixels) |
 | Choose a platform backend | [Backends, renderers and build tags](backends.md) |
 | Ship to users | [Build and package for Windows, Linux and macOS](shipping.md), [sign and notarize a macOS app](macos-packaging.md) |
+
+Try [Rounds 10C and 10D](preferences.md) with `go run ./examples/preferences`. Assign both actions the same shortcut, correct the conflict, then switch to German and mirror the layout.
 
 Try [Round 10B on Linux](accessibility.md#linux-screen-reader-support) with `go run ./examples/accessibility -screen-reader`. Use an AT-SPI inspector to change the format and approve the preview.
 

@@ -63,6 +63,7 @@ func (u *UI) Modal(id string, open *bool, o ModalOptions, layout func(*UI)) {
 		return
 	}
 	theme := u.Theme
+	direction := u.Direction
 	u.modal = func(root *UI) {
 		i := root.input
 		opening := i.modalID != id
@@ -90,6 +91,7 @@ func (u *UI) Modal(id string, open *bool, o ModalOptions, layout func(*UI)) {
 		body.modalOpen = open
 		body.scope = scope
 		body.Theme = theme
+		body.Direction = direction
 		body.paintBox(Rect{W: root.Width, H: root.Height}, paintOr(o.Backdrop, Solid(Color{A: 120})), 0)
 		w, h := min(root.Width, positive(o.Width, 420)), min(root.Height, positive(o.Height, 250))
 		body.x, body.y = (root.Width-w)/2, (root.Height-h)/2

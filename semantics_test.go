@@ -141,3 +141,18 @@ func TestReaderOverlayIsolation(t *testing.T) {
 		}
 	}
 }
+
+func TestMirroredTabActions(t *testing.T) {
+	selected := 0
+	r, b, draw := readerFrames(t, func(u *UI) {
+		u.Direction = RightToLeft
+		u.Tabs("tabs", []string{"A", "B", "C"}, &selected)
+	})
+	if !r.request("tabs", "increment") {
+		t.Fatal("increment")
+	}
+	draw()
+	if selected != 1 || b.Nodes[0].Value != "B" {
+		t.Fatal(selected, b.Nodes)
+	}
+}

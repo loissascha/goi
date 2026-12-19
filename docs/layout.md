@@ -2,6 +2,8 @@
 
 [Application guide](guide.md) · [Widgets and layout](widgets/README.md)
 
+Set `ui.Direction = goi.RightToLeft` before layout to place column zero on the right. See [translated labels and mirrored rows](preferences.md#translate-labels-and-mirror-rows) for inheritance, alignment and text limitations.
+
 Widgets stack vertically by default. `Columns` gives you side-by-side stacks with the same API as the parent. Pass each one to a helper or draw directly into it:
 
 ```go

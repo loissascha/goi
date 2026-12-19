@@ -102,7 +102,9 @@ Keep existing simple calls working. Leave filesystem operations, document histor
 - [x] 10B: [Control roles, names, values and actions with opt-in Linux AT-SPI](accessibility.md#linux-screen-reader-support). Inspect `go run ./examples/accessibility -screen-reader`.
 - [ ] Validate speech with Orca, expand text, menu and collection support, and add Windows UI Automation and macOS accessibility adapters. Verify with NVDA and VoiceOver.
 - [ ] Continue keyboard checks for complex editors and docking. Verify visual preferences on physical desktops and evaluate native preference detection.
-- [ ] Exercise configurable shortcuts, localization, longer translations and right-to-left layouts with the same sample application.
+- [x] 10C: [Configurable shortcuts](preferences.md#bind-commands-by-stable-id) with portable modifiers, conflict checks and unbinding.
+- [x] 10D: [English and German translations, responsive fields and mirrored rows](preferences.md#translate-labels-and-mirror-rows). Try both checkpoints with `go run ./examples/preferences`.
+- [ ] Extend direction support to complex layouts and validate bidirectional text, shaping and editing with native speakers.
 
 ## Round 11 — Developer experience
 

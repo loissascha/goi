@@ -64,6 +64,7 @@ Resize the [gallery](examples/showcase/main.go) to see columns stack. Try the [w
 | `go run ./examples/largeedit` | [Time edits](docs/performance.md#large-documents) in 10,000 wrapped paragraphs and a single 100,000-character line. |
 | `go run ./examples/accessibility` | [Use the export preview without a mouse](docs/accessibility.md). Try visible focus, high contrast and reduced motion. |
 | `go run ./examples/accessibility -screen-reader` | [Inspect controls and invoke actions through Linux AT-SPI](docs/accessibility.md#linux-screen-reader-support). |
+| `go run ./examples/preferences` | [Remap shortcuts, switch languages and mirror the reading preferences layout](docs/preferences.md). |
 | `go run ./examples/inspector` | [Resize a mixer and inspector](examples/inspector/main.go), edit a range, drag numeric values and scroll in two dimensions. |
 | `go run ./examples/images` | [Compare fit modes](examples/images/main.go) or pass a PNG or JPEG path. |
 | `go run ./examples/fonts` | [Edit a multilingual sample](examples/fonts/main.go), toggle [font fallback](docs/widgets/studio.md#font-fallback) and inspect missing Unicode characters. |

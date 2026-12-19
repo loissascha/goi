@@ -11,6 +11,24 @@ func layoutRoot(width float32) *UI {
 	}}
 }
 
+func TestMirroredSplit(t *testing.T) {
+	u := layoutRoot(416)
+	u.x = 20
+	u.Direction = RightToLeft
+	cols := u.Split(Fixed(100), Flex(1), Flex(2))
+	if cols[0].x != 336 || cols[1].x != 228 || cols[2].x != 20 || cols[2].Width != 200 {
+		t.Fatal("incorrect mirrored tracks")
+	}
+	nested := cols[2].Columns(2)
+	if nested[0].x != 124 || nested[1].x != 20 {
+		t.Fatal("nested direction")
+	}
+	cols[0].Direction = LeftToRight
+	if cols[0].alignment(AlignDefault) != AlignDefault || cols[1].alignment(AlignDefault) != AlignRight || u.alignment(AlignLeft) != AlignLeft {
+		t.Fatal("direction escaped region or overrode explicit alignment")
+	}
+}
+
 func TestColumnsNestedAndInterleaved(t *testing.T) {
 	ui := layoutRoot(408)
 	ui.x, ui.y = 20, -10

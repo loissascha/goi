@@ -24,6 +24,8 @@ See [ContextMenu](context-menu.md) for reusing commands and [tray menus](../tray
 
 ### Keyboard shortcuts
 
+For user preferences, see [`ParseShortcut` and `BindShortcuts`](../preferences.md#bind-commands-by-stable-id). Apply the resulting `Shortcut` to the corresponding menu item.
+
 `MenuBar` displays and dispatches shortcuts, including enabled submenu actions. Tray entries do not register shortcuts. You can also handle a command directly:
 
 ```go

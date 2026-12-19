@@ -61,7 +61,7 @@ func (u *UI) DrawText(text string, b Rect, style ...LabelStyle) error {
 			return nil
 		}
 		var offset float32
-		switch s.Align {
+		switch u.alignment(s.Align) {
 		case AlignCenter:
 			offset = (w - b.W) / 2
 		case AlignRight:

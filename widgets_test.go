@@ -28,6 +28,41 @@ func widgetFrames(t *testing.T, frame func(*UI)) (*windowState, func()) {
 	return s, draw
 }
 
+func TestMirroredNavigation(t *testing.T) {
+	selected := 0
+	var fired string
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.Direction = RightToLeft
+		u.Tabs("tabs", []string{"A", "B", "C"}, &selected)
+		fired = u.Toolbar([]Tool{{ID: "first", Width: 86}, {ID: "second", Width: 100}})
+	})
+	if s.hit(360, 80) != "first" || s.hit(250, 80) != "second" {
+		t.Fatal(s.targets)
+	}
+	s.tab(false, 300)
+	s.send("tabs", action{key: keyLeft})
+	draw()
+	if selected != 1 {
+		t.Fatal(selected)
+	}
+	s.button(35, 33, true)
+	s.button(35, 33, false)
+	draw()
+	if selected != 2 {
+		t.Fatal(selected)
+	}
+	s.tab(false, 300)
+	if s.focus != "first" {
+		t.Fatal(s.focus)
+	}
+	s.button(250, 80, true)
+	s.button(250, 80, false)
+	draw()
+	if fired != "second" {
+		t.Fatal(fired)
+	}
+}
+
 func TestFileDragGesture(t *testing.T) {
 	path := t.TempDir()
 	var clicked, started bool

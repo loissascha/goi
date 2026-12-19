@@ -57,6 +57,7 @@ type UI struct {
 	bottom        float32
 	scope         string
 	vertical      bool
+	Direction     LayoutDirection // Inherited by child regions. Defaults to LeftToRight.
 	children      []UI
 	view          *viewport
 	finished      bool
@@ -215,6 +216,7 @@ const (
 )
 
 func (u *UI) alignedLabel(b Rect, text string, c Color, align TextAlign) {
+	align = u.alignment(align)
 	if b.W <= 0 || text == "" {
 		return
 	}
@@ -341,6 +343,7 @@ func (u *UI) choice(id, label string, selected *bool, radio, mixed bool, style [
 		return hit
 	}
 	box := Rect{X: b.X + pad, Y: b.Y + (b.H-size)/2, W: size, H: size}
+	box.X = u.rowX(b, box.X, size)
 	radius := float32(3)
 	if radio {
 		radius = size / 2
@@ -366,9 +369,13 @@ func (u *UI) choice(id, label string, selected *bool, radio, mixed bool, style [
 		u.rounded(box, radius, colorOr(s.IndicatorColor, u.Theme.Surface))
 	}
 	dx := pad + size + dimension(s.Gap, 10)
-	b.X += dx
+	if u.Direction == RightToLeft {
+		b.X += 4
+	} else {
+		b.X += dx
+	}
 	b.W -= dx + 4
-	u.label(b, label, colorOr(s.Text, u.Theme.Text), 0)
+	u.alignedLabel(b, label, colorOr(s.Text, u.Theme.Text), AlignDefault)
 	return hit
 }
 

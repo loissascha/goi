@@ -33,7 +33,7 @@ func (u *UI) Toggle(id, label string, value *bool, style ...ToggleStyle) bool {
 	}
 	w := min(b.W-16, max(h, positive(s.TrackWidth, 2*h)))
 	track := Rect{X: b.X + b.W - w - 8, Y: b.Y + (b.H-h)/2, W: w, H: h}
-	if s.Leading {
+	if s.Leading != (u.Direction == RightToLeft) {
 		track.X = b.X + 8
 		b.X += w
 	}
@@ -47,7 +47,7 @@ func (u *UI) Toggle(id, label string, value *bool, style ...ToggleStyle) bool {
 	u.rounded(track, dimension(s.Radius, h/2), c)
 	u.rounded(knob, dimension(s.Radius, h/2), colorOr(s.Knob, u.Theme.Background))
 	b.W -= track.W
-	u.label(inset(b, 12), label, colorOr(s.Text, u.Theme.Text), 0)
+	u.alignedLabel(inset(b, 12), label, colorOr(s.Text, u.Theme.Text), AlignDefault)
 	return hit
 }
 

@@ -5,6 +5,29 @@ import (
 	"math"
 )
 
+// LayoutDirection sets the starting edge of rows and default label alignment.
+// It does not reorder characters or change editor or canvas coordinates.
+type LayoutDirection uint8
+
+const (
+	LeftToRight LayoutDirection = iota
+	RightToLeft
+)
+
+func (u *UI) rowX(row Rect, x, width float32) float32 {
+	if u.Direction == RightToLeft {
+		return row.X + row.W - (x - row.X) - width
+	}
+	return x
+}
+
+func (u *UI) alignment(a TextAlign) TextAlign {
+	if a == AlignDefault && u.Direction == RightToLeft {
+		return AlignRight
+	}
+	return a
+}
+
 // ColumnSize describes a track in Split, SplitVertical or Table.
 type ColumnSize struct {
 	value    float32
@@ -118,7 +141,7 @@ func (u *UI) splitVertical(space float32, sizes ...ColumnSize) []*UI {
 }
 
 func (u *UI) child(x, y, w, bottom float32, view *viewport) UI {
-	return UI{Theme: u.Theme, Width: w, Height: u.Height, x: x, y: y, w: w, bottom: bottom,
+	return UI{Theme: u.Theme, Direction: u.Direction, Width: w, Height: u.Height, x: x, y: y, w: w, bottom: bottom,
 		frameState: u.frameState, input: u.input, disabled: u.disabled, scope: u.scope, view: view}
 }
 
@@ -158,7 +181,8 @@ func (u *UI) split(n int, sizes []ColumnSize) []*UI {
 		if sizes != nil {
 			width = scale.width(sizes[i])
 		}
-		u.children[i] = u.child(x, u.y, width, u.bottom, u.view)
+		left := u.rowX(Rect{X: u.x, W: u.w}, x, width)
+		u.children[i] = u.child(left, u.y, width, u.bottom, u.view)
 		u.children[i].finished = !valid
 		cols[i] = &u.children[i]
 		x += width + gap
