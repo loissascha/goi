@@ -56,6 +56,16 @@ func TestDesktopSelection(t *testing.T) {
 	if got, err := Clipboard(ctx, "text/uri-list", false, nil, limit); err != nil || !bytes.Equal(got, files) {
 		t.Fatal(got, err)
 	}
+	// A new window can open while the previous clipboard owner is still
+	// handling selection requests. It must not re-register XGB decoders.
+	if err := Run(ui.Options{Width: 160, Height: 100}, func(f ui.Frame) (*image.RGBA, bool, error) {
+		if f.Window.(*client).buffer.shared {
+			t.Fatal("registered MIT-SHM with live clipboard owner")
+		}
+		return nil, true, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestXClip(t *testing.T) {

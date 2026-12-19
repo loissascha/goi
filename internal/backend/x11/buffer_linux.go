@@ -7,6 +7,7 @@ import (
 	"image"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/shm"
@@ -14,6 +15,11 @@ import (
 	"github.com/loissascha/goi/internal/render"
 	"golang.org/x/sys/unix"
 )
+
+// A clipboard owner may outlive the window that created it. Never write
+// XGB's global decoder tables while that connection is consuming events.
+// Fall back to PutImage instead of waiting for another app to claim it.
+var extensionLock sync.RWMutex
 
 type buffer struct {
 	maxWords int
@@ -39,7 +45,10 @@ func (b *buffer) init(conn *xgb.Conn, screen *x.ScreenInfo) error {
 	}
 	for _, f := range setup.PixmapFormats {
 		if f.Depth == screen.RootDepth && f.BitsPerPixel == 32 {
-			b.shared = strings.HasPrefix(os.Getenv("DISPLAY"), ":") && shm.Init(conn) == nil
+			if strings.HasPrefix(os.Getenv("DISPLAY"), ":") && extensionLock.TryLock() {
+				defer extensionLock.Unlock()
+				b.shared = shm.Init(conn) == nil
+			}
 			return nil
 		}
 	}

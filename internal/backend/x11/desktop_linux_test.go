@@ -104,6 +104,13 @@ func TestIceWM(t *testing.T) {
 		}
 	}
 	conn.Close()
+	// Close signals shutdown asynchronously. Drain the observer before
+	// the next connection registers XGB extension event decoders.
+	for {
+		if e, err := conn.WaitForEvent(); e == nil && err == nil {
+			break
+		}
+	}
 	for _, clientBar := range []bool{false, true} {
 		t.Run(fmt.Sprintf("client=%t", clientBar), func(t *testing.T) {
 			o := ui.Options{Width: 430, Height: 260, ForceClient: clientBar, BarHeight: 32, FrameInterval: 5 * time.Millisecond}

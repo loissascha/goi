@@ -52,6 +52,11 @@ func (c *client) open() error {
 	f := &c.frame
 	f.Backend = "goix11"
 	c.logical = c.opts
+	// XGB registers extension event decoders in a global map. Finish
+	// registration before subscribing to any root or window events.
+	if err := c.buffer.init(c.conn, c.screen); err != nil {
+		return err
+	}
 	x.ChangeWindowAttributes(c.conn, c.screen.Root, x.CwEventMask, []uint32{x.EventMaskPropertyChange})
 	c.applyScale(c.scale())
 	o := &c.opts
@@ -68,9 +73,6 @@ func (c *client) open() error {
 	}
 	if f.Width < 1 || f.Height < 1 || f.Width > maxDimension || f.Height > maxDimension {
 		return errors.New("invalid X11 window size")
-	}
-	if err := c.buffer.init(c.conn, c.screen); err != nil {
-		return err
 	}
 	if len(o.AppID) > 2*(c.buffer.maxWords-6)-1 {
 		return errors.New("X11 app ID too long")

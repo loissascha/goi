@@ -22,12 +22,17 @@ func Clipboard(ctx context.Context, mime string, write bool, data []byte, limit 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	extensionLock.RLock()
 	conn, err := xgb.NewConn()
 	if err != nil {
+		extensionLock.RUnlock()
 		return nil, err
 	}
 	q := &queue{ready: make(chan struct{}, 1), done: make(chan struct{})}
-	go q.read(conn)
+	go func() {
+		defer extensionLock.RUnlock()
+		q.read(conn)
+	}()
 	owned := false
 	defer func() {
 		if !owned {
