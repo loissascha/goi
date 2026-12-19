@@ -98,6 +98,7 @@ func (c *client) updateSeat(caps uint32) error {
 	lost := c.capabilities &^ caps
 	c.capabilities = caps
 	if lost&hasPointer != 0 {
+		c.clipboard.press = 0
 		c.inside = false
 		c.axis = scrollAxis{}
 		if err := c.enqueue(Event{Kind: Leave}); err != nil {
@@ -209,6 +210,7 @@ func (c *client) input(id, op uint32, m message) error {
 			e = Event{Kind: Motion, X: m.fixed(2), Y: m.fixed(3)}
 		case 1:
 			c.inside = false
+			c.clipboard.press = 0
 			c.axis = scrollAxis{}
 			e.Kind = Leave
 		case 2:
@@ -237,10 +239,12 @@ func (c *client) input(id, op uint32, m message) error {
 				return nil
 			} // BTN_LEFT
 			e.Kind = Release
+			c.clipboard.press = 0
 			e.Serial, e.Time = m.word(0), m.word(1)
 			if m.word(3) != 0 {
 				e.Kind = Press
 				c.clipboard.serial = e.Serial
+				c.clipboard.press = e.Serial
 				c.repeat.stop()
 			}
 		case 4:

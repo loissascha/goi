@@ -46,7 +46,7 @@ and newer, waits at frame intervals below 50 ms request a 1 ms process timer
 period. Longer idle intervals, suspension and shutdown release that request.
 Earlier Windows releases keep their shared system timer period.
 
-[`Options.OnDemand`](editor.md#on-demand-rendering) releases the timer request and waits for messages after two unchanged frames. See [desktop clipboard formats](desktop.md#clipboard) for file references, PNG and Unicode text.
+[`Options.OnDemand`](editor.md#on-demand-rendering) releases the timer request and waits for messages after two unchanged frames. See [desktop clipboard formats](desktop.md#clipboard) for file references, PNG, DIB and Unicode text. [Outgoing drags](desktop.md#drag-files-out) use shell items and `SHDoDragDrop`. On exit from fullscreen, Goi checks whether the saved normal rectangle still intersects a monitor and moves an offscreen rectangle to the current work area.
 
 `software.Redraw` updates the retained RGBA image. Only damaged rows and
 columns are converted to top-down BGRA for `StretchDIBits`. The staging

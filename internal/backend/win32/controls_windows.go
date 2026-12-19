@@ -109,6 +109,16 @@ func (w *Window) fullscreen(enable bool) error {
 		if prev, _, e := setStyle.Call(w.hwnd, gwlStyle, w.style|0x10000000); uint32(prev) == 0 {
 			return e
 		}
+		// A monitor may have been disconnected during fullscreen. Avoid
+		// restoring the normal window entirely outside the virtual desktop.
+		r := &w.placement.normal
+		if m, _, _ := user.NewProc("MonitorFromRect").Call(uintptr(unsafe.Pointer(r)), 0); m == 0 {
+			if info, err := w.monitor(); err == nil {
+				width, height := min(r.Right-r.Left, info.work.Right-info.work.Left), min(r.Bottom-r.Top, info.work.Bottom-info.work.Top)
+				r.Left, r.Top = info.bounds.Left, info.bounds.Top // WINDOWPLACEMENT uses workspace coordinates
+				r.Right, r.Bottom = r.Left+width, r.Top+height
+			}
+		}
 		if ok, _, e := setPlacement.Call(w.hwnd, uintptr(unsafe.Pointer(&w.placement))); ok == 0 {
 			return e
 		}

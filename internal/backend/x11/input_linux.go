@@ -4,6 +4,7 @@ package x11
 
 import (
 	"image"
+	"time"
 	"unicode"
 
 	"github.com/ebitengine/purego"
@@ -123,6 +124,11 @@ func (c *client) pointerMods(state uint16) {
 }
 
 func (c *client) event(event xgb.Event) error {
+	// Most root property traffic is unrelated to this window. In particular
+	// desktop clocks and status bars must not defeat on-demand rendering.
+	if e, ok := event.(x.PropertyNotifyEvent); ok && c.screen != nil && e.Window == c.screen.Root && e.Atom != x.AtomResourceManager {
+		return nil
+	}
 	if e, ok := event.(shm.CompletionEvent); ok {
 		if e.Shmseg == c.buffer.seg && e.Drawable == x.Drawable(c.win) {
 			c.buffer.busy = false
@@ -135,6 +141,7 @@ func (c *client) event(event xgb.Event) error {
 	case x.MapNotifyEvent:
 		c.mapped = true
 	case x.UnmapNotifyEvent:
+		c.endDrag()
 		c.mapped = false
 	case x.DestroyNotifyEvent:
 		c.closed = true
@@ -160,6 +167,7 @@ func (c *client) event(event xgb.Event) error {
 		}
 	case x.MotionNotifyEvent:
 		c.rootX, c.rootY = e.RootX, e.RootY
+		c.positionDrag(e.RootX, e.RootY, e.Time)
 		c.push(ui.Event{Kind: ui.Motion, X: float32(e.EventX), Y: float32(e.EventY), Shift: e.State&x.ModMaskShift != 0, Ctrl: e.State&x.ModMaskControl != 0, Alt: e.State&x.ModMask1 != 0, Super: e.State&x.ModMask4 != 0, WithMods: true})
 	case x.ButtonPressEvent:
 		c.rootX, c.rootY = e.RootX, e.RootY
@@ -167,6 +175,7 @@ func (c *client) event(event xgb.Event) error {
 		c.motion(e.EventX, e.EventY)
 		switch e.Detail {
 		case 1:
+			c.pressTime = e.Time
 			c.push(ui.Event{Kind: ui.Press, Time: uint32(e.Time)})
 		case 2:
 			c.push(ui.Event{Kind: ui.MiddlePress})
@@ -192,12 +201,22 @@ func (c *client) event(event xgb.Event) error {
 			c.push(ui.Event{Kind: kind})
 		}
 		if e.Detail == 1 {
+			if s := &c.source; s.data != nil && !s.released {
+				c.positionDrag(e.RootX, e.RootY, e.Time)
+				s.released, s.at, s.deadline = true, e.Time, time.Now().Add(selectionTimeout)
+				c.advanceDrag()
+			}
+			c.pressTime = 0
 			c.motion(e.EventX, e.EventY)
 			c.push(ui.Event{Kind: ui.Release, Time: uint32(e.Time)})
 		}
 	case x.KeyPressEvent:
 		c.keyTime = e.Time
 		key := c.keys.key(e)
+		if key.Sym == 0xff1b && c.source.data != nil && !c.source.released {
+			c.endDrag()
+			return nil
+		}
 		key.Code = uint32(e.Detail)
 		switch key.Sym {
 		case 0xffe1, 0xffe2:
@@ -237,6 +256,19 @@ func (c *client) event(event xgb.Event) error {
 			return c.keys.load(c.conn)
 		}
 	case x.PropertyNotifyEvent:
+		if e.Atom == x.AtomResourceManager && e.Window == c.screen.Root {
+			if scale := c.scale(); scale != f.CoordinateScale {
+				c.applyScale(scale)
+				if c.opts.ForceClient && !f.State.Fullscreen {
+					f.BarHeight = c.opts.BarHeight
+				}
+				c.limits()
+				c.exposed = image.Rect(0, 0, f.Width, f.Height)
+				if p, err := x.QueryPointer(c.conn, c.win).Reply(); err == nil && p.SameScreen && p.WinX >= 0 && p.WinY >= 0 && int(p.WinX) < f.Width && int(p.WinY) < f.Height {
+					c.motion(p.WinX, p.WinY)
+				}
+			}
+		}
 		if e.State == x.PropertyDelete && e.Window == c.outgoing.window && e.Atom == c.outgoing.property {
 			c.sendChunk()
 		}
@@ -271,6 +303,8 @@ func (c *client) event(event xgb.Event) error {
 				e.Window = c.screen.Root
 				x.SendEvent(c.conn, false, c.screen.Root, x.EventMaskSubstructureNotify|x.EventMaskSubstructureRedirect, string(e.Bytes()))
 			}
+		} else if e.Type == c.atoms["XdndStatus"] || e.Type == c.atoms["XdndFinished"] {
+			c.dragReply(e)
 		} else if c.opts.FileDrops {
 			c.drag(e)
 		}
@@ -279,7 +313,11 @@ func (c *client) event(event xgb.Event) error {
 	case x.SelectionNotifyEvent:
 		c.receive(e)
 	case x.SelectionClearEvent:
-		c.clipboard = ""
+		if e.Selection == c.atoms["XdndSelection"] {
+			c.source = dragSource{}
+		} else if e.Selection == c.atoms["CLIPBOARD"] {
+			c.clipboard = ""
+		}
 	}
 	return nil
 }

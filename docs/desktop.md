@@ -8,7 +8,8 @@ Run `go run ./examples/showcase` on Windows, macOS or Linux and choose **Desktop
 |---|---|
 | `ui.Dialog` | All Goi backends. Drawn with the current theme and ordinary keyboard-accessible buttons. |
 | `goi.Options.OnDrop` | Wayland, X11, Cocoa and Win32. Leave nil to reject drops. |
-| `github.com/loissascha/goi/desktop` | All Linux builds via D-Bus, `goicocoa` on macOS and [`goiwin32`](win32.md) on Windows. Other builds return `desktop.ErrUnsupported`. |
+| [`ui.DragFiles`](#drag-files-out) | Native Wayland, X11, Cocoa and Win32. Check `ui.Window().State().CanDragFiles`. |
+| `github.com/loissascha/goi/desktop` | Desktop services use D-Bus on Linux, Cocoa on macOS and [Win32](win32.md) on Windows. [Clipboard support](#clipboard) also includes SDL3. |
 
 On Windows, use a worker for native Open and Save dialogs. Pass `DesktopParent` through `WithParent` and cancel the context when the window closes. Explorer file drops use `WM_DROPFILES`. Windows controls the visibility of notification balloons.
 
@@ -68,10 +69,13 @@ Treat pasted paths as untrusted input. Local URI lists use percent encoding and 
 | Native X11 | A separate unmapped X11 window serves `TARGETS`, UTF-8, `image/png` or `text/uri-list` and incremental transfers. Ownership ends on replacement or process exit. No `xclip` required. |
 | Native Wayland | A running Goi window uses its seat, recent key or click serial and `wl_data_device_manager`. The window loop services nonblocking pipes. A read can be canceled on focus loss or close. Issue one request at a time. Selection persistence after exit depends on the compositor or clipboard manager. |
 | Native Cocoa | `NSPasteboard` uses `public.utf8-plain-text`, `public.png` and individual `public.file-url` items. |
-| Native Win32 | `CF_UNICODETEXT`, registered `PNG` and Unicode `CF_HDROP`. Apps offering only DIB images or ANSI drop lists require additional format support. |
+| Native Win32 | `CF_UNICODETEXT`, Unicode `CF_HDROP` and registered `PNG`. If PNG is absent, reads try `CF_DIBV5` then `CF_DIB`. Writes also offer a 32-bit `CF_DIBV5` when it fits. |
+| SDL3 window | Workers submit MIME requests to the SDL main thread. The OS driver determines available formats. Data providers can block the main thread during reads. Use a worker even for text. |
 | Other builds | Linux uses `wl-copy`/`wl-paste` or `xclip` when no matching native service is active. macOS fallback uses `pbcopy`/`pbpaste` for text. Unsupported combinations return `ErrUnsupported`. |
 
-Native providers can distinguish `ErrClipboardFormat` from `ErrUnavailable` (missing service or input serial). Helpers may report command errors for a missing format. Cancellation cannot undo an ownership change or interrupt every OS call. Text fields retain their existing editing shortcuts and limits.
+Native X11 and Wayland also read `x-special/gnome-copied-files` when a URI list is absent. They offer this additional format with a `copy` header for lists that fit (up to 1 MiB on Wayland). A pasted `cut` header never authorizes deletion. Windows bitmap conversion supports uncompressed 24-bit BGR, opaque 32-bit BGRX and standard 32-bit BGRA bitfields with explicit alpha. Indexed images, embedded profiles and custom masks are unsupported.
+
+Native providers can distinguish `ErrClipboardFormat` from `ErrUnavailable` (missing service or input serial). Helpers may report command errors for a missing format. Cancellation cannot undo an ownership change or interrupt every OS call. See [field shortcuts](widgets/menu-bar.md#keyboard-shortcuts).
 
 Transfers are limited to 64 MiB, images to 16,384 pixels per side and 32 megapixels. PNG encoding and decoding are synchronous within the worker. Keep the image stable until the call returns. See [worker wakeups](editor.md#redraws).
 
@@ -84,6 +88,31 @@ Run `go run ./examples/exchange` from the repository root. Start with expendable
 3. Choose **Folder**, then **Files** (Ctrl/Cmd+O). The last picker location seeds the next dialog. Cancel once. Drop two local paths or paste a file manager selection.
 4. Choose a recent path. **Copy files** publishes that selection. **Clear list** forgets history for this session; it leaves the current selection intact.
 5. Leave the window idle. Hover **Files** for delayed help, then complete a copy. The toast should disappear without mouse movement. Try resizing and closing while a request is pending.
+6. With files selected, drag **Drag files out** into a second native instance. Verify the count and names. Repeat with Escape and an unresponsive destination. Check that the clipboard still contains its previous value.
+7. Move between displays of different densities. Check the scale label, text selection and pointer alignment. Enter fullscreen, disconnect the secondary display if convenient, and restore the window.
+
+## Drag files out
+
+```go
+if ui.Window().State().CanDragFiles && len(selected) > 0 {
+    ui.Button("export", "Drag files out")
+    if ui.DragFiles("export", selected) {
+        status = "Offered files for copying"
+    }
+}
+```
+
+Declare `DragFiles(id string, paths []string) bool` after the source widget every frame, in the same ID scope. Use a dedicated handle when other gestures already own a row. The primary button must still be held after moving four logical pixels. A successful handoff ends widget capture and suppresses the click. Calling it inside the button's click handler is too late.
+
+Supply absolute local paths. The snapshot is limited to 65,536 references and 1 MiB encoded as a URI list. `false` covers an inactive gesture, invalid data, an unavailable backend or a refused start. `true` means Goi handed off a copy offer. The destination may reject it, copy files or open them. Never use the return value to delete originals or mark an export complete. The system clipboard is independent.
+
+| Backend | Handoff |
+|---|---|
+| X11 | Direct XDND v3–5 targets, `XdndActionCopy` and a separate `XdndSelection`. Escape cancels before release. Five-second timeout after release. Proxy-only targets are unsupported. |
+| Wayland | Requires `wl_data_device_manager` and the current pointer press serial. Uses implicit copy with data device v1/v2. The compositor controls cancellation. |
+| Cocoa | AppKit drag session with one file URL per item. |
+| Win32 | Explorer shell items and a copy-only `SHDoDragDrop` call. The native drag loop runs synchronously. Paths must resolve. |
+| SDL3 / GoGPU | Use [clipboard file references](#clipboard) where available. No outgoing drag source. |
 
 ## Calling desktop services
 
@@ -150,7 +179,7 @@ if confirming {
 }
 ```
 
-Set `Options.OnDrop: func(paths []string) { selected = paths }` to receive incoming files or folders before the next UI callback on the window goroutine. Cocoa reads `public.file-url` items from the drag pasteboard, independently of the clipboard. Wayland reads `text/uri-list` over a nonblocking pipe with a 1 MiB limit and a five-second deadline. Both decode local UTF-8 `file:` URLs and skip remote or malformed entries. Empty results produce no callback. Paths are not opened automatically. Outgoing drags, per-widget destinations and move operations are not implemented.
+Set `Options.OnDrop: func(paths []string) { selected = paths }` to receive incoming files or folders before the next UI callback on the window goroutine. Cocoa reads `public.file-url` items from the drag pasteboard, independently of the clipboard. Wayland reads `text/uri-list` over a nonblocking pipe with a 1 MiB limit and a five-second deadline. Both decode local UTF-8 `file:` URLs and skip remote or malformed entries. Empty results produce no callback. Paths are not opened automatically. The destination is window-wide. See [outgoing copy gestures](#drag-files-out).
 
 ## Showcase checks
 

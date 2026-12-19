@@ -13,6 +13,77 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+func TestFileDragSource(t *testing.T) {
+	c, server := pair(t)
+	c.surface, c.seat, c.pointer, c.capabilities = 10, 6, 8, hasPointer
+	b := &c.clipboard
+	b.manager = 7
+	b.bind(c)
+	data := []byte("file:///tmp/one%20two\r\n")
+	if b.startDrag(data) {
+		t.Fatal("missing press accepted")
+	}
+	if err := c.input(c.pointer, 3, words(42, 1, 0x110, 1)); err != nil {
+		t.Fatal(err)
+	}
+	if !b.startDrag(data) || b.startDrag(data) {
+		t.Fatal("reused grab serial")
+	}
+	for i := range 4 {
+		id, op, m, err := server.receive()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if i == 3 && (id != b.device || op != 0 || !bytes.Equal(m, words(b.dragSource, c.surface, 0, 42))) {
+			t.Fatalf("bad start_drag %v", m)
+		}
+	}
+	src := b.dragSource
+	if !b.copyText("independent") || b.sources[src].mime == "" {
+		t.Fatal("clipboard replaced drag")
+	}
+	var pipe [2]int
+	if err := unix.Pipe2(pipe[:], unix.O_NONBLOCK); err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(pipe[0])
+	server.request(pipe[1], src, 1, "text/uri-list")
+	unix.Close(pipe[1])
+	if err := c.nextEvent(); err != nil || !b.write.active {
+		t.Fatal("missing write", err)
+	}
+	if err := b.write.dispatchReady(unix.POLLOUT, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 128)
+	if n, err := unix.Read(pipe[0], buf); err != nil || !bytes.Equal(buf[:n], data) {
+		t.Fatal(n, err)
+	}
+	server.send(src, 2)
+	if err := c.nextEvent(); err != nil || b.dragSource != 0 || b.sources[src].data != nil {
+		t.Fatal("cancel failed", err)
+	}
+}
+
+func TestOutputTransitions(t *testing.T) {
+	c, _ := pair(t)
+	c.compositorVersion, c.surface, c.registry = 5, 9, 10
+	c.outputs = map[uint32]*output{20: {scale: 1, name: 5}, 21: {scale: 1, name: 6}}
+	c.geometry.OnDemand = true
+	c.pacer.Presented(false)
+	c.pacer.Presented(false)
+	for _, e := range []struct {
+		id, op, arg uint32
+		want        int
+	}{
+		{9, 0, 20, 1}, {21, 3, 2, 1}, {21, 2, 0, 1}, {9, 0, 21, 2}, {9, 1, 21, 1}, {9, 0, 21, 2}, {10, 1, 6, 1}, {9, 2, 3, 3}, {9, 1, 20, 3}, {9, 0, 20, 3},
+	} {
+		if err := c.dispatch(e.id, e.op, words(e.arg)); err != nil || c.pendingScale != e.want || c.pacer.Sleeping(&c.geometry) {
+			t.Fatalf("%v scale=%d err=%v", e, c.pendingScale, err)
+		}
+	}
+}
+
 func TestClipboardWorkerLifetime(t *testing.T) {
 	c, _ := pair(t)
 	fd, err := unix.Eventfd(0, unix.EFD_CLOEXEC|unix.EFD_NONBLOCK)

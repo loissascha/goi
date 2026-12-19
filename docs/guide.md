@@ -37,7 +37,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Choose a platform backend | [Backends, renderers and build tags](backends.md) |
 | Ship to users | [Build and package for Windows, Linux and macOS](shipping.md), [sign and notarize a macOS app](macos-packaging.md) |
 
-Run `go run ./examples/exchange` to try [Round 6](widget-roadmap.md#round-6--desktop-integration). Choose a folder, open **Files** with Ctrl/Cmd+O, then select a recent path. **Copy files** replaces the clipboard with references to your selection. **Paste files** reads those references. The example never opens or changes their contents. See the [walkthrough](desktop.md#try-desktop-exchange) for checks with other applications.
+Run `go run ./examples/exchange` to try [Round 6](widget-roadmap.md#round-6--desktop-integration). Choose **Files** with Ctrl/Cmd+O, then pull **Drag files out** into a second instance. [UI.DragFiles](desktop.md#drag-files-out) offers the selection for copying. Both examples keep references in memory. An external file manager may actually copy files. **Copy files** replaces your clipboard; **Paste files** reads it. Move the window between displays and watch the scale in the header. See the [walkthrough](desktop.md#try-desktop-exchange).
 
 Run `go run ./examples/studio` for the [landscape editor](../examples/studio/main.go). Drag a sky color stop, zoom in with the wheel and toggle **Smooth**. Hover to read the original pixel color. Pick a caption font, search for `the` and use **Next** to select each match. The artwork and caption live in memory.
 

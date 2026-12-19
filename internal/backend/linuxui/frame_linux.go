@@ -57,6 +57,7 @@ type Frame struct {
 	Damage    func(image.Rectangle) // changed physical pixels; defaults to full frame
 	Copy      func(string) bool
 	Paste     func(string)
+	DragFiles func([]byte) bool
 	// Events is borrowed for the duration of the draw callback only.
 	Events []Event
 }

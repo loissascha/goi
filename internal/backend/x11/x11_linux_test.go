@@ -298,6 +298,13 @@ func TestX11DecorationScale(t *testing.T) {
 		if err != nil || len(hints.Value) != 72 || xgb.Get32(hints.Value[20:]) != 300 || xgb.Get32(hints.Value[24:]) != 273 {
 			t.Fatalf("size hints: %v, %v", hints, err)
 		}
+		for _, dpi := range []int{120, 192, 96} {
+			data := []byte(fmt.Sprintf("Xft.dpi: %d\n", dpi))
+			x.ChangeProperty(c.conn, x.PropModeReplace, root, x.AtomResourceManager, x.AtomString, 8, uint32(len(data)), data)
+			if err := c.event(x.PropertyNotifyEvent{Window: root, Atom: x.AtomResourceManager}); err != nil || c.frame.CoordinateScale != float32(dpi)/96 || c.frame.BarHeight != dpi/3 || c.opts.MinWidth != 200*dpi/96 {
+				t.Fatal("live DPI", dpi, err)
+			}
+		}
 		return nil, true, nil
 	})
 	if err != nil {

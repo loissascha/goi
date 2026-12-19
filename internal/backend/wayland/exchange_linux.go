@@ -123,6 +123,9 @@ func (b *clipboard) exchange(r clipboardRequest) error {
 		name = offer.png
 	case "text/uri-list":
 		name = offer.files
+		if name == "" {
+			name = offer.gnome
+		}
 	}
 	if name == "" {
 		return ErrNoFormat

@@ -75,6 +75,7 @@ func Events(in *backend.Input, app nativeInput, zoom float32) {
 		case gc.KeyEvent:
 			in.SetMods(backend.Modifiers(e.Mods))
 			var ch rune
+			var repeat bool
 			switch e.Key {
 			case gc.KeyEscape:
 				ch = backend.Escape
@@ -85,7 +86,8 @@ func Events(in *backend.Input, app nativeInput, zoom float32) {
 				index := e.Key - gc.KeyA
 				ch = 'A' + rune(index)
 				if e.Pressed {
-					in.Command('A'+rune(index), backend.Modifiers(e.Mods), in.HeldLetters[index])
+					repeat = in.HeldLetters[index]
+					in.Command('A'+rune(index), backend.Modifiers(e.Mods), repeat)
 				}
 				in.HeldLetters[index] = e.Pressed
 			}
@@ -94,6 +96,9 @@ func Events(in *backend.Input, app nativeInput, zoom float32) {
 				continue
 			}
 			if e.Mods&(gc.ModControl|gc.ModSuper) != 0 {
+				if !backend.EditChord(backend.Modifiers(e.Mods), repeat) {
+					continue
+				}
 				switch e.Key {
 				case gc.KeyA:
 					in.Key(backend.KeySelectAll, false)

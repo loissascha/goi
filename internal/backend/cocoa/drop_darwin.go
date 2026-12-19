@@ -9,6 +9,35 @@ import (
 	"github.com/loissascha/goi/internal/fileuri"
 )
 
+// DragFiles gives AppKit one file URL per item on its private pasteboard.
+func (w *Window) DragFiles(data []byte) bool {
+	if w.dragEvent == 0 || !w.dragging || activePanel != nil {
+		return false
+	}
+	defer pool()()
+	items := msg(class("NSMutableArray"), "array")
+	p := objc.Send[point](w.dragEvent, sel("locationInWindow"))
+	for _, path := range fileuri.List(string(data)) {
+		url := msg(class("NSURL"), "fileURLWithPath:", str(path))
+		item := msg(msg(class("NSDraggingItem"), "alloc"), "initWithPasteboardWriter:", url)
+		if item == 0 {
+			return false
+		}
+		icon := msg(msg(class("NSWorkspace"), "sharedWorkspace"), "iconForFile:", str(path))
+		msg(item, "setDraggingFrame:contents:", rect{p.X - 16, p.Y - 16, 32, 32}, icon)
+		msg(items, "addObject:", item)
+		msg(item, "release")
+	}
+	event := w.dragEvent
+	w.dragEvent = 0
+	defer msg(event, "release")
+	if msg(items, "count") == 0 || msg(w.view, "beginDraggingSessionWithItems:event:source:", items, event, w.view) == 0 {
+		return false
+	}
+	w.dragging = false
+	return true
+}
+
 // Inspect the dragging pasteboard, never the general clipboard. A single
 // drag may include several files and folders, each with its own item.
 func dropPaths(board id) []string {

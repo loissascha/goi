@@ -4,11 +4,13 @@ import (
 	"fmt"
 
 	"github.com/loissascha/goi/internal/backend"
+	"github.com/loissascha/goi/internal/fileuri"
 )
 
 // WindowState reports the title and the most recent state from the desktop.
 // Window managers can delay or decline maximize and fullscreen requests.
 type WindowState struct {
+	CanDragFiles                              bool   // Backend supports outgoing file drags.
 	Backend                                   string // actual backend, e.g. goix11 or goiwayland in a goilinux build
 	Title                                     string
 	DesktopParent                             string // opaque parent for desktop.WithParent, empty when unavailable
@@ -29,6 +31,7 @@ func (s *windowState) backendConfig(o Options) backend.Config {
 		Input: s.backendInput(),
 		Open: func(d backend.Driver, copyText func(string) bool) {
 			s.driver, s.copyText = d, copyText
+			s.window.CanDragFiles = d.DragFiles != nil
 			s.window.Backend = d.Backend
 			if s.window.Backend == "" {
 				s.window.Backend = Backend
@@ -62,6 +65,26 @@ type Window struct{ frame *frameState }
 
 // Window returns the same window for every region of the current UI.
 func (u *UI) Window() Window { return Window{u.frameState} }
+
+// DragFiles offers absolute local paths for copying after a four-point drag.
+// Call after declaring the source widget every frame. True means the backend
+// started the gesture; only the destination knows whether files were copied.
+func (u *UI) DragFiles(id string, paths []string) bool {
+	if !u.valid() || u.window == nil || u.window.driver.DragFiles == nil || len(paths) == 0 || !u.State(id).Pressed {
+		return false
+	}
+	i := u.input
+	dx, dy := i.x-i.pressX, i.y-i.pressY
+	if dx*dx+dy*dy < 16 {
+		return false
+	}
+	data, err := fileuri.Encode(paths, 1<<20)
+	if err != nil || !u.window.driver.DragFiles(data) {
+		return false
+	}
+	i.cancelDrag()
+	return true
+}
 
 func (w Window) current() *windowState {
 	if w.frame == nil || w.frame.ended {

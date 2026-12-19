@@ -272,6 +272,32 @@ func TestScopedShortcuts(t *testing.T) {
 	}
 }
 
+func TestDocumentCloseKey(t *testing.T) {
+	bind := true
+	var closed int
+	s, draw := widgetFrames(t, func(u *UI) {
+		if bind && u.Shortcut(ModShortcut, 'w') {
+			closed++
+		}
+	})
+	in := s.backendInput()
+	if !in.HandlesCloseKey() {
+		t.Fatal("missing document binding")
+	}
+	in.Command('w', ModShortcut, false)
+	in.Command('w', ModShortcut, true)
+	draw()
+	bind = false
+	draw()
+	if closed != 1 || in.HandlesCloseKey() {
+		t.Fatal("stale close binding", closed)
+	}
+	s.modalID = "confirm"
+	if !in.HandlesCloseKey() {
+		t.Fatal("close escaped modal")
+	}
+}
+
 func TestCloseVeto(t *testing.T) {
 	a := NewApp(AppOptions{})
 	defer a.cancel()

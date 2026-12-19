@@ -9,6 +9,7 @@ import (
 
 	"github.com/jezek/xgb"
 	x "github.com/jezek/xgb/xproto"
+	"github.com/loissascha/goi/internal/fileuri"
 )
 
 var ErrNoFormat = errors.New("X11 clipboard format unavailable")
@@ -44,7 +45,7 @@ func Clipboard(ctx context.Context, mime string, write bool, data []byte, limit 
 	if err = x.CreateWindowChecked(conn, c.screen.RootDepth, c.win, c.screen.Root, 0, 0, 1, 1, 0, x.WindowClassInputOutput, c.screen.RootVisual, x.CwEventMask, []uint32{x.EventMaskPropertyChange}).Check(); err != nil {
 		return nil, err
 	}
-	for _, name := range []string{"CLIPBOARD", "TARGETS", "GOI_PASTE", "INCR", "UTF8_STRING", "text/plain", "text/plain;charset=utf-8", "text/uri-list", "image/png"} {
+	for _, name := range []string{"CLIPBOARD", "TARGETS", "GOI_PASTE", "INCR", "UTF8_STRING", "text/plain", "text/plain;charset=utf-8", "text/uri-list", "image/png", fileuri.GNOME} {
 		r, err := x.InternAtom(conn, false, uint16(len(name)), name).Reply()
 		if err != nil {
 			return nil, err
@@ -57,6 +58,8 @@ func Clipboard(ctx context.Context, mime string, write bool, data []byte, limit 
 	}
 	if mime == "text/plain;charset=utf-8" {
 		targets = []x.Atom{c.atoms["UTF8_STRING"], targets[0], c.atoms["text/plain"]}
+	} else if mime == "text/uri-list" && !write {
+		targets = append(targets, c.atoms[fileuri.GNOME])
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -68,6 +71,9 @@ func Clipboard(ctx context.Context, mime string, write bool, data []byte, limit 
 		c.offer = make(map[x.Atom][]byte)
 		for _, target := range targets {
 			c.offer[target] = data
+		}
+		if mime == "text/uri-list" && len(data) <= limit-5 {
+			c.offer[c.atoms[fileuri.GNOME]] = fileuri.GNOMECopy(data)
 		}
 		if !c.claim() {
 			return nil, errors.New("could not claim X11 clipboard")

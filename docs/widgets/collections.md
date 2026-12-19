@@ -85,4 +85,4 @@ if d := result.Drop; d != nil {
 
 `Drop.Source` is the source's local widget ID. Use distinct local names when multiple sources share a group. `DropBefore` and `DropAfter` identify insertion positions relative to `Target` (vertical in lists, horizontal in grids). `DropInto` means the middle of a branch, or empty space when `Target == ""`. `Modifiers` records the release modifiers. Same-view drops onto the dragged items or their descendants are rejected. Validate permissions, ancestry and stale IDs across views in your application.
 
-Goi reports a request; the application owns copying, moving, undo and persistence. For incoming files from another application, see [desktop file drops](../desktop.md#messages-and-file-drops) and [clipboard file references](../desktop.md#clipboard).
+Goi reports a request; the application owns copying, moving, undo and persistence. For transfers across applications, see [UI.DragFiles](../desktop.md#drag-files-out), [desktop file drops](../desktop.md#messages-and-file-drops) and [clipboard file references](../desktop.md#clipboard).

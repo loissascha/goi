@@ -26,6 +26,9 @@ type transfer struct {
 }
 
 func (c *client) expireTransfers(now time.Time) {
+	if !c.source.deadline.IsZero() && !now.Before(c.source.deadline) {
+		c.endDrag()
+	}
 	if !c.pasteDeadline.IsZero() && !now.Before(c.pasteDeadline) {
 		c.cancelPaste()
 	}
@@ -174,11 +177,14 @@ func (c *client) serve(e x.SelectionRequestEvent) {
 	if prop == 0 {
 		prop = e.Target
 	}
-	if e.Selection == a["CLIPBOARD"] {
+	drag := e.Selection == a["XdndSelection"] && c.source.data != nil && c.source.target != 0
+	if e.Selection == a["CLIPBOARD"] || drag {
 		var data []byte
 		format, kind := byte(8), e.Target
 		offer := c.offer
-		if offer == nil {
+		if drag {
+			offer = map[x.Atom][]byte{a["text/uri-list"]: c.source.data}
+		} else if offer == nil {
 			text := []byte(c.clipboard)
 			offer = map[x.Atom][]byte{a["UTF8_STRING"]: text, a["text/plain;charset=utf-8"]: text}
 		}

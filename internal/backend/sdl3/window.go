@@ -133,7 +133,10 @@ func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32
 	var lastCaret sdl.Rect
 	var composing bool
 	o.Open(driver, func(text string) bool { return sdl.SetClipboardText(text) == nil })
+	clipboard, detach := attach(library)
+	defer detach()
 	for {
+		clipboard.service()
 		if o.Dispatch() {
 			return nil
 		}
@@ -233,6 +236,9 @@ func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32
 				}
 				in.Track(uint32(k.Scancode), ch, sdlKeys[k.Key], true, k.Repeat)
 				if k.Mod&(sdl.KMOD_CTRL|sdl.KMOD_GUI) != 0 {
+					if !backend.EditChord(modifiers(k.Mod), k.Repeat) {
+						continue
+					}
 					switch k.Key {
 					case sdl.K_A:
 						in.Key(backend.KeySelectAll, false)

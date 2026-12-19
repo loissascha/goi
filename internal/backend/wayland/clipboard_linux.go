@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/loissascha/goi/internal/fileuri"
 	"golang.org/x/sys/unix"
 )
 
@@ -21,6 +22,7 @@ const (
 // The compositor owns offer IDs; source and device IDs are client allocated.
 // Only request data on an explicit paste, never on a selection notification.
 type clipboard struct {
+	press, dragSource                uint32
 	c                                *client
 	manager, version, device, serial uint32
 	selection, drag                  uint32
@@ -30,7 +32,7 @@ type clipboard struct {
 	read, write, drop                transfer
 }
 
-type offer struct{ text, files, png string }
+type offer struct{ text, files, png, gnome string }
 type payload struct {
 	mime string
 	data []byte
@@ -41,6 +43,7 @@ func (b *clipboard) bind(c *client) {
 		return
 	}
 	b.c = c
+	c.frame.DragFiles = b.startDrag
 	b.device = c.id()
 	b.offers = make(map[uint32]offer)
 	if b.sources == nil {
@@ -76,6 +79,8 @@ func (b *clipboard) detach() {
 		b.c.destroy(b.device, 2)
 	}
 	b.device, b.selection, b.drag, b.serial = 0, 0, 0, 0
+	b.press, b.dragSource = 0, 0
+	b.c.frame.DragFiles = nil
 }
 
 func (b *clipboard) discard(id uint32) {
@@ -139,6 +144,8 @@ func (b *clipboard) event(id, op uint32, m message) error {
 			}
 		case "text/uri-list":
 			formats.files = name
+		case fileuri.GNOME:
+			formats.gnome = name
 		case "image/png":
 			formats.png = name
 		}
@@ -152,6 +159,9 @@ func (b *clipboard) event(id, op uint32, m message) error {
 			fd := b.c.fds[0]
 			b.c.fds = b.c.fds[1:]
 			name, err := m.str(0)
+			if name == fileuri.GNOME && src.mime == "text/uri-list" && id != b.dragSource && !b.write.active && len(src.data) <= maxClipboard {
+				src = payload{name, fileuri.GNOMECopy(src.data)}
+			}
 			if err != nil || (name != src.mime && !(name == plainText && src.mime == utf8Text)) || b.write.active || unix.SetNonblock(fd, true) != nil {
 				unix.Close(fd)
 				return err
@@ -159,11 +169,37 @@ func (b *clipboard) event(id, op uint32, m message) error {
 			b.write.begin(fd, unix.POLLOUT)
 			b.write.data = src.data
 		case 2: // cancelled
+			if id == b.dragSource {
+				b.dragSource = 0
+			}
+			if src.mime == "" {
+				break
+			}
 			b.c.destroy(id, 1)
 			b.sources[id] = payload{}
 		}
 	}
 	return b.c.err
+}
+
+// wl_data_device v1/v2 uses implicit copy. There is no finished event;
+// release the previous drag on cancellation, the next drag or seat teardown.
+func (b *clipboard) startDrag(data []byte) bool {
+	if b.device == 0 || b.press == 0 {
+		return false
+	}
+	if old := b.dragSource; old != 0 && b.sources[old].mime != "" {
+		b.c.destroy(old, 1)
+		b.sources[old] = payload{}
+	}
+	id := b.c.id()
+	b.dragSource = id
+	b.sources[id] = payload{"text/uri-list", data}
+	b.c.send(b.manager, 0, id)
+	b.c.send(id, 0, "text/uri-list")
+	b.c.send(b.device, 0, id, b.c.surface, 0, b.press)
+	b.press = 0
+	return b.c.err == nil
 }
 
 func (b *clipboard) copyText(text string) bool {
@@ -177,7 +213,7 @@ func (b *clipboard) publish(mime string, data []byte) bool {
 	// Compositors may delay cancellation. Bound retained snapshots while
 	// keeping an already-started write alive until the peer finishes.
 	for old, src := range b.sources {
-		if src.mime != "" {
+		if old != b.dragSource && src.mime != "" {
 			b.c.destroy(old, 1)
 			b.sources[old] = payload{}
 		}
@@ -186,6 +222,9 @@ func (b *clipboard) publish(mime string, data []byte) bool {
 	b.sources[id] = payload{mime, data}
 	b.c.send(b.manager, 0, id)
 	b.c.send(id, 0, mime)
+	if mime == "text/uri-list" && len(data) <= maxClipboard {
+		b.c.send(id, 0, fileuri.GNOME)
+	}
 	if mime == utf8Text {
 		b.c.send(id, 0, plainText)
 	}

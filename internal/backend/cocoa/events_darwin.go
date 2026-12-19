@@ -71,6 +71,9 @@ func Deliver(in *backend.Input, e Event, zoom, height float32) {
 		}
 		in.Track(e.Code, logical, cocoaKeys[e.Text], true, e.Repeat)
 		if e.Command {
+			if len(e.Text) == 1 && e.Text[0] >= 'a' && e.Text[0] <= 'z' && !backend.EditChord(mods, e.Repeat) {
+				return
+			}
 			if k := cocoaCommandKeys[e.Text]; k != backend.KeyNone {
 				in.Key(k, e.Shift)
 			}

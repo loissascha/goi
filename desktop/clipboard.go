@@ -8,12 +8,10 @@ import (
 	"image"
 	"image/png"
 	"io"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"unicode/utf8"
 
 	"github.com/loissascha/goi/internal/fileuri"
@@ -216,29 +214,7 @@ func WriteFiles(ctx context.Context, paths []string) error {
 }
 
 func fileList(paths []string) ([]byte, error) {
-	if len(paths) == 0 || len(paths) > 65536 {
-		return nil, errors.New("expected 1 to 65536 clipboard paths")
-	}
-	var b bytes.Buffer
-	for _, path := range paths {
-		if !filepath.IsAbs(path) || strings.ContainsRune(path, 0) || !utf8.ValidString(path) {
-			return nil, errors.New("expected absolute local path")
-		}
-		p := filepath.ToSlash(path)
-		if runtime.GOOS == "windows" {
-			if strings.HasPrefix(p, "//") {
-				return nil, errors.New("expected local drive path")
-			}
-			p = "/" + p
-		}
-		u := url.URL{Scheme: "file", Path: p}
-		b.WriteString(u.String())
-		b.WriteString("\r\n")
-		if b.Len() > clipboardLimit {
-			return nil, errors.New("clipboard exceeds 64 MiB")
-		}
-	}
-	return b.Bytes(), nil
+	return fileuri.Encode(paths, clipboardLimit)
 }
 
 // ReadFiles returns local paths from a clipboard file list. Remote or

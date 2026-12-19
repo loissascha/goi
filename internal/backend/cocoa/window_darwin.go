@@ -13,11 +13,13 @@ import (
 )
 
 type Window struct {
+	HandlesCloseKey   func() bool
 	paste             chan Event
 	Parent            string
 	stopServices      func()
 	obj, view         id
 	dragging          bool
+	dragEvent         id
 	events            []Event
 	closed            bool
 	quit              func()
@@ -167,6 +169,10 @@ func Open(o Options) (*Window, error) {
 
 func (w *Window) Close() {
 	defer pool()()
+	if w.dragEvent != 0 {
+		msg(w.dragEvent, "release")
+		w.dragEvent = 0
+	}
 	cancelPanel()
 	activeWindow = nil
 	if w.link != 0 {

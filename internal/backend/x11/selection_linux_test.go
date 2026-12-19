@@ -47,6 +47,9 @@ func TestDesktopSelection(t *testing.T) {
 	if _, err := Clipboard(ctx, "text/uri-list", true, files, limit); err != nil {
 		t.Fatal(err)
 	}
+	if got, err := Clipboard(ctx, fileuri.GNOME, false, nil, limit); err != nil || string(got) != "copy\nfile:///tmp/a%20b" {
+		t.Fatal(string(got), err)
+	}
 	if _, err := Clipboard(ctx, "text/uri-list", false, nil, 4); !errors.Is(err, errSelectionData) {
 		t.Fatal(err)
 	}
@@ -127,6 +130,69 @@ func TestXClip(t *testing.T) {
 	})
 	if err != nil || stage != 4 {
 		t.Fatalf("stage %d: %v", stage, err)
+	}
+}
+
+func TestXdndSource(t *testing.T) {
+	xvfb(t, true)
+	err := Run(ui.Options{Width: 160, Height: 100}, func(f ui.Frame) (*image.RGBA, bool, error) {
+		c := f.Window.(*client)
+		target, err := x.NewWindowId(c.conn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		x.CreateWindow(c.conn, 0, target, c.screen.Root, 200, 0, 100, 100, 0, x.WindowClassInputOnly, 0, 0, nil)
+		x.ChangeProperty(c.conn, x.PropModeReplace, target, c.atoms["XdndAware"], x.AtomAtom, 32, 1, []byte{5, 0, 0, 0})
+		x.MapWindow(c.conn, target)
+		c.rootX, c.rootY = 210, 10
+		c.pressTime = 1
+		data := []byte("file:///tmp/one%20two\r\n")
+		for _, action := range []string{"reject", "accept", "cancel", "timeout", "replace"} {
+			if !f.DragFiles(data) || c.source.target != target || !c.source.waiting {
+				t.Fatal(action, "missing target")
+			}
+			status := []uint32{uint32(target), 1, 0, 0, c.atom("XdndActionCopy")}
+			reply := func(kind string) {
+				c.dragReply(x.ClientMessageEvent{Type: c.atoms[kind], Data: x.ClientMessageDataUnionData32New(status)})
+			}
+			switch action {
+			case "reject", "accept":
+				c.source.released = true
+				c.advanceDrag()
+				if c.source.dropped {
+					t.Fatal("dropped before acknowledgement")
+				}
+				if action == "reject" {
+					status[4] = 0
+				}
+				reply("XdndStatus")
+				if action == "accept" {
+					if !c.source.dropped {
+						t.Fatal("accepted copy lost")
+					}
+					c.serve(x.SelectionRequestEvent{Selection: c.atoms["XdndSelection"], Target: c.atoms["text/uri-list"], Property: c.atoms["GOI_DROP"], Requestor: target})
+					p, err := x.GetProperty(c.conn, true, target, c.atoms["GOI_DROP"], c.atoms["text/uri-list"], 0, 100).Reply()
+					if err != nil || !bytes.Equal(p.Value, data) {
+						t.Fatal("wrong payload", err)
+					}
+					reply("XdndFinished")
+				}
+			case "cancel":
+				c.endDrag()
+			case "timeout":
+				c.source.deadline = time.Now()
+				c.expireTransfers(time.Now())
+			case "replace":
+				c.event(x.SelectionClearEvent{Selection: c.atoms["XdndSelection"]})
+			}
+			if c.source.data != nil {
+				t.Fatal(action, "retained selection")
+			}
+		}
+		return nil, true, nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

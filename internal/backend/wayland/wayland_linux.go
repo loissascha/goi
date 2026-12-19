@@ -38,6 +38,9 @@ type client struct {
 	shape                                                            Cursor
 	inside                                                           bool
 	pendingWidth, pendingHeight, pendingScale                        int
+	outputs                                                          map[uint32]*output
+	compositorVersion                                                uint32
+	preferred                                                        bool
 	normalWidth, normalHeight                                        int
 	pendingState                                                     *State
 	decoration, pendingMode                                          uint32
@@ -315,6 +318,21 @@ func (c *client) bind(m message) error {
 	case "wl_compositor":
 		target = &c.compositor
 		version = min(6, m.word(len(m)/4-1))
+		if *target == 0 {
+			c.compositorVersion = version
+		}
+	case "wl_output":
+		version = min(3, m.word(len(m)/4-1))
+		if version < 2 {
+			return nil
+		}
+		if c.outputs == nil {
+			c.outputs = make(map[uint32]*output)
+		}
+		id := c.id()
+		c.outputs[id] = &output{name: m.word(0), version: version, scale: 1}
+		c.send(c.registry, 0, m.word(0), name, version, id)
+		return c.err
 	case "wl_shm":
 		target = &c.shm
 	case "wl_seat":
@@ -403,6 +421,16 @@ func (c *client) dispatch(id, op uint32, m message) error {
 			if c.seat != 0 && m.word(0) == c.seatName {
 				return c.removeSeat()
 			}
+			for id, o := range c.outputs {
+				if o.name == m.word(0) {
+					if o.version >= 3 {
+						c.destroy(id, 0)
+					}
+					delete(c.outputs, id)
+					c.outputScale()
+					break
+				}
+			}
 		}
 	case c.exported:
 		if op == 0 {
@@ -446,11 +474,19 @@ func (c *client) dispatch(id, op uint32, m message) error {
 			c.applyConfigure()
 		}
 	case c.surface:
+		if op <= 1 && len(m) == 4 {
+			if o := c.outputs[m.word(0)]; o != nil {
+				o.inside = op == 0
+				c.outputScale()
+			}
+		}
 		if op == 2 {
 			if len(m) != 4 || int32(m.word(0)) <= 0 {
 				return errors.New("invalid preferred buffer scale")
 			}
+			c.preferred = true
 			c.pendingScale = int(m.word(0))
+			c.pacer.Wake()
 			c.forcePresent = true
 		}
 	case c.callback:
@@ -471,6 +507,9 @@ func (c *client) dispatch(id, op uint32, m message) error {
 	case c.seat, c.pointer, c.keyboard:
 		return c.input(id, op, m)
 	default:
+		if o := c.outputs[id]; o != nil {
+			return c.outputEvent(o, op, m)
+		}
 		if id == c.tablet.id || c.tablet.tools[id] != nil || c.tablet.devices[id] {
 			return c.tabletEvent(id, op, m)
 		}

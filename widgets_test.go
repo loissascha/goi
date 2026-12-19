@@ -28,6 +28,39 @@ func widgetFrames(t *testing.T, frame func(*UI)) (*windowState, func()) {
 	return s, draw
 }
 
+func TestFileDragGesture(t *testing.T) {
+	path := t.TempDir()
+	var clicked, started bool
+	s, draw := widgetFrames(t, func(u *UI) {
+		clicked = u.Button("source", "Files")
+		started = u.DragFiles("source", []string{path})
+	})
+	calls := 0
+	s.driver.DragFiles = func(data []byte) bool { calls++; return len(data) > 0 }
+	s.button(40, 34, true)
+	s.motion(43, 34)
+	draw()
+	if started || calls != 0 {
+		t.Fatal("jitter started drag")
+	}
+	s.motion(44, 34)
+	draw()
+	if !started || calls != 1 || s.capture != "" {
+		t.Fatal("missing handoff")
+	}
+	s.button(44, 34, false)
+	draw()
+	if started || clicked || calls != 1 {
+		t.Fatal("release activated source")
+	}
+	s.button(40, 34, true)
+	s.button(40, 34, false)
+	draw()
+	if !clicked || calls != 1 {
+		t.Fatal("lost ordinary click")
+	}
+}
+
 func TestOnDemandWidgetDeadlines(t *testing.T) {
 	for _, kind := range []string{"spinner", "toast", "tooltip"} {
 		t.Run(kind, func(t *testing.T) {

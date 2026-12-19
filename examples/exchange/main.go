@@ -125,7 +125,9 @@ func (a *exchange) frame(u *goi.UI) {
 		}
 	default:
 	}
-	u.Label("Desktop exchange", u.HeadingStyle())
+	title := u.Split(goi.Flex(1), goi.Fixed(132))
+	title[0].Label("Desktop exchange", u.HeadingStyle())
+	title[1].Label(fmt.Sprintf("Scale %.2f×", u.Scale()), u.CaptionStyle())
 	if a.pending != nil {
 		row := u.Split(goi.Flex(1), goi.Fixed(110))
 		row[0].Spinner("Waiting for desktop…")
@@ -142,20 +144,34 @@ func (a *exchange) frame(u *goi.UI) {
 			}
 		})
 	}
+	// A live scale change can temporarily shrink the logical width below
+	// the window's minimum while the window manager applies new hints.
+	narrow := u.AvailableWidth() < 500
 	p := u.Columns(2)
 	p[0].TextArea("note", "Paste or type a note", &a.text, 170)
-	row := p[0].Columns(2)
-	action(row[0], "Copy text")
-	action(row[1], "Paste text")
 	p[1].ImageViewer("image", a.img, 170, &a.view)
-	row = p[1].Columns(2)
-	action(row[0], "Copy PNG")
-	action(row[1], "Paste PNG")
+	for j, kind := range []string{"text", "PNG"} {
+		if narrow {
+			action(p[j], "Copy "+kind)
+			action(p[j], "Paste "+kind)
+		} else {
+			pair := p[j].Columns(2)
+			action(pair[0], "Copy "+kind)
+			action(pair[1], "Paste "+kind)
+		}
+	}
 	u.Separator()
 	u.Label("Files and folders", u.HeadingStyle())
-	row = u.Columns(4)
+	cols := 4
+	if narrow {
+		cols = 2
+	}
+	row := u.Columns(cols)
 	for j, name := range []string{"Files", "Folder", "Copy files", "Paste files"} {
-		action(row[j], name)
+		if j == cols {
+			row = u.Columns(cols)
+		}
+		action(row[j%cols], name)
 	}
 	u.Tooltip("Files", "Choose one or more files (Ctrl/Cmd+O)")
 	if u.Shortcut(goi.ModShortcut, 'O') {
@@ -165,7 +181,18 @@ func (a *exchange) frame(u *goi.UI) {
 	if len(a.files) > 0 {
 		label = fmt.Sprintf("%d selected   /   %s", len(a.files), a.files[0])
 	}
-	u.Label(label, goi.LabelStyle{Ellipsis: true})
+	if u.Window().State().CanDragFiles {
+		row = u.Split(goi.Flex(1), goi.Fixed(150))
+		row[0].Label(label, goi.LabelStyle{Ellipsis: true})
+		row[1].Disabled(len(a.files) == 0 || a.pending != nil, func(v *goi.UI) {
+			v.Button("send", "Drag files out")
+			if v.DragFiles("send", a.files) {
+				a.status = "Offered files for copying. Check the destination."
+			}
+		})
+	} else {
+		u.Label(label, goi.LabelStyle{Ellipsis: true})
+	}
 	row = u.Split(goi.Flex(1), goi.Fixed(118))
 	row[0].Label("Recent paths  ·  this session", u.CaptionStyle())
 	if row[1].Button("clear", "Clear list") {

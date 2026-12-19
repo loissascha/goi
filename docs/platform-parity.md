@@ -100,9 +100,11 @@ See the [Win32 guide](win32.md) for reproduction commands and measurements.
 | ☐ | Native open, multiple selection, folder and Save As | Verify local paths, canceled requests, suggested name and parent association. Save As does not write. |
 | ☐ | In-app message and confirmation | Test keyboard and pointer operation, both responses and background controls excluded while modal. |
 | ☐ | Incoming local file and folder drops | Opt in, drop multiple paths, verify clipboard still works. Without a handler, reject the drag. |
+| ☐ | [Outgoing file drags](desktop.md#drag-files-out) | Drag two files into another app, cancel once and try an unsupported destination. Verify the originals and clipboard remain intact. |
+| ☐ | [Clipboard formats](desktop.md#clipboard) | Exchange Unicode text, transparent images and file references with other applications. Record OS, driver and target app. |
 | ☐ | Open web links and existing files | Check platform browser and associated application. Invalid URL or file returns an error. |
 | ☐ | Notifications | Check plain text and title, default timeout, suppression and missing-service behavior. |
 | ☐ | Optional tray image with primary activation | Verify registration, click, removal, shutdown and missing-host behavior without coupling to the window icon. |
 | ☐ | Tray actions, separators, disabled items, checkboxes and nested menus | Test `-tray-only` and `-tray`. Verify updated checkmarks, submenu actions and callbacks serialized with UI frames. |
 
-**Outside the current baseline:** multiple simultaneous windows, unminimize requests, IME/compose and grapheme editing, touch, horizontal scroll containers, mouse buttons beyond left/middle/right, fractional output scale protocol, rich clipboard data, outgoing drags, dynamic tray menu replacement, direct GPU presentation and public GPU device access. Track these separately from parity work.
+**Outside the current baseline:** multiple simultaneous windows, unminimize requests, IME/compose and grapheme editing, touch, horizontal scroll containers, mouse buttons beyond left/middle/right, fractional output scale protocol, arbitrary clipboard MIME types, drag moves, dynamic tray menu replacement, direct GPU presentation and public GPU device access. Track these separately from parity work.

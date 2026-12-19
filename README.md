@@ -55,7 +55,7 @@ Resize the [gallery](examples/showcase/main.go) to see columns stack. Try the [w
 | `go run ./examples/todo` | [Add tasks, mark them done and clear completed tasks](examples/todo/main.go). |
 | `go run ./examples/files [directory]` | [Browse folders](examples/files/main.go), sort the Details view, and drag selections into temporary bookmarks. |
 | `go run ./examples/forms` | [Schedule tasks](examples/forms/main.go) with autocomplete, date filters, editable cells and a column chooser. |
-| `go run ./examples/exchange` | [Copy text, transparent PNGs and file references](docs/desktop.md#clipboard), choose folders and try [on-demand rendering](docs/editor.md#on-demand-rendering). Copy replaces the system clipboard. |
+| `go run ./examples/exchange` | [Drag files into another app](docs/desktop.md#drag-files-out), choose folders, [exchange text, PNGs and file references](docs/desktop.md#clipboard) and try [on-demand rendering](docs/editor.md#on-demand-rendering). Copy replaces the system clipboard. |
 | `go run ./examples/studio` | [Edit a landscape and caption](examples/studio/main.go) with a gradient, font picker, text search and a zoomable [image viewer](docs/widgets/image-viewer.md). |
 | `go run ./examples/workspace` | [Edit several notes](examples/workspace/main.go), drag tabs, cancel a close, open a popover and change shared properties. |
 | `go run ./examples/inspector` | [Resize a mixer and inspector](examples/inspector/main.go), edit a range, drag numeric values and scroll in two dimensions. |

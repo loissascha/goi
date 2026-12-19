@@ -244,6 +244,9 @@ func (w *Window) deliver(scale, height float32) {
 				in.Command(rune(e.wp), backend.Mods(e.shift, e.ctrl, e.alt, false), e.lp&(1<<30) != 0)
 			}
 			in.Track(uint32(e.wp), ch, keys[e.wp], true, e.lp&(1<<30) != 0)
+			if e.ctrl && e.wp >= 'A' && e.wp <= 'Z' && (e.alt || e.shift || e.lp&(1<<30) != 0) {
+				continue
+			}
 			for range max(1, int(uint16(e.lp))) {
 				switch {
 				case e.ctrl && e.wp == 'V':

@@ -19,7 +19,22 @@ func windowsClipboard(ctx context.Context, mime string, write bool, data []byte)
 			return nil, err
 		}
 	}
-	b, err := win32.Clipboard(ctx, mime, write, data)
+	var dib []byte
+	if mime == "image/png" && write {
+		dib = pngDIB(data)
+	}
+	b, err := win32.Clipboard(ctx, mime, write, data, dib)
+	if mime == "image/png" && !write && errors.Is(err, win32.ErrNoFormat) {
+		for _, kind := range []string{"DIBV5", "DIB"} {
+			b, err = win32.Clipboard(ctx, kind, false, nil, nil)
+			if err == nil {
+				return dibPNG(b)
+			}
+			if !errors.Is(err, win32.ErrNoFormat) {
+				return nil, err
+			}
+		}
+	}
 	if errors.Is(err, win32.ErrNoFormat) {
 		return nil, ErrClipboardFormat
 	}

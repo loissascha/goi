@@ -52,9 +52,11 @@ Keep existing simple calls working. Leave filesystem operations, document histor
 
 ### 6B · Dragging files and desktop parity
 
-- [ ] Extend the exchange example with outgoing file drags. Begin with a copy operation from explicit user input. Test cancellation, target rejection, ownership loss and release outside the window. Keep deletion and moves application-controlled.
-- [ ] Check Windows bitmap interoperability (DIB/DIBV5), SDL clipboard MIME support and file-manager-specific formats. Retire a workaround only after checking the consuming application.
-- [ ] Test moving between monitors, scaling changes, restored window bounds and pointer alignment. Audit Ctrl/Cmd shortcuts in fields, menus, modal dialogs and different keyboard layouts.
+- [x] [Outgoing file drags](desktop.md#drag-files-out) on native backends. Try **Drag files out** in `go run ./examples/exchange`. X11 tests cover acceptance, rejection, cancellation, timeout and ownership loss.
+- [x] [Clipboard compatibility](desktop.md#clipboard): Windows bitmap conversion, SDL3 MIME exchange and GNOME copied-file lists.
+- [x] Live desktop-wide X11 DPI updates, Wayland integer output tracking and Win32 fullscreen restoration after a display disconnect. The exchange example shows the effective scale.
+- [x] [Keyboard shortcuts](widgets/menu-bar.md#keyboard-shortcuts): prevent modified and repeated clipboard edits, and let document bindings handle Cmd+W on Cocoa.
+- [ ] [Physical checks](editor-followups.md#desktop-exchange-validation): verify Windows, Cocoa and Wayland interoperability, mixed-DPI monitor changes, actual file managers and keyboard layouts. X11 per-monitor DPI and Wayland fractional scaling remain open.
 
 ## Round 7 — Rendering and graphics
 

@@ -98,11 +98,22 @@ func (w *Window) input(e id) bool {
 				return true
 			}
 			w.dragging = true
+		} else if ev.Kind == Drag && w.dragging && msg(e, "type") == Drag {
+			// A file drag is declared during layout. Keep only the most
+			// recent leftMouseDragged event for AppKit's dragging session.
+			if w.dragEvent != 0 {
+				msg(w.dragEvent, "release")
+			}
+			w.dragEvent = msg(e, "retain")
 		} else if ev.Kind == Up {
 			if !w.dragging {
 				return false
 			}
 			w.dragging = false
+			if w.dragEvent != 0 {
+				msg(w.dragEvent, "release")
+				w.dragEvent = 0
+			}
 		} else if ev.Kind == Scroll {
 			ev.ScrollX = -float32(objc.Send[float64](e, sel("scrollingDeltaX")))
 			ev.ScrollY = -float32(objc.Send[float64](e, sel("scrollingDeltaY")))
@@ -137,7 +148,14 @@ func (w *Window) input(e id) bool {
 		if ev.Command {
 			switch ev.Text {
 			case "w":
-				msg(w.obj, "performClose:", 0)
+				if ev.Repeat {
+					return true
+				}
+				if ev.Shift || ev.Option || ev.Control || w.HandlesCloseKey != nil && w.HandlesCloseKey() {
+					w.events = append(w.events, ev)
+				} else {
+					msg(w.obj, "performClose:", 0)
+				}
 				return true
 			case "q", "m", "h", ",":
 				return false

@@ -1,9 +1,21 @@
 // Package backend defines the window operations and input shared by adapters.
 package backend
 
-import "image"
+import (
+	"image"
+	"runtime"
+)
+
+// EditChord keeps AltGr, shifted commands and auto-repeat out of clipboard actions.
+func EditChord(m Modifiers, repeat bool) bool {
+	if runtime.GOOS == "darwin" {
+		return !repeat && m == Super
+	}
+	return !repeat && m == Control
+}
 
 type Driver struct {
+	DragFiles                   func([]byte) bool
 	Backend                     string // concrete backend for a runtime-selected window
 	Title                       func(string) error
 	Minimize, Maximize, Restore func() error
@@ -46,6 +58,7 @@ type Input struct {
 	Aux                      func(x, y float32, middle, down bool)
 	Modifiers                func(Modifiers)
 	Shortcut                 func(rune, Modifiers)
+	HandlesCloseKey          func() bool // route the system close shortcut to an app binding
 	Pen                      func(PenState)
 	WantSamples              func() bool
 	WantPen                  func() bool

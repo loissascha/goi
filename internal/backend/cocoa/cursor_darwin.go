@@ -40,6 +40,7 @@ func (w *Window) SetCursors(rects []CursorRect) {
 var contentViewClass = sync.OnceValues(func() (id, error) {
 	c, err := objc.RegisterClass("GoiContentView", objc.GetClass("NSImageView"), nil, nil, []objc.MethodDef{
 		{Cmd: sel("resetCursorRects"), Fn: resetCursorRects},
+		{Cmd: sel("draggingSession:sourceOperationMaskForDraggingContext:"), Fn: func(id, objc.SEL, id, uintptr) uintptr { return 1 }}, // NSDragOperationCopy
 	})
 	return id(c), err
 })

@@ -18,6 +18,9 @@ import (
 )
 
 type client struct {
+	source             dragSource
+	pressTime          x.Timestamp
+	logical            ui.Options
 	conn               *xgb.Conn
 	screen             *x.ScreenInfo
 	win                x.Window
@@ -160,7 +163,7 @@ func (c *client) loop(q *queue, wake <-chan struct{}, draw drawFrame) error {
 				}
 			}
 		}
-		for _, deadline := range []time.Time{c.pasteDeadline, c.dropDeadline, c.outgoing.deadline} {
+		for _, deadline := range []time.Time{c.pasteDeadline, c.dropDeadline, c.outgoing.deadline, c.source.deadline} {
 			if !deadline.IsZero() && (next.IsZero() || deadline.Before(next)) {
 				next = deadline
 			}

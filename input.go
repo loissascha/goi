@@ -70,6 +70,7 @@ type action struct {
 }
 
 type input struct {
+	pressX, pressY           float32
 	preedit                  Composition
 	preeditID                string
 	textCaret                Rect
@@ -209,6 +210,7 @@ func (i *input) button(x, y float32, down bool) {
 	id := i.hit(x, y)
 	if down {
 		i.capture, i.focus = id, id
+		i.pressX, i.pressY = x, y
 		i.startItemDrag(id, x, y)
 		i.transition(id, LeftButton, true)
 		i.send(id, action{drag: true, press: true, x: x, y: y})
@@ -308,6 +310,10 @@ func (i *input) tab(reverse bool) {
 
 func (s *windowState) backendInput() backend.Input {
 	return backend.Input{
+		HandlesCloseKey: func() bool {
+			k := Shortcut{Key: 'W', Mods: ModShortcut}
+			return s.popup != nil || s.panel != nil || s.modalID != "" || s.bindings[keyPress{k, ""}] || s.bindings[keyPress{k, s.focus}]
+		},
 		WantPen:     func() bool { return s.wantPen },
 		WantSamples: func() bool { return s.wantSamples },
 		LineHeight:  s.theme.Height,

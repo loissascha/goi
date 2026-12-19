@@ -75,7 +75,9 @@ func (u *UI) consumeShortcut(id string, mods Modifiers, key rune) bool {
 		return false
 	}
 	want := keyPress{Shortcut{Key: unicode.ToUpper(key), Mods: mods}, id}
-	if id != "" {
+	// Cocoa needs to know whether Command-W belongs to the document or
+	// the native window before AppKit dispatches its menu equivalent.
+	if id != "" || want.Key == 'W' && mods == ModShortcut {
 		if u.input.nextBindings == nil {
 			u.input.nextBindings = make(map[keyPress]bool)
 		}

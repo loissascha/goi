@@ -202,7 +202,7 @@ func (w *Window) Create() (err error) {
 	if w.OnDrop != nil {
 		dragAccept.Call(h, 1)
 	}
-	w.Open(backend.Driver{Backend: "goiwin32", Title: w.title, Minimize: w.show(6), Maximize: w.show(3), Restore: w.restore, Fullscreen: w.fullscreen}, w.copyText)
+	w.Open(backend.Driver{DragFiles: w.dragFiles, Backend: "goiwin32", Title: w.title, Minimize: w.show(6), Maximize: w.show(3), Restore: w.restore, Fullscreen: w.fullscreen}, w.copyText)
 	if w.Fullscreen {
 		if err := w.fullscreen(true); err != nil {
 			return err

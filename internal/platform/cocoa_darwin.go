@@ -82,8 +82,9 @@ func Run(o *Window) (runErr error) {
 		return err
 	}
 	defer w.Close()
+	w.HandlesCloseKey = o.Input.HandlesCloseKey
 
-	driver := backend.Driver{Title: w.Title, Minimize: w.Minimize, Maximize: w.Maximize, Restore: w.Restore, Fullscreen: w.Fullscreen}
+	driver := backend.Driver{DragFiles: w.DragFiles, Title: w.Title, Minimize: w.Minimize, Maximize: w.Maximize, Restore: w.Restore, Fullscreen: w.Fullscreen}
 	o.Open(driver, cocoa.Copy)
 	var dispatch func() bool
 	if o.App != nil {
@@ -133,11 +134,11 @@ func Run(o *Window) (runErr error) {
 			if e.Kind == cocoa.Blur || e.Kind == cocoa.Leave {
 				bar.Leave(e.Kind == cocoa.Blur)
 			}
-			if e.Kind == cocoa.Key && e.Command && e.Text == "v" {
+			if e.Kind == cocoa.Key && e.Command && !e.Control && !e.Shift && !e.Option && !e.Repeat && e.Text == "v" {
 				if id := o.PasteTarget(); f.Focused && id != "" {
 					w.Paste(id)
+					continue
 				}
-				continue
 			}
 			if len(e.Paths) > 0 && o.OnDrop != nil {
 				o.OnDrop(e.Paths)

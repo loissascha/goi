@@ -91,6 +91,10 @@ func Start(name string) error {
 		{Cmd: sel("windowDidResignKey:"), Fn: func(_ id, _ objc.SEL, note id) {
 			if w := activeWindow; w != nil && msg(note, "object") == w.obj {
 				w.dragging = false
+				if w.dragEvent != 0 {
+					msg(w.dragEvent, "release")
+					w.dragEvent = 0
+				}
 				w.paste = nil
 				w.events = append(w.events, Event{Kind: Blur})
 				Wake()

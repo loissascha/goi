@@ -51,7 +51,10 @@ func Deliver(in *backend.Input, e Event, zoom, height float32) {
 			ch = backend.Escape
 		}
 		in.Track(e.Code, ch, keys[e.Sym], true, e.Repeat)
-		if e.Ctrl {
+		if e.Ctrl || e.Super {
+			if !backend.EditChord(mods, e.Repeat) {
+				return
+			}
 			switch e.Sym {
 			case 'a', 'A':
 				in.Key(backend.KeySelectAll, false)

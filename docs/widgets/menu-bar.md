@@ -36,4 +36,6 @@ Declare local bindings every frame in the widget's scope. The previous frame's f
 
 Text editors reserve typing, clipboard and undo/redo combinations. An active popup blocks application shortcuts and a modal limits shortcuts to its own UI. Keep actions short.
 
+Use the platform shortcut modifier alone for A/C/X/V in fields. Extra modifiers and key repeats do not trigger clipboard actions. On Cocoa, declaring Cmd+W in a menu or with `Shortcut` lets a document handle the key. Without a binding or overlay, Cmd+W retains the native Close action. Try [workspace](../../examples/workspace/main.go) with a modified note and the discard dialog open.
+
 `ui.Shortcut(goi.ModNone, goi.KeySpace)` works with no focused control, a focused slider, or a widget with `CanvasOptions.UseSpace`. Focused buttons retain Space activation. `KeyEscape` first dismisses a popup, cancels captured input or leaves an editor. A modal keeps Escape inside the overlay. Use `Shortcut` for one action per press; `KeyPressed` observes input without consuming it. See [streaming playback](../../examples/stream/main.go).

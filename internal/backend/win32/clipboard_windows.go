@@ -65,11 +65,15 @@ var ErrNoFormat = errors.New("Win32 clipboard format unavailable")
 
 // Clipboard publishes eager data from a temporary owner on the calling
 // worker thread. Never use OpenClipboard(NULL) when replacing clipboard data.
-func Clipboard(ctx context.Context, mime string, write bool, data []byte) ([]byte, error) {
+func Clipboard(ctx context.Context, mime string, write bool, data, dib []byte) ([]byte, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	var format uintptr
 	switch mime {
+	case "DIBV5":
+		format = 17
+	case "DIB":
+		format = 8
 	case "text/plain;charset=utf-8":
 		format = unicodeText
 	case "text/uri-list":
@@ -84,7 +88,7 @@ func Clipboard(ctx context.Context, mime string, write bool, data []byte) ([]byt
 	default:
 		return nil, ErrNoFormat
 	}
-	var owner, h uintptr
+	var owner, h, bitmap uintptr
 	if write {
 		w, close, err := NewShellWindow("Goi clipboard", func(_, _, _, _ uintptr) bool { return false })
 		if err != nil {
@@ -100,7 +104,13 @@ func Clipboard(ctx context.Context, mime string, write bool, data []byte) ([]byt
 		if h == 0 {
 			return nil, errors.New("invalid or oversized clipboard payload")
 		}
+		if len(dib) > 0 {
+			bitmap = bytesHandle(dib)
+		}
 		defer func() {
+			if bitmap != 0 {
+				globalFree.Call(bitmap)
+			}
 			if h != 0 {
 				globalFree.Call(h)
 			}
@@ -121,6 +131,11 @@ func Clipboard(ctx context.Context, mime string, write bool, data []byte) ([]byt
 			return nil, err
 		}
 		h = 0
+		if bitmap != 0 {
+			if ok, _, _ := setData.Call(17, bitmap); ok != 0 {
+				bitmap = 0
+			}
+		}
 		return nil, nil
 	}
 	if ok, _, _ := user.NewProc("IsClipboardFormatAvailable").Call(format); ok == 0 {

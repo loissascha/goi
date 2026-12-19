@@ -37,16 +37,24 @@ func (c *client) scale() float32 {
 	return 1
 }
 
+func (c *client) applyScale(scale float32) {
+	c.frame.CoordinateScale = scale
+	o := &c.opts
+	*o = c.logical
+	for _, dim := range []*int{&o.Width, &o.Height, &o.MinWidth, &o.MinHeight, &o.MaxWidth, &o.MaxHeight, &o.BarHeight} {
+		if *dim > 0 {
+			*dim = max(1, int(float32(*dim)*scale+0.5))
+		}
+	}
+}
+
 func (c *client) open() error {
 	f := &c.frame
 	f.Backend = "goix11"
-	f.CoordinateScale = c.scale()
+	c.logical = c.opts
+	x.ChangeWindowAttributes(c.conn, c.screen.Root, x.CwEventMask, []uint32{x.EventMaskPropertyChange})
+	c.applyScale(c.scale())
 	o := &c.opts
-	for _, dim := range []*int{&o.Width, &o.Height, &o.MinWidth, &o.MinHeight, &o.MaxWidth, &o.MaxHeight, &o.BarHeight} {
-		if *dim > 0 {
-			*dim = max(1, int(float32(*dim)*f.CoordinateScale+0.5))
-		}
-	}
 	if o.AppID == "" {
 		o.AppID = filepath.Base(os.Args[0])
 	}
@@ -128,6 +136,7 @@ func (c *client) open() error {
 	f.Window = c
 	f.SetCursor = c.setCursor
 	f.Copy = c.copyText
+	f.DragFiles = c.startDrag
 	f.Paste = c.paste
 	f.Damage = func(r image.Rectangle) { c.damage = r }
 	return x.MapWindowChecked(c.conn, c.win).Check()
