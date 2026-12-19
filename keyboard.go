@@ -46,7 +46,7 @@ func (s *windowState) keyState(code uint32, key rune, down, repeat bool) {
 	if !down {
 		delete(s.held, code)
 	}
-	if s.popup != nil || s.editing() {
+	if s.popup != nil || s.colorPanel != nil || s.editing() {
 		return
 	}
 	if held {

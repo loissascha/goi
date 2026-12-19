@@ -93,7 +93,8 @@ func (u *UI) State(id string) WidgetState {
 		i.populate(&s.Pointer, key)
 		return s
 	}
-	return WidgetState{Disabled: !enabled, Changed: u.changed[key]}
+	flags := u.edits[key]
+	return WidgetState{Disabled: !enabled, Changed: u.changed[key], EditStarted: flags&editStarted != 0, EditCommitted: flags&editCommitted != 0, EditCanceled: flags&editCanceled != 0}
 }
 
 const (
@@ -123,7 +124,7 @@ func (u *UI) markChanged(id string, changed bool) bool {
 }
 
 func (u *UI) canFocus() bool {
-	return !u.disabled && (u.input.modalID == "" || u.inModal)
+	return !u.disabled && (u.input.modalID == "" || u.inModal) && (u.input.colorPanel == nil || u.inColorPanel)
 }
 
 func (u *UI) setFocus(id string) {

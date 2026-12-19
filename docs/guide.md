@@ -8,6 +8,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 |---|---|
 | Build an app | [Frames and state](app.md), [widget IDs and keyboard input](app.md#controls-and-layout), [responsive layouts](layout.md), [panels](widgets/panel.md) |
 | Build reusable controls | [Local IDs, widget state and focus](widgets/widget.md), [custom widgets](widgets/widget.md#custom-widgets) |
+| Pick and edit colors | [Compact swatches, wheels, squares, HEX/RGB/HSV/HSL entry](widgets/color-picker.md), [palette and recent colors example](../examples/colors/main.go) |
 | Edit text on a canvas | [Caret placement, selection and custom drawing](editor.md), [runnable example](../examples/editor/main.go) |
 | Handle held keys and multi-selection | [Key transitions, temporary tools and click modifiers](editor.md#keys-and-selection) |
 | Schedule animation or wake a worker result | [Redraw deadlines and thread-safe wakeups](editor.md#redraws) |

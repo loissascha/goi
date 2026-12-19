@@ -2,6 +2,11 @@
 
 Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5b` (v1.1.1 plus one commit). See [application guide](guide.md) for available APIs. Check off work only with evidence. Pici is a separate application; its tests and workaround removals have **not** been verified here.
 
+## Color picker validation
+
+- [x] Linux X11 software and SDL3 on Xvfb: `go run ./examples/colors` (add `-tags sdl3` before the package). Open the compact swatch, select a different hue and press Escape. Both previews returned to the original color. Scoped scroll areas, modal dismissal and short-window dragging also have regression tests. No application workaround removal verified.
+- [ ] Repeat on physical fractional-DPI displays, Wayland, Cocoa and Win32. Verify keyboard entry and clipboard exchange in a scrolled modal. Check Pici and 3dpntr integration before retiring private pickers. Evaluate canvas sampling separately from system-wide eyedroppers, CSS functional syntax and wider color spaces.
+
 ## Next priorities
 
 - [ ] **Native clipboard ownership and interoperability.** `desktop/clipboard.go` currently calls Linux helpers and macOS text commands. Replace helper dependence where possible. Integrate X11 `TARGETS`/`INCR` and Wayland data offers, serials and selection ownership with the existing window loops. Add Windows Unicode, PNG and DIB, Cocoa pasteboard and SDL MIME support. Distinguish missing formats from missing services. Bound memory, cancel blocked reads, test ownership replacement, large images, window teardown and losing focus. Keep explicit MIME exchange as a separate extension. Run `GOI_CLIPBOARD_LIVE=1 go test -count=1 ./desktop -run TestClipboardLive` **only on a disposable clipboard**; also paste the transparent 2×2 image into a different app. Pici could retire its private PNG bridge.

@@ -16,7 +16,7 @@ See [widget defaults and scoped styles](../style.md#widget-styles-and-scoped-def
 | Actions and help | [Button](button.md), [IconButton](icons.md), [Dialog](dialog.md), [Tooltip](tooltip.md) |
 | Choices | [Checkbox](checkbox.md), [Toggle](toggle.md), [Radio](radio.md), [Select](select.md), [Slider](slider.md) |
 | Input | [TextField](text-field.md), [TextArea](text-area.md), [NumberField](number-field.md), [FloatField](float-field.md) |
-| Pickers | [ColorPicker](color-picker.md), [DatePicker](date-picker.md) |
+| Pickers | [ColorPicker, ColorSwatch and ColorWheel](color-picker.md), [DatePicker](date-picker.md) |
 | Menus | [MenuBar](menu-bar.md), [ContextMenu](context-menu.md) |
 | Navigation | [Tabs](tabs.md), [Disclosure](disclosure.md), [ScrollArea](scroll-area.md) |
 | Data | [ListView](list-view.md), [Table](table.md), [TreeView](tree-view.md) |

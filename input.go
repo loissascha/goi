@@ -36,6 +36,7 @@ func contains(r Rect, x, y float32) bool {
 }
 
 type target struct {
+	skipTab bool
 	numeric bool
 	canvas  CanvasOptions
 	custom  bool
@@ -60,6 +61,8 @@ type action struct {
 }
 
 type input struct {
+	pickers     map[string]*pickerState
+	colorPanel  *colorPanel
 	histories   map[string]*editHistory
 	numbers     map[string]numberDraft
 	sliderID    string
@@ -71,8 +74,7 @@ type input struct {
 	lastClickID                   string
 	lastClickTime                 time.Time
 	lastClickX, lastClickY        float32
-	hexID, hexDraft               string
-	hexValue                      Color
+	hexDrafts                     map[string]colorDraft
 	modalID, restoreFocus         string
 	modalBox                      Rect
 	dismissOutside, dismissEscape bool
@@ -135,7 +137,11 @@ func (i *input) button(x, y float32, down bool) {
 			return
 		}
 	}
-	if i.modalID != "" && down && !contains(i.modalBox, x, y) {
+	if p := i.colorPanel; p != nil && down && !contains(p.box, x, y) {
+		p.done = true
+		return
+	}
+	if i.colorPanel == nil && i.modalID != "" && down && !contains(i.modalBox, x, y) {
 		i.dismissOutside = true
 		return
 	}
@@ -228,12 +234,18 @@ func (i *input) tab(reverse bool) {
 			break
 		}
 	}
-	if reverse {
-		n--
-	} else {
-		n++
+	for range i.targets {
+		if reverse {
+			n--
+		} else {
+			n++
+		}
+		n = (n + len(i.targets)) % len(i.targets)
+		if !i.targets[n].skipTab {
+			i.focus = i.targets[n].id
+			return
+		}
 	}
-	i.focus = i.targets[(n+len(i.targets))%len(i.targets)].id
 }
 
 func (s *windowState) backendInput() backend.Input {

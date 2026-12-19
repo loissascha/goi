@@ -23,7 +23,11 @@ func (p *pickersDemo) frame(ui *goi.UI) {
 	}
 	heading(colors, "Color picker   /   Signal color")
 	colors.ColorPicker("signal-color", &p.color, goi.ColorPickerOptions{EditHex: true})
-	colors.Label("Adjust the channels with Left and Right.")
+	colors.Label("Click the preview to open the wheel.")
+	heading(colors, "Compact   /   Square")
+	colors.ColorPicker("square", &p.color, goi.ColorPickerOptions{Mode: goi.ColorPickerCompact, Shape: goi.ColorSquare, Format: goi.ColorHSV})
+	heading(colors, "Expanded   /   Wheel")
+	colors.ColorPicker("wheel", &p.color, goi.ColorPickerOptions{Mode: goi.ColorPickerExpanded, Palette: accents[:]})
 	heading(dates, "Date picker   /   Broadcast date")
 	dates.DatePicker("broadcast", &p.date, &p.month, goi.DatePickerOptions{Today: ui.Theme.Accent, Weekend: ui.Theme.Muted})
 	ui.Separator()

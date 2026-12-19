@@ -209,6 +209,20 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 		s.cancelDrag()
 		s.popup = nil
 	}
+	if p := s.colorPanel; p != nil {
+		if u.drawColorPanel != nil && p.modal == s.modalID {
+			u.drawColorPanel()
+			u.tipID = ""
+		} else {
+			s.colorPanel = nil
+			s.cancelDrag()
+		}
+	}
+	for id := range s.pickers {
+		if !u.seen[id] {
+			delete(s.pickers, id)
+		}
+	}
 	s.views = u.views
 	s.targets = u.targets
 	if s.toast != "" {
@@ -245,8 +259,10 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	if !u.seen[s.sliderID] {
 		s.sliderID = ""
 	}
-	if s.focus != s.hexID {
-		s.hexID = ""
+	for id := range s.hexDrafts {
+		if !u.seen[id] || s.focus != id {
+			delete(s.hexDrafts, id)
+		}
 	}
 	s.limit = max(0, u.y+s.scroll+t.Padding-t.Gap-height)
 	s.scroll = min(s.scroll, s.limit)

@@ -66,6 +66,8 @@ type UI struct {
 
 // All regions contribute to one ordered list of targets and one ID namespace.
 type frameState struct {
+	drawColorPanel      func()
+	inColorPanel        bool
 	edits               map[string]uint8
 	modalOpen           *bool
 	modalIDs            map[string]bool
