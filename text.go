@@ -21,6 +21,7 @@ type textCache struct {
 	sizes        map[int]*textCache
 	used         bool
 	font         *opentype.Font
+	stack        *fontStack
 	face         font.Face
 	size         int
 	glyphs       map[rune]glyph
@@ -86,7 +87,7 @@ func (u *UI) typeface() *textCache {
 			c.families = make(map[*Typeface]*textCache)
 		}
 		if c.families[f] == nil {
-			c.families[f] = &textCache{font: f.font}
+			c.families[f] = &textCache{font: f.font, stack: f.stack}
 		}
 		c = c.families[f]
 	}
@@ -95,7 +96,7 @@ func (u *UI) typeface() *textCache {
 	}
 	face := c.sizes[pixels]
 	if face == nil {
-		face = &textCache{font: c.font}
+		face = &textCache{font: c.font, stack: c.stack}
 		if err := face.resize(float32(pixels)); err != nil {
 			u.check(err)
 			return c
@@ -132,7 +133,12 @@ func (c *textCache) resize(size float32) error {
 	}
 	c.close()
 	var err error
-	c.face, err = opentype.NewFace(c.font, &opentype.FaceOptions{Size: float64(pixels), DPI: 72, Hinting: font.HintingFull})
+	opts := &opentype.FaceOptions{Size: float64(pixels), DPI: 72, Hinting: font.HintingFull}
+	if c.stack == nil {
+		c.face, err = opentype.NewFace(c.font, opts)
+	} else {
+		c.face, err = c.stack.open(opts)
+	}
 	c.size = pixels
 	c.glyphs = make(map[rune]glyph)
 	return err

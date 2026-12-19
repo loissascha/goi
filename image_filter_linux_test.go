@@ -16,6 +16,20 @@ func TestPathGLES(t *testing.T) {
 	compareSceneGLES(t, pathScene)
 }
 
+func TestFontFallbackGLES(t *testing.T) {
+	primary, extra := testFonts(t)
+	stack := primary.WithFallbacks(extra)
+	compareSceneGLES(t, func(u *UI) {
+		theme := u.Theme
+		theme.Typeface = stack
+		u.WithTheme(theme, func(v *UI) {
+			v.BackgroundCanvas(func(_ *Renderer, b Rect) error {
+				return v.DrawText("A♞✓\nԲա☂", b, LabelStyle{FontSize: 18, Height: 28})
+			})
+		})
+	})
+}
+
 func TestSurfaceGLES(t *testing.T) {
 	s := testSurface(t, 80, 100)
 	s.Clear(Color{R: 35, G: 105, B: 50, A: 160})

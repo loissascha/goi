@@ -3,7 +3,9 @@
 package render
 
 import (
+	"bytes"
 	"fmt"
+	"hash/maphash"
 	"image"
 	"image/draw"
 	"math"
@@ -15,13 +17,15 @@ type ClipRect struct{ X, Y, W, H int32 }
 
 // Encoder records a display list. The frame and atlas storage survive Begin.
 type Encoder struct {
-	Frame  Frame
-	Clip   image.Rectangle
-	Scale  float32
-	color  FloatColor
-	atlas  glyphAtlas
-	images glyphAtlas
-	linear image.Rectangle
+	Frame      Frame
+	Clip       image.Rectangle
+	Scale      float32
+	color      FloatColor
+	atlas      glyphAtlas
+	glyphSeed  maphash.Seed
+	glyphSlots map[uint64]image.Rectangle
+	images     glyphAtlas
+	linear     image.Rectangle
 }
 
 func (r *Encoder) Begin(w, h int, scale float32) {
@@ -123,6 +127,8 @@ type glyphAtlas struct{ x, y, bottom int }
 
 func (r *Encoder) ResetAtlas() {
 	a := &r.atlas
+	r.glyphSeed = maphash.MakeSeed()
+	clear(r.glyphSlots)
 	r.Frame.Atlas = image.NewRGBA(image.Rect(0, 0, AtlasSize, AtlasSize))
 	r.Frame.AtlasUpdate = image.Rectangle{}
 	copy(r.Frame.Atlas.Pix, []byte{255, 255, 255, 255})
@@ -140,6 +146,12 @@ func (r *Encoder) changedAtlas(area image.Rectangle) {
 }
 
 func (r *Encoder) Glyph(w, h int, pixels []byte) (Rect, error) {
+	// Font size and family caches can be released between frames, but
+	// the atlas is append-only. Reuse an identical mask when it returns.
+	key := maphash.Bytes(r.glyphSeed, pixels)
+	if slot, ok := r.glyphSlots[key]; ok && slot.Dx() == w && slot.Dy() == h && r.sameGlyph(slot, pixels) {
+		return Rect{float32(slot.Min.X) / AtlasSize, float32(slot.Min.Y) / AtlasSize, float32(w) / AtlasSize, float32(h) / AtlasSize}, nil
+	}
 	a := &r.atlas
 	if a.x+w >= AtlasSize {
 		a.x = 1
@@ -153,10 +165,28 @@ func (r *Encoder) Glyph(w, h int, pixels []byte) (Rect, error) {
 		copy(r.Frame.Atlas.Pix[start:start+w*4], pixels[row*w*4:])
 	}
 	uv := Rect{float32(a.x) / AtlasSize, float32(a.y) / AtlasSize, float32(w) / AtlasSize, float32(h) / AtlasSize}
-	r.changedAtlas(image.Rect(a.x, a.y, a.x+w, a.y+h))
+	slot := image.Rect(a.x, a.y, a.x+w, a.y+h)
+	if r.glyphSlots == nil {
+		r.glyphSlots = make(map[uint64]image.Rectangle)
+	}
+	r.glyphSlots[key] = slot
+	r.changedAtlas(slot)
 	a.bottom = max(a.bottom, a.y+h+1)
 	a.x += w + 1
 	return uv, nil
+}
+
+// Check the atlas itself so a hash collision cannot substitute another glyph.
+func (r *Encoder) sameGlyph(slot image.Rectangle, pixels []byte) bool {
+	n := slot.Dx() * 4
+	for y := slot.Min.Y; y < slot.Max.Y; y++ {
+		i := r.Frame.Atlas.PixOffset(slot.Min.X, y)
+		if !bytes.Equal(r.Frame.Atlas.Pix[i:i+n], pixels[:n]) {
+			return false
+		}
+		pixels = pixels[n:]
+	}
+	return true
 }
 
 func (r *Encoder) DrawGlyph(uv Rect, tint FloatColor, b Rect) error {

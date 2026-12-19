@@ -16,6 +16,9 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Advanced editor validation
 
+- [x] Round 7D font fallback: `go run ./examples/fonts` on X11/Xvfb with software, GLES and SDL3 software. Toggle fallback, edit the sample, reset and resize to 400×420. DejaVu Sans supplies 25 distinct code points missing from Go Regular. `GOI_GLES_LIVE=1 EGL_PLATFORM=surfaceless go test -count=1 . -run TestFontFallback` covers glyph selection, UTF-8 hit testing, wrapping, cache release and software/GLES readback at 1×, 1.25× and 2×. `TestFontFallbackToggle` previously exhausted the native atlas on toggle 24 at 2×. Reusing identical masks now passes 60 switches with a scale change. No Pici workaround removal verified.
+- [ ] Verify real multilingual documents, shaping, bidirectional carets and IME preedit on hardware. Check atlas capacity with large distinct CJK glyph sets. Clipboard interoperability remains the highest outstanding desktop validation priority.
+
 - [x] Round 7A: `GOI_GLES_LIVE=1 EGL_PLATFORM=surfaceless go test -count=1 . -run 'TestLinearImageGLES|TestLargeLinearWindowGLES'` on Linux AMD radeonsi. Compared GLES readback to software at 1×, 1.25× and 2× with transparent colored pixels, filter changes, nearest draws and dynamic updates. Panned a 10,000-pixel-wide source across a tile boundary with a 1,024-pixel-wide atlas. `TestLinearCanvasCache` checks crop, fit, refresh and release.
 - [x] X11 on Xvfb: [Studio comparison](widgets/images.md#bilinear-filtering) at fit and after eight wheel steps. In the 530×315 landscape sample, RGB channels differed by at most one level between software and GLES. No Pici workaround removal verified.
 

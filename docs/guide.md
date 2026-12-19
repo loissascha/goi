@@ -37,6 +37,8 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Choose a platform backend | [Backends, renderers and build tags](backends.md) |
 | Ship to users | [Build and package for Windows, Linux and macOS](shipping.md), [sign and notarize a macOS app](macos-packaging.md) |
 
+Try [Round 7D font fallback](widgets/studio.md#font-fallback) with `go run ./examples/fonts`. Toggle DejaVu Sans to see which symbols and letters Go Regular lacks. Paste your own sample or pass `-font /path/to/your.ttf` to check a different fallback. The [example](../examples/fonts/main.go) counts distinct non-whitespace code points and lists missing Unicode values.
+
 Try [Round 7C compositing](widgets/surfaces.md) with `go run ./examples/layers`. Drag across the night sky to reveal a sunset. Switch off **Alpha mask**, choose **Screen** and reduce **Opacity**. The [example](../examples/layers/main.go) keeps both original images intact and rebuilds one offscreen preview when settings change.
 
 Try [Round 7B paths and transforms](widgets/canvas.md#paths-and-transforms) with `go run ./examples/vector`. Drag a circular handle to bend the shooting star’s trail. Rotate and zoom, then drag the square at the star’s center. The [example](../examples/vector/main.go) keeps the points in local coordinates and maps pointer input through the inverse transform. Toggle **Guides** to inspect the artwork or **Reset** to start over.

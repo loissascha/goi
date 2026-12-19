@@ -316,6 +316,107 @@ func TestGradientStops(t *testing.T) {
 	}
 }
 
+func TestFontFallbackLayout(t *testing.T) {
+	a, b := testFonts(t)
+	stack := a.WithFallbacks(b)
+	const text = "i♞😀W"
+	for _, scale := range []float32{1, 1.25, 2} {
+		cache, err := newTextCache(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(cache.close)
+		s := windowState{cache: cache, theme: Dark()}
+		s.frame = func(u *UI) {
+			theme := u.Theme
+			measure := func(f *Typeface, line string) float32 {
+				theme.Typeface = f
+				var width float32
+				u.WithTheme(theme, func(v *UI) { width = v.MeasureText(line).W })
+				return width
+			}
+			i, knight, smile, w := measure(a, "i"), measure(b, "♞"), measure(b, "😀"), measure(a, "W")
+			theme.Typeface = stack
+			u.WithTheme(theme, func(v *UI) {
+				if got, want := v.MeasureText(text).W, i+knight+smile+w; got < want-.01 || got > want+.01 {
+					t.Fatal(scale, got, want)
+				}
+				for x, want := range map[float32]int{i + knight*.25: 1, i + knight*.75: 4, i + knight + smile*.75: 8} {
+					if got := v.TextIndexAt(text, x); got != want {
+						t.Fatal("index", scale, x, got, want)
+					}
+				}
+				if lines := v.wrap(text, i+knight+.1); lines[0].end != 4 {
+					t.Fatal("wrap", lines)
+				}
+				v.Label(text)
+			})
+		}
+		r := &Renderer{}
+		r.commands.ResetAtlas()
+		draw := func() {
+			r.commands.Begin(int(400*scale), int(120*scale), scale)
+			if _, _, err := s.draw(r, 400, 120, scale); err != nil {
+				t.Fatal(err)
+			}
+		}
+		draw()
+		c := cache.families[stack].sizes[cache.size]
+		g := c.glyphs['♞']
+		advance, _ := cache.families[b].sizes[cache.size].face.GlyphAdvance('♞')
+		if g.texture == nil || g.advance != advance {
+			t.Fatal("missing fallback texture or incorrect advance")
+		}
+		draw()
+		if c.glyphs['♞'].texture != g.texture {
+			t.Fatal("lost cached texture")
+		}
+		s.frame = func(u *UI) { u.Label("default") }
+		draw()
+		if len(cache.families) != 0 || c.face != nil {
+			t.Fatal("retained unused faces")
+		}
+	}
+}
+
+func TestFontFallbackToggle(t *testing.T) {
+	a, b := testFonts(t)
+	stack := a.WithFallbacks(b)
+	cache, err := newTextCache(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cache.close()
+	s := windowState{cache: cache, theme: Dark()}
+	r := &Renderer{}
+	for i := range 60 {
+		s.frame = func(u *UI) {
+			theme := u.Theme
+			theme.FontSize = 28
+			theme.Typeface = a
+			if i%2 == 0 {
+				theme.Typeface = stack
+			}
+			u.WithTheme(theme, func(v *UI) {
+				v.Label("☀ ☁ ☂ ☃ ♔ ♕ ♖ ♗ ♘ ♙")
+				v.Label("✓ ✔ ✗ ✘ გამარჯობა Բարև")
+			})
+		}
+		scale := float32(2)
+		if i >= 32 {
+			scale = 1.25
+		}
+		s.beginFrame(r, int(720*scale), int(240*scale), scale)
+		if _, _, err := s.draw(r, 720, 240, scale); err != nil {
+			t.Fatalf("toggle %d: %v", i, err)
+		}
+		if r.commands.Frame.AtlasDirty != (i < 2 || i == 32 || i == 33) {
+			t.Fatalf("unexpected atlas upload at toggle %d", i)
+		}
+		r.commands.Frame.AtlasDirty = false
+	}
+}
+
 func TestTypefaceCache(t *testing.T) {
 	f, err := NewTypeface("Mono", gomono.TTF)
 	if err != nil {

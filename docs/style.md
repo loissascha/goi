@@ -24,7 +24,7 @@ theme.Radius = 10
 
 Use `Options.Scale` for an extra zoom factor. `Options.Font` accepts font bytes (for example via `go:embed`); the default Go Regular font is included. Set `ui.Theme` colors temporarily within a frame to style a section.
 
-Use [NewTypeface, FontPicker and Theme.Typeface](widgets/studio.md#fontpicker) to switch fonts within a window.
+Use [NewTypeface, FontPicker and Theme.Typeface](widgets/studio.md#fontpicker) to switch fonts within a window. Set `theme.Typeface = primary.WithFallbacks(symbols, other)` to supply [additional glyphs](widgets/studio.md#font-fallback). Build the stack once before the frame loop.
 
 ## Presets
 

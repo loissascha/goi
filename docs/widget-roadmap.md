@@ -73,9 +73,11 @@ Keep existing simple calls working. Leave filesystem operations, document histor
 
 - [x] [Offscreen surfaces, vector masks and blend modes](widgets/surfaces.md). Move a feathered mask in [Afterglow](../examples/layers/main.go). CPU compositing works without a window. Compare bilinear previews across software and GLES at 1×, 1.25× and 2×.
 
-### Next stages
+### 7D · Text rendering and input
 
-- [ ] Investigate font fallback, shaping and Unicode text coverage. Verify real IME candidate placement on SDL3 and extend composition to native backends.
+- [x] Ordered [font fallback and Unicode coverage](widgets/studio.md#font-fallback) for drawing, measurement, wrapping and hit testing. Try the editable [font sample](../examples/fonts/main.go).
+- [ ] Shape text in script and direction runs. Check ligatures, combining marks, bidirectional layout and selection at UTF-8 cluster boundaries.
+- [ ] Verify real IME candidate placement on SDL3 and extend composition to native backends.
 
 ## Round 8 — Advanced application layouts
 

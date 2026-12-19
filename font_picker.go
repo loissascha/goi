@@ -5,8 +5,9 @@ import "golang.org/x/image/font/opentype"
 // Typeface holds a parsed application font. Share it across frames and
 // windows; each renderer owns its own glyph cache.
 type Typeface struct {
-	Name string
-	font *opentype.Font
+	Name  string
+	font  *opentype.Font
+	stack *fontStack
 }
 
 // NewTypeface parses a single OpenType or TrueType face. Keep data immutable.
