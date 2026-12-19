@@ -46,11 +46,11 @@ func (u *UI) calendar(id string, value, month *time.Time, o DatePickerOptions, a
 	before := *value
 	base := before
 	if base.IsZero() {
-		loc := time.Local
+		loc := u.Now().Location()
 		if !month.IsZero() {
 			loc = month.Location()
 		}
-		today := time.Now().In(loc)
+		today := u.Now().In(loc)
 		base = time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, loc)
 	}
 	if month.IsZero() {
@@ -143,7 +143,7 @@ func (u *UI) calendar(id string, value, month *time.Time, o DatePickerOptions, a
 		cell(j, name, false, u.Theme.Muted)
 	}
 	start, count := 7+leading(), days()
-	today := time.Now().In(base.Location())
+	today := u.Now().In(base.Location())
 	for j := range count {
 		d := at(j + 1)
 		c := u.Theme.Text

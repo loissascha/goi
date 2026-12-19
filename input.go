@@ -71,6 +71,7 @@ type action struct {
 }
 
 type input struct {
+	clock                    *time.Time // fixed per headless window; nil uses the desktop clock
 	keyboardFocus            bool
 	tabResume                string
 	textClicks               clickSequence
@@ -226,7 +227,7 @@ func (i *input) button(x, y float32, down bool) {
 		i.pressX, i.pressY = x, y
 		i.startItemDrag(id, x, y)
 		i.transition(id, LeftButton, true)
-		count := i.textClicks.press(id, x, y, time.Now(), i.mods.Shift())
+		count := i.textClicks.press(id, x, y, i.now(), i.mods.Shift())
 		i.send(id, action{drag: true, press: true, clicks: count, x: x, y: y})
 		return
 	}
@@ -235,7 +236,7 @@ func (i *input) button(x, y float32, down bool) {
 		a.click = false
 	}
 	if a.click {
-		now := time.Now()
+		now := i.now()
 		dx, dy := x-i.lastClickX, y-i.lastClickY
 		a.double = id == i.lastClickID && now.Sub(i.lastClickTime) <= 500*time.Millisecond && dx*dx+dy*dy <= 16
 		i.lastClickID, i.lastClickTime, i.lastClickX, i.lastClickY = id, now, x, y

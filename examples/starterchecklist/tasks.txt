@@ -1,0 +1,4 @@
+Run the tests
+Build the release archive
+Unpack and launch on a clean machine
+Publish the release notes

@@ -253,8 +253,7 @@ func (r collectionRows) next(j, cols int, k key) int {
 	return -1
 }
 
-func (r collectionRows) search(v *viewport, text string, from int) int {
-	now := time.Now()
+func (r collectionRows) search(v *viewport, text string, from int, now time.Time) int {
 	if now.Sub(v.searchAt) > time.Second {
 		v.prefix = ""
 	}
@@ -270,7 +269,7 @@ func (r collectionRows) search(v *viewport, text string, from int) int {
 	return -1
 }
 
-func (r *collectionRows) events(events []action, v *viewport, layout collectionLayout, cols int, h float32, s *Selection, o CollectionOptions) CollectionResult {
+func (r *collectionRows) events(i *input, events []action, v *viewport, layout collectionLayout, cols int, h float32, s *Selection, o CollectionOptions) CollectionResult {
 	var result CollectionResult
 	reveal := o.Reveal
 	var before []string
@@ -381,7 +380,7 @@ func (r *collectionRows) events(events []action, v *viewport, layout collectionL
 			continue
 		}
 		if strings.TrimSpace(e.text) != "" && mods&(ModShortcut|ModAlt) == 0 {
-			j = r.search(v, e.text, j)
+			j = r.search(v, e.text, j, i.now())
 			mods = 0
 		} else {
 			j = r.next(j, cols, e.key)

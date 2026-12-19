@@ -22,7 +22,7 @@ func (u *UI) Spinner(label string, style ...SpinnerStyle) {
 	}
 	phase := 0
 	if !u.accessibility.ReducedMotion {
-		phase = int(float64(time.Now().UnixMilli())*float64(positive(s.Speed, 1))/80) % 12
+		phase = int(float64(u.Now().UnixMilli())*float64(positive(s.Speed, 1))/80) % 12
 		if u.window != nil && u.window.onDemand && u.visible(b).H > 0 {
 			u.RequestRedrawAfter(time.Duration(float64(80*time.Millisecond) / float64(positive(s.Speed, 1))))
 		}
@@ -76,7 +76,7 @@ func (u *UI) Toast(message string, duration time.Duration, options ...ToastOptio
 	u.window.toast = message
 	u.window.toastOptions = option(options)
 	u.window.toastTheme = u.Theme
-	u.window.toastUntil = time.Now().Add(duration)
+	u.window.toastUntil = u.Now().Add(duration)
 }
 
 func (u *UI) drawToast(now time.Time) {

@@ -122,7 +122,7 @@ func (u *UI) Disabled(disabled bool, layout func(*UI)) {
 	u.WithTheme(t, func(body *UI) {
 		body.disabled = true
 		// Isolate input while retaining the last scroll positions.
-		body.input = &input{x: -1e30, y: -1e30, views: u.input.views}
+		body.input = &input{x: -1e30, y: -1e30, views: u.input.views, clock: u.input.clock}
 		layout(body)
 	})
 }

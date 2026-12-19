@@ -37,6 +37,9 @@ var checkIcon = func() *goi.Icon {
 // Keep application state outside the frame callback. Each control below has
 // a stable ID, even when its visible label or position changes.
 type gallery struct {
+	inspect      bool
+	inspector    goi.Inspector
+	source       sourceView
 	confirmReset bool
 	desktop      *desktopDemo
 	page         int
@@ -144,6 +147,9 @@ func (g *gallery) frame(ui *goi.UI) {
 		g.desktop.showPage = false
 	}
 	if g.desktop.dialog != "" {
+		if g.inspect {
+			ui.Inspect(&g.inspector)
+		}
 		g.desktop.frame(ui)
 		return
 	}
@@ -153,10 +159,13 @@ func (g *gallery) frame(ui *goi.UI) {
 		TextField: goi.TextFieldStyle{BorderWidth: 1, BorderColor: ui.Theme.Hover, FocusBorderColor: ui.Theme.Accent},
 	}
 	ui.Theme.Styles = &styles
-	regions := ui.SplitVertical(goi.Fixed(ui.Theme.Height), goi.Flex(1))
+	height := ui.Theme.Height
+	if ui.AvailableWidth() < wideNavigation {
+		height += ui.Theme.Height + ui.Theme.Gap
+	}
+	regions := ui.SplitVertical(goi.Fixed(height), goi.Flex(1))
 	header, content := regions[0], regions[1]
-	header.Tabs("pages", pages, &g.page)
-	header.Tooltip("pages", "Use Left and Right to switch pages")
+	g.navigation(header)
 	content.ScrollArea("page/"+pages[g.page], content.AvailableHeight(), &g.offsets[g.page], func(page *goi.UI) {
 		switch g.page {
 		case widgetsPage:

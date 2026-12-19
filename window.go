@@ -294,6 +294,9 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	}
 	s.targets = u.targets
 	u.drawFocusRing()
+	if u.inspector != nil {
+		u.drawInspector()
+	}
 	if d := s.itemDrag; d != nil {
 		if s.collectionAt(d.owner) == nil || s.capture != d.owner {
 			s.cancelDrag()
@@ -302,7 +305,7 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 		}
 	}
 	if s.toast != "" {
-		u.drawToast(time.Now())
+		u.drawToast(u.Now())
 	}
 	if s.popup != nil && s.focus == s.popup.owner && len(u.menuItems) > 0 {
 		u.drawPopup()

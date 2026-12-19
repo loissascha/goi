@@ -165,10 +165,16 @@ func run(o Options, s *windowState) error {
 type Renderer struct {
 	renderBackend
 	commands render.Encoder
+	headless bool
 }
 
 // Name reports the active renderer.
-func (r *Renderer) Name() (string, error) { return r.renderBackend.Name() }
+func (r *Renderer) Name() (string, error) {
+	if r.headless {
+		return "software", nil
+	}
+	return r.renderBackend.Name()
+}
 
 // A change in the rasterized font size invalidates all cached glyph UVs.
 func (s *windowState) beginFrame(r *Renderer, w, h int, scale float32) {

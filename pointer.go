@@ -205,7 +205,7 @@ func (i *input) sample(t *target, f *pointerFrame, s PointerSample) {
 	if !t.canvas.Samples {
 		return
 	}
-	s.Time, s.X, s.Y = time.Now(), i.x-t.full.X, i.y-t.full.Y
+	s.Time, s.X, s.Y = i.now(), i.x-t.full.X, i.y-t.full.Y
 	s.Modifiers, s.Pen = i.mods, i.pen
 	if len(f.samples) < 4096 {
 		f.samples = append(f.samples, s)

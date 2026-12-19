@@ -2,7 +2,7 @@
 
 [Application guide](guide.md) · [Widget reference](widgets/README.md) · [Editor follow-ups](editor-followups.md) · [Audio follow-ups](audio-followups.md)
 
-**Current: [Round 10 — Accessibility and application polish](#round-10--accessibility-and-application-polish).** Rounds 1–5 delivered the widget set. Rounds 6–11 focus on using it in desktop applications. Each checkpoint includes a runnable example or reproducer, a reference, automated checks and a list of remaining platform tests. Checkmarks indicate implementation with the documented scope. Record runtime coverage separately from [build and dependency checks](../AGENTS.md).
+**Current: [Round 11 — Developer experience](#round-11--developer-experience).** Rounds 1–5 delivered the widget set. Rounds 6–11 focus on using it in desktop applications. Each checkpoint includes a runnable example or reproducer, a reference, automated checks and a list of remaining platform tests. Checkmarks indicate implementation with the documented scope. Record runtime coverage separately from [build and dependency checks](../AGENTS.md).
 
 Keep existing simple calls working. Leave filesystem operations, document history, painting and synthesis with applications. Native clipboard interoperability is the highest outstanding editor priority. Native audio device, loopback latency and device-loss checks remain open.
 
@@ -108,6 +108,7 @@ Keep existing simple calls working. Leave filesystem operations, document histor
 
 ## Round 11 — Developer experience
 
-- [ ] Link gallery controls to source and add an inspector for widget IDs, bounds, clipping and focus.
-- [ ] Provide headless interaction tests and reproducible screenshot comparisons with fixed fonts, scale and time.
-- [ ] Build starter templates and test [packaging](shipping.md) from clean environments. Recheck real applications and [remaining hardware work](editor-followups.md).
+- [x] 11A: [Inspect widget IDs, bounds, clipping, focus and Go call sites](inspector.md). In `go run ./examples/showcase`, press Ctrl/Cmd+I, hover a widget and press Ctrl/Cmd+U.
+- [x] 11B: [Headless interaction and screenshot comparisons](testing.md) with an embedded font, fixed scale and manual clock. Run `go test -count=1 ./examples/startertext`.
+- [x] 11C: [Checklist and text counter starters](starters.md). [Packaging smoke test](shipping.md#smoke-test-the-starters-on-linux) in fresh consumer modules: extracted Linux apps on Xvfb, Windows amd64 and macOS arm64 cross-builds. DZGOI compiled using a temporary local Goi replacement.
+- [ ] Test installation and signing on clean target desktops, exercise real applications interactively and complete [remaining hardware work](editor-followups.md). Native clipboard interoperability remains the highest outstanding editor priority.

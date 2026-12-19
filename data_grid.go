@@ -167,7 +167,7 @@ func (u *UI) DataGrid(local string, columns []GridColumn, source GridSource, sel
 	r := collectionRows{source: &source}
 	if !u.disabled {
 		events := i.actions[id]
-		result.CollectionResult = r.events(events, v, listLayout, 1, h, selected, CollectionOptions{Multi: o.Multi, Reveal: o.Reveal})
+		result.CollectionResult = r.events(u.input, events, v, listLayout, 1, h, selected, CollectionOptions{Multi: o.Multi, Reveal: o.Reveal})
 		u.markChanged(id, result.Changed)
 		for _, e := range events {
 			if e.key == keyCopy && i.copyText != nil && len(selected.IDs) > 0 {

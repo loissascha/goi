@@ -68,6 +68,7 @@ type UI struct {
 
 // All regions contribute to one ordered list of targets and one ID namespace.
 type frameState struct {
+	inspector           *Inspector
 	semantics           *semanticFrame
 	accessibility       AccessibilityOptions
 	dockPreview         func()
@@ -268,6 +269,9 @@ func (u *UI) registerControl(id string, b Rect, edit bool) (Rect, bool) {
 		return Rect{}, false
 	}
 	box := u.visible(b)
+	if u.inspector != nil {
+		u.inspectCaller(id, box)
+	}
 	t := target{id: id, box: box, edit: edit, full: b, parent: u.view, skipTab: b.W <= 0 || b.H <= 0}
 	if u.disabled {
 		u.inactive = append(u.inactive, t)

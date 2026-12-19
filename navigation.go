@@ -152,13 +152,13 @@ func (u *UI) drawTooltip() {
 	}
 	if s.hoverID != u.tipID || u.tipID != "" && (s.x != s.hoverX || s.y != s.hoverY) {
 		s.hoverX, s.hoverY = s.x, s.y
-		s.hoverID, s.hoverSince = u.tipID, time.Now()
+		s.hoverID, s.hoverSince = u.tipID, u.Now()
 	}
 	o := u.tipOptions
 	if o.Delay == 0 {
 		o.Delay = 450 * time.Millisecond
 	}
-	if u.tipID == "" || time.Since(s.hoverSince) < o.Delay {
+	if u.tipID == "" || u.Now().Sub(s.hoverSince) < o.Delay {
 		if u.tipID != "" && s.onDemand {
 			u.RequestRedrawAt(s.hoverSince.Add(o.Delay))
 		}

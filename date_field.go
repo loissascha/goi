@@ -93,7 +93,7 @@ func (u *UI) DateField(id string, value *time.Time, options ...DateFieldOptions)
 	}
 	loc := value.Location()
 	if before.IsZero() {
-		loc = time.Local
+		loc = u.Now().Location()
 	}
 	combine := func(d time.Time) time.Time {
 		return time.Date(d.Year(), d.Month(), d.Day(), before.Hour(), before.Minute(), before.Second(), before.Nanosecond(), loc)
@@ -115,7 +115,7 @@ func (u *UI) DateField(id string, value *time.Time, options ...DateFieldOptions)
 	}
 	base := *value
 	if base.IsZero() {
-		base = combine(time.Now().In(loc))
+		base = combine(u.Now().In(loc))
 	}
 	panel := u.openPanel(key, key+"/days", open, &calendarState{date: *value, month: firstOfMonth(base)})
 	if panel != nil {
@@ -133,7 +133,7 @@ func (u *UI) DateField(id string, value *time.Time, options ...DateFieldOptions)
 				accept := false
 				v.calendar(id+"/days", &st.date, &st.month, o.Calendar, &accept)
 				buttons := v.Columns(2)
-				today := combine(time.Now().In(loc))
+				today := combine(u.Now().In(loc))
 				buttons[0].Disabled(!o.Calendar.allowed(today), func(b *UI) {
 					if b.Button(id+"/today", "Today") {
 						st.date = today
@@ -208,7 +208,7 @@ func (u *UI) TimePicker(id string, value *time.Time, options ...TimePickerOption
 		}
 		base := before
 		if base.IsZero() {
-			base = time.Now()
+			base = u.Now()
 			base = time.Date(base.Year(), base.Month(), base.Day(), 0, 0, 0, 0, base.Location())
 		}
 		sec := base.Second()

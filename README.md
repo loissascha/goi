@@ -50,8 +50,14 @@ go run ./examples/showcase
 
 Resize the [gallery](examples/showcase/main.go) to see columns stack. Try the [waveform and draggable marker](examples/showcase/canvas.go), edit station notes in [Data](examples/showcase/data.go), or drag the divider in [Workspace](examples/showcase/workspace.go). [Pickers](examples/showcase/pickers.go) includes a simulated save with progress feedback. [Desktop](examples/showcase/desktop.go) demonstrates file dialogs, notifications and tray icons on [supported platforms](docs/desktop.md).
 
+Press **Ctrl+I** (Cmd+I on macOS) to [inspect a widget](docs/inspector.md). Point at a control and press **Ctrl+U** (Cmd+U) to see its declaration in the embedded gallery source.
+
+For a new project, [copy a starter into a fresh Go module](docs/starters.md). The text counter includes a [headless interaction and screenshot test](docs/testing.md). On Linux, [check both starter packages](docs/shipping.md#smoke-test-the-starters-on-linux) with `sh scripts/check-packaging.sh`.
+
 | Run | Try |
 |---|---|
+| `go run ./examples/starterchecklist` | [Customize an embedded checklist](examples/starterchecklist/main.go) with progress and reset. |
+| `go run ./examples/startertext` | [Count words and Unicode characters](examples/startertext/main.go), then run `go test ./examples/startertext` to check the screenshot. |
 | `go run ./examples/todo` | [Add tasks, mark them done and clear completed tasks](examples/todo/main.go). |
 | `go run ./examples/files [directory]` | [Browse folders](examples/files/main.go), sort the Details view, and drag selections into temporary bookmarks. |
 | `go run ./examples/forms` | [Schedule tasks](examples/forms/main.go) with autocomplete, date filters, editable cells and a column chooser. |

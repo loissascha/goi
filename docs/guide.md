@@ -6,6 +6,9 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 
 | Task | Guide |
 |---|---|
+| Start a new project | [Copyable checklist and text counter](starters.md), [packaging smoke test](shipping.md#smoke-test-the-starters-on-linux) |
+| Find a widget's source or debug its layout | [Gallery source viewer, ID, bounds, clipping and keyboard focus](inspector.md) |
+| Test an app without a display | [Headless input, controlled time and screenshot comparison](testing.md), [working test](../examples/startertext/main_test.go) |
 | Support keyboard navigation and visual preferences | [Focus outlines, high contrast and reduced motion](accessibility.md), [keyboard walkthrough](accessibility.md#try-it-without-a-mouse) |
 | Expose controls to assistive technology | [Linux AT-SPI](accessibility.md#linux-screen-reader-support), [naming fields and custom widgets](accessibility.md#names-and-custom-controls) |
 | Customize shortcuts and localize the interface | [Shortcut overrides, longer labels and mirrored rows](preferences.md) |
@@ -41,6 +44,8 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Update live previews | [Reuse image buffers and mark changed regions with `DynamicImage`](widgets/images.md#frequently-changing-pixels) |
 | Choose a platform backend | [Backends, renderers and build tags](backends.md) |
 | Ship to users | [Build and package for Windows, Linux and macOS](shipping.md), [sign and notarize a macOS app](macos-packaging.md) |
+
+Try **Round 11** with `go run ./examples/showcase`. Press Ctrl/Cmd+I to [inspect a widget](inspector.md), then Ctrl/Cmd+U to open its source. [Copy a starter](starters.md) and run its [headless screenshot test](testing.md).
 
 Try [Rounds 10C and 10D](preferences.md) with `go run ./examples/preferences`. Assign both actions the same shortcut, correct the conflict, then switch to German and mirror the layout.
 

@@ -49,7 +49,17 @@ func (u *UI) Waker() Waker {
 }
 
 func (u *UI) RequestRedraw()                     { u.Waker().RequestRedraw() }
-func (u *UI) RequestRedrawAfter(d time.Duration) { u.RequestRedrawAt(time.Now().Add(d)) }
+func (u *UI) RequestRedrawAfter(d time.Duration) { u.RequestRedrawAt(u.Now().Add(d)) }
+
+func (i *input) now() time.Time {
+	if i != nil && i.clock != nil {
+		return *i.clock
+	}
+	return time.Now()
+}
+
+// Now returns the window clock. Headless frames use a manually advanced clock.
+func (u *UI) Now() time.Time { return u.input.now() }
 
 // RequestRedrawAt wakes the loop at the earliest requested deadline. Reissue
 // outstanding deadlines each frame. Normal rendering and pacing still apply.

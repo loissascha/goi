@@ -1,6 +1,6 @@
 # Shipping a Goi application
 
-[Application guide](guide.md) · [Backends and renderers](backends.md) · [Window and launcher icons](icons.md)
+[Starter apps](starters.md) · [Application guide](guide.md) · [Backends and renderers](backends.md) · [Window and launcher icons](icons.md)
 
 Build one package for each operating system and CPU architecture you support. Your users don't need Go installed. These examples package an app called **Notes**, version `1.2.0`, with its main package in the current directory. Substitute your own name and replace `.` with `./cmd/notes` if that's where `main` lives.
 
@@ -95,6 +95,21 @@ open dist/7/Notes.app
 ```
 
 `universal` includes both Apple silicon and Intel. The default ad hoc signature is for local testing. For direct distribution to clients, rebuild with a Developer ID Application identity, submit the signed app for notarization, staple the accepted ticket, then archive the complete `.app` with `ditto`. Follow the [distribution commands](macos-packaging.md#4-optional-distribute-outside-the-app-store) in order. Send the final ZIP, not the submission archive or the executable inside the bundle.
+
+## Smoke-test the starters on Linux
+
+From the Goi checkout root, run either command:
+
+```sh
+sh scripts/check-packaging.sh                       # no display needed
+GOI_PACKAGING_LIVE=1 sh scripts/check-packaging.sh  # also open both unpacked apps
+```
+
+The script needs Go, a POSIX shell, `mktemp`, `tar` with gzip support and `cmp`. The live check also needs `timeout` and a working X11 or Wayland session. It gives each app 30 seconds to open and close from its first frame. Use `TMPDIR` to choose an executable temporary filesystem.
+
+Each starter gets a fresh module with `GOWORK=off`, a local replacement pointing to this checkout and its own dependency resolution via `go mod tidy`. The script reuses your Go caches and may download dependencies. It runs `go test` and builds with cgo disabled and the default backends. On Linux it uses the host architecture, archives the executable and a minimal `.desktop` file, extracts both and compares them to the originals. It checks launcher syntax if `desktop-file-validate` is installed. It also builds a Windows amd64 GUI executable and a macOS arm64 executable. Temporary files are removed on exit.
+
+This checks a fresh consumer module against local source. It doesn't test a published module, a clean OS install, desktop menu integration, icons, signing, or execution on Windows or macOS. Run the target-specific release checks below with your actual packages.
 
 ## Cross-compiling and release checks
 

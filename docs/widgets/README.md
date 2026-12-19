@@ -10,6 +10,7 @@ See [widget defaults and scoped styles](../style.md#widget-styles-and-scoped-def
 
 | Task | Reference |
 |---|---|
+| Debug and test | [Inspect a widget and open its source](../inspector.md), [headless input and screenshot tests](../testing.md) |
 | Components | [Scope, State, focus and custom widgets](widget.md) |
 | Accessibility | [Keyboard traversal, high contrast and reduced motion](../accessibility.md), [accessible names, roles and actions](../accessibility.md#names-and-custom-controls) |
 | Advanced editors | [ImageViewer](image-viewer.md), [FontPicker, GradientEditor and DrawGradient](studio.md), [font fallback](studio.md#font-fallback), [selection, search, indentation and styled spans](text-area.md#search-and-highlighting), [TextComposition](../editor.md#composition) |

@@ -86,7 +86,7 @@ func (i *input) record(id string, before editSnapshot, value string, sel selecti
 		h = &editHistory{}
 		i.histories[id] = h
 	}
-	now := time.Now()
+	now := i.now()
 	typing := !a.paste && a.key == keyNone && utf8.RuneCountInString(a.text) == 1
 	if !typing || now.Sub(h.typed) > 750*time.Millisecond || h.cursor != before.sel.cursor || before.sel.anchor != before.sel.cursor {
 		h.undo = pushSnapshot(h.undo, before)

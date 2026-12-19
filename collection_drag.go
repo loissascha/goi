@@ -182,7 +182,7 @@ func (u *UI) collectionIndicator(v *viewport, r collectionRows, c *collectionHit
 	if d == nil || !d.active || i.hit(i.x, i.y) != v.id || !contains(v.clip, i.x, i.y) || d.group != c.drop {
 		return
 	}
-	now := time.Now()
+	now := u.Now()
 	if !now.Before(d.scrollAt) {
 		edge := min(float32(20), v.clip.H/4)
 		if i.y < v.clip.Y+edge {

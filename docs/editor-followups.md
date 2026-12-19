@@ -89,6 +89,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Reproduction record
 
+Round 11: `go run ./examples/showcase` on private X11/Xvfb with native Goi, SDL3 and GoGPU software rendering. [Inspect](inspector.md) the disabled **Apply title** button, jump to its source, switch to `canvas.go`, close and inspect keyboard focus. `go test ./examples/showcase ./examples/startertext` also exercised [headless input and PNG comparison](testing.md) on default and GoGPU builds. A one-pixel change in a temporary reference produced the expected location and difference mask. Both [starter archives](shipping.md#smoke-test-the-starters-on-linux) launched after extraction on Linux. Windows amd64 and macOS arm64 were cross-built. DZGOI compiled against the checkout via a temporary module override; live application and hardware checks remain open. No Pici, Soundi or 3dpntr workaround removal verified.
+
 On Linux, this pass verified `examples/editor` typing, Backspace and Shift ranges and `examples/linked` painting, zoom, reset and close prompts on native X11 and SDL3 under Xvfb. The X11 helper passed PNG and UTF-8 round trips. Shared regression coverage is in `interaction_test.go`; the Wayland tool test uses synthetic protocol frames. Windows and macOS were cross-compiled. Run the backend matrix in [AGENTS.md](../AGENTS.md) after shared changes.
 
 For each application upgrade, record Goi revision, backend and renderer, reproducer, test result, and the Pici workaround removed or retained. Run Pici's own tests and a live drawing session. Preserve clipped `Widget` capture, SVG, menus, modal focus and desktop dialogs.
