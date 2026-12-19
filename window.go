@@ -202,6 +202,11 @@ func (s *windowState) editing() bool {
 }
 
 func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, editing bool, err error) {
+	// Include deferred modal and popover callbacks in the same critical section.
+	if s.app != nil && s.app.group != nil {
+		s.app.group.callbacks.Lock()
+		defer s.app.group.callbacks.Unlock()
+	}
 	t := s.theme
 	s.textCaret = Rect{}
 	if err = s.cache.resize(t.FontSize * scale); err != nil {
@@ -337,10 +342,14 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	if editing || s.popup != nil {
 		s.resetKeyboard()
 	}
-	return u.closed && (u.confirmed || s.requestClose()), editing, u.err
+	return u.closed && (u.confirmed || s.allowClose == nil || s.allowClose()), editing, u.err
 }
 
 func (s *windowState) requestClose() bool {
+	if s.app != nil && s.app.group != nil {
+		s.app.group.callbacks.Lock()
+		defer s.app.group.callbacks.Unlock()
+	}
 	return s.allowClose == nil || s.allowClose()
 }
 

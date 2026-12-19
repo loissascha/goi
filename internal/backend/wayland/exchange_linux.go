@@ -5,6 +5,7 @@ package wayland
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 )
@@ -16,7 +17,37 @@ var errBusy = errors.New("Wayland clipboard busy")
 // and the eventfd lifetime together, including during window teardown.
 var session struct {
 	sync.Mutex
-	source *appSource
+	sources []*appSource // newest attachment or keyboard enter last
+}
+
+func (c *client) setKeyboardFocus(focused bool) {
+	session.Lock()
+	defer session.Unlock()
+	c.keyboardFocused = focused
+	if focused {
+		for i, s := range session.sources {
+			if s.c == c {
+				copy(session.sources[i:], session.sources[i+1:])
+				session.sources[len(session.sources)-1] = s
+				break
+			}
+		}
+	}
+}
+
+// Separate connections can deliver the new enter before the old leave.
+// Prefer the latest focused window, falling back to the latest live source.
+func clipboardSource() *appSource {
+	for i := len(session.sources) - 1; i >= 0; i-- {
+		s := session.sources[i]
+		if s.c.keyboardFocused {
+			return s
+		}
+	}
+	if len(session.sources) == 0 {
+		return nil
+	}
+	return session.sources[len(session.sources)-1]
 }
 
 type clipboardResult struct {
@@ -33,18 +64,23 @@ type clipboardRequest struct {
 }
 
 func (s *appSource) attachClipboard() func() {
-	s.requests = make(chan clipboardRequest, 1)
+	requests := make(chan clipboardRequest, 1)
 	session.Lock()
-	session.source = s
+	s.requests = requests
+	session.sources = append(session.sources, s)
 	session.Unlock()
 	return func() {
 		session.Lock()
-		defer session.Unlock()
-		if session.source == s {
-			session.source = nil
+		if s.requests != requests {
+			session.Unlock()
+			return
 		}
+		i := slices.Index(session.sources, s)
+		session.sources = slices.Delete(session.sources, i, i+1)
+		s.requests = nil
+		session.Unlock()
 		select {
-		case r := <-s.requests:
+		case r := <-requests:
 			r.reply <- clipboardResult{err: ErrUnavailable}
 		default:
 		}
@@ -54,14 +90,19 @@ func (s *appSource) attachClipboard() func() {
 
 func Clipboard(ctx context.Context, mime string, write bool, data []byte, limit int) ([]byte, error, bool) {
 	session.Lock()
-	s := session.source
+	s := clipboardSource()
 	if s == nil {
 		session.Unlock()
 		return nil, nil, false
 	}
+	if err := ctx.Err(); err != nil {
+		session.Unlock()
+		return nil, err, true
+	}
+	requests := s.requests
 	r := clipboardRequest{ctx, mime, write, data, limit, make(chan clipboardResult, 1)}
 	select {
-	case s.requests <- r:
+	case requests <- r:
 		s.wake()
 	default:
 		session.Unlock()
@@ -73,7 +114,8 @@ func Clipboard(ctx context.Context, mime string, write bool, data []byte, limit 
 		return result.data, result.err, true
 	case <-ctx.Done():
 		session.Lock()
-		if session.source == s {
+		// Focus may have moved. Wake only the original attachment.
+		if s.requests == requests {
 			s.wake()
 		}
 		session.Unlock()

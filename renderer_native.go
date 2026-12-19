@@ -90,6 +90,23 @@ func Vulkan(r *Renderer) (VulkanContext, bool) {
 }
 
 func run(o Options, s *windowState) error {
+	if s.app != nil && s.app.group != nil {
+		lock := &s.app.group.callbacks
+		if drop := o.OnDrop; drop != nil {
+			o.OnDrop = func(paths []string) {
+				lock.Lock()
+				defer lock.Unlock()
+				drop(paths)
+			}
+		}
+		if closeWindow := o.OnClose; closeWindow != nil {
+			o.OnClose = func(r *Renderer) {
+				lock.Lock()
+				defer lock.Unlock()
+				closeWindow(r)
+			}
+		}
+	}
 	defer s.cache.close()
 	r := &Renderer{}
 	w := platform.Window{

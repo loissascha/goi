@@ -2,6 +2,8 @@
 
 [Application guide](guide.md) · [Widgets and layout](widgets/README.md)
 
+For simultaneous windows see [WindowGroup](multiple-windows.md). For a tray that survives closing the window see [App](tray.md).
+
 Call `goi.Run` from `main` for a single window. Keep state outside the frame callback so it survives redraws. For example, this counter changes only when the button is activated:
 
 ```go

@@ -30,6 +30,7 @@ type client struct {
 	seatName, seatVersion, capabilities                              uint32
 	oldKeyboards                                                     map[uint32]bool
 	keys                                                             keyboardState
+	keyboardFocused                                                  bool // guarded by session
 	repeat                                                           keyRepeat
 	clipboard                                                        clipboard
 	tablet                                                           tabletSeat

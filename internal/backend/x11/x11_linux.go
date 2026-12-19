@@ -1,6 +1,6 @@
 //go:build !android && !sdl3 && !gogpu && (goix11 || !goiwayland)
 
-// Package x11 implements Goi's single-window X11 backend.
+// Package x11 runs an independent X11 connection per window.
 package x11
 
 import (
@@ -64,6 +64,14 @@ func Run(o ui.Options, draw drawFrame) error {
 		return fmt.Errorf("connect to X display: %w", err)
 	}
 	c := client{conn: conn, screen: x.Setup(conn).DefaultScreen(conn), opts: o}
+	// Finish extension registration before subscribing to events. Hold a
+	// read lock until XGB stops decoding, including during window teardown.
+	if err := c.buffer.init(conn, c.screen); err != nil {
+		conn.Close()
+		return err
+	}
+	extensionLock.RLock()
+	defer extensionLock.RUnlock()
 	// Drain XGB even during synchronous requests: replies and events share
 	// one socket, so a full event channel can otherwise block a reply.
 	q := &queue{ready: make(chan struct{}, 1), done: make(chan struct{})}

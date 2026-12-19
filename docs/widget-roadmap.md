@@ -82,7 +82,9 @@ Keep existing simple calls working. Leave filesystem operations, document histor
 ## Round 8 — Advanced application layouts
 
 - [x] 8A: [Command palette, configurable toolbars and collapsible sidebars](widgets/workspace.md). Try Ctrl/Cmd+K, the View presets and Ctrl/Cmd+I in [Workspace](../examples/workspace/main.go).
-- [ ] Establish simultaneous window lifetimes and focus routing before floating tool windows and docking. Save and restore layouts with missing monitors and panes.
+- [x] 8B first checkpoint: [WindowGroup](multiple-windows.md) on native Linux and Win32. Independent window lifetimes, focus and redraw with serialized callbacks. [Postcard editor and preview](../examples/windows/main.go) includes a single-window fallback.
+- [ ] 8B parity: verify live Wayland and Win32 focus, close vetoes and reopening. Extend simultaneous windows to Cocoa, SDL3 and GoGPU with shared event routing.
+- [ ] 8C: floating tool windows and docking. Save and restore layouts with missing monitors and panes.
 
 ## Round 9 — Performance and efficiency
 

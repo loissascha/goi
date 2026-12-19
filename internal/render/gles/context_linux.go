@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"runtime"
 	"strings"
+	"sync"
 
 	"github.com/ebitengine/purego"
 )
@@ -63,6 +64,39 @@ func bind(lib uintptr, symbols map[string]any) error {
 	return nil
 }
 
+// EGL initialization isn't reference counted. All devices use the same
+// surfaceless display, but each owns its context and thread binding.
+var surfaceless struct {
+	sync.Mutex
+	display uintptr
+	users   int
+}
+
+func (e *eglAPI) acquireDisplay() uintptr {
+	surfaceless.Lock()
+	defer surfaceless.Unlock()
+	if surfaceless.users == 0 {
+		// EGL_PLATFORM_SURFACELESS_MESA avoids connecting to X11 or Wayland.
+		display := e.getPlatformDisplay(0x31dd, 0, 0)
+		if display == 0 || e.initialize(display, 0, 0) == 0 {
+			return 0
+		}
+		surfaceless.display = display
+	}
+	surfaceless.users++
+	return surfaceless.display
+}
+
+func (e *eglAPI) releaseDisplay() {
+	surfaceless.Lock()
+	defer surfaceless.Unlock()
+	surfaceless.users--
+	if surfaceless.users == 0 {
+		e.terminate(surfaceless.display)
+		surfaceless.display = 0
+	}
+}
+
 func (d *Device) init() error {
 	var err error
 	d.eglLib, err = purego.Dlopen("libEGL.so.1", purego.RTLD_NOW|purego.RTLD_LOCAL)
@@ -86,11 +120,14 @@ func (d *Device) init() error {
 	if err = d.gl.load(d.glLib); err != nil {
 		return err
 	}
-	// EGL_PLATFORM_SURFACELESS_MESA avoids the default platform (which
-	// could otherwise connect to an unrelated X11 or Wayland display).
-	d.display = e.getPlatformDisplay(0x31dd, 0, 0)
-	if d.display == 0 || e.initialize(d.display, 0, 0) == 0 || e.bindAPI(0x30a0) == 0 {
-		return fmt.Errorf("surfaceless EGL initialization: %#x", e.getError())
+	d.display = e.acquireDisplay()
+	if d.display == 0 {
+		code := e.getError()
+		e.releaseThread()
+		return fmt.Errorf("surfaceless EGL initialization: %#x", code)
+	}
+	if e.bindAPI(0x30a0) == 0 {
+		return fmt.Errorf("eglBindAPI: %#x", e.getError())
 	}
 	// Pbuffer, OpenGL ES 3, RGBA8.
 	attrs := []int32{0x3033, 1, 0x3040, 0x40, 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8, eglNone}
@@ -162,7 +199,7 @@ func (d *Device) Close() {
 		e.destroyContext(d.display, d.context)
 	}
 	if d.display != 0 {
-		e.terminate(d.display)
+		e.releaseDisplay()
 		// The Go runtime can reuse this OS thread after UnlockOSThread.
 		// Drop EGL's thread-local state before unloading its entry points.
 		e.releaseThread()

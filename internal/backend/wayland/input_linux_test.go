@@ -125,6 +125,107 @@ func TestClipboardWorkerLifetime(t *testing.T) {
 	}
 }
 
+func TestClipboardWindowFocus(t *testing.T) {
+	attach := func() (*appSource, func()) {
+		c, _ := pair(t)
+		c.keyboard, c.capabilities = 6, hasKeyboard
+		fd, err := unix.Eventfd(0, unix.EFD_CLOEXEC|unix.EFD_NONBLOCK)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { unix.Close(fd) })
+		s := &appSource{fd: fd, c: c, dispatch: func() bool { return false }}
+		detach := s.attachClipboard()
+		t.Cleanup(detach)
+		return s, detach
+	}
+	focus := func(s *appSource, op uint32) {
+		if err := s.c.input(s.c.keyboard, op, words(1, s.c.surface, 0)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, closeA := attach()
+	focus(a, 1)
+	b, closeB := attach()
+	ctx, stop := context.WithTimeout(t.Context(), 5*time.Second)
+	defer stop()
+	request := func(ctx context.Context) <-chan error {
+		done := make(chan error, 1)
+		go func() {
+			_, err, active := Clipboard(ctx, "image/png", false, nil, 1024)
+			if !active {
+				err = errors.New("no attached window")
+			}
+			done <- err
+		}()
+		return done
+	}
+	wait := func(want *appSource) {
+		t.Helper()
+		pa, _ := a.interest()
+		if a.requests == nil {
+			pa.Fd = -1
+		}
+		pb, _ := b.interest()
+		polls := []unix.PollFd{pa, pb}
+		if n, err := unix.Poll(polls, 1000); err != nil || n != 1 ||
+			(polls[0].Revents != 0) != (want == a) {
+			t.Fatalf("want wake on fd %d, got %v: %v", want.fd, polls, err)
+		}
+	}
+	serve := func(s *appSource) {
+		t.Helper()
+		wait(s)
+		if err := s.dispatchReady(unix.POLLIN, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Opening B must not steal A's focus. Start a real pipe read on A.
+	clip := &a.c.clipboard
+	clip.c, clip.device, clip.selection = a.c, 7, 8
+	clip.offers = map[uint32]offer{8: {png: "image/png"}}
+	read, cancel := context.WithCancel(ctx)
+	defer cancel()
+	done := request(read)
+	serve(a)
+	if !clip.desktop.active {
+		t.Fatal("expected pending read")
+	}
+	focus(b, 1) // B enters before A receives leave
+	other := request(ctx)
+	serve(b)
+	if err := <-other; err != ErrUnavailable {
+		t.Fatal(err)
+	}
+	cancel()
+	if err := <-done; err != context.Canceled {
+		t.Fatal(err)
+	}
+	serve(a)
+	if clip.desktop.active {
+		t.Fatal("cancellation missed original window")
+	}
+	focus(a, 2)
+	focus(a, 1)
+	focus(b, 2)
+	done = request(ctx)
+	wait(a)
+	closeA()
+	if err := <-done; err != ErrUnavailable {
+		t.Fatal(err)
+	}
+	done = request(ctx)
+	serve(b)
+	if err := <-done; err != ErrUnavailable {
+		t.Fatal(err)
+	}
+	closeB()
+	if _, _, active := Clipboard(ctx, "image/png", false, nil, 1024); active {
+		t.Fatal("retained closed window")
+	}
+}
+
 func TestDesktopClipboard(t *testing.T) {
 	c, server := pair(t)
 	b := &c.clipboard

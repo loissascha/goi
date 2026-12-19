@@ -43,6 +43,7 @@ type windowRequest struct {
 // App owns at most one open window and an optional tray across window closes.
 // Construct with NewApp. Call Run once on the main goroutine.
 type App struct {
+	group                    *WindowGroup
 	options                  AppOptions
 	ctx                      context.Context
 	cancel                   context.CancelFunc

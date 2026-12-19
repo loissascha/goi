@@ -134,6 +134,38 @@ func openTestGPU(t testing.TB) *Device {
 	return d
 }
 
+func TestGLESConcurrentDevices(t *testing.T) {
+	for cycle := range 2 {
+		t.Run(fmt.Sprintf("cycle%d", cycle), func(t *testing.T) {
+			d := openTestGPU(t)
+			defer d.Close()
+			for i := range 3 {
+				// Run starts a separate goroutine while Open keeps this
+				// one pinned. The peer closes before we resize.
+				t.Run(fmt.Sprintf("peer%d", i), func(t *testing.T) {
+					peer := openTestGPU(t)
+					defer peer.Close()
+					if peer.display != d.display {
+						t.Fatal("expected a shared surfaceless EGLDisplay")
+					}
+				})
+				r := image.Rect(0, 0, 17+i, 9+i)
+				if err := d.Begin(r, r, float32(i%2), 1, 0, nil, nil); err != nil {
+					t.Fatal(err)
+				}
+				dst := image.NewRGBA(r)
+				if err := d.Read(dst, r); err != nil {
+					t.Fatal(err)
+				}
+				want := color.RGBA{R: uint8(i % 2 * 255), G: 255, A: 255}
+				if got := dst.RGBAAt(r.Max.X-1, r.Max.Y-1); got != want {
+					t.Fatalf("after peer %d closed: got %v, want %v", i, got, want)
+				}
+			}
+		})
+	}
+}
+
 func TestGLESReadback(t *testing.T) {
 	d := openTestGPU(t)
 	defer d.Close()

@@ -57,6 +57,7 @@ func (a *scrollAxis) finish() Event {
 }
 
 func (c *client) keyboardLost() {
+	c.setKeyboardFocus(false)
 	c.repeat.stop()
 	c.clipboard.serial = 0
 	c.clipboard.read.close()
@@ -308,6 +309,9 @@ func (c *client) input(id, op uint32, m message) error {
 				return errors.New("expected an XKB keymap")
 			}
 			return k.load(fd, int(m.word(1)))
+		case 1: // enter
+			c.setKeyboardFocus(true)
+			return nil
 		case 2:
 			c.keyboardLost()
 			e.Kind = Blur
