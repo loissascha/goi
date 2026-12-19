@@ -35,12 +35,8 @@ func (u *UI) Popover(anchor string, open *bool, layout func(*UI), options ...Pop
 		u.layoutPanel(anchor, p, state.Visible, positive(o.Width, 300), positive(o.Height, 200), dimension(o.Padding, 10), func(body *UI) {
 			body.Scope(anchor, layout)
 			if !active && u.input.focus == "" {
-				for _, t := range u.targets {
-					if !t.skipTab {
-						u.setFocus(t.id)
-						break
-					}
-				}
+				u.setFocus(nextTabStop(u.targets, "", false))
+				u.focusRequest = u.input.focus
 			}
 		})
 	}

@@ -37,6 +37,15 @@ func (i *input) escape() {
 		i.popup = nil
 		return
 	}
+	// Indenting editors consume Tab in both directions. Escape releases
+	// editing so the next Tab can continue from this position.
+	for _, t := range i.targets {
+		if t.id == i.focus && t.indent {
+			i.tabResume, i.focus = i.focus, ""
+			i.cancelDrag()
+			return
+		}
+	}
 	if p := i.panel; p != nil {
 		p.cancel = true
 		i.cancelDrag()
@@ -63,6 +72,8 @@ func (i *input) escape() {
 }
 
 func (i *input) contextClick(x, y float32) {
+	i.keyboardFocus = false
+	i.tabResume = ""
 	i.lastClickID = ""
 	i.x, i.y = x, y
 	i.popup = nil

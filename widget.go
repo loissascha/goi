@@ -161,6 +161,7 @@ func (u *UI) Focused(id string) bool {
 func (u *UI) ClearFocus() {
 	if u.valid() && u.canFocus() {
 		u.focusRequest = ""
+		u.input.tabResume = ""
 		u.setFocus("")
 	}
 }

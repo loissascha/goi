@@ -31,7 +31,7 @@ ui.TextArea("notes", "Write here…", &notes, 220, goi.TextAreaOptions{
 
 `Find` selects the next exact, case-sensitive match after the selection. Pass `true` to search backward. It wraps once and leaves the selection unchanged on failure. `Select(anchor, cursor)`, `Selection()` and `SelectedText(notes)` use UTF-8 byte positions. Focus the area to reveal a programmatic selection. Shift-click extends it.
 
-`Indent` opts into Tab insertion and block indentation (up to 32 spaces per step). Shift+Tab removes up to one step or one leading tab. A selection ending at the next line's start leaves that line alone. Zero keeps normal focus traversal.
+`Indent` opts into Tab insertion and block indentation (up to 32 spaces per step). Shift+Tab removes up to one step or one leading tab. A selection ending at the next line's start leaves that line alone. Press Esc, then Tab or Shift+Tab to [move focus out of the editor](../accessibility.md). Zero keeps normal focus traversal.
 
 Pass sorted, non-overlapping `[]goi.TextSpan` values with byte ranges `[Start, End)`. Set `Text` for color and `Underline` for diagnostics or search marks. Zero colors keep the normal text and omit the underline. Compute spans from the incoming string; the area skips stale decorations on the frame that changes it.
 

@@ -102,8 +102,9 @@ func (u *UI) Modal(id string, open *bool, o ModalOptions, layout func(*UI)) {
 		body.Panel(panel, func(p *UI) {
 			p.ScrollArea(localID+"/content", h-2*pad, nil, layout)
 		})
-		if opening && i.focus == "" && len(root.targets) > 0 {
-			i.focus = root.targets[0].id
+		if opening && i.focus == "" {
+			i.focus = nextTabStop(root.targets, "", false)
+			root.focusRequest = i.focus
 		}
 	}
 }

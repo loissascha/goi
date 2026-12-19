@@ -4,6 +4,8 @@
 
 `Size`, `Thickness`, `Color`, `Text` and `Gap` style the indicator and label. `Speed` is a multiplier.
 
+With [reduced motion](../accessibility.md#set-visual-preferences), `Spinner` draws a static indicator and label without scheduling animation frames.
+
 Draw an animated indicator while work is pending. The spinner occupies one standard control row and uses the theme accent. Pass `""` to omit the label.
 
 ```go

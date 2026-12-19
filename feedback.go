@@ -19,9 +19,12 @@ func (u *UI) Spinner(label string, style ...SpinnerStyle) {
 	if size <= 0 {
 		return
 	}
-	phase := int(float64(time.Now().UnixMilli())*float64(positive(s.Speed, 1))/80) % 12
-	if u.window != nil && u.window.onDemand && u.visible(b).H > 0 {
-		u.RequestRedrawAfter(time.Duration(float64(80*time.Millisecond) / float64(positive(s.Speed, 1))))
+	phase := 0
+	if !u.accessibility.ReducedMotion {
+		phase = int(float64(time.Now().UnixMilli())*float64(positive(s.Speed, 1))/80) % 12
+		if u.window != nil && u.window.onDemand && u.visible(b).H > 0 {
+			u.RequestRedrawAfter(time.Duration(float64(80*time.Millisecond) / float64(positive(s.Speed, 1))))
+		}
 	}
 	d := min(size/4, positive(s.Thickness, size/7))
 	for j := range 12 {

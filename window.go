@@ -42,6 +42,7 @@ type Options struct {
 }
 
 type windowState struct {
+	layoutScroll float32
 	spareTargets []target
 	seenIDs      map[string]bool
 	onDemand     bool
@@ -172,11 +173,18 @@ func (s *windowState) revealFocus(height float32) {
 			for v := t.parent; v != nil; v = v.parent {
 				if x := v.xAxis; x != nil {
 					x.reveal(b.X-x.box.X+x.start, b.W)
+					b.X += x.start - x.offset
 				}
 				v.reveal(b.Y-v.box.Y+v.start, b.H)
-				b = v.box
+				b.Y += v.start - v.offset
+				b = intersectRect(v.box, b)
 			}
 		}
+		if s.modalID != "" || s.panel != nil {
+			return
+		}
+		// Several Tab events can arrive before layout updates the geometry.
+		b.Y += s.layoutScroll - s.scroll
 		if b.Y < 0 {
 			s.scrollBy(b.Y)
 		} else if bottom := b.Y + b.H; bottom > height {
@@ -210,6 +218,7 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 		defer s.app.group.callbacks.Unlock()
 	}
 	t := s.theme
+	s.layoutScroll = s.scroll
 	s.textCaret = Rect{}
 	if err = s.cache.resize(t.FontSize * scale); err != nil {
 		return
@@ -271,6 +280,7 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 		s.seenIDs = nil
 	}
 	s.targets = u.targets
+	u.drawFocusRing()
 	if d := s.itemDrag; d != nil {
 		if s.collectionAt(d.owner) == nil || s.capture != d.owner {
 			s.cancelDrag()
@@ -339,6 +349,9 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	s.scroll = min(s.scroll, s.limit)
 	if !u.seen[s.focus] {
 		s.focus = ""
+	}
+	if s.focus != "" || !u.seen[s.tabResume] {
+		s.tabResume = ""
 	}
 	if !u.seen[s.capture] {
 		s.capture = ""

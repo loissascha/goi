@@ -67,6 +67,7 @@ type UI struct {
 
 // All regions contribute to one ordered list of targets and one ID namespace.
 type frameState struct {
+	accessibility       AccessibilityOptions
 	dockPreview         func()
 	drawPanel           func()
 	inPanel             bool
@@ -264,7 +265,7 @@ func (u *UI) registerControl(id string, b Rect, edit bool) (Rect, bool) {
 		return Rect{}, false
 	}
 	box := u.visible(b)
-	t := target{id: id, box: box, edit: edit, full: b, parent: u.view}
+	t := target{id: id, box: box, edit: edit, full: b, parent: u.view, skipTab: b.W <= 0 || b.H <= 0}
 	if u.disabled {
 		u.inactive = append(u.inactive, t)
 		return box, true
@@ -287,7 +288,7 @@ func (u *UI) controlWithHover(id string, b Rect, edit bool, hover Color) []actio
 }
 
 func (u *UI) focusMark(id string, b Rect) {
-	if u.input.focus == id {
+	if u.input.focus == id && !u.input.keyboardFocus && !u.accessibility.AlwaysShowFocus {
 		u.fill(Rect{X: b.X + 2, Y: b.Y + b.H/4, W: 2, H: b.H / 2}, u.Theme.Accent)
 	}
 }

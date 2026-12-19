@@ -6,6 +6,8 @@ Leave `Options.Theme` nil to use the system appearance when the window opens.
 Goi checks the Windows app theme, macOS appearance, or Linux XDG Settings portal.
 It defaults to dark when no preference is available. Open windows keep their theme.
 
+Use `theme := goi.HighContrast()` for a high-contrast dark palette. See [visual preferences](accessibility.md#set-visual-preferences) for focus outlines and reduced motion.
+
 For custom colors, call `goi.PrefersDark()` at startup and pass `Options{Theme: &theme}`.
 An explicit theme skips the automatic lookup:
 

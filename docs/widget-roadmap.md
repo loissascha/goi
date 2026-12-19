@@ -2,7 +2,7 @@
 
 [Application guide](guide.md) · [Widget reference](widgets/README.md) · [Editor follow-ups](editor-followups.md) · [Audio follow-ups](audio-followups.md)
 
-**Current: [Round 9 — Performance and efficiency](#round-9--performance-and-efficiency).** Rounds 1–5 delivered the widget set. Rounds 6–11 focus on using it in desktop applications. Each checkpoint includes a runnable example or reproducer, a reference, automated checks and a list of remaining platform tests. Checkmarks indicate implementation with the documented scope. Record runtime coverage separately from [build and dependency checks](../AGENTS.md).
+**Current: [Round 10 — Accessibility and application polish](#round-10--accessibility-and-application-polish).** Rounds 1–5 delivered the widget set. Rounds 6–11 focus on using it in desktop applications. Each checkpoint includes a runnable example or reproducer, a reference, automated checks and a list of remaining platform tests. Checkmarks indicate implementation with the documented scope. Record runtime coverage separately from [build and dependency checks](../AGENTS.md).
 
 Keep existing simple calls working. Leave filesystem operations, document history, painting and synthesis with applications. Native clipboard interoperability is the highest outstanding editor priority. Native audio device, loopback latency and device-loss checks remain open.
 
@@ -98,7 +98,9 @@ Keep existing simple calls working. Leave filesystem operations, document histor
 
 ## Round 10 — Accessibility and application polish
 
-- [ ] Audit keyboard-only navigation, focus indicators, high contrast and reduced motion. Build screen reader support around control roles, names, values and actions.
+- [x] 10A: [Keyboard navigation, focus indicators, high contrast and reduced motion](accessibility.md). Try `go run ./examples/accessibility` with Tab, Shift+Tab, Space, arrows, Esc and Enter.
+- [ ] 10B: Build screen reader support around control roles, names, values and actions. Validate native AT-SPI, UI Automation and macOS accessibility separately.
+- [ ] Continue keyboard checks for complex editors and docking. Verify visual preferences on physical desktops and evaluate native preference detection.
 - [ ] Exercise configurable shortcuts, localization, longer translations and right-to-left layouts with the same sample application.
 
 ## Round 11 — Developer experience

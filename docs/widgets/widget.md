@@ -22,6 +22,8 @@ address("shipping", &shippingCity)
 
 ## Widget state and focus
 
+Tab and Shift+Tab give the active control a clipped two-color outline, including custom widgets. See [keyboard navigation](../accessibility.md) for focus order and `AlwaysShowFocus`.
+
 Call `State(id)` after declaring the control, in the same scope. The snapshot
 has full `Bounds` and clipped `Visible` rectangles in window coordinates.
 Pointer coordinates are relative to the full bounds. An undeclared ID returns

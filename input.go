@@ -71,6 +71,8 @@ type action struct {
 }
 
 type input struct {
+	keyboardFocus            bool
+	tabResume                string
 	textClicks               clickSequence
 	textDrag                 textDrag
 	pressX, pressY           float32
@@ -156,6 +158,10 @@ func (i *input) send(id string, a action) {
 
 func (i *input) button(x, y float32, down bool) {
 	i.x, i.y = x, y
+	if down {
+		i.keyboardFocus = false
+		i.tabResume = ""
+	}
 	if m := i.popup; m != nil {
 		if down {
 			if contains(m.box, x, y) {
@@ -297,31 +303,38 @@ func (i *input) cancelDrag() {
 func (i *input) tab(reverse bool) {
 	i.textClicks = clickSequence{}
 	i.popup = nil
-	if len(i.targets) == 0 {
-		return
+	i.keyboardFocus = true
+	from := i.focus
+	if from == "" {
+		from = i.tabResume
 	}
+	i.tabResume = ""
+	i.focus = nextTabStop(i.targets, from, reverse)
+}
+
+func nextTabStop(targets []target, from string, reverse bool) string {
 	n := -1
 	if reverse {
 		n = 0
 	}
-	for j, t := range i.targets {
-		if t.id == i.focus {
+	for j, t := range targets {
+		if t.id == from {
 			n = j
 			break
 		}
 	}
-	for range i.targets {
+	for range targets {
 		if reverse {
 			n--
 		} else {
 			n++
 		}
-		n = (n + len(i.targets)) % len(i.targets)
-		if !i.targets[n].skipTab {
-			i.focus = i.targets[n].id
-			return
+		n = (n + len(targets)) % len(targets)
+		if !targets[n].skipTab {
+			return targets[n].id
 		}
 	}
+	return ""
 }
 
 func (s *windowState) backendInput() backend.Input {
@@ -337,6 +350,8 @@ func (s *windowState) backendInput() backend.Input {
 		SetPosition: func(x, y float32) { s.x, s.y = x, y },
 		Motion:      s.motion, ContextClick: s.contextClick, Button: s.button,
 		CancelDrag: s.cancelDrag, Blur: func() {
+			s.tabResume = ""
+			s.keyboardFocus = false
 			s.clearComposition()
 			s.focus = ""
 			s.cancelDrag()
