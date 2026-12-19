@@ -2,6 +2,8 @@
 
 [Application guide](guide.md) · [Widgets and layout](widgets/README.md)
 
+For offscreen drawing and blending, see [Surface, alpha masks and blend modes](widgets/surfaces.md). Run `go run ./examples/layers` to move a feathered mask over two landscapes.
+
 For antialiased vector drawing, see [Path, FillPath, StrokePath and Transform](widgets/canvas.md#paths-and-transforms). Run `go run ./examples/vector` to try editing a cubic Bézier under rotation and zoom.
 
 Use [Image and Background](widgets/images.md) for ordinary pictures and fills. Use [Canvas](widgets/canvas.md) for custom drawing or [InteractiveCanvas](widgets/interactive-canvas.md) for pointer input.

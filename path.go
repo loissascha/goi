@@ -158,7 +158,7 @@ func (s pathStyle) bounds(p *Path, clip Rect) (image.Rectangle, error) {
 	return b.Intersect(image.Rect(floor(clip.X*s.scale), floor(clip.Y*s.scale), ceil((clip.X+clip.W)*s.scale), ceil((clip.Y+clip.H)*s.scale))), nil
 }
 
-func (r *pathRaster) render() {
+func (r *pathRaster) coverage() *image.Alpha {
 	b, s := r.bounds, r.style
 	mask := image.NewAlpha(image.Rectangle{Max: b.Size()})
 	scan := rasterx.NewScannerGV(b.Dx(), b.Dy(), mask, mask.Rect)
@@ -200,11 +200,16 @@ func (r *pathRaster) render() {
 		pen.Stop(s.width == 0)
 	}
 	scan.Draw()
+	return mask
+}
+
+func (r *pathRaster) render() {
+	mask := r.coverage()
 	if r.image == nil || r.image.Bounds() != mask.Rect {
 		r.image = NewDynamicImage(image.NewNRGBA(mask.Rect))
 	}
 	pixels := r.image.src.(*image.NRGBA).Pix
-	c := s.color
+	c := r.style.color
 	for i, a := range mask.Pix {
 		p := pixels[4*i : 4*i+4]
 		p[0], p[1], p[2], p[3] = c.R, c.G, c.B, uint8((int(a)*int(c.A)+127)/255)

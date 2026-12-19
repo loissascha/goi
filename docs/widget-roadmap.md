@@ -69,9 +69,12 @@ Keep existing simple calls working. Leave filesystem operations, document histor
 
 - [x] [Paths and transforms](widgets/canvas.md#paths-and-transforms), quadratic and cubic Béziers, antialiased fills, round strokes and inverse pointer mapping. Try the [shooting star editor](../examples/vector/main.go). Compare software and GLES at 1×, 1.25× and 2×.
 
+### 7C · Compositing
+
+- [x] [Offscreen surfaces, vector masks and blend modes](widgets/surfaces.md). Move a feathered mask in [Afterglow](../examples/layers/main.go). CPU compositing works without a window. Compare bilinear previews across software and GLES at 1×, 1.25× and 2×.
+
 ### Next stages
 
-- [ ] Add masks, offscreen surfaces and blend modes in stages. Compare pixels across software and accelerated renderers.
 - [ ] Investigate font fallback, shaping and Unicode text coverage. Verify real IME candidate placement on SDL3 and extend composition to native backends.
 
 ## Round 8 — Advanced application layouts

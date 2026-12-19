@@ -4,6 +4,8 @@
 
 For interactive preview, use [ImageViewer](image-viewer.md). For multiple color stops, see [GradientEditor and DrawGradient](studio.md).
 
+To combine photos, vector artwork or masks before display, use an [offscreen Surface](surfaces.md).
+
 Use `Image` for a picture in the layout or `Background` for a layer behind the window's controls. Both work without a canvas.
 
 ```sh

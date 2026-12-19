@@ -57,6 +57,9 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Rendering and desktop
 
+- [x] Round 7C: `go run ./examples/layers` on X11/Xvfb with software, GLES and SDL3 software. Moved the spotlight, disabled the mask, selected Screen, adjusted opacity and verified Reset restored the canvas. `GOI_GLES_LIVE=1 EGL_PLATFORM=surfaceless go test -count=1 . -run TestSurface` covers alpha math, clipping, path masks, self-copies, single-pixel refresh and bilinear preview parity at 1×, 1.25× and 2×. `BenchmarkSurfaceComposite` (Ryzen 7 9800X3D, 800×500, 80% opacity) measured about 2.95 ms normal and 4.32 ms masked screen, zero allocations per operation, excluding presentation. No Pici workaround removal verified.
+- [ ] Check nearest sampling at fractional scales: in `TestSurfaceGLES` substitute `DrawImage` for `DrawImageLinear`. At 1.25× on AMD radeonsi a sample exactly between texels can select a different neighbor than software. Check physical displays, Metal and GoGPU before claiming pixel equality.
+
 - [x] Round 7B: `go run ./examples/vector` on X11/Xvfb with software, GLES and SDL3 software. Dragged a Bézier handle, rotated, zoomed and hid guides; Reset restored identical canvas pixels on each renderer. `GOI_GLES_LIVE=1 EGL_PLATFORM=surfaceless go test -count=1 . -run 'TestPath|TestTransform'` compares software and GLES at 1×, 1.25× and 2× and checks winding, transparency, clipping, cache release and inverse mapping. Physical displays, Metal and GoGPU presentation still need runtime checks. No application workaround removal verified.
 
 - [ ] **Per-image filtering follow-up.** Verify Metal and evaluate native SDL and GoGPU sampling. Compare `BenchmarkViewportPixels` with `GOI_GLES_LIVE=1 go test ./internal/render/gles -bench BenchmarkGLESImageUpload`; add SDL and end-to-end present timing. Pici currently resamples on the CPU.

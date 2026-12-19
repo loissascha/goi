@@ -37,6 +37,8 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Choose a platform backend | [Backends, renderers and build tags](backends.md) |
 | Ship to users | [Build and package for Windows, Linux and macOS](shipping.md), [sign and notarize a macOS app](macos-packaging.md) |
 
+Try [Round 7C compositing](widgets/surfaces.md) with `go run ./examples/layers`. Drag across the night sky to reveal a sunset. Switch off **Alpha mask**, choose **Screen** and reduce **Opacity**. The [example](../examples/layers/main.go) keeps both original images intact and rebuilds one offscreen preview when settings change.
+
 Try [Round 7B paths and transforms](widgets/canvas.md#paths-and-transforms) with `go run ./examples/vector`. Drag a circular handle to bend the shooting star’s trail. Rotate and zoom, then drag the square at the star’s center. The [example](../examples/vector/main.go) keeps the points in local coordinates and maps pointer input through the inverse transform. Toggle **Guides** to inspect the artwork or **Reset** to start over.
 
 Run `go run ./examples/exchange` to try [Round 6](widget-roadmap.md#round-6--desktop-integration). Choose **Files** with Ctrl/Cmd+O, then pull **Drag files out** into a second instance. [UI.DragFiles](desktop.md#drag-files-out) offers the selection for copying. Both examples keep references in memory. An external file manager may actually copy files. **Copy files** replaces your clipboard; **Paste files** reads it. Move the window between displays and watch the scale in the header. See the [walkthrough](desktop.md#try-desktop-exchange).

@@ -13,6 +13,77 @@ import (
 )
 
 func TestPathGLES(t *testing.T) {
+	compareSceneGLES(t, pathScene)
+}
+
+func TestSurfaceGLES(t *testing.T) {
+	s := testSurface(t, 80, 100)
+	s.Clear(Color{R: 35, G: 105, B: 50, A: 160})
+	mask := image.NewAlpha(s.Image().Bounds())
+	for i := range mask.Pix {
+		mask.Pix[i] = uint8(i)
+	}
+	if err := s.Composite(image.NewUniform(Color{R: 255, B: 128, A: 215}), image.Pt(-5, 10), .75, CompositeOptions{Mode: BlendScreen, Mask: mask}); err != nil {
+		t.Fatal(err)
+	}
+	compareSceneGLES(t, func(u *UI) {
+		u.BackgroundCanvas(func(_ *Renderer, b Rect) error {
+			return u.DrawImageLinear(s.Image(), b, ImageStretch)
+		})
+	})
+}
+
+func TestSurfaceUpdatesGLES(t *testing.T) {
+	if os.Getenv("GOI_GLES_LIVE") != "1" {
+		t.Skip("requires EGL")
+	}
+	d, err := gles.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	s := testSurface(t, 8, 8)
+	s.Clear(Color{R: 255, A: 255})
+	cache, err := newTextCache(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cache.close()
+	state := windowState{cache: cache, theme: Dark(), frame: func(u *UI) {
+		u.BackgroundCanvas(func(_ *Renderer, b Rect) error {
+			return u.DrawImage(s.Image(), b, ImageStretch)
+		})
+	}}
+	var r Renderer
+	r.commands.ResetAtlas()
+	var history render.History
+	for step := range 3 {
+		if step == 1 {
+			patch := image.NewNRGBA(image.Rect(0, 0, 1, 1))
+			patch.SetNRGBA(0, 0, Color{G: 255, A: 255})
+			if err := s.Composite(patch, image.Pt(4, 4), 1); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r.commands.Begin(8, 8, 1)
+		if _, _, err := state.draw(&r, 8, 8, 1); err != nil {
+			t.Fatal(err)
+		}
+		f := &r.commands.Frame
+		if step == 1 && f.AtlasUpdate.Size() != image.Pt(1, 1) {
+			t.Fatal(f.AtlasUpdate)
+		}
+		dirty, err := d.Render(f, &history)
+		if err != nil || dirty.Empty() != (step == 2) {
+			t.Fatal(step, dirty, err)
+		}
+		if (f.Pixels.RGBAAt(4, 4).G == 255) != (step > 0) || f.Pixels.RGBAAt(5, 4).R != 255 {
+			t.Fatal("stale surface or adjacent pixel changed", step)
+		}
+	}
+}
+
+func compareSceneGLES(t *testing.T, scene func(*UI)) {
 	if os.Getenv("GOI_GLES_LIVE") != "1" {
 		t.Skip("requires EGL")
 	}
@@ -22,22 +93,25 @@ func TestPathGLES(t *testing.T) {
 	}
 	defer d.Close()
 	for _, scale := range []float32{1, 1.25, 2} {
-		cache, err := newTextCache(nil)
-		if err != nil {
-			t.Fatal(err)
+		draw := func(gpu bool) *render.Frame {
+			cache, err := newTextCache(nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(cache.close)
+			s := windowState{cache: cache, theme: Dark(), frame: scene}
+			r := &Renderer{}
+			r.commands.ResetAtlas()
+			r.commands.Frame.LinearImages = gpu
+			r.commands.Begin(int(80*scale), int(100*scale), scale)
+			if _, _, err := s.draw(r, 80, 100, scale); err != nil {
+				t.Fatal(err)
+			}
+			return &r.commands.Frame
 		}
-		t.Cleanup(cache.close)
-		s := windowState{cache: cache, theme: Dark(), frame: pathScene}
-		r := &Renderer{}
-		r.commands.ResetAtlas()
-		r.commands.Begin(int(80*scale), int(100*scale), scale)
-		if _, _, err := s.draw(r, 80, 100, scale); err != nil {
-			t.Fatal(err)
-		}
-		f := &r.commands.Frame
-		software.Rasterize(f)
-		want := f.Pixels
-		f.Pixels = nil
+		cpu, f := draw(false), draw(true)
+		software.Rasterize(cpu)
+		want := cpu.Pixels
 		if _, err := d.Render(f, new(render.History)); err != nil {
 			t.Fatal(err)
 		}
