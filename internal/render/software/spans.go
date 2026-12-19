@@ -93,22 +93,39 @@ func imageRows(r *render.Frame, dst image.Rectangle, a, c render.Vertex) {
 	start, end := a.TexCoord, c.TexCoord
 	dx := (end.X - start.X) * render.AtlasSize / (q.X - p.X)
 	dy := (end.Y - start.Y) * render.AtlasSize / (q.Y - p.Y)
-	for y := dst.Min.Y; y < dst.Max.Y; y++ {
-		sy := min(r.Atlas.Rect.Dy()-1, int(start.Y*render.AtlasSize+(float32(y)+.5-p.Y)*dy))
-		src := r.Atlas.Pix[sy*r.Atlas.Stride : (sy+1)*r.Atlas.Stride]
-		row := r.Pixels.Pix[r.Pixels.PixOffset(dst.Min.X, y):]
-		for x := dst.Min.X; x < dst.Max.X; x++ {
-			sx := min(r.Atlas.Rect.Dx()-1, int(start.X*render.AtlasSize+(float32(x)+.5-p.X)*dx))
-			pixel := src[4*sx : 4*sx+4]
-			if pixel[3] == 255 {
-				copy(row[:4], pixel)
-			} else if pixel[3] != 0 {
-				alpha := int(pixel[3])
-				for i := range 3 {
-					row[i] = uint8((int(pixel[i])*alpha + int(row[i])*(255-alpha) + 127) / 255)
-				}
+	// Reuse the horizontal mapping across scanlines. Process wide images
+	// in strips so scratch space stays bounded at high display scales.
+	var offsets [1024]int
+	for left := dst.Min.X; left < dst.Max.X; left += len(offsets) {
+		n := min(dst.Max.X-left, len(offsets))
+		for i := range n {
+			offsets[i] = 4 * min(r.Atlas.Rect.Dx()-1, int(start.X*render.AtlasSize+(float32(left+i)+.5-p.X)*dx))
+		}
+		lastOpaque := -1
+		for y := dst.Min.Y; y < dst.Max.Y; y++ {
+			sy := min(r.Atlas.Rect.Dy()-1, int(start.Y*render.AtlasSize+(float32(y)+.5-p.Y)*dy))
+			to := r.Pixels.PixOffset(left, y)
+			row := r.Pixels.Pix[to : to+4*n]
+			if sy == lastOpaque {
+				copy(row, r.Pixels.Pix[to-r.Pixels.Stride:])
+				continue
 			}
-			row = row[4:]
+			lastOpaque = sy
+			src := r.Atlas.Pix[sy*r.Atlas.Stride : (sy+1)*r.Atlas.Stride]
+			for _, offset := range offsets[:n] {
+				pixel := src[offset : offset+4]
+				if pixel[3] == 255 {
+					binary.LittleEndian.PutUint32(row, binary.LittleEndian.Uint32(pixel))
+				} else {
+					// A repeated translucent row may have a different backdrop.
+					lastOpaque = -1
+					alpha := int(pixel[3])
+					for i := range 3 {
+						row[i] = uint8((int(pixel[i])*alpha + int(row[i])*(255-alpha) + 127) / 255)
+					}
+				}
+				row = row[4:]
+			}
 		}
 	}
 }
@@ -147,34 +164,37 @@ func (c spanColor) fill(dst *image.RGBA, y, x0, x1 int) {
 // once instead of interpolating identical colors at every covered pixel.
 func solidTriangle(r *render.Frame, clip image.Rectangle, a, b, c render.Point, color render.FloatColor) {
 	for y := clip.Min.Y; y < clip.Max.Y; y++ {
-		left, right := clip.Min.X, clip.Max.X
-		cy := float32(y) + .5
-		p := c
-		for _, q := range [3]render.Point{a, b, c} {
-			dy := q.Y - p.Y
-			if dy == 0 {
-				if !inside(edge(p, q, render.Point{X: 0, Y: cy}), p, q) {
-					right = left
-					break
-				}
-			} else {
-				// Evaluate shared edges in the same direction in both
-				// triangles to avoid rounding gaps or double blending.
-				lo, hi := p, q
-				if dy < 0 {
-					lo, hi = hi, lo
-				}
-				x := pixelEdge(lo.X + (cy-lo.Y)*(hi.X-lo.X)/(hi.Y-lo.Y))
-				if dy < 0 {
-					left = max(left, x)
-				} else {
-					right = min(right, x)
-				}
-			}
-			p = q
-		}
+		left, right := triangleSpan(clip.Min.X, clip.Max.X, float32(y)+.5, a, b, c)
 		if left < right {
 			spanColor(color).fill(r.Pixels, y, left, right)
 		}
 	}
+}
+
+func triangleSpan(left, right int, cy float32, a, b, c render.Point) (int, int) {
+	p := c
+	for _, q := range [3]render.Point{a, b, c} {
+		dy := q.Y - p.Y
+		if dy == 0 {
+			if !inside(edge(p, q, render.Point{X: 0, Y: cy}), p, q) {
+				right = left
+				break
+			}
+		} else {
+			// Evaluate shared edges in the same direction in both
+			// triangles to avoid rounding gaps or double blending.
+			lo, hi := p, q
+			if dy < 0 {
+				lo, hi = hi, lo
+			}
+			x := pixelEdge(lo.X + (cy-lo.Y)*(hi.X-lo.X)/(hi.Y-lo.Y))
+			if dy < 0 {
+				left = max(left, x)
+			} else {
+				right = min(right, x)
+			}
+		}
+		p = q
+	}
+	return left, right
 }

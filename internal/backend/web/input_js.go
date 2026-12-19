@@ -13,7 +13,7 @@ import (
 )
 
 func (w *Window) updateCursor() {
-	names := [...]string{"auto", "pointer", "text", "ew-resize", "crosshair", "ns-resize", "nwse-resize", "nesw-resize", "grab", "grabbing", "move", "not-allowed", "default"}
+	names := [...]string{"auto", "pointer", "text", "ew-resize", "crosshair", "ns-resize", "nwse-resize", "nesw-resize", "grab", "grabbing", "move", "not-allowed", "wait", "default"}
 	if i := int(w.Cursor()); i < len(names) {
 		w.canvas.Get("style").Set("cursor", names[i])
 	}

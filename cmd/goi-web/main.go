@@ -24,7 +24,7 @@ func main() {
 	pwa := flag.Bool("pwa", false, "include an installable manifest and offline worker")
 	name := flag.String("name", "Goi", "installed application name")
 	icon := flag.String("icon", "", "square PNG for installed application icons")
-	renderer := flag.String("renderer", "", "default renderer: software or webgl2")
+	renderer := flag.String("renderer", "", "webgl2 with automatic fallback (default), or software to force Canvas 2D")
 	flag.Parse()
 	pkg := "."
 	if flag.NArg() == 1 {

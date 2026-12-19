@@ -31,7 +31,7 @@ async function check(dir, server) {
       assert.deepEqual(errors, []);
     };
     async function run(name, ...flags) {
-      const key = name + (flags.includes("webgl2") ? "-gl" : "");
+      const key = name + (flags.includes("software") ? "-sw" : flags.includes("webgl2") ? "-gl" : "");
       console.log("Browser:", key);
       execFileSync(tool, ["-o", path.join(dir, key), ...flags, `./examples/${name}`]);
       await page.goto(`http://127.0.0.1:${server.address().port}/${key}/`);
@@ -124,8 +124,9 @@ async function check(dir, server) {
     const mobile = await browser.newPage({viewport: {width: 390, height: 640}, isMobile: true,
       hasTouch: true, deviceScaleFactor: 2});
     mobile.on("pageerror", e => errors.push(e.message));
-    await mobile.goto(page.url());
+    await mobile.goto(page.url() + "?goi-renderer=software");
     await mobile.waitForFunction(() => document.querySelector("#goi").width === 780);
+    assert.equal(await mobile.locator("#goi").getAttribute("data-active-renderer"), "software");
     await mobile.touchscreen.tap(90, 345);
     await mobile.waitForFunction(() => document.activeElement.id === "goi-input");
     await mobile.keyboard.type("Hello");
@@ -171,7 +172,9 @@ async function check(dir, server) {
     await checkbox.evaluate(el => el.click());
     await frames();
     assert.equal(await checkbox.getAttribute("aria-checked"), "true");
-    await run("canvas");
+    await run("canvas", "-renderer", "software");
+    const activeRenderer = () => page.locator("#goi").getAttribute("data-active-renderer");
+    assert.equal(await activeRenderer(), "software");
     const sample = () => page.evaluate(() => {
       const src = document.querySelector("#goi"), copy = document.createElement("canvas");
       copy.width = src.width;
@@ -181,7 +184,8 @@ async function check(dir, server) {
       return [...ctx.getImageData(640, 165, 1, 1).data];
     });
     const software = await sample();
-    await run("canvas", "-renderer", "webgl2");
+    await run("canvas");
+    assert.equal(await activeRenderer(), "webgl2");
     assert.equal(await page.evaluate(() => document.querySelector("#goi").getContext("webgl2")?.getError()), 0);
     const gpu = await sample();
     assert.ok(gpu.every((v, i) => Math.abs(v - software[i]) <= 2), `${gpu} vs ${software}`);
@@ -203,7 +207,7 @@ async function check(dir, server) {
     await frames();
     assert.deepEqual(await sample(), gpu);
     await page.addInitScript(() => {
-      if (location.pathname.endsWith("/canvas-gl/")) {
+      if (location.pathname.endsWith("/canvas/")) {
         const get = HTMLCanvasElement.prototype.getContext;
         HTMLCanvasElement.prototype.getContext = function(kind, ...args) {
           return kind === "webgl2" ? null : get.call(this, kind, ...args);
@@ -212,8 +216,28 @@ async function check(dir, server) {
     });
     await page.reload();
     await ready();
+    assert.equal(await activeRenderer(), "software");
+    assert.ok(await page.evaluate(() => !!document.querySelector("#goi").getContext("2d")));
     assert.deepEqual(await sample(), software);
-    await run("studio", "-renderer", "webgl2");
+    for (const renderer of ["software", "webgl2"]) {
+      await run("studio", "-renderer", renderer);
+      const cursor = () => page.locator("#goi").evaluate(c => getComputedStyle(c).cursor);
+      for (const x of [788, 798, 808]) {
+        await page.mouse.move(x, 300);
+        await frames();
+        assert.equal(await cursor(), "ew-resize");
+      }
+      await page.mouse.down();
+      await page.mouse.move(640, 300);
+      await frames();
+      assert.equal(await cursor(), "ew-resize");
+      await page.mouse.up();
+      await frames();
+      assert.equal(await cursor(), "ew-resize");
+      await page.mouse.move(500, 300);
+      await frames();
+      assert.equal(await cursor(), "grab");
+    }
     assert.equal(await page.evaluate(() => document.querySelector("#goi").getContext("webgl2")?.getError()), 0);
     if (process.argv.includes("--extended")) {
       const report = [];
@@ -239,7 +263,7 @@ async function check(dir, server) {
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "goi-web-"));
 const server = http.createServer((req, res) => {
-  const [, app, asset] = /^\/([a-z-]+)\/([\w.-]*)$/.exec(req.url) || [];
+  const [, app, asset] = /^\/([a-z-]+)\/([\w.-]*)$/.exec(req.url.split("?")[0]) || [];
   const file = asset || "index.html";
   if (!app || !/^[\w-]+\.(html|js|wasm|webmanifest|png)$/.test(file) || !fs.existsSync(path.join(dir, app, file))) {
     res.writeHead(404).end();

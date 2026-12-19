@@ -5,10 +5,51 @@ package software
 import (
 	"bytes"
 	"image"
+	"image/color"
 	"testing"
 
 	"github.com/loissascha/goi/internal/render"
 )
+
+func TestReplacedImageDamageAndRepeatedRows(t *testing.T) {
+	var r render.Encoder
+	var history render.History
+	r.ResetAtlas()
+	src := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+	dst := image.Rect(4, 2, 2054, 6)
+	for _, red := range []uint8{40, 180} {
+		r.Begin(2060, 8, 1)
+		r.SetDrawColor(0, 0, 255, 255)
+		r.RenderFillRect(&render.Rect{W: 2060, H: 4})
+		src.SetNRGBA(0, 0, color.NRGBA{R: red, A: 255})
+		src.SetNRGBA(1, 0, color.NRGBA{R: red, A: 128})
+		slot, err := r.PlaceImage(src, image.Rectangle{}, image.Rectangle{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		uv := render.Rect{Y: float32(slot.Min.Y) / render.AtlasSize, W: 2.0 / render.AtlasSize, H: 1.0 / render.AtlasSize}
+		if err := r.DrawImage(uv, render.FloatColor{R: 1, G: 1, B: 1, A: 1}, render.Rect{X: 4, Y: 2, W: 2050, H: 4}); err != nil {
+			t.Fatal(err)
+		}
+		if dirty := Redraw(&r.Frame, &history); red == 180 && dirty != dst {
+			t.Fatal(dirty)
+		}
+		for y := 2; y < 6; y++ {
+			if got := r.Frame.Pixels.RGBAAt(1028, y); got != (color.RGBA{R: red, A: 255}) {
+				t.Fatal(y, got)
+			}
+			var blue uint8
+			if y < 4 {
+				blue = 127
+			}
+			for _, x := range []int{1029, 2053} {
+				if got := r.Frame.Pixels.RGBAAt(x, y); got != (color.RGBA{R: red / 2, B: blue, A: 255}) {
+					t.Fatal(x, y, got)
+				}
+			}
+		}
+	}
+}
 
 func TestIncrementalMatchesFullRedraw(t *testing.T) {
 	var history render.History

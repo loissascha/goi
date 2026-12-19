@@ -75,7 +75,7 @@ func (w *Window) Run(display *render.Frame, draw func(int, int, float32) (bool, 
 		}
 	}()
 	var gpu webgl.Device
-	if w.Renderer == "" && w.canvas.Get("dataset").Get("renderer").String() == "webgl2" {
+	if w.Renderer == "" && w.canvas.Get("dataset").Get("renderer").String() != "software" {
 		w.Renderer = "webgl2"
 	}
 	var history render.History
@@ -99,6 +99,7 @@ func (w *Window) Run(display *render.Frame, draw func(int, int, float32) (bool, 
 			return fmt.Errorf("goiweb: Canvas 2D unavailable")
 		}
 	}
+	w.canvas.Get("dataset").Set("activeRenderer", w.Renderer)
 	w.canvas.Set("tabIndex", 0)
 	w.canvas.Get("style").Set("touchAction", "none")
 	title := func(s string) error { doc.Set("title", s); return nil }

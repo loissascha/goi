@@ -20,6 +20,10 @@
   <script src="wasm_exec.js"></script>
   <script type="module">
     const status = document.getElementById("status");
+    const renderer = new URLSearchParams(location.search).get("goi-renderer");
+    if (renderer === "software" || renderer === "webgl2") {
+      document.getElementById("goi").dataset.renderer = renderer;
+    }
     const viewport = window.visualViewport;
     if (viewport) {
       const resize = () => {

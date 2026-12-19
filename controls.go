@@ -435,6 +435,16 @@ func (u *UI) Splitter(id string, fraction *float32, height float32, options ...S
 	n := len(u.targets)
 	u.controlWithHover(id, b, false, colorOr(o.HoverColor, u.Theme.Hover))
 	if len(u.targets) > n {
+		// Include both layout gaps without changing the painted handle.
+		hit := b
+		if o.Stacked {
+			hit.Y -= gap
+			hit.H += 2 * gap
+		} else {
+			hit.X -= gap
+			hit.W += 2 * gap
+		}
+		u.targets[n].box = u.visible(hit)
 		u.targets[n].slider = true
 		if o.Stacked {
 			u.targets[n].canvas.Cursor = CursorResizeVertical

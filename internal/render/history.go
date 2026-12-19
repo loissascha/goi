@@ -42,7 +42,7 @@ func (h *History) Damage(r *Frame) image.Rectangle {
 // SurfaceDamage compares display lists when the previous image is retained
 // outside the Go framebuffer, e.g. in an EGL pbuffer.
 func (h *History) SurfaceDamage(r *Frame) image.Rectangle {
-	if h.imageVersion != r.ImageVersion || h.bounds != r.Bounds || h.background != r.Background || h.atlas != r.Atlas {
+	if h.bounds != r.Bounds || h.background != r.Background || h.atlas != r.Atlas {
 		return r.Bounds
 	}
 	var dirty image.Rectangle
@@ -59,6 +59,17 @@ func (h *History) SurfaceDamage(r *Frame) image.Rectangle {
 		}
 		old := h.vertices[before.First : before.First+before.Count]
 		cur := r.Vertices[after.First : after.First+after.Count]
+		// Replaced image pixels can leave vertices unchanged. Images occupy
+		// atlas rows starting at AtlasSize (normalized Y >= 1). Removed or
+		// moved triangles are already covered by the list comparison below.
+		if h.imageVersion != r.ImageVersion {
+			for j := 0; j < len(cur); j += 3 {
+				v := cur[j : j+3]
+				if v[0].TexCoord.Y >= 1 || v[1].TexCoord.Y >= 1 || v[2].TexCoord.Y >= 1 {
+					dirty = dirty.Union(coverage(v, after.Clip))
+				}
+			}
+		}
 		if before.Clip == after.Clip && before.Linear == after.Linear {
 			for len(old) > 0 && len(cur) > 0 && [3]Vertex(old) == [3]Vertex(cur) {
 				old, cur = old[3:], cur[3:]

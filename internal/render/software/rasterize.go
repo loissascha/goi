@@ -65,8 +65,16 @@ func triangle(r *render.Frame, clip image.Rectangle, a, b, c render.Vertex) {
 		solidTriangle(r, image.Rect(x0, y0, x1, y1), p, q, s, a.Color)
 		return
 	}
+	// Thin wedges (e.g. color wheels) cover little of their bounding box.
+	// Keep the edge tests at either end for the usual coverage convention.
+	thin := x1-x0 > 16 && area < float32(x1-x0)*float32(y1-y0)*.5
 	for y := y0; y < y1; y++ {
-		for x := x0; x < x1; x++ {
+		left, right := x0, x1
+		if thin {
+			l, h := triangleSpan(x0, x1, float32(y)+.5, p, q, s)
+			left, right = max(x0, l-1), min(x1, h+1)
+		}
+		for x := left; x < right; x++ {
 			t := render.Point{X: float32(x) + 0.5, Y: float32(y) + 0.5}
 			u, v, w := edge(q, s, t), edge(s, p, t), edge(p, q, t)
 			if !inside(u, q, s) || !inside(v, s, p) || !inside(w, p, q) {

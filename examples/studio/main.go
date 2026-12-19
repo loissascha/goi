@@ -20,6 +20,7 @@ type studio struct {
 	src            *goi.DynamicImage
 	view           goi.ImageView
 	sky            goi.Gradient
+	skySpans       []image.Rectangle
 	stop, face     int
 	faces          []*goi.Typeface
 	guides, smooth bool
@@ -36,25 +37,57 @@ func face(name string, data []byte) *goi.Typeface {
 	return f
 }
 
-// Only the application knows how sky colors affect the artwork.
-func (a *studio) paint() {
+// The terrain and sun never change. Record the visible runs of sky once.
+func (a *studio) landscape() {
+	var ridges [480][3]int
+	for x := range ridges {
+		for j := range ridges[x] {
+			t := float64(x)/67 + float64(j)*2
+			ridges[x][j] = 184 + 42*j + int(30*math.Sin(t)+11*math.Cos(3*t))
+		}
+	}
 	for y := range 320 {
-		sky := a.sky.Sample(float32(y) / 319)
+		start := 0
 		for x := range 480 {
-			c := sky
+			var c goi.Color
 			if (x-320)*(x-320)+(y-124)*(y-124) < 43*43 {
 				c = goi.Color{R: 255, G: 232, B: 178, A: 255}
 			}
 			for j, ink := range []goi.Color{{R: 106, G: 83, B: 121, A: 255}, {R: 60, G: 60, B: 92, A: 255}, {R: 27, G: 38, B: 57, A: 255}} {
-				t := float64(x)/67 + float64(j)*2
-				if y > 184+42*j+int(30*math.Sin(t)+11*math.Cos(3*t)) {
+				if y > ridges[x][j] {
 					c = ink
 				}
 			}
-			a.pixels.SetNRGBA(x, y, c)
+			if c.A != 0 {
+				if start < x {
+					a.skySpans = append(a.skySpans, image.Rect(start, y, x, y+1))
+				}
+				start = x + 1
+				a.pixels.SetNRGBA(x, y, c)
+			}
+		}
+		if start < 480 {
+			a.skySpans = append(a.skySpans, image.Rect(start, y, 480, y+1))
 		}
 	}
-	a.src.MarkDirty()
+	a.paint()
+}
+
+func (a *studio) paint() {
+	var dirty image.Rectangle
+	for _, span := range a.skySpans {
+		c := a.sky.Sample(float32(span.Min.Y) / 319)
+		if a.pixels.NRGBAAt(span.Min.X, span.Min.Y) == c {
+			continue
+		}
+		for x := span.Min.X; x < span.Max.X; x++ {
+			a.pixels.SetNRGBA(x, span.Min.Y, c)
+		}
+		dirty = dirty.Union(span)
+	}
+	if !dirty.Empty() {
+		a.src.MarkDirtyRect(dirty)
+	}
 }
 
 func (a *studio) overlay(u *goi.UI, r goi.ImageViewResult) error {
@@ -156,8 +189,8 @@ func main() {
 	}
 	a.src = goi.NewDynamicImage(a.pixels)
 	a.smooth = *smooth
-	a.paint()
-	if err := goi.Run(goi.Options{Title: "Goi studio", Renderer: *renderer, Width: 1030, Height: 700, MinWidth: 640, MinHeight: 400}, a.frame); err != nil {
+	a.landscape()
+	if err := goi.Run(goi.Options{Title: "Goi studio", OnDemand: true, Renderer: *renderer, Width: 1030, Height: 700, MinWidth: 640, MinHeight: 400}, a.frame); err != nil {
 		log.Fatal(err)
 	}
 }

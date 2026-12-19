@@ -1,6 +1,6 @@
 # WebAssembly
 
-Goi's experimental `goiweb` backend runs an ordinary `goi.Run` callback in a browser. It presents changed pixels to a 2D canvas by default. An optional WebGL 2 renderer draws the same geometry directly. Neither path requires GoGPU, SDL, cgo or a JavaScript package manager.
+Goi's experimental `goiweb` backend runs an ordinary `goi.Run` callback in a browser. It tries WebGL 2 by default. If the browser cannot create a WebGL 2 context, Goi automatically switches to software rendering on Canvas 2D. Neither path requires GoGPU, SDL, cgo or a JavaScript package manager.
 
 ## Run a demo
 
@@ -34,7 +34,7 @@ For a custom host, copy the [loader](../cmd/goi-web/index.html) outside the gene
 ## Install and run offline
 
 ```sh
-go run ./cmd/goi-web -serve -pwa -name "Goi Gallery" -renderer webgl2 ./examples/showcase
+go run ./cmd/goi-web -serve -pwa -name "Goi Gallery" ./examples/showcase
 ```
 
 `-pwa` generates `app.webmanifest`, two PNG icons and `sw.js`. Supply a square PNG with `-icon path/to/icon.png` to replace the default install icons. `Options.Icon` separately sets the tab favicon at runtime. Use a dedicated origin or subdirectory per application, including the trailing slash. The worker caches the packaged files under a version derived from their contents. It prefers the network and uses that complete cached set offline. External assets, user files and edits aren't saved. Close all existing tabs to activate an updated worker.
@@ -67,8 +67,12 @@ func load(ctx context.Context) ([]byte, error) {
 
 ## Rendering, input and accessibility
 
+To compare renderers with one build, run `go run ./cmd/goi-web -serve ./examples/studio`. Open [the default page](http://127.0.0.1:8080/) and [the software version](http://127.0.0.1:8080/?goi-renderer=software). Check `document.querySelector("#goi").dataset.activeRenderer` in the browser console or `Renderer.Name()` in Go.
+
+`Options.Renderer` takes priority. Leave it empty to use the generated page's `?goi-renderer=software` or `?goi-renderer=webgl2` override, followed by the build setting (`-renderer software` or `-renderer webgl2`). Forcing software skips WebGL entirely. The browser suite tests automatic fallback separately by making WebGL 2 context creation return `null`.
+
 - One active canvas. CSS controls layout size; browser pixel density and `Options.Scale` control resolution and logical coordinates. A resize triggers layout again. Maximum backing size: 16,384 pixels per side and 32 Mi pixels total.
-- Set `Options.Renderer` to `"software"` or `"webgl2"`. When empty, the page's `-renderer` setting applies. If WebGL 2 context creation is unavailable, Goi falls back to software. Check `Renderer.Name()` for the active renderer. WebGL texture size limits vary by device.
+- WebGL texture size limits vary by device. After context loss Goi waits for the browser to restore the context and rebuilds GPU resources.
 - `requestAnimationFrame` drives frames, subject to `FrameInterval` and background throttling. `IdleInterval` is unused. With `OnDemand`, use `RequestRedrawAfter` for animation and `Waker` for background work. Keep callbacks short.
 - With no explicit theme, a coarse primary pointer selects `goi.TouchTheme` with larger targets. Tap, drag sliders or canvases, swipe to scroll, long-press and release for a context click, or pinch to zoom. A canvas that captures wheel input gets pinch zoom as wheel deltas. Elsewhere pinch adjusts UI scale. Reduced-motion mode disables inertia.
 - The generated page accounts for safe-area insets and visual viewport changes. A temporary textarea handles keyboard input, composition and paste. Cut only removes the selection after a synchronous clipboard copy succeeds. Browser-reserved shortcuts may take precedence.
@@ -95,7 +99,7 @@ Run `go run ./cmd/goi-web -serve ./examples/NAME` and substitute the example bel
 | `showcase`, `exchange` | All five pages, file and directory chooser cancellation, download name and contents, drops from a real file manager, popup blocking, notification permissions, clipboard text and transparent PNGs. |
 | `todo`, `startertext`, `editor`, `largeedit`, `fonts` | Narrow layout, autocorrection, IME composition and cancellation, selection, word deletion, undo, mixed scripts, long lines and 10,000 paragraphs. |
 | `forms`, `preferences`, `workspace` | Grid sorting and editing, dates, validation, menus, command palette, focus restoration and tab navigation. |
-| `canvas`, `studio`, `images`, `linked`, `colors`, `layers`, `vector` | Compare software and `-renderer webgl2` on physical GPUs. Check clipping, alpha, smooth filtering, linked edits, pinch zoom and resize. |
+| `canvas`, `studio`, `images`, `linked`, `colors`, `layers`, `vector` | Compare default WebGL 2 and `-renderer software` on physical GPUs. Check clipping, alpha, smooth filtering, linked edits, pinch zoom and resize. |
 | `docking`, `inspector`, `envelope`, `window`, `windows` | Splitters, drag handles, docking inside the canvas, focus, title and fullscreen. Desktop layout files and detached windows require native builds; `windows` shows the single-window fallback. |
 | `accessibility` | Tab and Shift+Tab, toggles, slider values, modal isolation and focus announcements with actual screen readers. |
 | `performance` | Leave the tab visible and untouched. Check idle callbacks, worker wakes and timed redraws in the browser console. |
