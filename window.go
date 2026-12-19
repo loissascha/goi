@@ -225,6 +225,13 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	}
 	s.views = u.views
 	s.targets = u.targets
+	if d := s.itemDrag; d != nil {
+		if s.collectionAt(d.owner) == nil || s.capture != d.owner {
+			s.cancelDrag()
+		} else if d.active {
+			u.dragPreview(d)
+		}
+	}
 	if s.toast != "" {
 		u.drawToast(time.Now())
 	}

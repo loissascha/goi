@@ -1,5 +1,7 @@
 package goi
 
+import "time"
+
 // ScrollbarStyle is shared by all scrolling widgets. Width includes padding.
 type ScrollbarStyle struct {
 	Track                                Paint
@@ -24,6 +26,8 @@ func (s ScrollbarStyle) resolve(t Theme) ScrollbarStyle {
 // Keep the last drawn geometry for hit testing. Input can change offset
 // several times before the next draw; start is the offset on screen.
 type viewport struct {
+	prefix               string
+	searchAt             time.Time
 	bar                  ScrollbarStyle
 	disabled             bool
 	id                   string
@@ -97,6 +101,7 @@ func (u *UI) beginView(id string, b Rect, offset *float32) *viewport {
 	}
 	for _, old := range u.input.views {
 		if old.id == id {
+			v.prefix, v.searchAt = old.prefix, old.searchAt
 			v.selected = old.selected
 			v.limit = old.limit
 			if offset == nil || *offset == old.start {

@@ -25,6 +25,10 @@ type popup struct {
 }
 
 func (i *input) escape() {
+	if i.itemDrag != nil && i.itemDrag.active {
+		i.cancelDrag()
+		return
+	}
 	if p := i.colorPanel; p != nil {
 		p.cancel = true
 		i.cancelDrag()

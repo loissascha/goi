@@ -1,0 +1,86 @@
+# Lists, trees and grids
+
+[Widgets](README.md) · [File browser source](../../examples/files/main.go) · [Widget roadmap](../widget-roadmap.md)
+
+Try `go run ./examples/files ./examples`. Select a folder, Shift-click another, drag the group into Bookmarks, then switch to List. Reorder bookmarks by dragging. Right-click a bookmark to edit its label; Enter saves it. Double-click a folder to browse it or a file to see its size and modification time. The example reads directories synchronously, treats symlinks as files and stores bookmarks in memory. It never writes to the filesystem.
+
+## Choose a view
+
+`ListCollection`, `GridView` and `TreeCollection` take the same arguments and return `CollectionResult`. For an index into a slice of strings, [ListView](list-view.md) is simpler. [TreeView](tree-view.md) supports single selection with automatic clearing on collapse.
+
+```go
+var selected goi.Selection
+var grid bool
+var items = []goi.CollectionItem{
+    {ID: "assets", Label: "Assets", Branch: true},
+    {ID: "logo", Label: "Logo", Subtitle: "SVG"},
+    {ID: "notes", Label: "Notes", Subtitle: "Text"},
+}
+
+func frame(ui *goi.UI) {
+    switched := ui.Toggle("grid", "Show grid", &grid)
+    view := ui.ListCollection
+    opts := goi.CollectionOptions{Multi: true, Style: goi.ListStyle{RowHeight: 52}}
+    if grid {
+        view = ui.GridView
+        opts.MinCellWidth, opts.Style.RowHeight = 120, 110
+    }
+    if switched { opts.Reveal = selected.Cursor }
+    result := view("files", items, &selected, 260, opts)
+    if result.Activated != "" {
+        // Open the item identified by result.Activated.
+    }
+}
+```
+
+Give each item a stable nonempty ID unique across the collection, including descendants. The default content supports `Label`, `Subtitle`, `Icon` and `Thumbnail` (`image.Image`, fitted inside the cell). Set `Disabled` to block interaction. `Style` uses `ListStyle`. The grid fits as many columns as possible after reserving the scrollbar. `MinCellWidth` defaults to 120 and grid height to 112 logical units. All items in a view share one height.
+
+## Selection and activation
+
+Keep the `Selection` outside the frame. Use `Set(ids...)`, `Set()` to clear, and `Contains(id)`. Sorting, filtering and collapsing branches preserve IDs. Remove deleted IDs in the application. `Cursor` tracks keyboard focus within the view; `Anchor` starts a range. Set `Reveal` for one frame to scroll to an ID already present in the displayed hierarchy.
+
+| Input | Effect |
+|---|---|
+| Click / double-click / Enter | Select / activate / activate the cursor item |
+| Arrow keys, Home, End | Move to an enabled item; grid Up/Down move by rows |
+| Type a label prefix | Search by prefix, ignoring case; resets after one second |
+| Ctrl/Cmd-click or Space with `Multi` | Toggle membership |
+| Shift-click or Shift+arrow with `Multi` | Select a range in current display order, skipping disabled items |
+| Ctrl/Cmd+Shift with `Multi` | Add a range to the selection |
+| Ctrl/Cmd+A with `Multi` | Select all enabled items in the current filtered, expanded view |
+| Right-click | Report `Context`; keep the group if the item is already selected |
+
+`Changed` and `ui.State(id).Changed` track changes to the selection IDs during the call. `Activated`, `Context` and `Toggled` contain the last corresponding item ID this frame. Call [ContextMenu](context-menu.md) after the collection with the same widget ID every frame. Store the context ID if the menu needs it later.
+
+## Trees and custom content
+
+`TreeCollection` updates `Expanded` on the supplied items. Click the marker to expand or collapse independently of selection. Left collapses or moves to the parent; Right expands or moves to a child. Supply `Children` or set `Branch: true` to show a marker before loading children. On `Toggled`, look up the item and populate its children when opening. `Indent` controls the spacing per level.
+
+`Layout` runs only for visible cells, replacing their default content. Each callback receives a clipped UI scoped by collection and item ID. Use the same local IDs in different rows. Child controls handle their own clicks. Leave space for the row itself if it should also support selection and dragging.
+
+```go
+opts.Layout = func(row *goi.UI, c goi.CollectionCell) {
+    parts := row.Split(goi.Flex(1), goi.Fixed(72))
+    parts[0].Label(c.Item.Label, goi.LabelStyle{Text: c.Text, Ellipsis: true})
+    if parts[1].Button("open", "Open") { openItem(c.Item.ID) }
+}
+```
+
+Keep drafts in application state because offscreen widgets leave the frame. Apply structural changes after the collection returns. The [example](../../examples/files/main.go) shows inline bookmark editing. For large directories, cache metadata and load thumbnails asynchronously. Only visible cells get layout callbacks; trees still index expanded nodes, and building a multi-item drag selection scans the current items.
+
+## Drag-and-drop within one window
+
+Set `DragGroup` on the source and the same nonempty `DropGroup` on the destination. Set both for reordering. Dragging a selected item carries the enabled selected IDs in display order, excluding filtered and collapsed descendants. Dragging an unselected item carries that item alone. Move near the top or bottom of a destination to scroll. Escape cancels.
+
+```go
+opts := goi.CollectionOptions{Multi: true, DragGroup: "assets", DropGroup: "assets"}
+result := ui.ListCollection("assets", items, &selected, 280, opts)
+if d := result.Drop; d != nil {
+    // Validate d.Source, d.IDs and d.Target against current application data.
+    // Apply the requested operation once, including any undo bookkeeping.
+}
+```
+
+`Drop.Source` is the source's local widget ID. Use distinct local names when multiple sources share a group. `DropBefore` and `DropAfter` identify insertion positions relative to `Target` (vertical in lists, horizontal in grids). `DropInto` means the middle of a branch, or empty space when `Target == ""`. `Modifiers` records the release modifiers. Same-view drops onto the dragged items or their descendants are rejected. Validate permissions, ancestry and stale IDs across views in your application.
+
+Goi reports a request; the application owns copying, moving, undo and persistence. For incoming files from another application, see [desktop file drops](../desktop.md#file-drops).

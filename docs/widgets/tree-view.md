@@ -1,5 +1,7 @@
 # TreeView
 
+For lazy branches, multiple selection, custom rows or drop targets, see [TreeCollection](collections.md).
+
 [Widgets](README.md) · `TreeView(id string, nodes []goi.TreeNode, selected *string, height float32, style ...goi.TreeStyle) bool`
 
 Nodes optionally supply `Icon` and `Disabled`. `TreeStyle.Rows` takes a `ListStyle`. Use `Indent`, `ShowGuides`, `GuideColor`, `MarkerSize`, `ExpandedIcon` and `CollapsedIcon` to customize the hierarchy. `ExpandOnMarkerOnly` lets a click on the label select a branch without toggling it.

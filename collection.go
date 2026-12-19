@@ -1,0 +1,367 @@
+package goi
+
+import (
+	"image"
+	"slices"
+	"strings"
+	"time"
+)
+
+// CollectionItem IDs must be unique and nonempty within a collection.
+// Trees update Expanded in place. Branch allows an empty or unloaded folder.
+type CollectionItem struct {
+	ID, Label, Subtitle        string
+	Icon                       *Icon
+	Thumbnail                  image.Image
+	Disabled, Branch, Expanded bool
+	Children                   []CollectionItem
+}
+
+// Selection belongs to the application. IDs survive sorting and filtering.
+// Cursor is the keyboard position; Anchor is the start of a Shift range.
+type Selection struct {
+	IDs            []string
+	Cursor, Anchor string
+}
+
+func (s Selection) Contains(id string) bool { return slices.Contains(s.IDs, id) }
+
+// Set replaces the selection. Pass no IDs to clear it.
+func (s *Selection) Set(ids ...string) {
+	*s = Selection{IDs: slices.Clone(ids)}
+	if len(ids) > 0 {
+		s.Cursor = ids[len(ids)-1]
+		s.Anchor = ids[0]
+	}
+}
+
+// CollectionOptions is shared by ListCollection, GridView and TreeCollection.
+type CollectionOptions struct {
+	Multi                bool
+	Style                ListStyle
+	MinCellWidth         float32 // Grid only; default 120. Style.RowHeight sets tile height.
+	Indent               float32 // Tree only.
+	Reveal               string  // Scroll to a visible ID. Clear after one frame.
+	DragGroup, DropGroup string  // Nonempty matching groups enable in-window drops.
+	// Layout replaces the default content. Each visible item gets a clipped,
+	// ID-scoped region for ordinary widgets or a canvas.
+	Layout func(*UI, CollectionCell)
+}
+
+// CollectionCell describes a visible item's content area in window coordinates.
+type CollectionCell struct {
+	Item                       CollectionItem
+	Bounds                     Rect
+	Text                       Color
+	Selected, Focused, Hovered bool
+}
+
+// CollectionResult reports item IDs for this frame only.
+type CollectionResult struct {
+	Changed                     bool // IDs or their order changed.
+	Activated, Context, Toggled string
+	Drop                        *CollectionDrop
+}
+
+type collectionLayout uint8
+
+const (
+	listLayout collectionLayout = iota
+	gridLayout
+	treeLayout
+)
+
+// ListCollection displays rich rows with stable selection and item events.
+func (u *UI) ListCollection(id string, items []CollectionItem, s *Selection, height float32, options ...CollectionOptions) CollectionResult {
+	return u.collection(id, items, s, height, listLayout, option(options))
+}
+
+// GridView lays out equal-sized tiles, wrapping to fit the available width.
+func (u *UI) GridView(id string, items []CollectionItem, s *Selection, height float32, options ...CollectionOptions) CollectionResult {
+	return u.collection(id, items, s, height, gridLayout, option(options))
+}
+
+// TreeCollection displays expanded descendants. Click a disclosure marker
+// to expand a branch independently of selection.
+func (u *UI) TreeCollection(id string, items []CollectionItem, s *Selection, height float32, options ...CollectionOptions) CollectionResult {
+	return u.collection(id, items, s, height, treeLayout, option(options))
+}
+
+type collectionRow struct {
+	item          *CollectionItem
+	depth, parent int
+}
+
+// Flat views access the caller's slice directly. Only trees need an index
+// over the expanded hierarchy.
+type collectionRows struct {
+	items []CollectionItem
+	tree  []collectionRow
+}
+
+func (r *collectionRows) flatten() {
+	r.tree = r.tree[:0]
+	var visit func([]CollectionItem, int, int)
+	visit = func(items []CollectionItem, depth, parent int) {
+		for j := range items {
+			item := &items[j]
+			r.tree = append(r.tree, collectionRow{item, depth, parent})
+			if item.Expanded {
+				visit(item.Children, depth+1, len(r.tree)-1)
+			}
+		}
+	}
+	visit(r.items, 0, -1)
+}
+func (r collectionRows) len() int {
+	if r.tree != nil {
+		return len(r.tree)
+	}
+	return len(r.items)
+}
+func (r collectionRows) at(j int) collectionRow {
+	if r.tree != nil {
+		return r.tree[j]
+	}
+	return collectionRow{&r.items[j], 0, -1}
+}
+func (r collectionRows) index(id string) int {
+	if id != "" {
+		for j := 0; j < r.len(); j++ {
+			if r.at(j).item.ID == id {
+				return j
+			}
+		}
+	}
+	return -1
+}
+
+func (r collectionRows) choose(s *Selection, j int, multi bool, mods Modifiers, move bool) {
+	item := r.at(j).item
+	if item.Disabled {
+		return
+	}
+	id := item.ID
+	toggle := multi && mods&ModShortcut != 0
+	if multi && mods.Shift() {
+		start := r.index(s.Anchor)
+		if start < 0 {
+			start = r.index(s.Cursor)
+		}
+		if start < 0 {
+			start = j
+		}
+		s.Anchor = r.at(start).item.ID
+		seen := map[string]bool{}
+		if toggle {
+			for _, k := range s.IDs {
+				seen[k] = true
+			}
+		} else {
+			s.IDs = nil
+		}
+		for k := min(start, j); k <= max(start, j); k++ {
+			it := r.at(k).item
+			if !it.Disabled && !seen[it.ID] {
+				s.IDs = append(s.IDs, it.ID)
+			}
+		}
+	} else if toggle {
+		if !move {
+			if k := slices.Index(s.IDs, id); k >= 0 {
+				s.IDs = slices.Delete(s.IDs, k, k+1)
+			} else {
+				s.IDs = append(s.IDs, id)
+			}
+			s.Anchor = id
+		}
+	} else {
+		s.Set(id)
+	}
+	s.Cursor = id
+}
+
+func (r collectionRows) next(j, cols int, k key) int {
+	n := r.len()
+	step := 1
+	switch k {
+	case keyHome:
+		j = 0
+	case keyEnd:
+		j = n - 1
+		step = -1
+	case keyLeft:
+		j--
+		step = -1
+	case keyRight:
+		j++
+	case keyUp:
+		if j < 0 {
+			j = 0
+		} else {
+			j -= cols
+			step = -1
+		}
+	case keyDown:
+		if j < 0 {
+			j = 0
+		} else if j+cols >= n && j/cols < (n-1)/cols {
+			j = n - 1
+		} else {
+			j += cols
+		}
+	default:
+		return -1
+	}
+	for ; j >= 0 && j < n; j += step {
+		if !r.at(j).item.Disabled {
+			return j
+		}
+	}
+	return -1
+}
+
+func (r collectionRows) search(v *viewport, text string, from int) int {
+	now := time.Now()
+	if now.Sub(v.searchAt) > time.Second {
+		v.prefix = ""
+	}
+	v.searchAt = now
+	v.prefix += strings.ToLower(text)
+	for step := 1; step <= r.len(); step++ {
+		j := (from + step) % r.len()
+		it := r.at(j).item
+		if !it.Disabled && strings.HasPrefix(strings.ToLower(it.Label), v.prefix) {
+			return j
+		}
+	}
+	return -1
+}
+
+func (r *collectionRows) events(events []action, v *viewport, layout collectionLayout, cols int, h float32, s *Selection, o CollectionOptions) CollectionResult {
+	var result CollectionResult
+	reveal := o.Reveal
+	var before []string
+	// A captured pointer can queue many motions between frames. Ignore
+	// them without copying a potentially large selection.
+	compare := false
+	for _, e := range events {
+		if e.drop != nil {
+			if o.DropGroup != "" && e.drop.group == o.DropGroup && r.validDrop(e.drop, v.id) {
+				result.Drop = &e.drop.CollectionDrop
+			}
+			continue
+		}
+		if e.drag && !e.click {
+			continue
+		}
+		if !compare {
+			before = slices.Clone(s.IDs)
+			compare = true
+		}
+		if e.key == keySelectAll && o.Multi {
+			s.Set()
+			for j := 0; j < r.len(); j++ {
+				it := r.at(j).item
+				if !it.Disabled {
+					s.IDs = append(s.IDs, it.ID)
+				}
+			}
+			if len(s.IDs) > 0 {
+				s.Cursor = s.IDs[0]
+				s.Anchor = s.Cursor
+			}
+			continue
+		}
+		mods := e.mods
+		if e.shift {
+			mods |= ModShift
+		}
+		j := -1
+		pointer := e.click || e.right
+		if pointer {
+			if e.item == "" {
+				if e.click && mods&(ModShortcut|ModShift) == 0 {
+					s.Set()
+				}
+				continue
+			}
+			j = r.index(e.item)
+		} else {
+			j = r.index(s.Cursor)
+		}
+		if j >= 0 {
+			row := r.at(j)
+			it := row.item
+			if it.Disabled && pointer {
+				continue
+			}
+			if e.right {
+				if !s.Contains(it.ID) {
+					s.Set(it.ID)
+				}
+				result.Context = it.ID
+				continue
+			}
+			if layout == treeLayout && !it.Disabled {
+				branch := it.Branch || len(it.Children) > 0
+				if branch && (e.marker || e.key == keyRight && !it.Expanded || e.key == keyLeft && it.Expanded) {
+					it.Expanded = !it.Expanded
+					result.Toggled = it.ID
+					r.flatten()
+					v.measure(float32(r.len()) * h)
+					continue
+				}
+				if e.key == keyLeft || e.key == keyRight {
+					next := row.parent
+					if e.key == keyRight {
+						next = -1
+						for k := j + 1; k < r.len() && r.at(k).depth > row.depth; k++ {
+							if r.at(k).parent == j && !r.at(k).item.Disabled {
+								next = k
+								break
+							}
+						}
+					}
+					if next >= 0 && !r.at(next).item.Disabled {
+						r.choose(s, next, o.Multi, mods, true)
+						reveal = s.Cursor
+					}
+					continue
+				}
+			}
+			if e.key == keyEnter && !it.Disabled {
+				result.Activated = it.ID
+				continue
+			}
+			if e.click || e.key == keySpace {
+				if e.key == keySpace && o.Multi {
+					mods |= ModShortcut
+				}
+				r.choose(s, j, o.Multi, mods, false)
+				if e.double {
+					result.Activated = it.ID
+				}
+				continue
+			}
+		}
+		if pointer {
+			continue
+		}
+		if strings.TrimSpace(e.text) != "" && mods&(ModShortcut|ModAlt) == 0 {
+			j = r.search(v, e.text, j)
+			mods = 0
+		} else {
+			j = r.next(j, cols, e.key)
+		}
+		if j >= 0 {
+			r.choose(s, j, o.Multi, mods, true)
+			reveal = s.Cursor
+		}
+	}
+	if j := r.index(reveal); j >= 0 {
+		v.reveal(float32(j/cols)*h, h)
+	}
+	result.Changed = compare && !slices.Equal(before, s.IDs)
+	return result
+}

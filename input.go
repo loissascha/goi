@@ -36,20 +36,24 @@ func contains(r Rect, x, y float32) bool {
 }
 
 type target struct {
-	skipTab bool
-	numeric bool
-	canvas  CanvasOptions
-	custom  bool
-	context bool
-	parent  *viewport
-	full    Rect
-	id      string
-	box     Rect
-	edit    bool
-	slider  bool
+	collection *collectionHits
+	skipTab    bool
+	numeric    bool
+	canvas     CanvasOptions
+	custom     bool
+	context    bool
+	parent     *viewport
+	full       Rect
+	id         string
+	box        Rect
+	edit       bool
+	slider     bool
 }
 
 type action struct {
+	item                               string
+	marker                             bool
+	drop                               *collectionDrop
 	undo, redo, paste, release, cancel bool
 	mods                               Modifiers
 	double, right                      bool
@@ -61,6 +65,8 @@ type action struct {
 }
 
 type input struct {
+	itemDrag    *itemDrag
+	lastItem    string
 	pickers     map[string]*pickerState
 	colorPanel  *colorPanel
 	histories   map[string]*editHistory
@@ -103,6 +109,16 @@ func (i *input) hit(x, y float32) string {
 
 func (i *input) send(id string, a action) {
 	a.mods = i.mods
+	if a.click || a.right {
+		if c := i.collectionAt(id); c != nil {
+			hit := c.hit(a.x, a.y)
+			a.item, a.marker = hit.id, contains(hit.marker, a.x, a.y)
+			if a.click {
+				a.double = a.double && i.lastItem == a.item
+				i.lastItem = a.item
+			}
+		}
+	}
 	if m := i.popup; m != nil && id == m.owner && !a.drag {
 		m.events = append(m.events, a)
 		return
@@ -167,11 +183,15 @@ func (i *input) button(x, y float32, down bool) {
 	id := i.hit(x, y)
 	if down {
 		i.capture, i.focus = id, id
+		i.startItemDrag(id, x, y)
 		i.transition(id, LeftButton, true)
 		i.send(id, action{drag: true, press: true, x: x, y: y})
 		return
 	}
 	a := action{drag: true, release: true, x: x, y: y, click: id != "" && id == i.capture}
+	if i.finishItemDrag(id, x, y) {
+		a.click = false
+	}
 	if a.click {
 		now := time.Now()
 		dx, dy := x-i.lastClickX, y-i.lastClickY
@@ -189,6 +209,9 @@ func (i *input) button(x, y float32, down bool) {
 func (i *input) motion(x, y float32) {
 	dx, dy := x-i.x, y-i.y
 	i.x, i.y = x, y
+	if d := i.itemDrag; d != nil {
+		d.move(x, y)
+	}
 	if i.scrollDrag != "" {
 		for _, v := range i.views {
 			if v.id == i.scrollDrag {
@@ -207,6 +230,7 @@ func (i *input) motion(x, y float32) {
 }
 
 func (i *input) cancelDrag() {
+	i.itemDrag = nil
 	if i.capture != "" {
 		for _, t := range i.targets {
 			if t.id == i.capture && t.slider {

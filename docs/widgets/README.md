@@ -20,6 +20,7 @@ See [widget defaults and scoped styles](../style.md#widget-styles-and-scoped-def
 | Menus | [MenuBar](menu-bar.md), [ContextMenu](context-menu.md) |
 | Navigation | [Tabs](tabs.md), [Disclosure](disclosure.md), [ScrollArea](scroll-area.md) |
 | Data | [ListView](list-view.md), [Table](table.md), [TreeView](tree-view.md) |
+| File and asset browsers | [ListCollection, TreeCollection, GridView, Selection and drag-and-drop](collections.md) |
 | Layout | [Panel](panel.md), [GroupBox](group-box.md), [Columns](columns.md), [Split](split.md), [SplitVertical, Center and available space](../layout.md#remaining-space), [Splitter](splitter.md), [Row](row.md) |
 | Drawing | [Canvas and drawing helpers](canvas.md), [InteractiveCanvas](interactive-canvas.md), [Widget](widget.md#custom-widgets) |
 | Window | [Window and Close](window.md), [title bars](../windows.md#title-bars), [themes](../style.md) |

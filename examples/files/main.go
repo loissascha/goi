@@ -1,0 +1,267 @@
+// Command files browses a directory without modifying it. Drag files or
+// folders into Bookmarks. Reorder and rename bookmarks for this session.
+package main
+
+import (
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/loissascha/goi"
+)
+
+func icon(path string) *goi.Icon {
+	i, err := goi.NewSVGIcon([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="` + path + `"/></svg>`))
+	if err != nil {
+		log.Fatal(err)
+	}
+	return i
+}
+
+var (
+	folder = icon("M2 5H10L12 7H22V19H2Z")
+	file   = icon("M5 2H14L19 7V22H5Z M13 4V8H17Z")
+)
+
+type browser struct {
+	root, dir, filter, status       string
+	tree, entries, shown, bookmarks []goi.CollectionItem
+	directory, selection, marked    goi.Selection
+	view                            int
+	rename, draft                   string
+}
+
+func read(path string) ([]goi.CollectionItem, error) {
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]goi.CollectionItem, 0, len(entries))
+	for _, entry := range entries {
+		it := goi.CollectionItem{ID: filepath.Join(path, entry.Name()), Label: entry.Name(), Icon: file}
+		if entry.IsDir() {
+			it.Branch = true
+			it.Icon = folder
+		}
+		items = append(items, it)
+	}
+	slices.SortStableFunc(items, func(a, b goi.CollectionItem) int {
+		if a.Branch == b.Branch {
+			return 0
+		}
+		if a.Branch {
+			return -1
+		}
+		return 1
+	})
+	return items, nil
+}
+
+func (b *browser) filterItems() {
+	b.shown = b.shown[:0]
+	q := strings.ToLower(b.filter)
+	for _, it := range b.entries {
+		if strings.Contains(strings.ToLower(it.Label), q) {
+			b.shown = append(b.shown, it)
+		}
+	}
+}
+
+func (b *browser) open(path string) {
+	if path == "" {
+		return
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		b.status = err.Error()
+		return
+	}
+	if !info.IsDir() {
+		b.status = fmt.Sprintf("%s   /   %d bytes   /   %s", info.Name(), info.Size(), info.ModTime().Format("2006-01-02 15:04"))
+		return
+	}
+	items, err := read(path)
+	if err != nil {
+		b.status = err.Error()
+		return
+	}
+	b.dir, b.entries, b.filter, b.status = path, items, "", ""
+	b.selection.Set()
+	b.directory.Set(path)
+	b.filterItems()
+}
+
+func find(items []goi.CollectionItem, id string) *goi.CollectionItem {
+	for j := range items {
+		if items[j].ID == id {
+			return &items[j]
+		}
+		if child := find(items[j].Children, id); child != nil {
+			return child
+		}
+	}
+	return nil
+}
+
+func (b *browser) expand(id string) {
+	node := find(b.tree, id)
+	if node == nil || !node.Expanded || node.Children != nil {
+		return
+	}
+	items, err := read(id)
+	if err != nil {
+		node.Expanded = false
+		b.status = err.Error()
+		return
+	}
+	for _, it := range items {
+		if it.Branch {
+			node.Children = append(node.Children, it)
+		}
+	}
+}
+
+// Keep paths unique and retain custom labels when an item is moved.
+func (b *browser) bookmark(d *goi.CollectionDrop) {
+	if d == nil {
+		return
+	}
+	var moved, rest []goi.CollectionItem
+	for _, id := range d.IDs {
+		it := find(b.bookmarks, id)
+		if it == nil {
+			it = find(b.entries, id)
+		}
+		if it != nil {
+			copy := *it
+			copy.Branch = false
+			moved = append(moved, copy)
+		}
+	}
+	at := -1
+	for _, it := range b.bookmarks {
+		if it.ID == d.Target {
+			at = len(rest)
+			if d.Position == goi.DropAfter && !slices.Contains(d.IDs, it.ID) {
+				at++
+			}
+		}
+		if !slices.Contains(d.IDs, it.ID) {
+			rest = append(rest, it)
+		}
+	}
+	if at < 0 {
+		at = len(rest)
+	}
+	b.bookmarks = slices.Insert(rest, at, moved...)
+	b.marked.Set(d.IDs...)
+}
+
+func (b *browser) frame(u *goi.UI) {
+	bar := u.Split(goi.Fixed(68), goi.Flex(1), goi.Fixed(156))
+	bar[0].Disabled(b.dir == b.root, func(v *goi.UI) {
+		if v.Button("up", "Up") {
+			b.open(filepath.Dir(b.dir))
+		}
+	})
+	bar[1].Label(b.dir, goi.LabelStyle{Ellipsis: true})
+	switchView := bar[2].Tabs("view", []string{"List", "Grid"}, &b.view)
+	h := max(260, u.AvailableHeight()-2*(u.Theme.Height+u.Theme.Gap))
+	cols := u.Split(goi.Fixed(224), goi.Flex(1))
+	left, right := cols[0], cols[1]
+	left.Label("Folders")
+	tree := left.TreeCollection("folders", b.tree, &b.directory, h*.48)
+	if tree.Toggled != "" {
+		b.expand(tree.Toggled)
+	}
+	if tree.Changed {
+		b.open(b.directory.Cursor)
+	} else if tree.Activated != "" {
+		b.open(tree.Activated)
+	}
+	left.Label("Bookmarks")
+	marks := left.ListCollection("marks", b.bookmarks, &b.marked, h*.52-u.Theme.Height-u.Theme.Gap,
+		goi.CollectionOptions{Multi: true, DragGroup: "paths", DropGroup: "paths", Layout: b.bookmarkRow})
+	b.bookmark(marks.Drop)
+	b.open(marks.Activated)
+	left.ContextMenu("marks", []goi.MenuItem{
+		{Label: "Rename bookmark", Disabled: len(b.marked.IDs) != 1, Action: func() {
+			if len(b.marked.IDs) == 1 {
+				if it := find(b.bookmarks, b.marked.IDs[0]); it != nil {
+					b.rename, b.draft = it.ID, it.Label
+				}
+			}
+		}},
+		{Label: "Remove bookmarks", Disabled: len(b.marked.IDs) == 0, Action: func() {
+			b.bookmarks = slices.DeleteFunc(b.bookmarks, func(it goi.CollectionItem) bool { return b.marked.Contains(it.ID) })
+			b.marked.Set()
+		}},
+	})
+	right.TextField("filter", "Filter this folder", &b.filter, goi.TextFieldOptions{Clearable: true})
+	if right.State("filter").Changed {
+		b.filterItems()
+	}
+	o := goi.CollectionOptions{Multi: true, DragGroup: "paths"}
+	if switchView {
+		o.Reveal = b.selection.Cursor
+	}
+	var result goi.CollectionResult
+	right.Scope(b.dir, func(v *goi.UI) {
+		view := v.ListCollection
+		if b.view == 1 {
+			view = v.GridView
+		}
+		result = view("entries", b.shown, &b.selection, h, o)
+	})
+	b.open(result.Activated)
+	if b.status != "" {
+		u.Label(b.status, goi.LabelStyle{Ellipsis: true})
+	} else {
+		u.Label(fmt.Sprintf("%d shown   /   %d selected      Drag to Bookmarks. Right-click a bookmark for actions.", len(b.shown), len(b.selection.IDs)))
+	}
+}
+
+func (b *browser) bookmarkRow(u *goi.UI, c goi.CollectionCell) {
+	if c.Item.ID != b.rename {
+		u.IconLabel(c.Item.Icon, c.Item.Label, goi.LabelStyle{Text: c.Text, Ellipsis: true})
+		return
+	}
+	submit := u.TextField("name", "Name", &b.draft)
+	if submit || u.State("name").FocusLost {
+		if submit && b.draft != "" {
+			if it := find(b.bookmarks, b.rename); it != nil {
+				it.Label = b.draft
+			}
+		}
+		b.rename = ""
+	} else if !u.Focused("name") {
+		u.Focus("name")
+	}
+}
+
+func main() {
+	path := "."
+	if len(os.Args) > 1 {
+		path = os.Args[1]
+	}
+	root, err := filepath.Abs(path)
+	if err != nil {
+		log.Fatal(err)
+	}
+	root, err = filepath.EvalSymlinks(root)
+	if err != nil {
+		log.Fatal(err)
+	}
+	b := browser{root: root, view: 1, tree: []goi.CollectionItem{{ID: root, Label: filepath.Base(root), Icon: folder, Branch: true, Expanded: true}}}
+	b.open(root)
+	if b.dir == "" {
+		log.Fatalf("Cannot browse %s: %s", root, b.status)
+	}
+	b.expand(root)
+	if err := goi.Run(goi.Options{Title: "Goi files", Width: 960, Height: 640, MinWidth: 560, MinHeight: 420}, b.frame); err != nil {
+		log.Fatal(err)
+	}
+}

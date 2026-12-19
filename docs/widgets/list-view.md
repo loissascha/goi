@@ -1,5 +1,7 @@
 # ListView
 
+For stable item IDs, multiple selection, thumbnails, custom rows or drag-and-drop, see [ListCollection and GridView](collections.md).
+
 [Widgets](README.md) · `ListView(id string, labels []string, selected *int, height float32, style ...goi.ListStyle) bool`
 
 Use `-1` for no selection. Click a row or use Up/Down, Home or End. The view scrolls to reveal keyboard selection and returns true when the index changes. Invalid indices reset to `-1`.

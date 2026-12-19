@@ -53,6 +53,7 @@ Resize the [gallery](examples/showcase/main.go) to see columns stack. Try the [w
 | Run | Try |
 |---|---|
 | `go run ./examples/todo` | [Add tasks, mark them done and clear completed tasks](examples/todo/main.go). |
+| `go run ./examples/files [directory]` | [Browse folders](examples/files/main.go), switch between grid and list, and drag selections into temporary bookmarks. |
 | `go run ./examples/images` | [Compare fit modes](examples/images/main.go) or pass a PNG or JPEG path. |
 | `go run ./examples/canvas` | [Drag a triangle](examples/canvas/main.go) and change the canvas height. |
 | `go run ./examples/linked` | [Paint in two linked views](examples/linked/main.go), zoom at the pointer and pan with the middle button. |
