@@ -14,12 +14,14 @@ import (
 )
 
 type result struct {
-	status string
-	paths  []string
-	err    error
+	documents []desktop.Document
+	status    string
+	paths     []string
+	err       error
 }
 
 type desktopDemo struct {
+	documents           []desktop.Document
 	app                 *goi.App
 	showBackend         bool
 	showPage            bool
@@ -49,6 +51,19 @@ func (d *desktopDemo) dropped(paths []string) {
 	d.showPage = true
 	d.paths = paths
 	d.status = fmt.Sprintf("Dropped %d item(s)", len(paths))
+}
+
+func documentNames(docs []desktop.Document) []string {
+	names := make([]string, len(docs))
+	for i, doc := range docs {
+		names[i] = doc.DisplayName()
+	}
+	return names
+}
+
+func (d *desktopDemo) droppedDocuments(docs []desktop.Document) {
+	d.documents = docs
+	d.dropped(documentNames(docs))
 }
 
 // Only the frame goroutine touches UI state. A portal can stay open across
@@ -85,6 +100,9 @@ func (d *desktopDemo) poll() {
 		d.status = r.err.Error()
 	default:
 		d.status = r.status
+		if r.documents != nil {
+			d.documents = r.documents
+		}
 		if len(r.paths) > 0 {
 			d.paths = r.paths
 		}
@@ -157,6 +175,7 @@ func (d *desktopDemo) frame(ui *goi.UI) {
 		case goi.DialogAccepted:
 			if cancel != "" {
 				d.paths = nil
+				d.documents = nil
 			}
 			d.dialog, d.status = "", "Accepted"
 		case goi.DialogCanceled:
@@ -182,6 +201,15 @@ func (d *desktopDemo) frame(ui *goi.UI) {
 		if buttons[1].Button("quit", "Quit application") {
 			d.app.Quit()
 		}
+	} else if goi.Backend == "goiweb" {
+		full := ui.Window().State().Fullscreen
+		label := "Enter fullscreen"
+		if full {
+			label = "Exit fullscreen"
+		}
+		if ui.Button("fullscreen", label) {
+			ui.Window().SetFullscreen(!full)
+		}
 	} else {
 		tray := "Show tray icon"
 		if d.removeTray != nil {
@@ -193,7 +221,9 @@ func (d *desktopDemo) frame(ui *goi.UI) {
 		ui.Label("Start with -tray or -tray-only to test menus and reopening.")
 	}
 	ui.Separator()
-	if goi.Backend == "goiwayland" || goi.Backend == "goix11" || goi.Backend == "goilinux" || goi.Backend == "goicocoa" {
+	if goi.Backend == "goiweb" {
+		heading(ui, "Selected files  /  Drop files anywhere in this window")
+	} else if goi.Backend == "goiwayland" || goi.Backend == "goix11" || goi.Backend == "goilinux" || goi.Backend == "goicocoa" {
 		heading(ui, "Selected paths  /  Drop local files anywhere in this window")
 	} else {
 		heading(ui, "Selected paths  /  Drops require a Goi Linux or Cocoa backend")
@@ -214,12 +244,22 @@ func (d *desktopDemo) actions(ui *goi.UI) {
 	for _, o := range []desktop.FileDialog{{Title: "Pick a file"}, {Title: "Pick multiple files", Multiple: true}, {Title: "Pick a folder", Directory: true}} {
 		if files.Button(o.Title, o.Title) {
 			d.start(func(ctx context.Context) result {
+				if goi.Backend == "goiweb" {
+					docs, err := desktop.OpenDocuments(ctx, o)
+					return result{documents: docs, paths: documentNames(docs), status: fmt.Sprintf("Selected %d file(s)", len(docs)), err: err}
+				}
 				paths, err := desktop.OpenFiles(ctx, o)
 				return result{status: fmt.Sprintf("Selected %d item(s)", len(paths)), paths: paths, err: err}
 			})
 		}
 	}
-	if files.Button("save", "Save as… (path only)") {
+	if goi.Backend == "goiweb" {
+		if files.Button("save", "Download example.txt") {
+			d.start(func(ctx context.Context) result {
+				return result{status: "Download requested", err: desktop.SaveDocument(ctx, desktop.FileDialog{}, "example.txt", []byte("Hello from Goi!\n"))}
+			})
+		}
+	} else if files.Button("save", "Save as… (path only)") {
 		d.start(func(ctx context.Context) result {
 			path, err := desktop.SaveFile(ctx, "Save as", "example.txt")
 			return result{status: "Save path selected. No file was written.", paths: []string{path}, err: err}
@@ -231,7 +271,19 @@ func (d *desktopDemo) actions(ui *goi.UI) {
 			return result{status: "Requested browser", err: desktop.OpenURL(ctx, "https://go.dev/")}
 		})
 	}
-	if launch.Button("open", "Open first selected file") {
+	if goi.Backend == "goiweb" {
+		if launch.Button("read", "Read first file (up to 8 MiB)") {
+			if len(d.documents) == 0 {
+				d.status = "Pick or drop a file first"
+			} else {
+				doc := d.documents[0]
+				d.start(func(ctx context.Context) result {
+					b, err := doc.ReadAll(ctx, 8<<20)
+					return result{status: fmt.Sprintf("Read %d bytes from %s", len(b), doc.Name), err: err}
+				})
+			}
+		}
+	} else if launch.Button("open", "Open first selected file") {
 		if len(d.paths) == 0 {
 			d.status = "Pick or drop a file first"
 		} else {

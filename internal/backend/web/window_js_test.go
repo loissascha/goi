@@ -6,9 +6,56 @@ import (
 	"image"
 	"syscall/js"
 	"testing"
+	"time"
 
 	"github.com/loissascha/goi/internal/backend"
 )
+
+func TestTouchScrollAndPinch(t *testing.T) {
+	w := Window{}
+	w.Scale, w.touch.base = 2, 2
+	var moved float32
+	w.Input = backend.Input{
+		DirectTouch:  func(float32, float32) bool { return false },
+		SetPosition:  func(float32, float32) {},
+		Wheel:        func(y float32) { moved += y },
+		CancelDrag:   func() {},
+		CanvasScroll: func(float32, float32) bool { return false },
+		Button:       func(float32, float32, bool) { t.Fatal("gesture produced a tap") },
+	}
+	now := time.Now()
+	event := func(kind string, id int, y float32) {
+		now = now.Add(16 * time.Millisecond)
+		w.handleTouch("pointer"+kind, id, 40, y, now)
+	}
+	event("down", 1, 100)
+	event("move", 1, 96)
+	if moved != 0 {
+		t.Fatal("tap jitter scrolled")
+	}
+	event("move", 1, 50)
+	event("up", 1, 50)
+	if moved != 25 || !w.touch.coasting {
+		t.Fatal(moved, w.touch)
+	}
+	w.inertia(now.Add(16 * time.Millisecond))
+	if moved <= 25 {
+		t.Fatal("missing inertia")
+	}
+	event("down", 1, 50)
+	event("down", 2, 100)
+	event("move", 2, 150)
+	event("up", 1, 50)
+	event("up", 2, 150)
+	if w.touch.coasting || w.Scale != 4 {
+		t.Fatal(w.touch, w.Scale)
+	}
+	event("down", 1, 70)
+	event("cancel", 1, 70)
+	if len(w.touch.points) != 0 {
+		t.Fatal("canceled contact retained")
+	}
+}
 
 // Run with the Go js/wasm Node test runner; no document or GPU needed.
 func TestPresentDamage(t *testing.T) {

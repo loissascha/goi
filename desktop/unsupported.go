@@ -1,4 +1,4 @@
-//go:build !linux && ((!darwin && !windows) || ios || sdl3 || gogpu)
+//go:build !js && !linux && ((!darwin && !windows) || ios || sdl3 || gogpu)
 
 package desktop
 

@@ -21,6 +21,14 @@ type Theme struct {
 	Radius                                          float32 // corner radius of control surfaces; zero for square corners
 }
 
+// TouchTheme increases small control targets and spacing for touch screens.
+func TouchTheme(t Theme) Theme {
+	t.Height = max(48, t.Height)
+	t.Gap = max(10, t.Gap)
+	t.FontSize = max(17, t.FontSize)
+	return t
+}
+
 func Dark() Theme {
 	return Theme{
 		Background: Color{R: 22, G: 25, B: 32, A: 255},

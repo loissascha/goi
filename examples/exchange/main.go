@@ -44,6 +44,14 @@ func (a *exchange) selectPaths(paths []string) {
 	a.status = fmt.Sprintf("%d selected", len(paths))
 }
 
+func documentNames(docs []desktop.Document) []string {
+	names := make([]string, len(docs))
+	for i, d := range docs {
+		names[i] = d.DisplayName()
+	}
+	return names
+}
+
 func (a *exchange) start(u *goi.UI, op string) {
 	if a.pending != nil {
 		return
@@ -82,6 +90,11 @@ func (a *exchange) start(u *goi.UI, op string) {
 		case "Paste files":
 			r.paths, r.err = desktop.ReadFiles(ctx)
 		case "Files", "Folder":
+			if goi.Backend == "goiweb" {
+				docs, err := desktop.OpenDocuments(ctx, desktop.FileDialog{Multiple: op == "Files", Directory: op == "Folder"})
+				r.paths, r.err = documentNames(docs), err
+				break
+			}
 			r.paths, r.err = desktop.OpenFiles(ctx, desktop.FileDialog{Title: "Choose " + op, Multiple: op == "Files", Directory: op == "Folder", InitialDirectory: folder})
 			if r.err == nil && len(r.paths) > 0 {
 				r.folder = r.paths[0]
@@ -138,7 +151,8 @@ func (a *exchange) frame(u *goi.UI) {
 		u.Label(a.status, goi.LabelStyle{Ellipsis: true})
 	}
 	action := func(v *goi.UI, name string) {
-		v.Disabled(a.pending != nil || name == "Copy files" && len(a.files) == 0, func(b *goi.UI) {
+		unavailable := goi.Backend == "goiweb" && (name == "Copy files" || name == "Paste files")
+		v.Disabled(a.pending != nil || unavailable || name == "Copy files" && len(a.files) == 0, func(b *goi.UI) {
 			if b.Button(name, name) {
 				a.start(u, name)
 			}
@@ -193,6 +207,12 @@ func (a *exchange) frame(u *goi.UI) {
 	} else {
 		u.Label(label, goi.LabelStyle{Ellipsis: true})
 	}
+	if goi.Backend == "goiweb" {
+		for _, name := range a.files {
+			u.Label(name, goi.LabelStyle{Ellipsis: true})
+		}
+		return
+	}
 	row = u.Split(goi.Flex(1), goi.Fixed(118))
 	row[0].Label("Recent paths  ·  this session", u.CaptionStyle())
 	if row[1].Button("clear", "Clear list") {
@@ -225,7 +245,12 @@ func main() {
 		}
 	}
 	a := exchange{ctx: ctx, img: img, text: "Hello, desktop!  λ\nTry copying this note or the transparent PNG.", status: "Copy replaces the system clipboard. Files are references only."}
-	err := goi.Run(goi.Options{Title: "Desktop exchange", Width: 780, Height: 694, MinWidth: 560, MinHeight: 420, OnDemand: true, OnDrop: a.selectPaths}, a.frame)
+	o := goi.Options{Title: "Desktop exchange", Width: 780, Height: 694, MinWidth: 560, MinHeight: 420, OnDemand: true, OnDrop: a.selectPaths}
+	if goi.Backend == "goiweb" {
+		o.ScreenReader = true
+		o.OnDropDocuments = func(docs []desktop.Document) { a.selectPaths(documentNames(docs)) }
+	}
+	err := goi.Run(o, a.frame)
 	if err != nil {
 		log.Fatal(err)
 	}

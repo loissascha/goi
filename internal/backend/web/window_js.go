@@ -10,14 +10,22 @@ import (
 	"syscall/js"
 	"time"
 
+	"github.com/loissascha/goi/desktop"
 	"github.com/loissascha/goi/internal/backend"
+	"github.com/loissascha/goi/internal/render"
+	"github.com/loissascha/goi/internal/render/software"
+	"github.com/loissascha/goi/internal/render/webgl"
 )
 
 type Window struct {
 	backend.Config
-	Wake          <-chan struct{}
-	OnDemand      bool
-	FrameInterval time.Duration
+	Wake                <-chan struct{}
+	OnDemand            bool
+	FrameInterval       time.Duration
+	OnDrop              func([]desktop.Document)
+	drops               [][]desktop.Document
+	fullscreen, focused bool
+	touch               touchState
 
 	canvas, editor, ctx, pixels js.Value
 	width, height               int
@@ -47,7 +55,7 @@ func (w *Window) listen(target js.Value, name string, handle func(js.Value)) {
 	})
 }
 
-func (w *Window) Run(draw func(int, int, float32) (*image.RGBA, image.Rectangle, bool, error)) error {
+func (w *Window) Run(display *render.Frame, draw func(int, int, float32) (bool, error)) error {
 	g := js.Global()
 	doc := g.Get("document")
 	if !doc.Truthy() || !doc.Get("body").Truthy() {
@@ -61,23 +69,52 @@ func (w *Window) Run(draw func(int, int, float32) (*image.RGBA, image.Rectangle,
 		w.canvas.Get("style").Set("cssText", fmt.Sprintf("display:block;width:%dpx;height:%dpx", w.Width, w.Height))
 		doc.Get("body").Call("appendChild", w.canvas)
 	}
-	w.ctx = w.canvas.Call("getContext", "2d")
-	if !w.ctx.Truthy() {
-		return fmt.Errorf("goiweb: Canvas 2D unavailable")
-	}
 	defer func() {
 		for i := len(w.cleanup) - 1; i >= 0; i-- {
 			w.cleanup[i]()
 		}
 	}()
+	var gpu webgl.Device
+	if w.Renderer == "" && w.canvas.Get("dataset").Get("renderer").String() == "webgl2" {
+		w.Renderer = "webgl2"
+	}
+	var history render.History
+	var lost, restore bool
+	if w.Renderer == "webgl2" {
+		w.ctx = w.canvas.Call("getContext", "webgl2", map[string]any{"alpha": false, "antialias": false, "preserveDrawingBuffer": true})
+		if w.ctx.Truthy() {
+			display.LinearImages = true
+			defer gpu.Close()
+			if err := gpu.Init(w.ctx); err != nil {
+				return err
+			}
+			w.listen(w.canvas, "webglcontextlost", func(e js.Value) { e.Call("preventDefault"); lost = true })
+			w.listen(w.canvas, "webglcontextrestored", func(js.Value) { lost = false; restore = true })
+		}
+	}
+	if !w.ctx.Truthy() {
+		w.Renderer = "software"
+		w.ctx = w.canvas.Call("getContext", "2d")
+		if !w.ctx.Truthy() {
+			return fmt.Errorf("goiweb: Canvas 2D unavailable")
+		}
+	}
 	w.canvas.Set("tabIndex", 0)
 	w.canvas.Get("style").Set("touchAction", "none")
 	title := func(s string) error { doc.Set("title", s); return nil }
 	title(w.Title)
 	noop := func() error { return nil }
+	w.bindServices(doc)
 	w.Open(backend.Driver{Title: title, Minimize: noop, Maximize: noop, Restore: noop,
-		Fullscreen: func(bool) error { return nil }}, copyText)
+		Fullscreen: w.setFullscreen}, w.copyText)
 	w.bindInput(doc)
+	w.touch.base = w.Scale
+	if media := g.Get("matchMedia"); media.Truthy() {
+		w.touch.reduced = g.Call("matchMedia", "(prefers-reduced-motion: reduce)").Get("matches").Bool()
+	}
+	if viewport := g.Get("visualViewport"); viewport.Truthy() {
+		w.listen(viewport, "resize", func(js.Value) {})
+	}
 	w.listen(g, "resize", func(js.Value) {})
 	if ro := g.Get("ResizeObserver"); ro.Truthy() {
 		resize := js.FuncOf(func(js.Value, []js.Value) any { w.invalidate(); return nil })
@@ -93,12 +130,17 @@ func (w *Window) Run(draw func(int, int, float32) (*image.RGBA, image.Rectangle,
 	frame := js.FuncOf(func(js.Value, []js.Value) any { ticks <- struct{}{}; return nil })
 	defer frame.Release()
 	var next time.Time
+	var reveal bool
 	for {
 		g.Call("requestAnimationFrame", frame)
 		<-ticks
 		if w.Dispatch() {
 			return nil
 		}
+		for _, files := range w.drops {
+			w.OnDrop(files)
+		}
+		w.drops = nil
 		now := time.Now()
 		if now.Before(next) {
 			continue
@@ -115,18 +157,42 @@ func (w *Window) Run(draw func(int, int, float32) (*image.RGBA, image.Rectangle,
 		if width > 16384 || height > 16384 || width*height > 32<<20 {
 			return fmt.Errorf("goiweb: canvas too large: %.0f×%.0f", width, height)
 		}
-		if width > 0 && height > 0 {
+		if width > 0 && height > 0 && !lost {
+			if restore {
+				if err := gpu.Init(w.ctx); err != nil {
+					return err
+				}
+				restore = false
+			}
 			scale := float32(dpr) * w.Scale
-			w.logicalHeight = float32(height) / scale
-			img, damage, closed, err := draw(int(width), int(height), scale)
+			h := float32(height) / scale
+			// A second pass uses the new scroll limits and nested viewports.
+			if (reveal || h != w.logicalHeight) && w.Input.Editing() {
+				w.Input.RevealFocus(h)
+			}
+			reveal = h != w.logicalHeight && w.Input.Editing()
+			if reveal {
+				w.invalidate()
+			}
+			w.logicalHeight = h
+			w.inertia(now)
+			closed, err := draw(int(width), int(height), scale)
 			if closed || err != nil {
 				return err
 			}
-			w.present(img, damage)
+			if w.Renderer == "webgl2" {
+				w.resize(int(width), int(height))
+				if err := gpu.Draw(display); err != nil {
+					return err
+				}
+			} else {
+				damage := software.Redraw(display, &history)
+				w.present(display.Pixels, damage)
+			}
 			w.updateCursor()
 			w.syncEditor(doc, rect)
 		}
-		if w.OnDemand || width == 0 || height == 0 {
+		if w.OnDemand && !w.touch.coasting || width == 0 || height == 0 || lost {
 			select {
 			case <-w.events:
 			case <-w.Wake:
@@ -135,12 +201,19 @@ func (w *Window) Run(draw func(int, int, float32) (*image.RGBA, image.Rectangle,
 	}
 }
 
-func (w *Window) present(img *image.RGBA, damage image.Rectangle) {
-	width, height := img.Rect.Dx(), img.Rect.Dy()
+func (w *Window) resize(width, height int) bool {
 	if width != w.width || height != w.height {
 		w.width, w.height = width, height
 		w.canvas.Set("width", width)
 		w.canvas.Set("height", height)
+		return true
+	}
+	return false
+}
+
+func (w *Window) present(img *image.RGBA, damage image.Rectangle) {
+	width, height := img.Rect.Dx(), img.Rect.Dy()
+	if w.resize(width, height) {
 		w.pixels = w.ctx.Call("createImageData", width, height)
 		damage = img.Rect
 	}

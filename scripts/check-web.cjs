@@ -1,0 +1,258 @@
+// From the repo root with Playwright available: node scripts/check-web.cjs
+const {chromium} = require("playwright");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const os = require("node:os");
+const http = require("node:http");
+const {execFileSync} = require("node:child_process");
+
+async function check(dir, server) {
+  const tool = path.join(dir, "goi-web");
+  execFileSync("go", ["build", "-o", tool, "./cmd/goi-web"]);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM || undefined,
+    args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+  });
+  try {
+    const page = await browser.newPage({viewport: {width: 1280, height: 800},
+      permissions: ["clipboard-read", "clipboard-write", "notifications"]});
+    page.setDefaultTimeout(8000);
+    const errors = [];
+    page.on("pageerror", e => errors.push(e.message));
+    page.on("console", m => {
+      if (m.type() === "error" || /panic:|fatal error:|GL_INVALID|released function/.test(m.text())) errors.push(m.text());
+    });
+    const frames = () => page.evaluate(() => new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const ready = async () => {
+      await page.waitForFunction(() => document.querySelector("#goi").width === innerWidth);
+      await frames();
+      assert.deepEqual(errors, []);
+    };
+    async function run(name, ...flags) {
+      const key = name + (flags.includes("webgl2") ? "-gl" : "");
+      console.log("Browser:", key);
+      execFileSync(tool, ["-o", path.join(dir, key), ...flags, `./examples/${name}`]);
+      await page.goto(`http://127.0.0.1:${server.address().port}/${key}/`);
+      await ready();
+    }
+    const activate = async name => {
+      await page.getByRole("button", {name, exact: true}).evaluate(el => el.click());
+      await frames();
+    };
+    async function status(text) {
+      try {
+        await page.waitForFunction(s => document.querySelector("#goi-controls").textContent.includes(s), text);
+      } catch (e) {
+        console.error("Expected", text, "got", await page.locator("body").ariaSnapshot(), errors);
+        throw e;
+      }
+    }
+    await run("showcase", "-pwa", "-name", "Goi test");
+    assert.match(await page.locator('link[rel="icon"]').getAttribute("href"), /^data:image\/png;base64,/);
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
+    await page.context().setOffline(true);
+    await page.reload();
+    await ready();
+    await page.context().setOffline(false);
+    await page.mouse.click(912, 38);
+    await status("Native pickers");
+    const single = page.waitForEvent("filechooser");
+    await page.mouse.click(120, 230);
+    assert.equal((await single).isMultiple(), false);
+    await page.locator('input[type="file"]').dispatchEvent("cancel");
+    await status("Canceled");
+    const file = {name: "hello.txt", mimeType: "text/plain", buffer: Buffer.from("hello")};
+    const chooser = page.waitForEvent("filechooser");
+    await page.mouse.click(120, 262);
+    await (await chooser).setFiles([file, {...file, name: "two.txt"}]);
+    await status("Selected 2 file(s)");
+    await activate("Read first file (up to 8 MiB)");
+    await status("Read 5 bytes from hello.txt");
+    const download = page.waitForEvent("download");
+    await activate("Download example.txt");
+    assert.equal(fs.readFileSync(await (await download).path(), "utf8"), "Hello from Goi!\n");
+    await page.evaluate(() => {
+      const dt = new DataTransfer();
+      dt.items.add(new File(["abc"], "drop.txt"));
+      document.querySelector("#goi").dispatchEvent(new DragEvent("drop", {dataTransfer: dt}));
+    });
+    await status("Dropped 1 item(s)");
+    await activate("Read first file (up to 8 MiB)");
+    await status("Read 3 bytes from drop.txt");
+    const folder = path.join(dir, "folder");
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, "sample.txt"), "test");
+    const selection = page.waitForEvent("filechooser");
+    await page.mouse.click(100, 325);
+    await (await selection).setFiles(folder);
+    await status("folder/sample.txt");
+    await page.mouse.click(100, 413);
+    await page.waitForFunction(() => !!document.fullscreenElement);
+    await page.mouse.click(100, 413);
+    await page.waitForFunction(() => !document.fullscreenElement);
+    await frames();
+    await page.mouse.click(510, 325);
+    if (await page.evaluate(() => Notification.permission === "denied")) {
+      await status("notification permission denied");
+      console.log("Notifications denied by headless browser; checking delivery with a stub");
+      await page.evaluate(() => {
+        Object.defineProperty(window.Notification, "permission", {value:"granted"});
+        ServiceWorkerRegistration.prototype.showNotification = async (title, options) => {
+          window.sent = [title, options.body];
+        };
+      });
+      await page.mouse.click(510, 325);
+      await status("Notification sent");
+      assert.deepEqual(await page.evaluate(() => window.sent), ["Widget gallery", "Hello from Goi!"]);
+    } else {
+      await status("Notification sent");
+      await page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.ready;
+        const notifications = await registration.getNotifications();
+        if (!notifications.some(n => n.body === "Hello from Goi!")) throw Error("Notification missing");
+        notifications.forEach(n => n.close());
+      });
+    }
+    await page.context().route("https://go.dev/**", route => route.fulfill({body: "Test link"}));
+    const popup = page.waitForEvent("popup");
+    await page.mouse.click(500, 233);
+    const tab = await popup;
+    await tab.waitForURL("https://go.dev/");
+    await tab.close();
+    const mobile = await browser.newPage({viewport: {width: 390, height: 640}, isMobile: true,
+      hasTouch: true, deviceScaleFactor: 2});
+    mobile.on("pageerror", e => errors.push(e.message));
+    await mobile.goto(page.url());
+    await mobile.waitForFunction(() => document.querySelector("#goi").width === 780);
+    await mobile.touchscreen.tap(90, 345);
+    await mobile.waitForFunction(() => document.activeElement.id === "goi-input");
+    await mobile.keyboard.type("Hello");
+    await mobile.waitForFunction(() => document.querySelector("#goi-controls").textContent.includes("Hello"));
+    const session = await mobile.context().newCDPSession(mobile);
+    const touch = (type, points) => session.send("Input.dispatchTouchEvent", {type, touchPoints: points.map(([x, y], id) => ({x, y, id}))});
+    await touch("touchStart", [[140, 540]]);
+    await touch("touchMove", [[140, 410]]);
+    await touch("touchMove", [[140, 270]]);
+    await touch("touchEnd", []);
+    await mobile.waitForFunction(() => document.querySelector('[aria-label="Name your signal..."]')?.hidden);
+    const header = await mobile.evaluate(() => [...document.querySelector("#goi").getContext("2d").getImageData(55, 55, 1, 1).data]);
+    await touch("touchStart", [[100, 120], [200, 120]]);
+    await touch("touchMove", [[50, 120], [250, 120]]);
+    await touch("touchEnd", []);
+    await mobile.waitForFunction(previous => document.querySelector("#goi").getContext("2d").getImageData(55, 55, 1, 1).data.some((v,i) => v !== previous[i]), header);
+    await mobile.close();
+    await run("todo");
+    await page.mouse.click(125, 85);
+    await page.keyboard.type("Test this");
+    await page.keyboard.insertText(" café");
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Control+x");
+    await frames();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "Test this café");
+    await page.keyboard.press("Control+v");
+    await page.keyboard.type("!");
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Control+c");
+    await frames();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "Test this café!");
+    await page.keyboard.press("Enter");
+    await page.setViewportSize({width: 365, height: 500});
+    await ready();
+    await page.setViewportSize({width: 1280, height: 800});
+    await run("exchange");
+    await page.mouse.click(800, 304);
+    await status("Copied");
+    await page.mouse.click(1100, 304);
+    await status("Pasted PNG");
+    await run("accessibility");
+    const checkbox = page.getByRole("checkbox", {name: "High contrast"});
+    await checkbox.evaluate(el => el.click());
+    await frames();
+    assert.equal(await checkbox.getAttribute("aria-checked"), "true");
+    await run("canvas");
+    const sample = () => page.evaluate(() => {
+      const src = document.querySelector("#goi"), copy = document.createElement("canvas");
+      copy.width = src.width;
+      copy.height = src.height;
+      const ctx = copy.getContext("2d");
+      ctx.drawImage(src, 0, 0);
+      return [...ctx.getImageData(640, 165, 1, 1).data];
+    });
+    const software = await sample();
+    await run("canvas", "-renderer", "webgl2");
+    assert.equal(await page.evaluate(() => document.querySelector("#goi").getContext("webgl2")?.getError()), 0);
+    const gpu = await sample();
+    assert.ok(gpu.every((v, i) => Math.abs(v - software[i]) <= 2), `${gpu} vs ${software}`);
+    await page.mouse.move(640, 165);
+    await page.mouse.down();
+    await page.mouse.move(120, 210);
+    await frames();
+    assert.notDeepEqual(await sample(), gpu);
+    await page.mouse.up();
+    await frames();
+    await page.evaluate(() => {
+      const canvas = document.querySelector("#goi");
+      const ext = canvas.getContext("webgl2").getExtension("WEBGL_lose_context");
+      canvas.addEventListener("webglcontextlost", () => setTimeout(() => ext.restoreContext(), 100), {once:true});
+      canvas.addEventListener("webglcontextrestored", () => { window.restored = true; }, {once:true});
+      ext.loseContext();
+    });
+    await page.waitForFunction(() => window.restored);
+    await frames();
+    assert.deepEqual(await sample(), gpu);
+    await page.addInitScript(() => {
+      if (location.pathname.endsWith("/canvas-gl/")) {
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function(kind, ...args) {
+          return kind === "webgl2" ? null : get.call(this, kind, ...args);
+        };
+      }
+    });
+    await page.reload();
+    await ready();
+    assert.deepEqual(await sample(), software);
+    await run("studio", "-renderer", "webgl2");
+    assert.equal(await page.evaluate(() => document.querySelector("#goi").getContext("webgl2")?.getError()), 0);
+    if (process.argv.includes("--extended")) {
+      const report = [];
+      page.on("console", m => report.push(m.text()));
+      await run("performance");
+      await page.waitForFunction(() => document.getElementById("status").textContent === "Application closed.", null, {timeout: 20000});
+      assert.ok(report.some(s => s.includes("backend=goiweb")));
+      console.log(report.filter(s => /idle:|worker wake:|animation period=/.test(s)).join("\n"));
+      for (const name of ["colors", "docking", "editor", "envelope", "fonts", "forms", "images", "inspector",
+        "largeedit", "layers", "linked", "preferences", "starterchecklist", "startertext", "vector", "window", "windows", "workspace"]) {
+        await run(name);
+        await page.keyboard.press("Tab");
+        await page.mouse.move(380, 240);
+        await page.mouse.wheel(0, 120);
+        await frames();
+      }
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+}
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "goi-web-"));
+const server = http.createServer((req, res) => {
+  const [, app, asset] = /^\/([a-z-]+)\/([\w.-]*)$/.exec(req.url) || [];
+  const file = asset || "index.html";
+  if (!app || !/^[\w-]+\.(html|js|wasm|webmanifest|png)$/.test(file) || !fs.existsSync(path.join(dir, app, file))) {
+    res.writeHead(404).end();
+    return;
+  }
+  res.setHeader("Content-Type", {html: "text/html", js: "text/javascript", wasm: "application/wasm",
+    webmanifest: "application/manifest+json", png: "image/png"}[file.split(".").pop()]);
+  fs.createReadStream(path.join(dir, app, file)).pipe(res);
+});
+server.listen(0, "127.0.0.1", async () => {
+  try { await check(dir, server); }
+  finally {
+    server.close();
+    fs.rmSync(dir, {recursive: true, force: true});
+  }
+});

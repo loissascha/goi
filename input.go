@@ -340,6 +340,21 @@ func nextTabStop(targets []target, from string, reverse bool) string {
 
 func (s *windowState) backendInput() backend.Input {
 	return backend.Input{
+		RevealFocus: s.revealFocus,
+		DirectTouch: func(x, y float32) bool {
+			for _, v := range s.views {
+				if v.hasScrollbar() && contains(v.track(), x, y) || v.xAxis != nil && v.xAxis.hasScrollbar() && contains(v.xAxis.track(), x, y) {
+					return true
+				}
+			}
+			for j := len(s.targets) - 1; j >= 0; j-- {
+				t := s.targets[j]
+				if contains(t.box, x, y) {
+					return t.custom || t.slider || t.rangeSlider
+				}
+			}
+			return false
+		},
 		Editing: s.editing,
 		HandlesCloseKey: func() bool {
 			k := Shortcut{Key: 'W', Mods: ModShortcut}

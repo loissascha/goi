@@ -5,6 +5,7 @@ package web
 import (
 	"fmt"
 	"syscall/js"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -22,8 +23,12 @@ func (w *Window) focus() {
 	target := w.canvas
 	if w.Input.Editing() {
 		target = w.editor
+		target.Call("removeAttribute", "aria-hidden")
 	}
 	target.Call("focus", map[string]any{"preventScroll": true})
+	if target.Equal(w.canvas) {
+		w.editor.Call("setAttribute", "aria-hidden", "true")
+	}
 }
 
 // A frame can request focus or remove the focused editor without a DOM
@@ -50,23 +55,27 @@ func (w *Window) bindInput(doc js.Value) {
 	// and paste. The application string and selection stay in Goi.
 	t := doc.Call("createElement", "textarea")
 	w.editor = t
+	t.Set("id", "goi-input")
 	t.Set("tabIndex", -1)
 	t.Set("spellcheck", false)
 	t.Set("autocapitalize", "off")
+	t.Set("autocomplete", "off")
+	t.Call("setAttribute", "autocorrect", "off")
 	t.Call("setAttribute", "aria-label", w.Title)
 	t.Get("style").Set("cssText", "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none;font-size:16px")
 	doc.Get("body").Call("appendChild", t)
 	w.cleanup = append(w.cleanup, func() { t.Call("remove") })
 	in := &w.Input
 	for _, el := range []js.Value{t, w.canvas} {
-		w.listen(el, "focus", func(js.Value) { w.State(false, false, true) })
+		w.listen(el, "focus", func(js.Value) { w.setFocused(true) })
 		w.listen(el, "blur", func(e js.Value) {
 			to := e.Get("relatedTarget")
 			if !to.Equal(t) && !to.Equal(w.canvas) {
+				w.touch.reset()
 				w.composing = false
 				t.Set("value", "")
 				in.Blur()
-				w.State(false, false, false)
+				w.setFocused(false)
 			}
 		})
 		w.listen(el, "keydown", w.key)
@@ -97,6 +106,10 @@ func (w *Window) bindInput(doc js.Value) {
 			return
 		}
 		switch e.Get("inputType").String() {
+		case "deleteWordBackward":
+			in.Key(backend.KeyDeleteWordLeft, false)
+		case "deleteWordForward":
+			in.Key(backend.KeyDeleteWordRight, false)
 		case "deleteContentBackward":
 			in.Key(backend.KeyBackspace, false)
 		case "deleteContentForward":
@@ -129,7 +142,8 @@ func modifiers(e js.Value) backend.Modifiers {
 
 func (w *Window) pointer(e js.Value) {
 	kind := e.Get("type").String()
-	if kind != "wheel" && !e.Get("isPrimary").Bool() {
+	touch := e.Get("pointerType").String() == "touch"
+	if !touch && kind != "wheel" && !e.Get("isPrimary").Bool() {
 		return
 	}
 	in := &w.Input
@@ -137,6 +151,20 @@ func (w *Window) pointer(e js.Value) {
 	r := w.canvas.Call("getBoundingClientRect")
 	x := float32(e.Get("clientX").Float()-r.Get("left").Float()) / w.Scale
 	y := float32(e.Get("clientY").Float()-r.Get("top").Float()) / w.Scale
+	if touch {
+		if kind == "pointerleave" {
+			return
+		}
+		e.Call("preventDefault")
+		if kind == "pointerdown" && e.Get("isTrusted").Bool() {
+			w.canvas.Call("setPointerCapture", e.Get("pointerId"))
+		}
+		w.handleTouch(kind, e.Get("pointerId").Int(), x*w.Scale, y*w.Scale, time.Now())
+		return
+	}
+	if kind == "wheel" || kind == "pointerdown" {
+		w.touch.coasting = false
+	}
 	switch kind {
 	case "pointercancel":
 		in.CancelDrag()
@@ -225,7 +253,13 @@ func (w *Window) key(e js.Value) {
 		case 'A':
 			in.Key(backend.KeySelectAll, false)
 		case 'C':
-			in.Key(backend.KeyCopy, false)
+			if !repeat {
+				in.Key(backend.KeyCopy, false)
+			}
+		case 'X':
+			if !repeat {
+				in.Key(backend.KeyCut, false)
+			}
 		case 'Z', 'Y':
 			// Handled by Command.
 		default:
@@ -241,7 +275,19 @@ func (w *Window) key(e js.Value) {
 	e.Call("preventDefault")
 }
 
-func copyText(s string) bool {
+func (w *Window) copyText(s string) bool {
+	// Goi deletes a cut selection only on synchronous success. A pending
+	// Clipboard API promise alone can't provide that guarantee.
+	doc := js.Global().Get("document")
+	if doc.Get("activeElement").Equal(w.editor) && doc.Get("execCommand").Truthy() && !w.composing {
+		w.editor.Set("value", s)
+		w.editor.Call("select")
+		copied := doc.Call("execCommand", "copy").Bool()
+		w.editor.Set("value", "")
+		if copied {
+			return true
+		}
+	}
 	c := js.Global().Get("navigator").Get("clipboard")
 	if c.Truthy() && c.Get("writeText").Truthy() {
 		c.Call("writeText", s).Call("catch", js.Global().Get("console").Get("warn"))

@@ -1,4 +1,4 @@
-//go:build !linux || android
+//go:build (!linux && !js) || android
 
 package a11y
 

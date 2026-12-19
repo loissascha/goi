@@ -2,6 +2,8 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
 	_ "embed"
 	"flag"
 	"fmt"
@@ -19,6 +21,10 @@ var index []byte
 func main() {
 	out := flag.String("o", "dist/web", "output directory")
 	serve := flag.Bool("serve", false, "serve the built files at http://127.0.0.1:8080")
+	pwa := flag.Bool("pwa", false, "include an installable manifest and offline worker")
+	name := flag.String("name", "Goi", "installed application name")
+	icon := flag.String("icon", "", "square PNG for installed application icons")
+	renderer := flag.String("renderer", "", "default renderer: software or webgl2")
 	flag.Parse()
 	pkg := "."
 	if flag.NArg() == 1 {
@@ -26,13 +32,27 @@ func main() {
 	} else if flag.NArg() != 0 {
 		log.Fatal("usage: goi-web [-o directory] [-serve] [main-package]")
 	}
-	if err := build(pkg, *out); err != nil {
+	if *renderer != "" && *renderer != "software" && *renderer != "webgl2" {
+		log.Fatal("expected software or webgl2")
+	}
+	page := bytes.Replace(index, []byte(`data-renderer=""`), []byte(`data-renderer="`+*renderer+`"`), 1)
+	if *pwa {
+		page = bytes.Replace(page, []byte("<!-- manifest -->"), []byte(`<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#161920">`), 1)
+	}
+	if err := build(pkg, *out, page); err != nil {
 		log.Fatal(err)
+	}
+	files := []string{"index.html", "wasm_exec.js", "app.wasm"}
+	if *pwa {
+		if err := packagePWA(*out, *name, *icon); err != nil {
+			log.Fatal(err)
+		}
+		files = append(files, "app.webmanifest", "icon-192.png", "icon-512.png", "sw.js")
 	}
 	fmt.Println("Built", filepath.Join(*out, "index.html"))
 	if *serve {
 		mux := http.NewServeMux()
-		for _, name := range []string{"index.html", "wasm_exec.js", "app.wasm"} {
+		for _, name := range files {
 			path := "/" + name
 			if name == "index.html" {
 				path = "/{$}"
@@ -41,6 +61,12 @@ func main() {
 				w.Header().Set("Cache-Control", "no-store")
 				if name == "app.wasm" {
 					w.Header().Set("Content-Type", "application/wasm")
+					w.Header().Set("Vary", "Accept-Encoding")
+					if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+						w.Header().Set("Content-Encoding", "gzip")
+						http.ServeFile(w, r, filepath.Join(*out, "app.wasm.gz"))
+						return
+					}
 				}
 				http.ServeFile(w, r, filepath.Join(*out, name))
 			})
@@ -50,7 +76,7 @@ func main() {
 	}
 }
 
-func build(pkg, out string) error {
+func build(pkg, out string, page []byte) error {
 	if err := os.MkdirAll(out, 0755); err != nil {
 		return err
 	}
@@ -63,7 +89,7 @@ func build(pkg, out string) error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command("go", "build", "-buildmode=exe", "-o", filepath.Join(out, "app.wasm"), "--", pkg)
+	cmd := exec.Command("go", "build", "-trimpath", "-ldflags=-s -w", "-buildmode=exe", "-o", filepath.Join(out, "app.wasm"), "--", pkg)
 	cmd.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm", "CGO_ENABLED=0")
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
@@ -72,5 +98,21 @@ func build(pkg, out string) error {
 	if err := os.WriteFile(filepath.Join(out, "wasm_exec.js"), runtime, 0644); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(out, "index.html"), index, 0644)
+	wasm, err := os.ReadFile(filepath.Join(out, "app.wasm"))
+	if err != nil {
+		return err
+	}
+	var buf bytes.Buffer
+	z := gzip.NewWriter(&buf)
+	if _, err = z.Write(wasm); err != nil {
+		return err
+	}
+	if err = z.Close(); err != nil {
+		return err
+	}
+	if err = os.WriteFile(filepath.Join(out, "app.wasm.gz"), buf.Bytes(), 0644); err != nil {
+		return err
+	}
+	fmt.Printf("Wasm: %d bytes (%d gzip)\n", len(wasm), buf.Len())
+	return os.WriteFile(filepath.Join(out, "index.html"), page, 0644)
 }

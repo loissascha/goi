@@ -85,7 +85,11 @@ func main() {
 	g := defaults()
 	g.desktop = newDesktopDemo()
 	options := goi.Options{Title: "Goi · Widget gallery", Width: 1000, Height: 650, Renderer: *renderer,
-		AppID: "io.github.loissascha.GoiShowcase", OnDrop: g.desktop.dropped}
+		AppID: "io.github.loissascha.GoiShowcase", Icon: trayImage(), OnDrop: g.desktop.dropped}
+	if goi.Backend == "goiweb" {
+		options.ScreenReader = true
+		options.OnDropDocuments = g.desktop.droppedDocuments
+	}
 	var err error
 	if *tray || *hidden {
 		err = g.runInTray(options, *hidden)

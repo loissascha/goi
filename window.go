@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/loissascha/goi/desktop"
 	"github.com/loissascha/goi/internal/a11y"
 	"github.com/loissascha/goi/internal/platform"
 )
@@ -27,20 +28,21 @@ type Options struct {
 	FixedSize           bool // disable user resizing at the initial windowed size
 	Maximized           bool
 	Fullscreen          bool
-	Decorations         DecorationMode  // Goi Linux, Cocoa and Win32: automatic by default
-	TitleBar            *TitleBarStyle  // appearance of Goi-drawn decorations
-	Theme               *Theme          // nil selects the system theme when the window opens
-	Scale               float32         // multiplier for the OS display scale
-	Font                []byte          // optional TrueType/OpenType font
-	Renderer            string          // Goi Linux/Cocoa/Win32 default to software; opt into "gles" on Linux or "metal" on Cocoa
-	FrameInterval       time.Duration   // Goi Linux, Cocoa and Win32: minimum time between frame starts
-	IdleInterval        time.Duration   // longer interval after unchanged frames; see backend defaults
-	OnDemand            bool            // Stop periodic draws when idle. Schedule animations with RequestRedrawAt.
-	ScreenReader        bool            // Opt in to native accessibility where supported (Linux AT-SPI).
-	Library             string          // SDL3 library path (only with -tags sdl3)
-	OnClose             func(*Renderer) // release resources before renderer destruction
-	OnCloseRequest      func() bool     // return false to keep the window open; see UI.ConfirmClose
-	OnDrop              func([]string)  // Goi Linux, Cocoa and Win32: receive local file drops before the frame
+	Decorations         DecorationMode           // Goi Linux, Cocoa and Win32: automatic by default
+	TitleBar            *TitleBarStyle           // appearance of Goi-drawn decorations
+	Theme               *Theme                   // nil selects the system theme when the window opens
+	Scale               float32                  // multiplier for the OS display scale
+	Font                []byte                   // optional TrueType/OpenType font
+	Renderer            string                   // Software by default; optional "gles" on Linux, "metal" on Cocoa, "webgl2" on web
+	FrameInterval       time.Duration            // Goi Linux, Cocoa and Win32: minimum time between frame starts
+	IdleInterval        time.Duration            // longer interval after unchanged frames; see backend defaults
+	OnDemand            bool                     // Stop periodic draws when idle. Schedule animations with RequestRedrawAt.
+	ScreenReader        bool                     // Opt in to Linux AT-SPI or browser accessibility.
+	Library             string                   // SDL3 library path (only with -tags sdl3)
+	OnClose             func(*Renderer)          // release resources before renderer destruction
+	OnCloseRequest      func() bool              // return false to keep the window open; see UI.ConfirmClose
+	OnDrop              func([]string)           // Goi Linux, Cocoa and Win32: receive local file drops before the frame
+	OnDropDocuments     func([]desktop.Document) // Dropped files on web or desktop; read contents on a worker.
 }
 
 type windowState struct {
@@ -117,6 +119,19 @@ func Run(o Options, frame func(*UI)) error {
 }
 
 func runWindow(o Options, frame func(*UI), app *App) error {
+	if fn := o.OnDropDocuments; fn != nil && Backend != "goiweb" {
+		paths := o.OnDrop
+		o.OnDrop = func(names []string) {
+			docs := make([]desktop.Document, len(names))
+			for i, name := range names {
+				docs[i] = desktop.LocalDocument(name)
+			}
+			fn(docs)
+			if paths != nil {
+				paths(names)
+			}
+		}
+	}
 	if err := o.configureWindow(); err != nil {
 		return err
 	}
@@ -128,6 +143,9 @@ func runWindow(o Options, frame func(*UI), app *App) error {
 		theme = *o.Theme
 	} else if !PrefersDark() {
 		theme = Light()
+	}
+	if o.Theme == nil && prefersTouch() {
+		theme = TouchTheme(theme)
 	}
 	if theme.Height <= 0 || theme.FontSize <= 0 || theme.Gap < 0 || theme.Padding < 0 {
 		return fmt.Errorf("invalid theme dimensions")

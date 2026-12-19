@@ -4,6 +4,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Browser validation
 
+- [x] `goiweb` in headless Chromium 158, Linux: run [the browser suite](web.md#checks). Verified chooser selection, folder-relative names, file reads, drops, download contents, fullscreen, URL opening with a local test response, text cut/paste, PNG clipboard exchange, ARIA checkbox activation, PWA offline reload, simulated touch scrolling and pinch, WebGL 2 triangle sampling and context restoration under SwiftShader. Headless notifications were denied; the success payload used a stub. Headless Firefox 162 also ran the showcase, edited text, read a synthetic dropped file and resized to 400×550. No Pici workaround removed or verified.
+- [ ] Follow the [manual checklist](web.md#manual-checks-by-example) on Safari and physical iOS/Android, verify actual permission prompts and notifications, home-screen installation and updates, GPU rendering, screen reader behavior and IME. Check Firefox dialogs and clipboard restrictions separately.
 - [x] `goiweb` software, headless Chromium 158 on Linux at 1.5×: [TODO walkthrough](web.md#checks) with clipboard permission, emulated touch and a 720 → 365 CSS pixel resize. Checked showcase wheel scrolling, Close and textarea removal, and canvas dragging. Performance probe: zero idle callbacks in three seconds and no skipped 105 ms intervals across 15 samples. No Pici workaround removed or verified.
 - [ ] Repeat in Firefox, Safari and on physical phones. Verify real IME composition, virtual keyboard placement, focus changes and clipboard permission denial. Desktop clipboard interoperability remains the highest outstanding desktop validation priority.
 

@@ -5,6 +5,7 @@ package platform
 import (
 	"time"
 
+	"github.com/loissascha/goi/desktop"
 	"github.com/loissascha/goi/internal/backend"
 	"github.com/loissascha/goi/internal/render"
 	"github.com/loissascha/goi/internal/titlebar"
@@ -33,6 +34,7 @@ type Window struct {
 	FrameInterval, IdleInterval time.Duration
 	OnDemand                    bool
 	OnDrop                      func([]string)
+	OnDropDocuments             func([]desktop.Document)
 	ClientDecorations           bool
 	Bar                         *titlebar.Bar
 	BarHeight                   int

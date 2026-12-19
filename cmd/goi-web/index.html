@@ -2,21 +2,35 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <link rel="preload" href="app.wasm" as="fetch" crossorigin>
+  <!-- manifest -->
   <title>Goi</title>
   <style>
     :root { color-scheme: light dark; font: 16px system-ui, sans-serif }
-    body { margin: 0 }
-    #goi { display: block; width: 100vw; height: 100vh; height: 100dvh; outline: none }
+    body { margin: 0; overflow: hidden; box-sizing: border-box; height: 100vh; height: 100dvh;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
+    #goi { display: block; width: 100%; height: 100%; outline: none }
     #status { position: fixed; inset: 0; padding: 2rem; background: Canvas }
   </style>
 </head>
 <body>
-  <canvas id="goi"></canvas>
+  <canvas id="goi" data-renderer=""></canvas>
   <div id="status" role="status">Loading…</div>
   <script src="wasm_exec.js"></script>
   <script type="module">
     const status = document.getElementById("status");
+    const viewport = window.visualViewport;
+    if (viewport) {
+      const resize = () => {
+        if (viewport.scale === 1) document.body.style.height = `${viewport.height}px`;
+      };
+      viewport.addEventListener("resize", resize);
+      resize();
+    }
+    if (document.querySelector('link[rel="manifest"]') && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(console.warn);
+    }
     try {
       const go = new Go();
       const result = await WebAssembly.instantiateStreaming(fetch("app.wasm"), go.importObject);
