@@ -39,7 +39,7 @@ Keep the `goi.Run` callback, widgets and application state. Check these boundari
 
 - All imported packages must compile for `js/wasm` without cgo. Isolate native dependencies in files with `//go:build !js` and provide browser implementations in `_js.go` files.
 - Embed bundled resources with `//go:embed`. Use [document pickers and downloads](#files-and-browser-services) for user files. A browser cannot browse arbitrary local paths or use a desktop settings directory.
-- Plan for one canvas. Detached windows, tray icons and `goi/sound` playback are unavailable in this release. Offline packaging caches application assets only. Provide an explicit save or export action for edits.
+- Plan for one canvas. Detached windows and tray icons require a desktop backend. Offline packaging caches application assets only. The development checkout after v1.6.0 adds [persistent and session storage](storage.md) and optional [Web Audio](sound.md#web-audio).
 - Keep HTTP credentials and private keys on a server. Visitors can download the whole Wasm module and its embedded assets. Browser requests to other origins follow CORS rules.
 
 ## Publish to a static host
@@ -72,6 +72,8 @@ go run ./cmd/goi-web -serve -pwa -name "Goi Gallery" ./examples/showcase
 Visit once online and wait for the service worker to activate. Install through the browser menu, or use **Share → Add to Home Screen** on iOS. Disconnect and reopen the same URL. Install prompts and notification support depend on the browser and OS.
 
 ## Files and browser services
+
+Run `go run ./cmd/goi-web -serve ./examples/files` for a read-only browser. Select files or a folder, filter the results and sort the Details grid. `Document.Stat()` supplies size and modification time without reading file contents. A new selection replaces the view and temporary bookmarks. Only the selected files are available; empty directories and paths outside the selection cannot be browsed.
 
 The **Desktop** tab in `showcase` demonstrates the portable APIs. Start a worker promptly from a button action: browsers limit how long a user gesture can authorize a picker, popup, download, fullscreen or notification prompt. Pass results back over a channel and use `ui.Waker()` for on-demand windows. Cancel the worker context on close.
 
@@ -127,6 +129,8 @@ Run `go run ./cmd/goi-web -serve ./examples/NAME` and substitute the example bel
 | Examples | What to check |
 |---|---|
 | `showcase`, `exchange` | All five pages, file and directory chooser cancellation, download name and contents, drops from a real file manager, popup blocking, notification permissions, clipboard text and transparent PNGs. |
+| `todo`, `inspector`, `files` | Restore tasks and pane ratios after reload, check draft isolation in another tab, browse nested folders and check metadata. |
+| `sound`, `stream` | Start playback with a click. Check audible clip tails, looping, stereo playback, mute, pitch changes and background tab behavior. |
 | `todo`, `startertext`, `editor`, `largeedit`, `fonts` | Narrow layout, autocorrection, IME composition and cancellation, selection, word deletion, undo, mixed scripts, long lines and 10,000 paragraphs. |
 | `forms`, `preferences`, `workspace` | Grid sorting and editing, dates, validation, menus, command palette, focus restoration and tab navigation. |
 | `canvas`, `studio`, `images`, `linked`, `colors`, `layers`, `vector` | Compare default WebGL 2 and `-renderer software` on physical GPUs. Check clipping, alpha, smooth filtering, linked edits, pinch zoom and resize. |

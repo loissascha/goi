@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -10,11 +11,13 @@ import (
 	"path/filepath"
 
 	"github.com/loissascha/goi"
+	"github.com/loissascha/goi/storage"
 )
 
 type layout struct{ Left, Top float32 }
 
 var initial = layout{.65, .68}
+var layouts = storage.Persistent("io.github.loissascha.goi.inspector")
 
 func settingsPath() (string, error) {
 	dir, err := os.UserConfigDir()
@@ -25,11 +28,17 @@ func settingsPath() (string, error) {
 }
 
 func load() layout {
-	path, err := settingsPath()
-	if err != nil {
-		return initial
+	var data []byte
+	var err error
+	if goi.Backend == "goiweb" {
+		data, err = layouts.Get(context.Background(), "layout")
+	} else {
+		path, e := settingsPath()
+		if e != nil {
+			return initial
+		}
+		data, err = os.ReadFile(path)
 	}
-	data, err := os.ReadFile(path)
 	var l layout
 	if err != nil || json.Unmarshal(data, &l) != nil || l.Left < 0 || l.Left > 1 || l.Top < 0 || l.Top > 1 {
 		return initial
@@ -38,6 +47,13 @@ func load() layout {
 }
 
 func (l layout) save() error {
+	data, err := json.Marshal(l)
+	if err != nil {
+		return err
+	}
+	if goi.Backend == "goiweb" {
+		return layouts.Put(context.Background(), "layout", data)
+	}
 	path, err := settingsPath()
 	if err != nil {
 		return err
@@ -45,15 +61,12 @@ func (l layout) save() error {
 	if err = os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return err
 	}
-	data, err := json.Marshal(l)
-	if err != nil {
-		return err
-	}
 	return os.WriteFile(path, data, 0600)
 }
 
 type inspector struct {
 	layout
+	saving                               chan error
 	board                                goi.ScrollState
 	levels                               [12]float32
 	pan, frequency, attack, lower, upper float32
@@ -67,12 +80,19 @@ func (a *inspector) frame(u *goi.UI) {
 	if bar[1].Button("reset", "Reset layout") {
 		a.layout = initial
 	}
-	if bar[2].Button("save", "Save layout") {
-		if err := a.save(); err != nil {
+	if bar[2].Button("save", "Save layout") && a.saving == nil {
+		a.saving = make(chan error, 1)
+		go func(l layout, done chan<- error) { done <- l.save() }(a.layout, a.saving)
+	}
+	select {
+	case err := <-a.saving:
+		a.saving = nil
+		if err != nil {
 			u.Toast(err.Error(), 0)
 		} else {
 			u.Toast("Layout saved", 0)
 		}
+	default:
 	}
 	h := u.AvailableHeight()
 	panes := u.Splitter("inspector", &a.Left, h, goi.SplitterOptions{
@@ -142,7 +162,13 @@ func main() {
 	for j := range a.levels {
 		a.levels[j] = float32(-6 - (j*7)%29)
 	}
-	if err := goi.Run(goi.Options{Title: "Goi inspector", Width: 960, Height: 660, MinWidth: 560, MinHeight: 400}, a.frame); err != nil {
+	err := goi.Run(goi.Options{Title: "Goi inspector", Width: 960, Height: 660, MinWidth: 560, MinHeight: 400}, a.frame)
+	if a.saving != nil {
+		if e := <-a.saving; e != nil {
+			log.Print(e)
+		}
+	}
+	if err != nil {
 		log.Fatal(err)
 	}
 }

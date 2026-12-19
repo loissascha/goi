@@ -12,11 +12,12 @@ async function check(dir, server) {
   execFileSync("go", ["build", "-o", tool, "./cmd/goi-web"]);
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM || undefined,
-    args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+    args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--mute-audio"],
   });
   try {
-    const page = await browser.newPage({viewport: {width: 1280, height: 800},
+    const context = await browser.newContext({viewport: {width: 1280, height: 800},
       permissions: ["clipboard-read", "clipboard-write", "notifications"]});
+    const page = await context.newPage();
     page.setDefaultTimeout(8000);
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
@@ -26,7 +27,10 @@ async function check(dir, server) {
     const frames = () => page.evaluate(() => new Promise(resolve =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     const ready = async () => {
-      await page.waitForFunction(() => document.querySelector("#goi").width === innerWidth);
+      await page.waitForFunction(() => document.querySelector("#goi")?.width === innerWidth ||
+        document.querySelector("#status")?.textContent.includes("exited"));
+      assert.equal(await page.locator("#goi").evaluate(c => c.width === innerWidth), true,
+        `${await page.locator("#status").textContent()} ${errors.join("\n")}`);
       await frames();
       assert.deepEqual(errors, []);
     };
@@ -144,7 +148,8 @@ async function check(dir, server) {
     await touch("touchEnd", []);
     await mobile.waitForFunction(previous => document.querySelector("#goi").getContext("2d").getImageData(55, 55, 1, 1).data.some((v,i) => v !== previous[i]), header);
     await mobile.close();
-    await run("todo");
+    await run("todo", "-pwa");
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
     await page.mouse.click(125, 85);
     await page.keyboard.type("Test this");
     await page.keyboard.insertText(" café");
@@ -159,9 +164,102 @@ async function check(dir, server) {
     await frames();
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "Test this café!");
     await page.keyboard.press("Enter");
+    await status("Tasks saved");
+    assert.equal(await page.evaluate(() => sessionStorage.length), 0);
+    await page.mouse.click(125, 85);
+    await page.keyboard.type("Draft");
+    await status("Draft");
+    await page.context().setOffline(true);
+    await page.reload();
+    await ready();
+    await page.context().setOffline(false);
+    assert.equal(await page.getByRole("checkbox", {name: "Test this café!"}).count(), 1);
+    await status("Draft");
     await page.setViewportSize({width: 365, height: 500});
     await ready();
     await page.setViewportSize({width: 1280, height: 800});
+    const another = await page.context().newPage();
+    await another.goto(page.url());
+    await another.getByRole("checkbox", {name: "Test this café!"}).waitFor({state:"attached"});
+    assert.ok(!(await another.locator("#goi-controls").textContent()).includes("Draft"));
+    await another.close();
+    await page.addInitScript(() => {
+      if (location.search === "?blocked") {
+        for (const name of ["indexedDB", "sessionStorage"]) {
+          Object.defineProperty(window, name, {get() { throw new DOMException("Blocked", "SecurityError"); }});
+        }
+      }
+    });
+    await page.goto(page.url()+"?blocked");
+    await ready();
+    await status("Changes will stay in memory");
+    await run("files");
+    const chooseFolder = page.waitForEvent("filechooser");
+    await page.mouse.click(220,40);
+    await (await chooseFolder).setFiles(folder);
+    await status("Selected 1 file(s)");
+    await status("/folder");
+    await page.mouse.click(1210,85);
+    await frames();
+    await page.mouse.dblclick(320,218);
+    await status("sample.txt   /   4 bytes");
+    await page.addInitScript(() => {
+      if (!/^\/(sound|stream)\/$/.test(location.pathname)) return;
+      const start = AudioBufferSourceNode.prototype.start;
+      window.audio = {samples: 0, nonzero: false};
+      AudioBufferSourceNode.prototype.start = function(...args) {
+        const buf = this.buffer;
+        audio.samples += buf.length;
+        audio.channels = buf.numberOfChannels;
+        audio.nonzero ||= buf.getChannelData(0).some(v => v !== 0);
+        audio.context = this.context;
+        return start.apply(this, args);
+      };
+    });
+    await run("sound");
+    await page.mouse.click(100, 175);
+    await status("Submitted");
+    await status("Ready");
+    await page.waitForFunction(() => audio.context?.state === "closed");
+    assert.deepEqual(await page.evaluate(() => [audio.samples, audio.channels, audio.nonzero]), [22050, 1, true]);
+    await page.mouse.click(100, 130);
+    await page.mouse.click(100, 175);
+    await page.waitForFunction(() => audio.samples > 44100);
+    await page.mouse.click(100, 222);
+    await page.waitForFunction(() => audio.context.state === "closed");
+    await run("stream");
+    await page.mouse.click(100, 85);
+    await status("frames submitted");
+    await page.waitForFunction(() => /[1-9]\d+ frames submitted/.test(document.querySelector("#goi-controls").textContent));
+    await page.waitForFunction(() => audio.channels === 2 && audio.nonzero);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !!document.querySelector('[aria-label="Play"]'));
+    await run("inspector");
+    await page.mouse.move(822, 300);
+    await page.mouse.down();
+    await page.mouse.move(635, 300);
+    await page.mouse.up();
+    await frames();
+    await page.mouse.click(1190, 40);
+    await page.waitForFunction(async () => {
+      const db = await new Promise((resolve, reject) => {
+        const req = indexedDB.open("goi.storage.v1");
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      try {
+        return await new Promise((resolve, reject) => {
+          const req = db.transaction("entries").objectStore("entries").get(["io.github.loissascha.goi.inspector", "layout"]);
+          req.onsuccess = () => resolve(req.result && JSON.parse(new TextDecoder().decode(req.result)).Left < 0.55);
+          req.onerror = () => reject(req.error);
+        });
+      } finally { db.close(); }
+    });
+    await page.reload();
+    await ready();
+    await page.mouse.move(635,300);
+    await frames();
+    assert.equal(await page.locator("#goi").evaluate(c => getComputedStyle(c).cursor), "ew-resize");
     await run("exchange");
     await page.mouse.click(800, 304);
     await status("Copied");
@@ -246,7 +344,7 @@ async function check(dir, server) {
       await page.waitForFunction(() => document.getElementById("status").textContent === "Application closed.", null, {timeout: 20000});
       assert.ok(report.some(s => s.includes("backend=goiweb")));
       console.log(report.filter(s => /idle:|worker wake:|animation period=/.test(s)).join("\n"));
-      for (const name of ["colors", "docking", "editor", "envelope", "fonts", "forms", "images", "inspector",
+      for (const name of ["colors", "docking", "editor", "envelope", "fonts", "forms", "images",
         "largeedit", "layers", "linked", "preferences", "starterchecklist", "startertext", "vector", "window", "windows", "workspace"]) {
         await run(name);
         await page.keyboard.press("Tab");

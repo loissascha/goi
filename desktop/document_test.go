@@ -18,6 +18,9 @@ func TestLocalDocument(t *testing.T) {
 	if err := os.WriteFile(path, []byte("hello"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	if info, err := d.Stat(); err != nil || info.Size() != 5 || info.Name() != d.Name || info.IsDir() {
+		t.Fatal(info, err)
+	}
 	if b, err := d.ReadAll(t.Context(), 5); err != nil || string(b) != "hello" {
 		t.Fatal(string(b), err)
 	}

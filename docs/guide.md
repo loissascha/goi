@@ -35,6 +35,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Style the interface | [Themes, fonts and scaling](style.md), [button and label presets](style.md#presets), [images and backgrounds](widgets/images.md) |
 | Manage windows | [Sizing, fullscreen and titles](windows.md), [custom title bars](windows.md#title-bars), [window and launcher icons](icons.md) |
 | Protect unsaved work | [Intercept close requests and prompt to save, discard or cancel](widgets/window.md#protect-unsaved-changes) |
+| Save settings, drafts and documents | [Persistent and session storage](storage.md), [portable document APIs](web.md#files-and-browser-services) |
 | Use desktop services | [File pickers, launching and notifications](desktop.md), [messages and file drops](desktop.md#messages-and-file-drops) |
 | Exchange files and clipboard content | [UTF-8, PNG and file references](desktop.md#clipboard), [picker starting folders and RecentPaths](desktop.md#folders-and-recent-paths), [exchange example](../examples/exchange/main.go) |
 | Keep running after a window closes | [Tray icons, menus and app lifetime](tray.md) |
@@ -80,7 +81,7 @@ Run `go run ./examples/forms` to schedule a task in memory. Type an owner or cho
 
 Run `go run ./examples/linked` from the repository root to try the [linked painting example](../examples/linked/main.go). Paint in either pane to update both views, zoom with the wheel, then close the window to try the discard prompt.
 
-Run `go run ./examples/inspector` to try [a visual mixer](../examples/inspector/main.go). Drag the vertical faders, type a frequency, use Shift while dragging a numeric grip, and press Space on the playback range to switch handles. **Save layout** stores only the pane ratios in `goi/examples/inspector.json` under the user configuration directory. The demo opens no audio device.
+Run `go run ./examples/inspector` to try [a visual mixer](../examples/inspector/main.go). Drag the vertical faders, type a frequency, use Shift while dragging a numeric grip, and press Space on the playback range to switch handles. **Save layout** stores only the pane ratios in `goi/examples/inspector.json` under the user configuration directory on desktop, or [IndexedDB](storage.md) in a browser. The demo opens no audio device.
 
 ## Backend development
 

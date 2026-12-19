@@ -38,6 +38,14 @@ For a [tray app](tray.md), keep the clip outside the window callback and call `P
 
 Use uncompressed **8- or 16-bit PCM WAV** files with one or two channels. macOS uses Audio Queue Services, Windows uses WinMM, and Linux connects to PulseAudio or PipeWire's PulseAudio-compatible server. No external player or C compiler is required. To check the local audio device with muted playback, run `GOI_TEST_SOUND=1 CGO_ENABLED=0 go test -count=1 ./sound`.
 
+## Web Audio
+
+The development checkout after v1.6.0 adds browser output to the same optional `goi/sound` package. Run `go run ./cmd/goi-web -serve ./examples/sound` for a bundled WAV or substitute `./examples/stream` for generated stereo PCM. Start at low volume and click **Play from start** or **Play**.
+
+Call `Play` or `NewStream` from a user action so the browser can start an `AudioContext`. Use `LoadBytes` with embedded or [user-selected files](web.md#files-and-browser-services). The web backend accepts mono and stereo at 8,000–96,000 Hz, subject to browser support. Check both the initial error and the later `Err()` result. If the context stays suspended for two seconds, playback ends with an error; offer another play action.
+
+Goi schedules short PCM blocks on the Web Audio clock with roughly 60 ms of lookahead. Submitted frames can lead audible playback. Long main-thread stalls or background timer throttling can cause gaps. Stop clips or close streams you no longer need. The [browser suite](web.md#checks) uses muted output; test audible timing on the target device.
+
 ## Generated clips
 
 `sound.NewPCM` copies signed `[]int16` samples. The input may be reused immediately. Pass the sample rate in Hz (1–384000, subject to device support) and channel count (1 or 2). A frame contains one mono sample or an interleaved left/right pair. Empty and incomplete frames are rejected.

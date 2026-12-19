@@ -75,7 +75,7 @@ func (d *fileDetails) frame(u *goi.UI, b *browser, h float32, o goi.CollectionOp
 	if d.info == nil {
 		d.info = make(map[string]os.FileInfo, len(b.entries))
 		for _, it := range b.entries {
-			d.info[it.ID], _ = os.Lstat(it.ID)
+			d.info[it.ID], _ = b.stat(it.ID)
 		}
 	}
 	source := goi.GridSource{

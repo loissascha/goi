@@ -27,6 +27,7 @@ var (
 )
 
 type browser struct {
+	picked                          *selection
 	details                         fileDetails
 	root, dir, filter, status       string
 	tree, entries, shown, bookmarks []goi.CollectionItem
@@ -35,7 +36,10 @@ type browser struct {
 	rename, draft                   string
 }
 
-func read(path string) ([]goi.CollectionItem, error) {
+func (b *browser) read(path string) ([]goi.CollectionItem, error) {
+	if b.picked != nil {
+		return b.picked.dirs[path], nil
+	}
 	entries, err := os.ReadDir(path)
 	if err != nil {
 		return nil, err
@@ -49,6 +53,11 @@ func read(path string) ([]goi.CollectionItem, error) {
 		}
 		items = append(items, it)
 	}
+	sortEntries(items)
+	return items, nil
+}
+
+func sortEntries(items []goi.CollectionItem) {
 	slices.SortStableFunc(items, func(a, b goi.CollectionItem) int {
 		if a.Branch == b.Branch {
 			return 0
@@ -58,7 +67,6 @@ func read(path string) ([]goi.CollectionItem, error) {
 		}
 		return 1
 	})
-	return items, nil
 }
 
 func (b *browser) filterItems() {
@@ -76,16 +84,16 @@ func (b *browser) open(path string) {
 	if path == "" {
 		return
 	}
-	info, err := os.Lstat(path)
+	info, err := b.stat(path)
 	if err != nil {
 		b.status = err.Error()
 		return
 	}
-	if !info.IsDir() {
+	if info != nil && !info.IsDir() {
 		b.status = fmt.Sprintf("%s   /   %d bytes   /   %s", info.Name(), info.Size(), info.ModTime().Format("2006-01-02 15:04"))
 		return
 	}
-	items, err := read(path)
+	items, err := b.read(path)
 	if err != nil {
 		b.status = err.Error()
 		return
@@ -115,7 +123,7 @@ func (b *browser) expand(id string) {
 	if node == nil || !node.Expanded || node.Children != nil {
 		return
 	}
-	items, err := read(id)
+	items, err := b.read(id)
 	if err != nil {
 		node.Expanded = false
 		b.status = err.Error()
@@ -165,6 +173,15 @@ func (b *browser) bookmark(d *goi.CollectionDrop) {
 }
 
 func (b *browser) frame(u *goi.UI) {
+	if b.picked != nil {
+		b.picker(u)
+		if b.dir == "" {
+			if b.status != "" {
+				u.Label(b.status)
+			}
+			return
+		}
+	}
 	bar := u.Split(goi.Fixed(68), goi.Flex(1), goi.Fixed(234))
 	bar[0].Disabled(b.dir == b.root, func(v *goi.UI) {
 		if v.Button("up", "Up") {
@@ -251,6 +268,13 @@ func (b *browser) bookmarkRow(u *goi.UI, c goi.CollectionCell) {
 }
 
 func main() {
+	if goi.Backend == "goiweb" {
+		b := browser{picked: &selection{}, view: 1}
+		if err := goi.Run(goi.Options{Title: "Goi files", ScreenReader: true, OnDropDocuments: b.selectFiles}, b.frame); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	path := "."
 	if len(os.Args) > 1 {
 		path = os.Args[1]

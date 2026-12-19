@@ -30,7 +30,7 @@ func run() error {
 	clip.SetVolume(volume)
 	loop := false
 	var playErr error
-	return goi.Run(goi.Options{Title: "Sound", Width: 420, Height: 320}, func(ui *goi.UI) {
+	return goi.Run(goi.Options{Title: "Sound", Width: 420, Height: 320, ScreenReader: goi.Backend == "goiweb"}, func(ui *goi.UI) {
 		ui.Label(fmt.Sprintf("Chime volume: %.0f%%", volume*100))
 		if ui.Slider("volume", &volume, 0, 1) {
 			clip.SetVolume(volume)

@@ -4,6 +4,10 @@ Soundi reported against v1.1.1 (`4768e1c`), Linux/X11. Work started from `f27710
 
 ## Next validation
 
+- [x] The user reported that the post-v1.6.0 web examples worked in manual testing, including the chime and stream demos. Device and browser details were not recorded. Soundi integration and measured audio timing remain open.
+- [x] **Browser submission.** Linux, `goiweb` + Web Audio, development checkout based on v1.6.0 (`e9b8ea2`). Run [the browser suite](web.md#checks). Muted Chromium scheduled the full 22,050-frame chime, repeated it, stopped the context and submitted nonzero stereo buffers. Headless Firefox also reported clip completion and stream progress. `go test -race ./sound` checks the queue and channel conversion without a device. Soundi was not run and no workaround was removed.
+- [ ] **Browser output.** Try `examples/sound` and `examples/stream` on physical devices, including Safari and Android. Listen at low volume for clipped tails, gaps at loop boundaries and crackling under UI load. Check permission denial, switching tabs, sleep, interrupted output, gain changes and restart. Muted browser tests cannot establish audible quality or latency.
+
 The [visual inspector](../examples/inspector/main.go) now exercises nonlinear sliders, two handles and numeric dragging without audio. Native X11 and SDL3 on Xvfb were exercised with both integer and decimal grips. Verify Soundi's actual frequency and duration mappings before removing its conversions. Hardware checks below remain open.
 
 - [ ] **Native audio devices.** Run the muted device tests on Windows WinMM and macOS Audio Queue Services, including both Darwin FFI bindings. Only cross-builds have been checked here. Test tiny clips, 8-bit WAV, stereo restart, loop boundaries, queue end, output unplug and closing during an update. Verify that clip tails play fully, canceled writers exit and queues release their resources. Keep existing no-cgo build coverage.

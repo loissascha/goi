@@ -2,7 +2,7 @@
 
 [Application guide](guide.md) · [Text counter test](../examples/startertext/main_test.go) · [Reference PNG](../examples/startertext/testdata/counter.png) · [Starter apps](starters.md)
 
-For WebAssembly tests and Chromium checks of input, rendering and browser services, see [web testing](web.md#checks).
+For WebAssembly tests and Chromium checks of input, rendering and browser services, see [web testing](web.md#checks). The [WebAssembly workflow](../.github/workflows/web.yml) runs the Node tests and extended browser suite for pull requests and pushes to `main`. It installs Playwright in a temporary directory. Go builds and deployed apps do not need npm.
 
 Run the text counter test from the Goi checkout without a display, GPU or clipboard:
 

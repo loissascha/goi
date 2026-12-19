@@ -4,6 +4,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Browser validation
 
+- [x] After v1.6.0 the user reported that the web examples worked in manual testing, including the TODO, inspector and file browser demos. Browser and device details were not recorded.
+- [x] `goiweb` after v1.6.0 (`e9b8ea2`), Linux: [Chromium checks](web.md#checks) launched all 28 repository examples. `todo` restored submitted tasks and the current tab's draft, kept the draft out of an independent tab and continued with storage blocked. `files` accepted a selected folder. Firefox also restored tasks and drafts. No external Pici port or workaround removal was verified.
 - [x] Studio on `goiweb`: hover the divider and its gutters, drag it, then edit a gradient stop and the color wheel and pan while zoomed in. `scripts/check-web.cjs` checks the resize cursor during hover and drag in software and WebGL 2. Headless Chromium at 1440×900, 32 synthetic moves per interaction: median software animation callback times fell from 20.7 to 5.9 ms (stop), 25.5 to 8.8 ms (wheel), and 6.0 to 2.5 ms (pan). At 2× density, initial and open-picker screenshots matched the previous software build. No Pici workaround removed.
 - [x] User retested Studio with both web renderers and reported no noticeable performance issues.
 - [ ] Check fan activity, idle load after release and high-density dragging. At 2× density software wheel edits still took 27.8 ms median in headless Chromium. Compare default WebGL 2 with `-renderer software`.

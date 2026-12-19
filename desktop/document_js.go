@@ -2,8 +2,10 @@ package desktop
 
 import (
 	"context"
+	"io/fs"
 	"strings"
 	"syscall/js"
+	"time"
 )
 
 func blob(data []byte, mime string) js.Value {
@@ -27,6 +29,20 @@ func readBlob(ctx context.Context, b js.Value, limit int64) (data []byte, err er
 	return data, nil
 }
 
+type browserInfo struct{ f js.Value }
+
+func (i browserInfo) Name() string      { return i.f.Get("name").String() }
+func (i browserInfo) Size() int64       { return int64(i.f.Get("size").Float()) }
+func (i browserInfo) Mode() fs.FileMode { return 0400 }
+func (i browserInfo) IsDir() bool       { return false }
+func (i browserInfo) Sys() any          { return nil }
+func (i browserInfo) ModTime() time.Time {
+	if t := i.f.Get("lastModified"); t.Type() == js.TypeNumber {
+		return time.UnixMilli(int64(t.Float()))
+	}
+	return time.Time{}
+}
+
 // BrowserDocuments retains files from a DOM FileList without reading them.
 func BrowserDocuments(list js.Value) []Document {
 	docs := make([]Document, list.Length())
@@ -37,6 +53,7 @@ func BrowserDocuments(list js.Value) []Document {
 			relative = v.String()
 		}
 		docs[i] = Document{Name: f.Get("name").String(), RelativePath: relative,
+			stat: func() (fs.FileInfo, error) { return browserInfo{f}, nil },
 			read: func(ctx context.Context, limit int64) ([]byte, error) { return readBlob(ctx, f, limit) }}
 	}
 	return docs
