@@ -2,6 +2,8 @@
 
 [Application guide](guide.md) · [Text counter test](../examples/startertext/main_test.go) · [Reference PNG](../examples/startertext/testdata/counter.png) · [Starter apps](starters.md)
 
+For WebAssembly tests and Chromium checks of input, rendering and browser services, see [web testing](web.md#checks).
+
 Run the text counter test from the Goi checkout without a display, GPU or clipboard:
 
 ```sh

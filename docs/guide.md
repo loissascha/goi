@@ -11,7 +11,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Find a widget's source or debug its layout | [Gallery source viewer, ID, bounds, clipping and keyboard focus](inspector.md) |
 | Test an app without a display | [Headless input, controlled time and screenshot comparison](testing.md), [working test](../examples/startertext/main_test.go) |
 | Support keyboard navigation and visual preferences | [Focus outlines, high contrast and reduced motion](accessibility.md), [keyboard walkthrough](accessibility.md#try-it-without-a-mouse) |
-| Expose controls to assistive technology | [Linux AT-SPI](accessibility.md#linux-screen-reader-support), [naming fields and custom widgets](accessibility.md#names-and-custom-controls) |
+| Expose controls to assistive technology | [Browser ARIA](accessibility.md#browser-screen-reader-support), [Linux AT-SPI](accessibility.md#linux-screen-reader-support), [naming fields and custom widgets](accessibility.md#names-and-custom-controls) |
 | Customize shortcuts and localize the interface | [Shortcut overrides, longer labels and mirrored rows](preferences.md) |
 | Build an app | [Frames and state](app.md), [widget IDs and keyboard input](app.md#controls-and-layout), [responsive layouts](layout.md), [panels](widgets/panel.md) |
 | Share a document between windows | [WindowGroup, focus, redraw and close requests](multiple-windows.md), [postcard editor and preview](../examples/windows/main.go) |

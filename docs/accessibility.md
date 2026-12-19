@@ -39,6 +39,16 @@ Call `SetAccessibility` before laying out controls each frame. Columns, scoped c
 - Give each field a persistent label. Include keyboard instructions for nonstandard behavior such as an editor that consumes Tab. Esc leaves an indenting editor first; a second Esc can dismiss its dialog.
 - Test forward and reverse traversal, activation with Space or Enter, arrow keys, focus restoration and resizing. Keep a keyboard alternative to pointer gestures. A custom `Widget` receives keyboard activation through `WidgetState.Clicked` unless it reserves the key for another operation.
 
+## Browser screen reader support
+
+Set `goi.Options{ScreenReader: true}` to expose semantic controls through an ARIA tree alongside the canvas. The [web example](../examples/accessibility/main.go) enables it automatically:
+
+```sh
+go run ./cmd/goi-web -serve ./examples/accessibility
+```
+
+Open [the preview](http://127.0.0.1:8080/) and repeat the keyboard walkthrough with a screen reader. Check announcements for **High contrast**, changes to **Image title**, and focus when opening and closing **Review export**. The adapter is experimental. Menus and custom widgets can have limited semantics. Exposed labels and values are readable by page scripts; keep sensitive data out of descriptions.
+
 ## Linux screen reader support
 
 ```sh
@@ -47,7 +57,7 @@ go run ./examples/accessibility -screen-reader
 
 Open an AT-SPI inspector such as Accerciser and find **Export preview**. Select **Image title** and inspect its name and value. Invoke `increment` on **Image format**. The format switches to PNG and **JPEG quality** loses its actions. Invoke `activate` on **Review export**. Only the dialog contents should remain. Activate **Approve** and verify that the page returns with **Review export** focused and the approved PNG message visible.
 
-Enable the adapter per window with `goi.Options{ScreenReader: true}`. The default is off. On Linux, Goi connects to the accessibility bus asynchronously and publishes a flat list of visible controls in declaration order. If the bus is unavailable at startup, the application continues without the adapter. Other operating systems currently ignore this flag.
+Enable the adapter per window with `goi.Options{ScreenReader: true}`. The default is off. On Linux, Goi connects to the accessibility bus asynchronously and publishes a flat list of visible controls in declaration order. If the bus is unavailable at startup, the application continues without the adapter. Native Windows and macOS builds currently ignore this flag.
 
 **Privacy:** Clients on the accessibility bus can read exposed text and request actions. Password fields omit their values. Keep secrets out of labels, descriptions, placeholders and custom values. Names, descriptions and values longer than 4096 bytes are truncated at a UTF-8 boundary and marked with an ellipsis.
 

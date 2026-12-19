@@ -4,6 +4,8 @@
 
 Run `go run ./examples/showcase` on Windows, macOS or Linux and choose **Desktop**. The [showcase code](../examples/showcase/desktop.go) includes worker lifetime, cancellation, tray removal and error reporting.
 
+For code shared with the browser, use [`desktop.OpenDocuments`, `desktop.SaveDocument` and `goi.Options.OnDropDocuments`](web.md#files-and-browser-services). Read a selected file on a worker with `doc.ReadAll(ctx, limit)` and use `doc.DisplayName()` for its label. Browser saves request a download. The path-based examples below need native filesystem access.
+
 | API | Availability |
 |---|---|
 | `ui.Dialog` | All Goi backends. Drawn with the current theme and ordinary keyboard-accessible buttons. |
@@ -46,6 +48,8 @@ Keep `var recent desktop.RecentPaths` in application state. On the UI goroutine,
 ## Clipboard
 
 Import `github.com/loissascha/goi/desktop`. Use a worker and a context with a timeout, especially when another app owns the clipboard. **Each write replaces the system clipboard.** Request a specific format only in response to a user action.
+
+On the web, text and PNG access depend on browser support, secure context and permissions. File-reference exchange requires a desktop backend.
 
 | Read | Write | Payload |
 |---|---|---|

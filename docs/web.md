@@ -14,24 +14,33 @@ Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Try the text field, tabs 
 
 ## Build your app
 
-Use Go 1.27.4 or newer. In your application module, use a Goi revision containing `cmd/goi-web`. If your release lacks it, pin the revision below or [use a local checkout](starters.md#copy-into-your-own-module). Skip `go get` if you already use a newer web-enabled version.
+Use Go 1.27.4 or newer and Goi v1.6.0 or newer. Starting from an empty directory? Run `go mod init example.com/hello` and save the [Hello, world example](../README.md#hello-world) as `main.go`. In your application module, install the first web release as shown below, or keep your current version if it is newer. You can also [use a local checkout](starters.md#copy-into-your-own-module).
 
 ```sh
-go get github.com/loissascha/goi@61024a2
+go get github.com/loissascha/goi@v1.6.0
 ```
 
-Run the preview from the directory containing your `main` package:
+Run the preview from the directory containing your `main` package. The tool builds for `GOOS=js GOARCH=wasm` and copies the matching Go runtime. Leave your shell's `GOOS` and `GOARCH` at their host defaults when running the tool.
 
 ```sh
 go run github.com/loissascha/goi/cmd/goi-web -serve .
 ```
 
-Omit `-serve` to build only. Use `-o directory` before the package to change the output directory. Each build replaces these files under `dist/web` by default:
+Open [the preview](http://127.0.0.1:8080/). Stop it with Ctrl+C and rerun after editing. Omit `-serve` to build only. Use `-o directory` before the package to change the output directory. Each build replaces these files under `dist/web` by default:
 
 - `index.html` fills the viewport with the canvas and starts Go.
 - `app.wasm` contains the application. Embed assets with `//go:embed`.
 - `wasm_exec.js` comes from the same Go toolchain that built the module. Deploy the two runtime files together when upgrading Go.
 - `app.wasm.gz` is a precompressed copy for servers that support gzip negotiation. The local server uses it automatically. Set both `Content-Encoding: gzip` and `Content-Type: application/wasm` when serving this variant at `app.wasm`.
+
+## Port an existing app
+
+Keep the `goi.Run` callback, widgets and application state. Check these boundaries before shipping:
+
+- All imported packages must compile for `js/wasm` without cgo. Isolate native dependencies in files with `//go:build !js` and provide browser implementations in `_js.go` files.
+- Embed bundled resources with `//go:embed`. Use [document pickers and downloads](#files-and-browser-services) for user files. A browser cannot browse arbitrary local paths or use a desktop settings directory.
+- Plan for one canvas. Detached windows, tray icons and `goi/sound` playback are unavailable in this release. Offline packaging caches application assets only. Provide an explicit save or export action for edits.
+- Keep HTTP credentials and private keys on a server. Visitors can download the whole Wasm module and its embedded assets. Browser requests to other origins follow CORS rules.
 
 ## Publish to a static host
 
@@ -43,7 +52,14 @@ Omit `-serve` to build only. Use `-o directory` before the package to change the
 
 ## Custom host
 
-For a custom host, copy the [loader](../cmd/goi-web/index.html) outside the generated directory and compile with `GOOS=js GOARCH=wasm go build -o app.wasm .`. Start after the body exists. Give `canvas#goi` explicit CSS width and height, independent of its pixel attributes, with no border or padding. If absent, Goi creates a canvas at `Options.Width` × `Options.Height` CSS pixels. Goi owns its backing dimensions, focus and input while running.
+For a custom host, copy the [loader](../cmd/goi-web/index.html) outside the generated directory. In a POSIX shell, build the module and copy its matching runtime alongside the loader:
+
+```sh
+GOOS=js GOARCH=wasm go build -o app.wasm .
+cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" .
+```
+
+Start after the body exists. Give `canvas#goi` explicit CSS width and height, independent of its pixel attributes, with no border or padding. If absent, Goi creates a canvas at `Options.Width` × `Options.Height` CSS pixels. Goi owns its backing dimensions, focus and input while running.
 
 ## Install and run offline
 

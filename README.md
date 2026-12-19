@@ -16,13 +16,13 @@ Starting from an empty directory? Run `go mod init example.com/hello` first. By 
 
 ## Try the web showcase
 
-For a new web project, follow the [web installation and build instructions](docs/web.md#build-your-app) to select a revision with browser support. See [publishing to a static host](docs/web.md#publish-to-a-static-host) for deployment.
+Browser support starts with [v1.6.0](docs/releases/v1.6.0.md). See [building a web app](docs/web.md#build-your-app) and [publishing to a static host](docs/web.md#publish-to-a-static-host).
 
 From this repository, run `go run ./cmd/goi-web -serve ./examples/showcase` and open [localhost:8080](http://127.0.0.1:8080/). The experimental `goiweb` backend uses WebAssembly and defaults to WebGL 2 with automatic Canvas 2D fallback. Add `-renderer software` to force software rendering or `-pwa` for offline packaging before the example path. [Build and host your own app](docs/web.md).
 
 ## Hello, world
 
-Save this as `main.go`, then run `go run .`.
+Save this as `main.go`. Run `go run .` on desktop or `go run github.com/loissascha/goi/cmd/goi-web -serve .` for a [browser preview](http://127.0.0.1:8080/).
 
 ```go
 package main

@@ -14,6 +14,7 @@ opts := goi.Options{
 
 | Backend | Where the running app can show the icon |
 |---|---|
+| Browser | `Options.Icon` sets the tab favicon. For [installed apps](web.md#install-and-run-offline), supply a square PNG with `goi-web -pwa -icon icon.png`. |
 | GoGPU | X11, including XWayland. Goi scales images of 256 pixels or larger to 128×128 to fit GoGPU's X11 request. The current GoGPU version ignores runtime icons on native Wayland, Windows and macOS. |
 | SDL3 | X11, Windows, macOS (application Dock icon) and Wayland with `xdg-toplevel-icon-v1`. |
 | Goi X11 | X11 and XWayland window managers supporting `_NET_WM_ICON`. |

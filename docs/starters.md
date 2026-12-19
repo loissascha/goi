@@ -41,7 +41,7 @@ From the checkout root in a POSIX shell, choose a new directory outside the repo
 )
 ```
 
-The local replacement builds against this checkout. To publish the browser version, follow [the web deployment steps](web.md#publish-to-a-static-host). Before sharing your module, switch to a published version that provides the APIs you use. For web, [check the required revision](web.md#build-your-app) before using `@latest`. For example, to try the latest release:
+The local replacement builds against this checkout. Before sharing your module, switch to a published version that provides the APIs you use. Browser builds require Goi v1.6.0 or newer. To try the latest release:
 
 ```sh
 (
@@ -54,5 +54,7 @@ The local replacement builds against this checkout. To publish the browser versi
   go build .
 )
 ```
+
+For a browser build, replace `go build .` above with `go run github.com/loissascha/goi/cmd/goi-web .` and [publish `dist/web/`](web.md#publish-to-a-static-host).
 
 Check `go.mod` and commit it with `go.sum`. Change the module path, `Title` and `AppID` to your own values. See the [application guide](guide.md) for layout and state, [backends](backends.md) for runtime requirements and [shipping](shipping.md) for packaging.
