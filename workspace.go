@@ -61,6 +61,90 @@ func (u *UI) Toolbar(tools []Tool, style ...ButtonStyle) string {
 	return fired
 }
 
+// ConfiguredToolbar shows tools in application-supplied ID order. A nil
+// order shows all tools; an empty non-nil order hides all buttons. Unknown
+// and repeated entries are ignored. Hidden tools retain their shortcuts.
+func (u *UI) ConfiguredToolbar(tools []Tool, order []string, style ...ButtonStyle) string {
+	if !u.valid() {
+		return ""
+	}
+	if order == nil {
+		return u.Toolbar(tools, style...)
+	}
+	available := make(map[string]Tool, len(tools))
+	for _, tool := range tools {
+		available[tool.ID] = tool
+	}
+	visible := make([]Tool, 0, min(len(tools), len(order)))
+	for _, id := range order {
+		if tool, ok := available[id]; ok {
+			visible = append(visible, tool)
+			delete(available, id)
+		}
+	}
+	if fired := u.Toolbar(visible, style...); fired != "" {
+		return fired
+	}
+	for _, tool := range tools {
+		if _, hidden := available[tool.ID]; hidden && !tool.Disabled && u.Shortcut(tool.Shortcut.Mods, tool.Shortcut.Key) {
+			return tool.ID
+		}
+	}
+	return ""
+}
+
+// SidebarState stores a preferred share of the usable width for the sidebar.
+// Toggle Hidden to reclaim its space without losing the preferred fraction.
+type SidebarState struct {
+	Hidden   bool
+	Fraction float32
+}
+
+type SidebarOptions struct {
+	Left                   bool // Place the sidebar on the left instead of the right.
+	MinContent, MinSidebar float32
+	DefaultFraction        float32 // Defaults to 0.3. Double-click or Enter resets.
+}
+
+// Sidebar returns the main content first and the sidebar second, regardless
+// of placement. The sidebar is nil when hidden. Both panes are clipped to
+// height. Populate them before resuming the parent, as with Split.
+func (u *UI) Sidebar(id string, state *SidebarState, height float32, options ...SidebarOptions) (body, side *UI) {
+	if !u.valid() {
+		return nil, nil
+	}
+	o := option(options)
+	row := u.splitVertical(max(0, height), Flex(1))[0]
+	if state.Hidden {
+		return row, nil
+	}
+	reset := o.DefaultFraction
+	if !(reset > 0 && reset < 1) {
+		reset = .3
+	}
+	if !(state.Fraction > 0 && state.Fraction < 1) {
+		state.Fraction = reset
+	}
+	fraction := state.Fraction
+	left, right := positive(o.MinSidebar, 120), positive(o.MinContent, 160)
+	if !o.Left {
+		left, right = right, left
+		fraction, reset = 1-fraction, 1-reset
+	}
+	panes := row.Splitter(id, &fraction, height, SplitterOptions{MinLeft: left, MinRight: right, ResetFraction: reset})
+	body, side = panes[1], panes[0]
+	if !o.Left {
+		body, side = side, body
+		fraction = 1 - fraction
+	}
+	// A temporary width constraint must not overwrite the user's preference.
+	handle := row.State(id)
+	if handle.EditStarted || handle.EditCommitted || handle.EditCanceled || handle.Pressed && handle.Changed {
+		state.Fraction = fraction
+	}
+	return body, side
+}
+
 type StatusItem struct {
 	Text  string
 	Icon  *Icon

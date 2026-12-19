@@ -16,6 +16,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Advanced editor validation
 
+- [x] Round 8A: `go run ./examples/workspace` on X11/Xvfb with software, GLES and SDL3 software. Ctrl+K from the editor, search `read`, Enter, type into Reading list, toggle the inspector twice with Ctrl+I, choose **View → Minimal**, then Ctrl+S with Checkpoint hidden. Verified the edit, dirty indicator and checkpoint. `workspace_layout_test.go` covers focus restoration, dismissal, changing commands, scrolling, toolbar ordering and sidebar drag cancellation. Repeat on Wayland, Cocoa and Win32. No application workaround removal verified.
+
 - [x] Round 7D font fallback: `go run ./examples/fonts` on X11/Xvfb with software, GLES and SDL3 software. Toggle fallback, edit the sample, reset and resize to 400×420. DejaVu Sans supplies 25 distinct code points missing from Go Regular. `GOI_GLES_LIVE=1 EGL_PLATFORM=surfaceless go test -count=1 . -run TestFontFallback` covers glyph selection, UTF-8 hit testing, wrapping, cache release and software/GLES readback at 1×, 1.25× and 2×. `TestFontFallbackToggle` previously exhausted the native atlas on toggle 24 at 2×. Reusing identical masks now passes 60 switches with a scale change. No Pici workaround removal verified.
 - [ ] Verify real multilingual documents, shaping, bidirectional carets and IME preedit on hardware. Check atlas capacity with large distinct CJK glyph sets. Clipboard interoperability remains the highest outstanding desktop validation priority.
 

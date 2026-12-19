@@ -97,6 +97,7 @@ type input struct {
 	lastClickX, lastClickY        float32
 	hexDrafts                     map[string]colorDraft
 	modalID, restoreFocus         string
+	palette                       *paletteState
 	modalBox                      Rect
 	dismissOutside, dismissEscape bool
 	popup                         *popup

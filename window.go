@@ -227,6 +227,9 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 		s.cancelDrag()
 		s.popup = nil
 	}
+	if s.palette != nil && s.palette.id != s.modalID {
+		s.palette = nil
+	}
 	if p := s.panel; p != nil {
 		if u.drawPanel != nil && p.modal == s.modalID {
 			u.drawPanel()

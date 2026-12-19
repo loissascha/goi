@@ -2,7 +2,7 @@
 
 [Application guide](guide.md) · [Widget reference](widgets/README.md) · [Editor follow-ups](editor-followups.md) · [Audio follow-ups](audio-followups.md)
 
-**Current: [Round 7 — Rendering and graphics](#round-7--rendering-and-graphics).** Rounds 1–5 delivered the widget set. Rounds 6–11 focus on using it in desktop applications. Each checkpoint includes a runnable example or reproducer, a reference, automated checks and a list of remaining platform tests. Checkmarks indicate implementation with the documented scope. Record runtime coverage separately from [build and dependency checks](../AGENTS.md).
+**Current: [Round 8 — Advanced application layouts](#round-8--advanced-application-layouts).** Rounds 1–5 delivered the widget set. Rounds 6–11 focus on using it in desktop applications. Each checkpoint includes a runnable example or reproducer, a reference, automated checks and a list of remaining platform tests. Checkmarks indicate implementation with the documented scope. Record runtime coverage separately from [build and dependency checks](../AGENTS.md).
 
 Keep existing simple calls working. Leave filesystem operations, document history, painting and synthesis with applications. Native clipboard interoperability is the highest outstanding editor priority. Native audio device, loopback latency and device-loss checks remain open.
 
@@ -81,7 +81,7 @@ Keep existing simple calls working. Leave filesystem operations, document histor
 
 ## Round 8 — Advanced application layouts
 
-- [ ] Extend [workspace](../examples/workspace/main.go) with a searchable command palette, configurable toolbars and collapsible sidebars.
+- [x] 8A: [Command palette, configurable toolbars and collapsible sidebars](widgets/workspace.md). Try Ctrl/Cmd+K, the View presets and Ctrl/Cmd+I in [Workspace](../examples/workspace/main.go).
 - [ ] Establish simultaneous window lifetimes and focus routing before floating tool windows and docking. Save and restore layouts with missing monitors and panes.
 
 ## Round 9 — Performance and efficiency

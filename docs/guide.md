@@ -10,7 +10,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Build reusable controls | [Local IDs, widget state and focus](widgets/widget.md), [custom widgets](widgets/widget.md#custom-widgets) |
 | Edit images and captions | [ImageViewer, pan, zoom and pixel inspection](widgets/image-viewer.md), [GradientEditor, DrawGradient and FontPicker](widgets/studio.md) |
 | Edit and search documents | [TextEditor selection, Find, indentation and TextSpan highlights](widgets/text-area.md#search-and-highlighting), [IME composition and caret positioning](editor.md#composition) |
-| Build a desktop workspace | [Document tabs and unsaved changes](widgets/document-tabs.md), [toolbars, status bars and grouped properties](widgets/workspace.md), [mixed checkboxes](widgets/checkbox.md#mixed-values) |
+| Build a desktop workspace | [Command palette](widgets/workspace.md#command-palette), [toolbar configuration](widgets/workspace.md#configured-toolbar), [collapsible sidebar](widgets/workspace.md#sidebar), [document tabs and unsaved changes](widgets/document-tabs.md), [mixed checkboxes](widgets/checkbox.md#mixed-values) |
 | Build a file or asset browser | [ListCollection, TreeCollection, GridView, multiple selection and drag-and-drop](widgets/collections.md), [read-only file browser](../examples/files/main.go) |
 | Display and edit rows | [DataGrid: sorting, frozen columns, custom cells and copying](widgets/data-grid.md), [file details example](../examples/files/details.go) |
 | Build a scheduling form | [ComboBox and MultiSelect](widgets/combo-box.md), [date ranges, time and date-time fields](widgets/date-picker.md#compact-fields), [schedule example](../examples/forms/main.go) |
@@ -37,6 +37,8 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Choose a platform backend | [Backends, renderers and build tags](backends.md) |
 | Ship to users | [Build and package for Windows, Linux and macOS](shipping.md), [sign and notarize a macOS app](macos-packaging.md) |
 
+Try [Round 8A workspace layouts](widgets/workspace.md) with `go run ./examples/workspace`. Press Ctrl/Cmd+K, type `reading` and press Enter to switch notes. Resize the inspector and press Ctrl/Cmd+I twice. Choose **View → Minimal**, edit a note and use Ctrl/Cmd+S to checkpoint it even with the button hidden. Ctrl/Cmd+J toggles wrapping. Drag tabs to reorder them, Ctrl+Tab to switch and Ctrl/Cmd+W to test the discard prompt. The [notebook](../examples/workspace/main.go) keeps documents, checkpoints and layout settings in memory.
+
 Try [Round 7D font fallback](widgets/studio.md#font-fallback) with `go run ./examples/fonts`. Toggle DejaVu Sans to see which symbols and letters Go Regular lacks. Paste your own sample or pass `-font /path/to/your.ttf` to check a different fallback. The [example](../examples/fonts/main.go) counts distinct non-whitespace code points and lists missing Unicode values.
 
 Try [Round 7C compositing](widgets/surfaces.md) with `go run ./examples/layers`. Drag across the night sky to reveal a sunset. Switch off **Alpha mask**, choose **Screen** and reduce **Opacity**. The [example](../examples/layers/main.go) keeps both original images intact and rebuilds one offscreen preview when settings change.
@@ -46,8 +48,6 @@ Try [Round 7B paths and transforms](widgets/canvas.md#paths-and-transforms) with
 Run `go run ./examples/exchange` to try [Round 6](widget-roadmap.md#round-6--desktop-integration). Choose **Files** with Ctrl/Cmd+O, then pull **Drag files out** into a second instance. [UI.DragFiles](desktop.md#drag-files-out) offers the selection for copying. Both examples keep references in memory. An external file manager may actually copy files. **Copy files** replaces your clipboard; **Paste files** reads it. Move the window between displays and watch the scale in the header. See the [walkthrough](desktop.md#try-desktop-exchange).
 
 Try [Round 7A image filtering](widgets/images.md#bilinear-filtering) with `go run ./examples/studio -smooth`. Add `-renderer gles` on native Linux or `-renderer metal` on native macOS to compare with `-renderer software`. Zoom in on the sun, toggle **Smooth**, pan across the ridge and change a sky color stop. Hover to read the original pixel color. The [landscape editor](../examples/studio/main.go) also lets you pick a caption font, search for `the` and use **Next** to select each match. The artwork and caption live in memory.
-
-Run `go run ./examples/workspace` to try the [multi-document notebook](../examples/workspace/main.go). Drag a tab, switch with Ctrl+Tab, edit a note and press Ctrl/Cmd+W to test the discard prompt. Open **View** or change **Line numbers** for all documents. **Checkpoint** keeps a copy in memory until you close the note or exit. The example writes no files.
 
 Run `go run ./examples/forms` to schedule a task in memory. Type an owner or choose a suggestion, pick a date and enter the time. Double-click a task or owner to edit it. Try hiding a column, dragging a header and sorting by date. In `go run ./examples/files`, switch to **Details** to try the same grid on a read-only directory listing.
 

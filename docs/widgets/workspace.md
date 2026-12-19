@@ -1,6 +1,70 @@
-# Toolbars, status bars and inspectors
+# Commands, toolbars, sidebars and inspectors
 
 [Widgets](README.md) · [Notebook example](../../examples/workspace/main.go) · [DocumentTabs](document-tabs.md)
+
+Run `go run ./examples/workspace`. Use **Commands** or Ctrl/Cmd+K to search for a document or action. Try `reading`, `word wrap` or `inspector`. In **View**, choose **Standard**, **Editing** or **Minimal**. Drag the divider and hide or restore the inspector with Ctrl/Cmd+I. The example accepts `-renderer software`, `-renderer gles` on native Linux or `-renderer metal` on native macOS.
+
+## Command palette
+
+`CommandPalette` uses the same `[]goi.Tool` as a toolbar. Keep the open flag and command handling in the application. Give tools stable, unique, nonempty IDs. Here `open` and `queued` live across frames:
+
+```go
+var open bool
+var queued string
+
+frame := func(ui *goi.UI) {
+    if queued != "" {
+        runCommand(queued)
+        queued = ""
+    }
+    tools := []goi.Tool{
+        {ID: "new", Label: "New note", Shortcut: goi.Shortcut{Mods: goi.ModShortcut, Key: 'N'}},
+        {ID: "save", Label: "Checkpoint", Tooltip: "Save a copy in memory", Disabled: !canSave()},
+    }
+    if id := ui.Toolbar(tools); id != "" {
+        runCommand(id)
+    }
+    if ui.Shortcut(goi.ModShortcut, 'K') {
+        open = true
+    }
+    ui.CommandPalette("commands", &open, tools, func(id string) { queued = id })
+}
+```
+
+The palette focuses its search field on opening. Every query word must occur in the label or tooltip, in any order, ignoring case. The list preserves tool order, omits disabled tools and marks active ones with a dot. An empty label falls back to the ID. Shortcuts are displayed as hints; the toolbar or application registers them.
+
+Up/Down moves the highlight while typing. Enter or a single click closes the palette and invokes the callback once. Escape or an outside click dismisses it. Reopening starts with an empty query. The palette uses the window's [modal](dialog.md) overlay. Show only one modal at a time. Its callback runs after the main layout, so queue actions that need to rebuild the UI. Recheck document IDs and permissions when applying them.
+
+## Configured toolbar
+
+```go
+order := []string{"save", "new"}
+if id := ui.ConfiguredToolbar(tools, order); id != "" {
+    runCommand(id)
+}
+```
+
+The application can persist a list of IDs separately from the tools. A nil order shows the original list. An empty non-nil slice hides every button. Unknown IDs and repeated entries are skipped. Hidden buttons keep their shortcuts; disable a tool to prevent activation. Keep an entry point for customization visible in every preset. See **View** in the [notebook](../../examples/workspace/main.go).
+
+## Sidebar
+
+Keep a `goi.SidebarState` across frames. Its zero value opens a right sidebar at 30% of usable width. `Fraction` always describes the sidebar share, including on the left. Set `SidebarOptions.Left` for a navigation pane.
+
+```go
+if ui.Shortcut(goi.ModShortcut, 'I') {
+    inspector.Hidden = !inspector.Hidden
+}
+h := ui.AvailableHeight()
+body, side := ui.Sidebar("divider", &inspector, h, goi.SidebarOptions{
+    MinContent: 250, MinSidebar: 220, DefaultFraction: .32,
+})
+body.TextArea("body", "Start writing…", &text, h)
+if side != nil {
+    side.ScrollArea("properties", h, nil, drawInspector)
+}
+```
+
+The first region always contains the main content. Hiding the sidebar removes its divider and gives all space to the main region. The preferred fraction survives hiding and temporary window constraints. Drag the divider or focus it and use Left/Right. Escape cancels a drag. Double-click or Enter restores the default fraction. Minimum widths default to 160 for content and 120 for the sidebar; they shrink proportionally if necessary. Both regions are clipped to the given height. Finish them before resuming the parent, as with [Split](split.md).
 
 ## Toolbar
 

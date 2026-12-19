@@ -3,6 +3,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"log"
 	"slices"
@@ -19,12 +20,25 @@ type note struct {
 	lines      bool
 }
 type notebook struct {
-	notes                                              map[string]*note
-	tabs                                               []goi.DocumentTab
-	active, pending                                    string
-	serial                                             int
-	divider                                            float32
-	properties, display, wrap, view, confirm, quitting bool
+	notes                            map[string]*note
+	tabs                             []goi.DocumentTab
+	active, pending                  string
+	serial                           int
+	sidebar                          goi.SidebarState
+	preset                           int
+	queued                           string
+	focusBody                        bool
+	properties, display, wrap        bool
+	view, palette, confirm, quitting bool
+}
+
+var toolbars = []struct {
+	label string
+	order []string
+}{
+	{"Standard", []string{"new", "checkpoint", "restore"}},
+	{"Editing", []string{"checkpoint", "restore", "wrap", "inspector"}},
+	{"Minimal", []string{"new"}},
 }
 
 func (a *notebook) add(title, text string) {
@@ -53,6 +67,7 @@ func (a *notebook) remove(id string) {
 func (a *notebook) closeWindow() bool {
 	for _, n := range a.notes {
 		if n.content != n.checkpoint {
+			a.view, a.palette, a.queued = false, false, ""
 			a.confirm, a.quitting = true, true
 			return false
 		}
@@ -60,35 +75,101 @@ func (a *notebook) closeWindow() bool {
 	return true
 }
 
-func (a *notebook) frame(u *goi.UI) {
-	previous := a.active
+func (a *notebook) requestClose(id string) {
+	if doc := a.notes[id]; doc != nil && doc.content != doc.checkpoint {
+		a.pending, a.confirm, a.quitting = id, true, false
+		a.view, a.palette = false, false
+	} else {
+		a.remove(id)
+	}
+}
+
+func shortcut(key rune) goi.Shortcut {
+	return goi.Shortcut{Mods: goi.ModShortcut, Key: key}
+}
+
+func (a *notebook) actions() []goi.Tool {
 	n := a.notes[a.active]
-	action := u.Toolbar([]goi.Tool{
-		{ID: "new", Label: "+ New", Shortcut: goi.Shortcut{Mods: goi.ModShortcut, Key: 'N'}},
-		{ID: "checkpoint", Label: "Checkpoint", Disabled: n == nil, Tooltip: "Remember this version in memory", Shortcut: goi.Shortcut{Mods: goi.ModShortcut, Key: 'S'}},
-		{ID: "restore", Label: "Revert", Disabled: n == nil || n.content == n.checkpoint},
-		{ID: "view", Label: "View", Active: a.view},
-	})
+	return []goi.Tool{
+		{ID: "new", Label: "+ New", Shortcut: shortcut('N')},
+		{ID: "checkpoint", Label: "Checkpoint", Disabled: n == nil, Tooltip: "Save this version in memory", Shortcut: shortcut('S')},
+		{ID: "restore", Label: "Revert", Disabled: n == nil || n.content == n.checkpoint, Tooltip: "Restore the last checkpoint", Shortcut: shortcut('R')},
+		{ID: "wrap", Label: "Wrap", Active: a.wrap, Tooltip: "Toggle word wrap", Shortcut: shortcut('J')},
+		{ID: "inspector", Label: "Inspector", Active: !a.sidebar.Hidden, Tooltip: "Show or hide the inspector", Shortcut: shortcut('I')},
+	}
+}
+
+func (a *notebook) dispatch(u *goi.UI, action string) {
+	n := a.notes[a.active]
 	switch action {
 	case "new":
 		a.add(fmt.Sprintf("Note %d", a.serial+1), "")
 	case "checkpoint":
-		n.checkpoint = n.content
-		u.Toast("Checkpoint kept in memory", 0)
+		if n != nil {
+			n.checkpoint = n.content
+			u.Toast("Checkpoint kept in memory", 0)
+		}
 	case "restore":
-		n.content = n.checkpoint
+		if n != nil {
+			n.content = n.checkpoint
+		}
+	case "close":
+		a.requestClose(a.active)
+	case "wrap":
+		a.wrap = !a.wrap
+	case "inspector":
+		a.sidebar.Hidden = !a.sidebar.Hidden
+	case "commands":
+		a.palette = true
 	case "view":
 		a.view = true
+	default:
+		if a.notes[action] != nil {
+			a.active = action
+		}
+	}
+}
+
+func (a *notebook) frame(u *goi.UI) {
+	previous := a.active
+	focusBody := a.focusBody
+	a.focusBody = false
+	// Palette callbacks run after layout. Apply the selection before building
+	// this frame's tools, tabs and editor.
+	if a.queued != "" {
+		a.dispatch(u, a.queued)
+		// The modal restores focus at the end of this frame. Focus a
+		// newly selected document once the editor can accept focus again.
+		a.focusBody = previous != a.active && a.active != ""
+		a.queued = ""
+	}
+	tools := append(a.actions(),
+		goi.Tool{ID: "commands", Label: "Commands", Shortcut: shortcut('K'), Tooltip: "Search commands and notes (" + shortcut('K').String() + ")"},
+		goi.Tool{ID: "view", Label: "View", Active: a.view},
+	)
+	order := append(toolbars[a.preset].order, "commands", "view")
+	if action := u.ConfiguredToolbar(tools, order); action != "" && !a.confirm {
+		a.dispatch(u, action)
 	}
 	u.Popover("view", &a.view, func(p *goi.UI) {
 		p.Checkbox("wrap", "Wrap long lines", &a.wrap)
+		show := !a.sidebar.Hidden
+		if p.Checkbox("show", "Show inspector", &show) {
+			a.sidebar.Hidden = !show
+		}
 		if p.Button("reset", "Reset inspector width") {
-			a.divider = .68
+			a.sidebar = goi.SidebarState{Fraction: .32}
+		}
+		p.Label("Toolbar")
+		for i, preset := range toolbars {
+			if p.Radio(preset.label, preset.label, a.preset == i) {
+				a.preset = i
+			}
 		}
 		if p.Button("done", "Done") {
 			a.view = false
 		}
-	}, goi.PopoverOptions{Width: 250, Height: 150})
+	}, goi.PopoverOptions{Width: 250, Height: 400})
 	for j, t := range a.tabs {
 		doc := a.notes[t.ID]
 		a.tabs[j].Label = doc.title
@@ -99,30 +180,24 @@ func (a *notebook) frame(u *goi.UI) {
 	}
 	r := u.DocumentTabs("documents", a.tabs, &a.active, goi.DocumentTabsOptions{Shortcuts: true, MinWidth: 155})
 	if id := r.Close; id != "" {
-		if doc := a.notes[id]; doc.content != doc.checkpoint {
-			a.pending, a.confirm, a.quitting = id, true, false
-		} else {
-			a.remove(id)
-		}
+		a.requestClose(id)
 	}
 	rows := u.SplitVertical(goi.Flex(1), goi.Fixed(u.Theme.Height))
-	n = a.notes[a.active]
+	n := a.notes[a.active]
 	status := "No open documents"
 	if n == nil {
-		rows[0].Label("Use + New to start a note.")
+		rows[0].Label("Use Commands or " + shortcut('N').String() + " to start a note.")
 	} else {
 		h := rows[0].AvailableHeight()
-		panes := rows[0].Splitter("inspector", &a.divider, h, goi.SplitterOptions{MinLeft: 260, MinRight: 245, ResetFraction: .68, Collapsible: true})
-		if a.divider > 0 {
-			panes[0].Scope(a.active, func(v *goi.UI) {
-				if previous != a.active && !u.State("documents").Focused {
-					v.Focus("body")
-				}
-				v.TextArea("body", "Start writing…", &n.text, h, goi.TextAreaOptions{LineNumbers: n.lines, NoWrap: !a.wrap})
-			})
-		}
-		if a.divider < 1 {
-			panes[1].ScrollArea("properties", h, nil, func(v *goi.UI) { a.inspector(v, n) })
+		body, side := rows[0].Sidebar("inspector-pane", &a.sidebar, h, goi.SidebarOptions{MinContent: 250, MinSidebar: 220, DefaultFraction: .32})
+		body.Scope(a.active, func(v *goi.UI) {
+			if focusBody || previous != a.active && !u.State("documents").Focused {
+				v.Focus("body")
+			}
+			v.TextArea("body", "Start writing…", &n.text, h, goi.TextAreaOptions{LineNumbers: n.lines, NoWrap: !a.wrap})
+		})
+		if side != nil {
+			side.ScrollArea("properties", h, nil, func(v *goi.UI) { a.inspector(v, n) })
 		}
 		status = fmt.Sprintf("%d words    /    %d characters", len(strings.Fields(n.text)), utf8.RuneCountInString(n.text))
 		if n.content != n.checkpoint {
@@ -130,6 +205,14 @@ func (a *notebook) frame(u *goi.UI) {
 		}
 	}
 	rows[1].StatusBar(goi.StatusItem{Text: status}, goi.StatusItem{Text: fmt.Sprintf("%d open    /    In memory only", len(a.tabs)), Width: goi.Fixed(238), Align: goi.AlignRight})
+	if a.palette && !a.confirm {
+		// DocumentTabs handles the close shortcut outside the palette.
+		commands := append(a.actions(), goi.Tool{ID: "close", Label: "Close document", Shortcut: shortcut('W'), Disabled: n == nil})
+		for _, t := range a.tabs {
+			commands = append(commands, goi.Tool{ID: t.ID, Label: "Switch to " + t.Label, Active: t.ID == a.active})
+		}
+		u.CommandPalette("palette", &a.palette, commands, func(id string) { a.queued = id })
+	}
 	u.Modal("confirm", &a.confirm, goi.ModalOptions{KeepOnEscape: true, Height: 216}, func(m *goi.UI) {
 		msg := "All notes and checkpoints will be lost on exit."
 		if !a.quitting {
@@ -177,13 +260,15 @@ func (a *notebook) inspector(u *goi.UI, n *note) {
 }
 
 func main() {
-	a := notebook{notes: map[string]*note{}, divider: .68, properties: true, display: true, wrap: true}
+	renderer := flag.String("renderer", "", "renderer (software, gles or metal)")
+	flag.Parse()
+	a := notebook{notes: map[string]*note{}, properties: true, display: true, wrap: true}
 	a.add("Field notes", "Saturday walk\n\nThe river path is open again. Check the footbridge before planning the next route.")
 	a.add("Reading list", "Designing interfaces\nTypography for small screens\nMaps and wayfinding")
 	a.add("Studio", "Order more paper\nCheck lighting\nPrint test sheet")
 	a.add("Ideas", "Try a two-colour print series.\nCollect samples of hand-painted lettering.")
 	a.add("Brief", "Spring exhibition\n\nPrepare three poster studies for the gallery entrance.\n\n• Sketch the main lettering\n• Compare paper stock\n• Send a proof to the printer")
-	if err := goi.Run(goi.Options{Title: "Goi workspace", Width: 960, Height: 610, MinWidth: 540, MinHeight: 350, OnCloseRequest: a.closeWindow}, a.frame); err != nil {
+	if err := goi.Run(goi.Options{Title: "Goi workspace", Renderer: *renderer, Width: 960, Height: 610, MinWidth: 540, MinHeight: 350, OnCloseRequest: a.closeWindow}, a.frame); err != nil {
 		log.Fatal(err)
 	}
 }
