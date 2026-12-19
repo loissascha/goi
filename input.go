@@ -340,6 +340,7 @@ func nextTabStop(targets []target, from string, reverse bool) string {
 
 func (s *windowState) backendInput() backend.Input {
 	return backend.Input{
+		Editing: s.editing,
 		HandlesCloseKey: func() bool {
 			k := Shortcut{Key: 'W', Mods: ModShortcut}
 			return s.popup != nil || s.panel != nil || s.modalID != "" || s.bindings[keyPress{k, ""}] || s.bindings[keyPress{k, s.focus}]

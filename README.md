@@ -1,6 +1,6 @@
 # Goi
 
-Goi is an immediate-mode GUI library for desktop Go applications. Keep state in ordinary Go variables and declare controls in a frame callback. The default backend needs no SDL installation.
+Goi is an immediate-mode GUI library for desktop and [browser](docs/web.md) Go applications. Keep state in ordinary Go variables and declare controls in a frame callback. The default backend needs no SDL installation.
 
 **[Widgets and layout](docs/widgets/README.md)** · **[Application guide](docs/guide.md)** · [Shipping an app](docs/shipping.md) · [Desktop roadmap](docs/widget-roadmap.md#round-6--desktop-integration)
 
@@ -13,6 +13,10 @@ go get github.com/loissascha/goi
 ```
 
 Starting from an empty directory? Run `go mod init example.com/hello` first. By default, Goi uses Cocoa on macOS, selects Wayland or X11 at runtime on Linux, and uses [Win32](docs/win32.md) on Windows. To keep the previous GoGPU backend, build with `-tags gogpu`. See [backends and renderers](docs/backends.md) for platform requirements and optional build tags.
+
+## Try the web showcase
+
+From this repository, run `go run ./cmd/goi-web -serve ./examples/showcase` and open [localhost:8080](http://127.0.0.1:8080/). The experimental `goiweb` backend uses WebAssembly and Canvas 2D. [Build and host your own app](docs/web.md).
 
 ## Hello, world
 

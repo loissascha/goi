@@ -22,6 +22,7 @@ check() {
 }
 
 check linux '' wayland,x11
+GOARCH=wasm check js '' web
 check linux goiwayland,goix11 wayland,x11
 check linux goiwayland wayland
 check linux goix11 x11

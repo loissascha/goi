@@ -2,6 +2,11 @@
 
 Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5b` (v1.1.1 plus one commit). See [application guide](guide.md) for available APIs. Check off work only with evidence. Pici is a separate application; its tests and workaround removals have **not** been verified here.
 
+## Browser validation
+
+- [x] `goiweb` software, headless Chromium 158 on Linux at 1.5×: [TODO walkthrough](web.md#checks) with clipboard permission, emulated touch and a 720 → 365 CSS pixel resize. Checked showcase wheel scrolling, Close and textarea removal, and canvas dragging. Performance probe: zero idle callbacks in three seconds and no skipped 105 ms intervals across 15 samples. No Pici workaround removed or verified.
+- [ ] Repeat in Firefox, Safari and on physical phones. Verify real IME composition, virtual keyboard placement, focus changes and clipboard permission denial. Desktop clipboard interoperability remains the highest outstanding desktop validation priority.
+
 ## Desktop exchange validation
 
 - [x] Round 6B, private Xvfb: send `file:///tmp/one%20two` and `file:///tmp/three` from **Drag files out** to another Goi process and a GTK 3 URI target. Both received the list. `xclip` still read the GNOME copy offer after the GTK drop. `TestXdndSource` covers delayed status, acceptance, rejection, cancellation, timeout and replacement. `TestFileDragSource` simulates the Wayland press, pipe write, simultaneous clipboard ownership and cancellation.

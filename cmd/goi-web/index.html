@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Goi</title>
+  <style>
+    :root { color-scheme: light dark; font: 16px system-ui, sans-serif }
+    body { margin: 0 }
+    #goi { display: block; width: 100vw; height: 100vh; height: 100dvh; outline: none }
+    #status { position: fixed; inset: 0; padding: 2rem; background: Canvas }
+  </style>
+</head>
+<body>
+  <canvas id="goi"></canvas>
+  <div id="status" role="status">Loading…</div>
+  <script src="wasm_exec.js"></script>
+  <script type="module">
+    const status = document.getElementById("status");
+    try {
+      const go = new Go();
+      const result = await WebAssembly.instantiateStreaming(fetch("app.wasm"), go.importObject);
+      status.hidden = true;
+      go.exit = code => {
+        status.textContent = code ? `Application exited (${code}). See the console for details.` : "Application closed.";
+        status.hidden = false;
+      };
+      await go.run(result.instance);
+    } catch (error) {
+      status.hidden = false;
+      status.textContent = `Unable to run application: ${error.message}`;
+      console.error(error);
+    }
+  </script>
+</body>
+</html>

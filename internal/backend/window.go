@@ -83,6 +83,7 @@ type Config struct {
 // Input delivers logical coordinates and editing commands synchronously.
 // The UI owns focus, capture and action queues across updates.
 type Input struct {
+	Editing                  func() bool                          // focused text target, including before the next draw
 	Preedit                  func(text string, start, length int) // Character offsets, before commit.
 	TextCaret                func() (x, y, w, h float32)
 	Composing                func() bool
