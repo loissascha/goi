@@ -194,14 +194,13 @@ func (u *UI) DataGrid(local string, columns []GridColumn, source GridSource, sel
 		set[k] = true
 	}
 	if hits.drag != "" && len(set) > 1 {
-		for j := 0; j < source.Count; j++ {
-			it := source.Row(j)
-			if set[it.ID] && !it.Disabled {
-				hits.selected = append(hits.selected, it.ID)
-			}
-		}
+		hits.selected = source.dragSelection(set)
 	}
 	body := u.child(b.X, b.Y, b.W, b.Y+b.H, &viewport{box: b, clip: u.visible(b), parent: u.view})
+	// Plain labels register no controls, so they can share a temporary clip.
+	// Editors and custom layouts need independent viewports for input.
+	var labelView viewport
+	var labelUI UI
 	editVisible := false
 	for j := int(v.offset / h); j < source.Count; j++ {
 		row := Rect{X: b.X, Y: b.Y + float32(j)*h - v.offset, W: b.W, H: h}
@@ -224,11 +223,16 @@ func (u *UI) DataGrid(local string, columns []GridColumn, source GridSource, sel
 			col := columns[tr.index]
 			cell := Rect{X: tr.box.X, Y: row.Y, W: tr.box.W, H: h}
 			clip := Rect{X: tr.clip.X, Y: row.Y, W: tr.clip.W, H: h}
-			cv := &viewport{box: cell, clip: body.visible(clip), parent: v}
-			child := u.child(cell.X, cell.Y, cell.W, cell.Y+h, cv)
-			child.disabled = u.disabled || it.Disabled
 			value := source.Text(j, col.ID)
-			editing := g.editing != nil && g.editing.RowID == it.ID && g.editing.Column == col.ID && col.Editable && !child.disabled
+			editing := g.editing != nil && g.editing.RowID == it.ID && g.editing.Column == col.ID && col.Editable && !u.disabled && !it.Disabled
+			cv, child := &labelView, &labelUI
+			// Deferred labels retain the child and its clip until replay.
+			if editing || col.Layout != nil || u.pending != nil {
+				cv, child = &viewport{}, &UI{}
+			}
+			*cv = viewport{box: cell, clip: body.visible(clip), parent: v}
+			*child = u.child(cell.X, cell.Y, cell.W, cell.Y+h, cv)
+			child.disabled = u.disabled || it.Disabled
 			if editing || col.Layout != nil {
 				child.Scope(local, func(group *UI) {
 					group.Scope(it.ID, func(line *UI) {
@@ -273,6 +277,41 @@ func (u *UI) DataGrid(local string, columns []GridColumn, source GridSource, sel
 		u.RequestRedraw()
 	}
 	return result
+}
+
+func (source GridSource) dragSelection(set map[string]bool) []string {
+	var ids []string
+	// Restore display order without visiting every row for sparse selections.
+	// Dense selections are cheaper to scan directly than to sort.
+	if source.Index != nil && len(set) <= source.Count/8 {
+		type dragRow struct {
+			index int
+			id    string
+		}
+		rows := make([]dragRow, 0, len(set))
+		for id := range set {
+			j := source.Index(id)
+			if j >= 0 && j < source.Count {
+				it := source.Row(j)
+				if it.ID == id && !it.Disabled {
+					rows = append(rows, dragRow{j, id})
+				}
+			}
+		}
+		slices.SortFunc(rows, func(a, b dragRow) int { return a.index - b.index })
+		ids = make([]string, len(rows))
+		for i, row := range rows {
+			ids[i] = row.id
+		}
+		return ids
+	}
+	for j := 0; j < source.Count; j++ {
+		it := source.Row(j)
+		if set[it.ID] && !it.Disabled {
+			ids = append(ids, it.ID)
+		}
+	}
+	return ids
 }
 
 func (u *UI) gridHeader(key string, b Rect, col *GridColumn, g *gridInteraction, o GridOptions, s TableStyle, result *GridResult) *float32 {

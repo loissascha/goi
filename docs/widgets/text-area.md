@@ -33,4 +33,6 @@ ui.TextArea("notes", "Write here…", &notes, 220, goi.TextAreaOptions{
 
 Pass sorted, non-overlapping `[]goi.TextSpan` values with byte ranges `[Start, End)`. Set `Text` for color and `Underline` for diagnostics or search marks. Zero colors keep the normal text and omit the underline. Compute spans from the incoming string; the area skips stale decorations on the frame that changes it.
 
-Unchanged areas reuse line breaks and line numbers. Text or metric changes can rebuild the entire layout. Very large documents still use a single string and [bounded field history](../editor.md#undo-and-redo). See [composition](../editor.md#composition) for SDL3 input.
+Unchanged areas reuse line breaks and line numbers. With stable metrics and available width, Goi can rewrap only the changed paragraphs. Long `NoWrap` lines cache advance measurements to speed up caret placement and horizontal scrolling. An explicit `Focus` before `TextArea` reveals the caret even if its byte position hasn't changed.
+
+Try [large edits](../performance.md#large-documents) with `go run ./examples/largeedit`. Each edit still produces a string. Fields larger than 1 MiB exceed [built-in history limits](../editor.md#undo-and-redo); keep document history in your application. See [composition](../editor.md#composition) for SDL3 input.

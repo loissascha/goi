@@ -25,6 +25,7 @@ type textCache struct {
 	face         font.Face
 	size         int
 	glyphs       map[rune]glyph
+	glyphPixels  []byte
 	icons        map[iconKey]*Texture
 	images       map[image.Image]*cachedImage
 	previews     []viewerPreview
@@ -72,6 +73,7 @@ func (c *textCache) close() {
 		c.face = nil
 	}
 	c.glyphs = nil
+	c.glyphPixels = nil
 }
 
 // Keep separate glyph maps for sizes used together, including deferred panel
@@ -152,14 +154,18 @@ func (c *textCache) glyph(r *Renderer, ch rune) (glyph, error) {
 	g := glyph{bounds: b, advance: adv}
 	if !b.Empty() && mask != nil {
 		w, h := b.Dx(), b.Dy()
-		pixels := make([]byte, 4*w*h)
-		for y := 0; y < h; y++ {
-			for x := 0; x < w; x++ {
-				_, _, _, a := mask.At(origin.X+x, origin.Y+y).RGBA()
-				n := 4 * (y*w + x)
-				pixels[n], pixels[n+1], pixels[n+2], pixels[n+3] = 255, 255, 255, uint8(a>>8)
+		// Both backends copy the pixels during newGlyphTexture. Reuse the
+		// staging buffer within a face, without retaining oversize glyphs.
+		n := 4 * w * h
+		pixels := c.glyphPixels
+		if cap(pixels) < n {
+			pixels = make([]byte, n)
+			if n <= 64<<10 {
+				c.glyphPixels = pixels
 			}
 		}
+		pixels = pixels[:n]
+		fillGlyphPixels(pixels, mask, origin, w, h)
 		t, err := newGlyphTexture(r, w, h, pixels)
 		if err != nil {
 			return glyph{}, err
@@ -168,6 +174,27 @@ func (c *textCache) glyph(r *Renderer, ch rune) (glyph, error) {
 	}
 	c.glyphs[ch] = g
 	return g, nil
+}
+
+func fillGlyphPixels(pixels []byte, mask image.Image, origin image.Point, w, h int) {
+	area := image.Rect(0, 0, w, h).Add(origin)
+	if alpha, ok := mask.(*image.Alpha); ok && area.In(alpha.Rect) {
+		for y := 0; y < h; y++ {
+			start := alpha.PixOffset(origin.X, origin.Y+y)
+			for x, a := range alpha.Pix[start : start+w] {
+				n := 4 * (y*w + x)
+				pixels[n], pixels[n+1], pixels[n+2], pixels[n+3] = 255, 255, 255, a
+			}
+		}
+		return
+	}
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			_, _, _, a := mask.At(origin.X+x, origin.Y+y).RGBA()
+			n := 4 * (y*w + x)
+			pixels[n], pixels[n+1], pixels[n+2], pixels[n+3] = 255, 255, 255, uint8(a>>8)
+		}
+	}
 }
 
 func (c *textCache) width(s string, scale float32) float32 {

@@ -48,3 +48,42 @@ go test . -run '^$' -bench '^BenchmarkSoftwareFrame$' -benchmem
 | 200 buttons | 50.6 → 30.7 µs | 160,552 → 880 | 624 → 2 |
 
 Medians of three local 350 ms runs. Profiling pointed to target slice growth, style merging and temporary UI copies. Each window now alternates two target buffers so input can use the previous frame until all controls, including deferred overlays, finish. Goi clears old references, releases oversized spare buffers after a layout shrinks and reuses the widget ID map for typical frames. The default style path avoids reflection and redundant theme copies.
+
+## Large documents
+
+Run `go run ./examples/largeedit`. Click near the end of a paragraph and type, scroll up, then choose **Jump to end**. Switch to **100,000 characters** for a single UTF-8 line. Try Home, End, selection and typing. The status line times the last `TextArea` call that changed text. This includes widget work during that call; input delivery and presentation fall outside it. Both documents stay in memory.
+
+```sh
+go test . -run '^$' -bench '^BenchmarkAreaWorkload$' -benchmem -benchtime=350ms -count=3
+```
+
+Local medians on the Linux machine above. Each iteration builds a warm 640×480 frame with a focused, numbered editor. The edit cases alternate inserting `x` and pressing Backspace. Timings exclude rasterization and presentation.
+
+| Workload | Before | After |
+|---|---:|---:|
+| Edit halfway through 10,000 wrapped paragraphs (1.21 MB) | 36.4 ms | 134 µs |
+| Draw with caret at end of 100,000 characters, `NoWrap` | 9.91 ms | 6.6 µs |
+| Edit at the end of that line | 9.89 ms | 37 µs |
+
+Goi finds the common prefix and suffix of consecutive strings and reuses complete paragraphs outside the changed range. A width, gutter or font change can require full layout. For long unwrapped lines, sparse measurements let drawing and hit testing start near the visible text. The first measurement still walks the line. An edit near its beginning invalidates later measurements.
+
+The wrapped edit still allocates about 1.21 MB per frame for the replacement string. Comparing strings, shifting later byte positions and rebuilding line numbers can scale with document size. A single huge wrapped paragraph still requires rewrapping. The example's larger document exceeds the [1 MiB field history limit](editor.md#undo-and-redo).
+
+## Collections and caches
+
+```sh
+go test . -run '^$' -bench 'BenchmarkCollectionScroll|BenchmarkTextureCache|BenchmarkGlyphCache' -benchmem -benchtime=350ms -count=3
+```
+
+The collection benchmark scrolls by 37 logical units per frame through 100,000 items. The tree groups them under 100 expanded folders. The four-column grid has an ID index; the drag case selects three widely separated rows. Local warm frame construction:
+
+| View | Time before → after | Allocations before → after |
+|---|---:|---:|
+| Flat list | 11.7 → 11.8 µs | 12 → 12 |
+| Expanded tree | 1,060 → 124 µs | 40 → 12 |
+| Data grid | 42.5 → 38.1 µs | 167 → 43 |
+| Data grid with drag group | 952 → 39.1 µs | 170 → 45 |
+
+The tree still walks expanded items. It retains a cleared index buffer (about 2.4 MB here) while the tree remains large. Grid labels can share temporary clipping state during immediate drawing. For sparse drag groups, supply a current [GridSource.Index](widgets/data-grid.md) to avoid a full scan.
+
+The texture benchmark looks up 32 small images per iteration, including CPU atlas work. Stable image allocations fell from 32 to zero, fixed crops from 768 to 32 and alternating crop positions from 832 to 96. A cropped NRGBA image still needs a subimage. Alternating printable ASCII between 16 and 24 pixels fell from about 88 KB to 37 KB per iteration. Glyph uploads reuse up to 64 KiB of staging storage per face. Warm glyph hits remain allocation-free. These changes leave atlas capacity and eviction rules unchanged.

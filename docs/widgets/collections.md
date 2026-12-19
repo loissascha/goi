@@ -6,6 +6,8 @@ Try `go run ./examples/files ./examples`. Select a folder, Shift-click another, 
 
 ## Choose a view
 
+For [large collections](../performance.md#collections-and-caches), flat views access the application's slice directly. `TreeCollection` rebuilds its index of expanded rows each frame, reusing cleared storage. Collapse unused branches to reduce traversal.
+
 `ListCollection`, `GridView` and `TreeCollection` take the same arguments and return `CollectionResult`. For an index into a slice of strings, [ListView](list-view.md) is simpler. [TreeView](tree-view.md) supports single selection with automatic clearing on collapse.
 
 ```go

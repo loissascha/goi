@@ -9,6 +9,10 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 	u.rounded(box, u.Theme.Radius, u.Theme.Surface)
 	r := collectionRows{items: items}
 	if layout == treeLayout {
+		if previous := u.input.collectionAt(id); previous != nil {
+			r.tree = previous.treeBuffer
+			previous.treeBuffer = nil
+		}
 		r.flatten()
 	}
 	style := styled(u.styles().List, []ListStyle{o.Style})
@@ -126,6 +130,11 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 	u.scrollbar(v)
 	if !u.disabled {
 		body.collectionIndicator(v, r, hits)
+		// Retain storage only, never pointers into the application's tree.
+		if layout == treeLayout && cap(r.tree) <= max(256, 4*len(r.tree)) {
+			clear(r.tree)
+			hits.treeBuffer = r.tree[:0]
+		}
 	}
 	u.focusMark(id, box)
 	return result

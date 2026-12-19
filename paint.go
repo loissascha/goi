@@ -191,8 +191,9 @@ func (u *UI) ImageTexture(src image.Image) (*Texture, error) {
 		return nil, fmt.Errorf("goi: empty image")
 	}
 	c := u.font
-	pixels := src
+	pixels, keySource := src, src
 	if region, ok := src.(imageRegion); ok {
+		keySource = region.Image
 		base := region.Image
 		if d, ok := base.(*DynamicImage); ok {
 			base = d.src
@@ -204,8 +205,12 @@ func (u *UI) ImageTexture(src image.Image) (*Texture, error) {
 	nearest, forceNearest := src.(nearestImage)
 	if forceNearest {
 		pixels = nearest.Image
+		keySource = nearest.Image
 	}
-	if !reflect.ValueOf(src).Comparable() {
+	// Only the embedded image can make either wrapper unhashable. Pointers
+	// are always safe; custom values may contain unhashable interface fields.
+	v := reflect.ValueOf(keySource)
+	if v.Kind() != reflect.Pointer && !v.Comparable() {
 		t, err := placeImage(u.r, pixels, nil, image.Rectangle{}, forceNearest)
 		if err == nil {
 			c.transient = append(c.transient, t)

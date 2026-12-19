@@ -25,9 +25,15 @@ type areaLayout struct {
 	inset, bodyWidth float32
 	lines            []textLine
 	numbers          []int
+	long             map[int][]lineMark
 }
 
 func (u *UI) wrap(text string, width float32) []textLine {
+	return u.wrapRows(text, width, 0)
+}
+
+// A positive limit probes for overflow without wrapping the rest of the document.
+func (u *UI) wrapRows(text string, width float32, limit int) []textLine {
 	var lines []textLine
 	start := 0
 	for {
@@ -44,11 +50,14 @@ func (u *UI) wrap(text string, width float32) []textLine {
 				n = space + 1
 			}
 			lines = append(lines, textLine{start, start + n})
+			if len(lines) == limit {
+				return lines
+			}
 			start += n
 			line = line[n:]
 		}
 		lines = append(lines, textLine{start, start + len(line)})
-		if !more {
+		if !more || len(lines) == limit {
 			return lines
 		}
 		start += len(line) + 1
@@ -80,11 +89,11 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 	content := b
 	var lines []textLine
 	var numbers []int
-	cached := v.textLayout
 	key := areaLayoutKey{font: face, pixels: face.size, scale: u.scale, width: content.W, height: b.H, lineHeight: h, gap: u.Theme.Gap, gutter: v.bar.Width, padding: s.Padding, noWrap: o.NoWrap, numbered: o.LineNumbers}
 	layout := func(text string) {
 		b = content
 		key.text = text
+		cached := v.textLayout
 		if c := cached; c != nil && c.key == key {
 			lines, numbers = c.lines, c.numbers
 			b.X += c.inset
@@ -92,26 +101,41 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 			v.textLayout = c
 			return
 		}
+		extra := v.bar.Width - s.Padding
+		count := 1
+		if o.LineNumbers || extra > 0 {
+			count += strings.Count(text, "\n")
+		}
 		if o.LineNumbers {
-			count := strings.Count(text, "\n") + 1
 			space := min(b.W, face.width(strconv.Itoa(count), u.scale)+u.Theme.Gap)
 			b.X += space
 			b.W -= space
 		}
+		// Logical lines alone can guarantee overflow. Otherwise test the
+		// full width first so a scrollbar can't cause its own overflow.
+		lines = nil
+		bar := extra > 0 && v.showScrollbar(float32(count)*h > v.box.H)
+		if !bar && !o.NoWrap && extra > 0 && v.showScrollbar(true) {
+			probe := u.wrapRows(text, b.W, int(v.box.H/h)+2)
+			bar = float32(len(probe))*h > v.box.H
+			if !bar {
+				lines = probe
+			}
+		}
+		if bar {
+			b.W = max(0, b.W-extra)
+		}
+		next := &areaLayout{key: key, inset: b.X - content.X, bodyWidth: b.W}
 		width := b.W
 		if o.NoWrap {
 			width = -1
 		}
-		lines = u.wrap(text, width)
-		// Check the full width first so a gutter can't cause its own overflow.
-		if extra := v.bar.Width - s.Padding; extra > 0 && v.showScrollbar(float32(len(lines))*h > v.box.H) {
-			b.W = max(0, b.W-extra)
-			if !o.NoWrap {
-				lines = u.wrap(text, b.W)
-			}
+		if lines == nil {
+			lines = u.reflow(cached, next, width)
 		}
+		next.lines = lines
 		if o.LineNumbers {
-			numbers = make([]int, len(lines))
+			numbers = resizeNumbers(cached, len(lines))
 			number := 0
 			for j, line := range lines {
 				if j == 0 || line.start > lines[j-1].end {
@@ -120,7 +144,8 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 				}
 			}
 		}
-		v.textLayout = &areaLayout{key: key, inset: b.X - content.X, bodyWidth: b.W, lines: lines, numbers: numbers}
+		next.numbers = numbers
+		v.textLayout = next
 	}
 	layout(before)
 	if !o.NoWrap {
@@ -132,15 +157,25 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 	index := func(j int, x float32) int {
 		j = max(0, min(j, len(lines)-1))
 		l := lines[j]
-		pos := l.start + face.indexAt((*value)[l.start:l.end], x, u.scale)
+		start, offset := v.textLayout.visibleStart(l, x)
+		pos := start + face.indexAt((*value)[start:l.end], offset, u.scale)
 		if pos == l.end && j+1 < len(lines) && lines[j+1].start == pos {
 			_, n := utf8.DecodeLastRuneInString((*value)[l.start:pos])
 			pos -= n
 		}
 		return pos
 	}
-	width := func(start, end int) float32 { return face.width((*value)[start:end], u.scale) }
-	shift := func(j int) float32 { l := lines[j]; return u.fieldOffset((*value)[l.start:l.end], b, s.Align) }
+	width := func(start, end int) float32 { return v.textLayout.advance(start, end) }
+	shift := func(j int) float32 {
+		if s.Align != AlignCenter && s.Align != AlignRight {
+			return 0
+		}
+		free := max(0, b.W-width(lines[j].start, lines[j].end)-2)
+		if s.Align == AlignCenter {
+			free /= 2
+		}
+		return free
+	}
 	u.input.history(id, *value, o.ReadOnly)
 	for _, e := range events {
 		if u.input.restore(id, value, &sel, e, o.ReadOnly) {
@@ -207,7 +242,7 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 			x := width(lines[caret].start, sel.cursor)
 			sel.offset = max(0, min(sel.offset, x, width(lines[caret].start, lines[caret].end)-b.W), x-b.W)
 		}
-		if moved || len(events) > 0 || u.input.editor != id {
+		if moved || len(events) > 0 || u.input.editor != id || u.focusRequest == id {
 			v.reveal(float32(caret)*h, h)
 		}
 		u.input.editor, u.input.selection = id, sel
@@ -237,12 +272,13 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 			}
 			body.fill(Rect{X: row.X + left, Y: row.Y, W: min(right, row.W) - left, H: h}, s.Selection)
 		}
+		start, offset := v.textLayout.visibleStart(l, sel.offset)
 		if *value == "" {
 			body.alignedLabel(Rect{X: b.X, Y: row.Y, W: b.W, H: h}, placeholder, s.Placeholder, s.Align)
 		} else if len(o.Spans) > 0 && before == *value {
 			// Find the first span overlapping this visible line. The glyph
 			// loop keeps kerning across adjacent color changes.
-			at := sort.Search(len(o.Spans), func(i int) bool { return o.Spans[i].End > l.start })
+			at := sort.Search(len(o.Spans), func(i int) bool { return o.Spans[i].End > start })
 			spans := o.Spans[at:]
 			end := sort.Search(len(spans), func(i int) bool { return spans[i].Start >= l.end })
 			spans = spans[:end]
@@ -256,10 +292,10 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 					body.fill(Rect{X: row.X + left, Y: row.Y + h - 3, W: right - left, H: 1}, span.Underline)
 				}
 			}
-			line := (*value)[l.start:l.end]
+			line := (*value)[start:l.end]
 			visible := body.visible(row)
 			if visible.W > 0 && visible.H > 0 {
-				draw := func() { u.check(face.drawSpans(u.r, row, visible, line, s.Text, u.scale, sel.offset, l.start, spans)) }
+				draw := func() { u.check(face.drawSpans(u.r, row, visible, line, s.Text, u.scale, offset, start, spans)) }
 				if u.pending != nil {
 					spans = slices.Clone(spans)
 					u.pending = append(u.pending, draw)
@@ -268,7 +304,7 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 				}
 			}
 		} else {
-			body.label(row, (*value)[l.start:l.end], s.Text, sel.offset)
+			body.label(row, (*value)[start:l.end], s.Text, offset)
 		}
 		if focused && j == caret && !o.ReadOnly {
 			x := row.X + min(row.W, width(l.start, sel.cursor)-sel.offset)

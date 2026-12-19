@@ -101,8 +101,24 @@ type collectionRows struct {
 	tree   []collectionRow
 }
 
+func expandedRowCount(items []CollectionItem) int {
+	n := len(items)
+	for j := range items {
+		if items[j].Expanded {
+			n += expandedRowCount(items[j].Children)
+		}
+	}
+	return n
+}
+
 func (r *collectionRows) flatten() {
+	// Count on first use. Later frames reuse the storage but rebuild the
+	// index because callers can change the hierarchy between frames.
+	clear(r.tree)
 	r.tree = r.tree[:0]
+	if cap(r.tree) == 0 {
+		r.tree = slices.Grow(r.tree, expandedRowCount(r.items))
+	}
 	var visit func([]CollectionItem, int, int)
 	visit = func(items []CollectionItem, depth, parent int) {
 		for j := range items {

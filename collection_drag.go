@@ -36,6 +36,7 @@ type collectionHits struct {
 	grid              bool
 	cells             []itemHit
 	selected          []string
+	treeBuffer        []collectionRow
 }
 type itemHit struct {
 	id               string
