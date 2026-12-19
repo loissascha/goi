@@ -60,6 +60,7 @@ Resize the [gallery](examples/showcase/main.go) to see columns stack. Try the [w
 | `go run ./examples/workspace` | [Edit several notes](examples/workspace/main.go), drag tabs, cancel a close, open a popover and change shared properties. |
 | `go run ./examples/inspector` | [Resize a mixer and inspector](examples/inspector/main.go), edit a range, drag numeric values and scroll in two dimensions. |
 | `go run ./examples/images` | [Compare fit modes](examples/images/main.go) or pass a PNG or JPEG path. |
+| `go run ./examples/vector` | [Bend a shooting star’s trail](examples/vector/main.go), rotate and zoom with [paths and transforms](docs/widgets/canvas.md#paths-and-transforms). |
 | `go run ./examples/canvas` | [Drag a triangle](examples/canvas/main.go) and change the canvas height. |
 | `go run ./examples/linked` | [Paint in two linked views](examples/linked/main.go), zoom at the pointer and pan with the middle button. |
 | `go run ./examples/editor` | [Edit a custom text label](examples/editor/main.go) and select rows with Shift and Ctrl/Command. |

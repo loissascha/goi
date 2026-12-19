@@ -57,6 +57,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Rendering and desktop
 
+- [x] Round 7B: `go run ./examples/vector` on X11/Xvfb with software, GLES and SDL3 software. Dragged a Bézier handle, rotated, zoomed and hid guides; Reset restored identical canvas pixels on each renderer. `GOI_GLES_LIVE=1 EGL_PLATFORM=surfaceless go test -count=1 . -run 'TestPath|TestTransform'` compares software and GLES at 1×, 1.25× and 2× and checks winding, transparency, clipping, cache release and inverse mapping. Physical displays, Metal and GoGPU presentation still need runtime checks. No application workaround removal verified.
+
 - [ ] **Per-image filtering follow-up.** Verify Metal and evaluate native SDL and GoGPU sampling. Compare `BenchmarkViewportPixels` with `GOI_GLES_LIVE=1 go test ./internal/render/gles -bench BenchmarkGLESImageUpload`; add SDL and end-to-end present timing. Pici currently resamples on the CPU.
 - [ ] **Cursors.** Add GoGPU shapes when supported; test Cocoa capture, missing Wayland cursor-shape protocol, fallback shapes and restoration. For image cursors define hotspot, DPI and resource ownership.
 - [ ] **Choosers and close.** Live-test filters, missing portal, cancellation, parent ownership and overwrite prompts. Avoid inferring guaranteed overwrite status from a filesystem check. Exercise OS close and application quit with multiple dirty tabs, canceled Save As and resource retention. GoGPU needs an earlier OS close notification for veto.

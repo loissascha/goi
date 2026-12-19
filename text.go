@@ -28,6 +28,8 @@ type textCache struct {
 	images       map[image.Image]*cachedImage
 	previews     []viewerPreview
 	previewCount int
+	paths        []pathRaster
+	pathCount    int
 	transient    []*Texture
 }
 
@@ -53,6 +55,7 @@ func (c *textCache) close() {
 	}
 	c.images = nil
 	c.previews, c.previewCount = nil, 0
+	c.paths, c.pathCount = nil, 0
 	c.endImages()
 	for _, t := range c.icons {
 		t.Destroy()

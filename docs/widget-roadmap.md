@@ -65,9 +65,13 @@ Keep existing simple calls working. Leave filesystem operations, document histor
 - [x] [DrawImageLinear and smooth previews](widgets/images.md#bilinear-filtering) on GLES and Metal, with cached CPU fallback. Large GPU sources use a tile-aligned visible region. Compare [Studio](../examples/studio/main.go) and test GLES readback against software at 1×, 1.25× and 2×.
 - [ ] Verify Metal shaders and physical Retina displays. Measure pan and zoom with real editor documents. [Validation details](editor-followups.md#advanced-editor-validation).
 
+### 7B · Vector drawing
+
+- [x] [Paths and transforms](widgets/canvas.md#paths-and-transforms), quadratic and cubic Béziers, antialiased fills, round strokes and inverse pointer mapping. Try the [shooting star editor](../examples/vector/main.go). Compare software and GLES at 1×, 1.25× and 2×.
+
 ### Next stages
 
-- [ ] Add transforms, paths and Bézier curves, masks, offscreen surfaces and blend modes in stages. Compare pixels across software and accelerated renderers.
+- [ ] Add masks, offscreen surfaces and blend modes in stages. Compare pixels across software and accelerated renderers.
 - [ ] Investigate font fallback, shaping and Unicode text coverage. Verify real IME candidate placement on SDL3 and extend composition to native backends.
 
 ## Round 8 — Advanced application layouts

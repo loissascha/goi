@@ -12,6 +12,43 @@ import (
 	"github.com/loissascha/goi/internal/render/software"
 )
 
+func TestPathGLES(t *testing.T) {
+	if os.Getenv("GOI_GLES_LIVE") != "1" {
+		t.Skip("requires EGL")
+	}
+	d, err := gles.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	for _, scale := range []float32{1, 1.25, 2} {
+		cache, err := newTextCache(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(cache.close)
+		s := windowState{cache: cache, theme: Dark(), frame: pathScene}
+		r := &Renderer{}
+		r.commands.ResetAtlas()
+		r.commands.Begin(int(80*scale), int(100*scale), scale)
+		if _, _, err := s.draw(r, 80, 100, scale); err != nil {
+			t.Fatal(err)
+		}
+		f := &r.commands.Frame
+		software.Rasterize(f)
+		want := f.Pixels
+		f.Pixels = nil
+		if _, err := d.Render(f, new(render.History)); err != nil {
+			t.Fatal(err)
+		}
+		for i, a := range want.Pix {
+			if delta := int(a) - int(f.Pixels.Pix[i]); delta < -2 || delta > 2 {
+				t.Fatalf("scale %g byte %d: software %d GLES %d", scale, i, a, f.Pixels.Pix[i])
+			}
+		}
+	}
+}
+
 func TestLinearImageGLES(t *testing.T) {
 	if os.Getenv("GOI_GLES_LIVE") != "1" {
 		t.Skip("requires EGL")

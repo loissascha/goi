@@ -2,6 +2,8 @@
 
 [Application guide](guide.md) · [Widgets and layout](widgets/README.md)
 
+For antialiased vector drawing, see [Path, FillPath, StrokePath and Transform](widgets/canvas.md#paths-and-transforms). Run `go run ./examples/vector` to try editing a cubic Bézier under rotation and zoom.
+
 Use [Image and Background](widgets/images.md) for ordinary pictures and fills. Use [Canvas](widgets/canvas.md) for custom drawing or [InteractiveCanvas](widgets/interactive-canvas.md) for pointer input.
 
 The [drawing helpers](widgets/canvas.md#drawing-helpers) measure and draw text, shapes and borders. Use [Widget](widgets/widget.md#custom-widgets) when your control needs to handle input even if drawing is deferred or skipped.

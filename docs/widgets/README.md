@@ -25,5 +25,5 @@ See [widget defaults and scoped styles](../style.md#widget-styles-and-scoped-def
 | Data | [ListView](list-view.md), [Table](table.md), [DataGrid](data-grid.md), [TreeView](tree-view.md) |
 | File and asset browsers | [ListCollection, TreeCollection, GridView, Selection and drag-and-drop](collections.md) |
 | Layout | [Panel](panel.md), [GroupBox](group-box.md), [Columns](columns.md), [Split](split.md), [SplitVertical, Center and available space](../layout.md#remaining-space), [Splitter](splitter.md), [Row](row.md) |
-| Drawing | [Canvas and drawing helpers](canvas.md), [InteractiveCanvas](interactive-canvas.md), [Widget](widget.md#custom-widgets) |
+| Drawing | [Canvas and drawing helpers](canvas.md), [Path and Transform](canvas.md#paths-and-transforms), [InteractiveCanvas](interactive-canvas.md), [Widget](widget.md#custom-widgets) |
 | Window | [Window and Close](window.md), [title bars](../windows.md#title-bars), [themes](../style.md) |

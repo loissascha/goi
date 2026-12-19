@@ -162,6 +162,9 @@ type cachedImage struct {
 type nearestImage struct{ image.Image }
 
 func (c *textCache) endImages() {
+	clear(c.paths[c.pathCount:])
+	c.paths = c.paths[:c.pathCount]
+	c.pathCount = 0
 	clear(c.previews[c.previewCount:])
 	c.previews = c.previews[:c.previewCount]
 	c.previewCount = 0
