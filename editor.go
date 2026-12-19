@@ -177,6 +177,15 @@ func (u *UI) EditText(id string, value *string, editor *TextEditor) bool {
 			}
 		}
 		editor.Select(s.anchor, s.cursor)
+		if u.semantics != nil {
+			if node := u.semantics.find(id); node != nil {
+				node.Role = "text"
+				if editor.Multiline {
+					node.Role = "textarea"
+				}
+				node.ReadOnly, node.Value = editor.ReadOnly, *value
+			}
+		}
 		if u.input.focus == id {
 			u.input.editor, u.input.selection = id, s
 		}

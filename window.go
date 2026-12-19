@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/loissascha/goi/internal/a11y"
 	"github.com/loissascha/goi/internal/platform"
 )
 
@@ -35,6 +36,7 @@ type Options struct {
 	FrameInterval       time.Duration   // Goi Linux, Cocoa and Win32: minimum time between frame starts
 	IdleInterval        time.Duration   // longer interval after unchanged frames; see backend defaults
 	OnDemand            bool            // Stop periodic draws when idle. Schedule animations with RequestRedrawAt.
+	ScreenReader        bool            // Opt in to native accessibility where supported (Linux AT-SPI).
 	Library             string          // SDL3 library path (only with -tags sdl3)
 	OnClose             func(*Renderer) // release resources before renderer destruction
 	OnCloseRequest      func() bool     // return false to keep the window open; see UI.ConfirmClose
@@ -42,6 +44,7 @@ type Options struct {
 }
 
 type windowState struct {
+	reader       *screenReader
 	layoutScroll float32
 	spareTargets []target
 	seenIDs      map[string]bool
@@ -141,6 +144,13 @@ func runWindow(o Options, frame func(*UI), app *App) error {
 		defer s.redraw.app.cancel()
 	}
 	defer s.redraw.stop()
+	if o.ScreenReader {
+		r := &screenReader{wake: Waker{s.redraw}}
+		if r.bridge = a11y.Open(r.request); r.bridge != nil {
+			s.reader = r
+			defer r.close()
+		}
+	}
 	return run(o, s)
 }
 
@@ -231,6 +241,9 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	u := UI{Theme: t, Width: width, Height: height, input: &s.input, bottom: height - t.Padding - s.scroll,
 		x: t.Padding, y: t.Padding - s.scroll, w: max(0, width-2*t.Padding),
 		frameState: &frameState{window: s, windowWidth: width, r: r, font: s.cache, scale: scale, seen: s.seenIDs, targets: s.spareTargets}}
+	if s.reader != nil {
+		u.semantics = s.reader.begin()
+	}
 	c := t.Background
 	u.check(r.SetDrawColor(c.R, c.G, c.B, c.A))
 	u.check(r.Clear())
@@ -374,6 +387,9 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	}
 	if editing || s.popup != nil {
 		s.resetKeyboard()
+	}
+	if s.reader != nil && u.err == nil && !u.closed {
+		s.reader.publish(s, u.semantics)
 	}
 	return u.closed && (u.confirmed || s.allowClose == nil || s.allowClose()), editing, u.err
 }

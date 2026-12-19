@@ -22,6 +22,8 @@ address("shipping", &shippingCity)
 
 ## Widget state and focus
 
+With `Options.ScreenReader` enabled, call `Describe` after `Widget` to supply a name, role and state. [Custom control example and Linux AT-SPI coverage](../accessibility.md#names-and-custom-controls).
+
 Tab and Shift+Tab give the active control a clipped two-color outline, including custom widgets. See [keyboard navigation](../accessibility.md) for focus order and `AlwaysShowFocus`.
 
 Call `State(id)` after declaring the control, in the same scope. The snapshot

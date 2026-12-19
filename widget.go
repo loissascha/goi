@@ -179,6 +179,9 @@ type WidgetContext struct {
 // The clipped draw may be deferred or skipped; state is always synchronous.
 func (u *UI) Widget(id string, height float32, draw func(WidgetContext) error, options ...CanvasOptions) WidgetState {
 	b := u.next(max(0, height))
+	if u.semantics != nil {
+		u.semanticControl(u.widgetID(id), "custom", "", b)
+	}
 	if _, ok := u.registerControl(u.widgetID(id), b, false); !ok {
 		return WidgetState{}
 	}

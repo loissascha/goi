@@ -99,7 +99,8 @@ Keep existing simple calls working. Leave filesystem operations, document histor
 ## Round 10 — Accessibility and application polish
 
 - [x] 10A: [Keyboard navigation, focus indicators, high contrast and reduced motion](accessibility.md). Try `go run ./examples/accessibility` with Tab, Shift+Tab, Space, arrows, Esc and Enter.
-- [ ] 10B: Build screen reader support around control roles, names, values and actions. Validate native AT-SPI, UI Automation and macOS accessibility separately.
+- [x] 10B: [Control roles, names, values and actions with opt-in Linux AT-SPI](accessibility.md#linux-screen-reader-support). Inspect `go run ./examples/accessibility -screen-reader`.
+- [ ] Validate speech with Orca, expand text, menu and collection support, and add Windows UI Automation and macOS accessibility adapters. Verify with NVDA and VoiceOver.
 - [ ] Continue keyboard checks for complex editors and docking. Verify visual preferences on physical desktops and evaluate native preference detection.
 - [ ] Exercise configurable shortcuts, localization, longer translations and right-to-left layouts with the same sample application.
 

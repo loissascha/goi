@@ -107,6 +107,10 @@ func (u *UI) layoutPanel(id string, p *popupPanel, anchor Rect, w, h, pad float3
 	p.box = Rect{X: x, Y: y, W: w, H: h}
 	body := u.child(x+pad, y+pad, max(0, w-2*pad), y+h-pad, nil)
 	pending, targets, views := u.pending, u.targets, u.views
+	page := u.semantics
+	if page != nil {
+		u.semantics = &semanticFrame{request: page.request}
+	}
 	u.pending, u.targets, u.views = []func(){}, nil, nil
 	if p.anchor.W > 0 {
 		for _, t := range targets {
@@ -127,9 +131,12 @@ func (u *UI) layoutPanel(id string, p *popupPanel, anchor Rect, w, h, pad float3
 		layout(v)
 	})
 	draws, controls, areas := u.pending, u.targets, u.views
+	panel := u.semantics
+	u.semantics = page
 	u.pending, u.targets, u.views = pending, targets, views
 	u.inPanel = false
 	u.drawPanel = func() {
+		u.semantics = panel
 		for _, v := range u.views {
 			v.disabled = true
 		}

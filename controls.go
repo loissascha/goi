@@ -17,11 +17,15 @@ func (u *UI) Toggle(id, label string, value *bool, style ...ToggleStyle) bool {
 	id = u.widgetID(id)
 	s := styled(u.styles().Toggle, style)
 	b := u.next(u.Theme.Height)
+	node := u.semanticControl(id, "switch", label, b)
 	events, _, _ := u.surface(id, b, false, SurfaceStyle{Background: s.Background, HoverBackground: s.HoverBackground})
 	hit := activated(events)
 	if hit {
 		*value = !*value
 		u.markChanged(id, true)
+	}
+	if node != nil {
+		node.Checked = *value
 	}
 	h := min(positive(s.TrackHeight, 20), b.H-4, (b.W-16)/2)
 	if h <= 4 {

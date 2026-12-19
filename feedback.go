@@ -15,6 +15,7 @@ type SpinnerStyle struct {
 func (u *UI) Spinner(label string, style ...SpinnerStyle) {
 	s := styled(u.styles().Spinner, style)
 	b := u.next(u.Theme.Height)
+	u.semanticLabel(b, "status", label)
 	size := min(b.W, b.H, positive(s.Size, 32))
 	if size <= 0 {
 		return

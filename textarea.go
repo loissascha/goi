@@ -70,6 +70,7 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 	id = u.widgetID(id)
 	o := option(options)
 	b := u.next(max(0, height))
+	node := u.semanticControl(id, "textarea", placeholder, b)
 	s, events := u.field(id, b, o.Style, o.ReadOnly)
 	local := *u
 	u = &local
@@ -231,6 +232,9 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 	}
 	if o.Editor != nil {
 		o.Editor.Select(sel.anchor, sel.cursor)
+	}
+	if node != nil {
+		node.ReadOnly, node.Value = o.ReadOnly, *value
 	}
 	v.measure(float32(len(lines)) * h)
 	focused := u.input.focus == id

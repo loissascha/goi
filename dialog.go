@@ -77,6 +77,9 @@ func (u *UI) Modal(id string, open *bool, o ModalOptions, layout func(*UI)) {
 		root.inModal = true
 		root.focusRequest = ""
 		root.targets = nil
+		if root.semantics != nil {
+			root.semantics.nodes = nil
+		}
 		// Keep scroll positions while preventing wheel and thumb interaction
 		// with content underneath the overlay.
 		for _, v := range root.views {

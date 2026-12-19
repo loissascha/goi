@@ -135,6 +135,9 @@ func (u *UI) slider(local string, lower, upper *float32, low, high float32, o Sl
 		}
 	}
 	n := len(u.targets)
+	if u.semantics != nil {
+		u.semanticControl(id, "slider", "", b)
+	}
 	events := u.control(id, b, false)
 	if len(u.targets) > n {
 		u.targets[n].slider = true
@@ -233,6 +236,13 @@ func (u *UI) slider(local string, lower, upper *float32, low, high float32, o Sl
 	*lower = v[0]
 	if upper != nil {
 		*upper = v[1]
+	}
+	if u.semantics != nil {
+		node := u.semantics.find(id)
+		node.Value = strconv.FormatFloat(float64(v[0]), 'f', -1, 32)
+		if count == 2 {
+			node.Value += " – " + strconv.FormatFloat(float64(v[1]), 'f', -1, 32)
+		}
 	}
 	return u.markChanged(id, v != before)
 }

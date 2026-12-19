@@ -36,6 +36,7 @@ func (u *UI) TabItems(id string, tabs []Tab, selected *int, style ...TabsStyle) 
 	}
 	s := styled(u.styles().Tabs, style)
 	b := u.next(positive(s.Height, u.Theme.Height))
+	node := u.semanticControl(id, "tabs", "", b)
 	if _, ok := u.registerControl(id, b, false); !ok {
 		return false
 	}
@@ -94,6 +95,9 @@ func (u *UI) TabItems(id string, tabs []Tab, selected *int, style ...TabsStyle) 
 		case e.key == keyEnd:
 			*selected = find(n-1, -1)
 		}
+	}
+	if node != nil && *selected >= 0 {
+		node.Value = tabs[*selected].Label
 	}
 	if s.Align == AlignDefault {
 		s.Align = AlignCenter

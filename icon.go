@@ -178,7 +178,9 @@ func (u *UI) IconLabel(icon *Icon, text string, style ...LabelStyle) {
 		return
 	}
 	if !s.Wrap {
-		u.withFontSize(s.FontSize).iconLabel(u.next(h), icon, text, s)
+		b := u.next(h)
+		u.semanticLabel(b, "label", text)
+		u.withFontSize(s.FontSize).iconLabel(b, icon, text, s)
 		return
 	}
 	body := *u
@@ -193,6 +195,7 @@ func (u *UI) IconLabel(icon *Icon, text string, style ...LabelStyle) {
 		count = min(count, s.MaxLines)
 	}
 	b := u.next(float32(count) * h)
+	u.semanticLabel(b, "label", text)
 	b.H = h
 	for i, line := range lines[:count] {
 		row := b
@@ -232,6 +235,9 @@ func (u *UI) buttonContent(id string, icon *Icon, label string, arrow bool, styl
 	id = u.widgetID(id)
 	s := styled(u.styles().Button, style)
 	b := u.next(positive(s.Height, u.Theme.Height))
+	if u.semantics != nil {
+		u.semanticControl(id, "button", label, b)
+	}
 	if u.disabled {
 		s.Background = paintOr(s.DisabledBackground, s.Background)
 		s.Text = colorOr(s.DisabledText, u.Theme.Muted)

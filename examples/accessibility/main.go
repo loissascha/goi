@@ -2,6 +2,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"log"
 
@@ -9,6 +10,8 @@ import (
 )
 
 func main() {
+	reader := flag.Bool("screen-reader", false, "Expose the preview to Linux AT-SPI clients")
+	flag.Parse()
 	standard, contrast := goi.Dark(), goi.HighContrast()
 	var prefs goi.AccessibilityOptions
 	var high, confirm, metadata bool
@@ -18,7 +21,10 @@ func main() {
 	format := 0
 	formats := []string{"JPEG", "PNG"}
 	status := "Preview only. No files are written."
-	err := goi.Run(goi.Options{Title: "Export preview", Width: 650, Height: 720, MinWidth: 420, MinHeight: 350, Theme: &standard, OnDemand: true}, func(u *goi.UI) {
+	err := goi.Run(goi.Options{
+		Title: "Export preview", Width: 650, Height: 720, MinWidth: 420, MinHeight: 350,
+		Theme: &standard, OnDemand: true, ScreenReader: *reader,
+	}, func(u *goi.UI) {
 		if high {
 			u.Theme = contrast
 			_ = u.DrawRect(goi.Rect{W: u.Width, H: u.Height}, contrast.Background)
@@ -35,7 +41,9 @@ func main() {
 		title := u.Split(goi.Fixed(92), goi.Flex(1))
 		title[0].Label("Image title")
 		title[1].TextField("title", "Untitled", &name)
+		title[1].Describe("title", goi.Accessible{Name: "Image title"})
 		u.Tabs("format", formats, &format)
+		u.Describe("format", goi.Accessible{Name: "Image format", Description: "Left and Right switch between JPEG and PNG."})
 		u.Disabled(format != 0, func(p *goi.UI) {
 			caption := fmt.Sprintf("JPEG quality: %.0f%%", quality)
 			if format != 0 {
@@ -43,10 +51,12 @@ func main() {
 			}
 			p.Label(caption, p.CaptionStyle())
 			p.Slider("quality", &quality, 1, 100, goi.SliderOptions{Step: 1})
+			p.Describe("quality", goi.Accessible{Name: "JPEG quality"})
 		})
 		u.Checkbox("metadata", "Include notes", &metadata)
 		u.Disabled(!metadata, func(p *goi.UI) {
 			p.TextArea("notes", "Notes", &notes, 86, goi.TextAreaOptions{Indent: 2})
+			p.Describe("notes", goi.Accessible{Description: "Tab indents. Press Escape then Tab to leave."})
 		})
 		u.Label("In notes: Tab indents. Press Esc, then Tab to leave.", u.CaptionStyle())
 		row := u.Columns(2)

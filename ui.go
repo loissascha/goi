@@ -67,6 +67,7 @@ type UI struct {
 
 // All regions contribute to one ordered list of targets and one ID namespace.
 type frameState struct {
+	semantics           *semanticFrame
 	accessibility       AccessibilityOptions
 	dockPreview         func()
 	drawPanel           func()
@@ -319,11 +320,20 @@ func (u *UI) choice(id, label string, selected *bool, radio, mixed bool, style [
 	id = u.widgetID(id)
 	s := styled(u.styles().Choice, style)
 	b := u.next(u.Theme.Height)
+	role := "checkbox"
+	if radio {
+		role = "radio"
+	}
+	node := u.semanticControl(id, role, label, b)
 	events, _, _ := u.surface(id, b, false, SurfaceStyle{Background: s.Background, HoverBackground: s.HoverBackground})
 	hit := activated(events)
 	if hit {
 		u.markChanged(id, !radio || !*selected)
 		*selected = radio || !*selected
+	}
+	if node != nil {
+		node.Checked = *selected
+		node.Mixed = mixed && !hit
 	}
 	pad := dimension(s.Padding, 10)
 	size := min(b.H, positive(s.IndicatorSize, 16))
@@ -402,6 +412,7 @@ func (u *UI) textField(id, placeholder string, value *string, kind fieldKind, o 
 	id = u.widgetID(id)
 	before := *value
 	b := u.next(u.Theme.Height)
+	node := u.semanticControl(id, "text", placeholder, b)
 	submit := false
 	style, events := u.field(id, b, o.Style, o.ReadOnly)
 	if u.finished {
@@ -486,6 +497,12 @@ func (u *UI) textField(id, placeholder string, value *string, kind fieldKind, o 
 	}
 	if o.Editor != nil {
 		o.Editor.Select(sel.anchor, sel.cursor)
+	}
+	if node != nil {
+		node.ReadOnly, node.Password = o.ReadOnly, o.Password
+		if !o.Password {
+			node.Value = *value
+		}
 	}
 	s, c := fieldText(*value, o.Password), style.Text
 	if s == "" {

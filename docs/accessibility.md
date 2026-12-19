@@ -1,4 +1,4 @@
-# Keyboard navigation and visual preferences
+# Accessibility
 
 [Application guide](guide.md) · [Example source](../examples/accessibility/main.go) · [Widget focus](widgets/widget.md#widget-state-and-focus) · [Themes](style.md)
 
@@ -39,6 +39,56 @@ Call `SetAccessibility` before laying out controls each frame. Columns, scoped c
 - Give each field a persistent label. Include keyboard instructions for nonstandard behavior such as an editor that consumes Tab. Esc leaves an indenting editor first; a second Esc can dismiss its dialog.
 - Test forward and reverse traversal, activation with Space or Enter, arrow keys, focus restoration and resizing. Keep a keyboard alternative to pointer gestures. A custom `Widget` receives keyboard activation through `WidgetState.Clicked` unless it reserves the key for another operation.
 
-## Coverage
+## Linux screen reader support
 
-The walkthrough was exercised on X11/Xvfb with native Goi, SDL3 and GoGPU. Tests cover contrast ratios for selected palette pairs, clipped focus pixels, rapid and nested scrolling, modal entry, indentation escape and static spinner scheduling. Physical desktop and assistive technology testing remain open. This checkpoint does not expose a screen reader tree or native accessibility actions.
+```sh
+go run ./examples/accessibility -screen-reader
+```
+
+Open an AT-SPI inspector such as Accerciser and find **Export preview**. Select **Image title** and inspect its name and value. Invoke `increment` on **Image format**. The format switches to PNG and **JPEG quality** loses its actions. Invoke `activate` on **Review export**. Only the dialog contents should remain. Activate **Approve** and verify that the page returns with **Review export** focused and the approved PNG message visible.
+
+Enable the adapter per window with `goi.Options{ScreenReader: true}`. The default is off. On Linux, Goi connects to the accessibility bus asynchronously and publishes a flat list of visible controls in declaration order. If the bus is unavailable at startup, the application continues without the adapter. Other operating systems currently ignore this flag.
+
+**Privacy:** Clients on the accessibility bus can read exposed text and request actions. Password fields omit their values. Keep secrets out of labels, descriptions, placeholders and custom values. Names, descriptions and values longer than 4096 bytes are truncated at a UTF-8 boundary and marked with an ellipsis.
+
+### Names and custom controls
+
+Call `Describe` after declaring the control, in the same scope, every frame. A nonempty `Name` overrides the built-in label or placeholder. Label fields and icon-only buttons explicitly. A separate `Label` does not automatically name the next control.
+
+```go
+ui.TextField("title", "Untitled", &title)
+ui.Describe("title", goi.Accessible{Name: "Image title"})
+
+if ui.Widget("preview", 40, drawPreview).Clicked {
+    playing = !playing
+}
+ui.Describe("preview", goi.Accessible{
+    Name: "Play preview", Role: goi.RoleSwitch, Checked: playing,
+    Description: "Start or pause playback.",
+})
+```
+
+`Role`, `Checked` and `Value` describe custom widgets. Choose `RoleButton`, `RoleCheckbox`, `RoleRadio` or `RoleSwitch` for controls that respond to activation. A plain `Widget` supports focus. `EditText` supplies text semantics for a custom editor.
+
+| Controls | Information and actions |
+|---|---|
+| Labels and labeled spinners | Text or status |
+| Buttons, checkboxes, radio buttons and toggles | Name, applicable checked or mixed state, focus and activation |
+| Text fields and text areas | Name, value preview, read-only or password state and focus |
+| Sliders and tab strips | Current value or tab label, focus, increment and decrement |
+
+Requests wake on-demand windows. Goi handles one queued action per frame through the existing keyboard paths. Application code still owns validation and state changes. Disabled controls have no actions. Modals and popovers replace the page while active; opening a menu suppresses the page until dismissal.
+
+### Coverage and limits
+
+The adapter exposes values in descriptions and the `value` attribute. Full AT-SPI Text and Value interfaces, screen-relative coordinates, menu items, collection rows and richer document navigation remain open. Bounds use window-relative logical units. Windows UI Automation and macOS accessibility adapters are pending.
+
+The export walkthrough passed on private X11/Xvfb displays with native Goi, SDL3 and GoGPU. A libatspi client verified discovery, focus events, actions, disabled controls and dialog transitions. Spoken feedback with Orca and physical desktop testing remain open.
+
+Run the opt-in registry test on Linux with `dbus-run-session`, the AT-SPI bus launcher and registry daemon, and Python GI bindings for Atspi. It creates a private session. Set `GOI_ATSPI_REGISTRYD` if the executable is outside `/usr/libexec/at-spi2/`.
+
+```sh
+GOI_ATSPI_LIVE=1 go test -count=1 -race ./internal/a11y -run TestRegistry
+```
+
+The ordinary test suite also covers password redaction, scoped custom widgets, stale actions, contrast ratios for selected palette pairs, clipped focus pixels, rapid and nested scrolling, modal entry, indentation escape and static spinner scheduling.
