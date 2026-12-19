@@ -9,7 +9,42 @@ ui.Slider("level", &level, 0, 100)
 ui.Progress(level / 100)
 ```
 
-Use the [edit lifecycle](float-field.md#edit-lifecycle) to group one drag into one undo step. For tighter control near zero, map seconds to `log1p` space and convert back only when the slider changes:
+## Precision, scale and orientation
+
+```go
+zero := float32(0)
+ui.Slider("pan", &pan, -1, 1, goi.SliderOptions{
+    Bipolar: true, DefaultValue: &zero, SnapPoints: []float32{0}, Editable: true,
+})
+ui.Slider("hz", &hz, 20, 20000, goi.SliderOptions{
+    Scale: goi.SliderLogarithmic, Editable: true,
+})
+ui.Slider("gain", &gain, -60, 6, goi.SliderOptions{
+    Vertical: true, Height: 220, ShowValue: true, DefaultValue: &zero,
+})
+```
+
+- `Vertical` places the maximum at the top. `Height` defaults to 160 logical units. Thumb width is measured along the track; thumb height spans the track.
+- `Bipolar` fills between zero and the value. On a symmetric linear range, zero is centered.
+- `SliderLinear` is the default. `SliderLogarithmic` requires `low > 0` and gives equal distances to equal ratios. `SliderQuadratic` squares the normalized position, giving more precision at the low end and supporting zero. Without `Step`, arrows move by 1% of track length. An explicit `Step` uses value units.
+- Hold Shift while dragging for one-tenth speed. Shift also reduces the default keyboard increment. `SnapPoints` attract drags within six logical pixels. `ShowTicks` marks them. Shift bypasses point snapping for continuous sliders. Set `DefaultValue` to enable double-click reset.
+- `Editable` replaces `ShowValue` with a [FloatField](float-field.md) beside the track or below it in vertical or narrow layouts. `Format` applies when unfocused. Exact input respects bounds and can fall between ticks. Reserve `id+"/value"` and `id+"/upper"`.
+
+## RangeSlider
+
+```go
+ui.RangeSlider("loop", &start, &end, 0, 120, goi.SliderOptions{
+    Step: 0.5, Editable: true, SnapPoints: []float32{30, 60, 90},
+})
+```
+
+Supply distinct variables. The lower handle cannot pass the upper one. A press picks the nearer handle. Use Space to switch handles, arrows to adjust, and Home/End to move to the allowed extremes. Double-click reset applies to the active handle. The fill spans the two values. Escape during a drag restores both values.
+
+Use the [edit lifecycle](float-field.md#edit-lifecycle) on the slider's own ID to group one drag or typed draft into one undo step. See the [inspector](../../examples/inspector/main.go) for both slider types.
+
+## Application-defined mapping
+
+For a custom curve, map seconds to `log1p` space and convert back only when the slider changes:
 
 ```go
 x := float32(math.Log1p(float64(seconds)))

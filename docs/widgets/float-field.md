@@ -1,5 +1,7 @@
 # FloatField
 
+Set `DragSpeed: 0.01` for a dedicated horizontal grip that changes the value by 0.01 per logical pixel. Shift reduces speed tenfold. Escape restores the starting value. Dragging over the text still selects it. See [numeric dragging](number-field.md#numeric-dragging).
+
 [Widgets](README.md) · [NumberField](number-field.md) · [Envelope demo](../../examples/envelope/main.go)
 
 `FloatField` edits a `float32` within inclusive finite bounds. Valid drafts update the bound value immediately. The return value reports a change to that value, including clamping. Incomplete drafts like `-` and `0.` stay editable. Use a decimal point. Enter or leaving the field commits a valid draft; Escape or finishing an invalid draft restores the starting value. Replacing the bound value externally discards the old draft.

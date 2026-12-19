@@ -84,13 +84,83 @@ func (u *UI) FloatField(id string, value *float32, low, high float32, options ..
 		}
 		return float32(n), err
 	}
-	style := NumberFieldOptions{Style: o.Style, HideButtons: o.HideButtons, Prefix: o.Prefix, Suffix: o.Suffix}
+	style := NumberFieldOptions{Style: o.Style, HideButtons: o.HideButtons, Prefix: o.Prefix, Suffix: o.Suffix, DragSpeed: o.DragSpeed}
 	return numericField(u, id, value, low, high, style, positive(o.Step, 1), "000.00", format, parse, display)
 }
 
 type numberDraft struct {
 	text          string
 	initial, last any
+}
+
+type numberDrag struct {
+	id      string
+	initial any
+	x       float32
+	delta   float64
+}
+
+// Drag on a dedicated grip so dragging across the text still selects it.
+func dragNumber[T int | float32](u *UI, owner string, value *T, lo, hi T, speed float32) {
+	id := owner + "/drag"
+	b := u.next(u.Theme.Height)
+	n := len(u.targets)
+	events := u.control(id, b, false)
+	u.alignedLabel(b, "↔", u.Theme.Muted, AlignCenter)
+	if len(u.targets) == n {
+		return
+	}
+	u.targets[n].slider = true
+	u.targets[n].skipTab = true
+	d := &u.input.numberDrag
+	for _, e := range events {
+		if e.press {
+			*d = numberDrag{id: id, initial: *value, x: e.x}
+			u.editEvent(owner, editStarted)
+		}
+		if d.id != id {
+			continue
+		}
+		start, ok := d.initial.(T)
+		if !ok {
+			*d = numberDrag{}
+			continue
+		}
+		if e.cancel {
+			*value = start
+			*d = numberDrag{}
+			u.editEvent(owner, editCanceled)
+			continue
+		}
+		if !e.drag {
+			continue
+		}
+		step := float64(e.x-d.x) * float64(speed)
+		if e.mods.Shift() {
+			step *= .1
+		}
+		d.delta += step
+		d.x = e.x
+		if _, integer := d.initial.(int); integer {
+			delta := math.Round(d.delta)
+			switch {
+			case delta >= float64(uint(hi)-uint(start)):
+				*value = hi
+			case -delta >= float64(uint(start)-uint(lo)):
+				*value = lo
+			case delta >= 0:
+				*value = T(uint(start) + uint(delta))
+			default:
+				*value = T(uint(start) - uint(-delta))
+			}
+		} else {
+			*value = min(hi, max(lo, T(float64(start)+d.delta)))
+		}
+		if e.release {
+			*d = numberDrag{}
+			u.editEvent(owner, editCommitted)
+		}
+	}
 }
 
 func numericField[T int | float32](u *UI, localID string, value *T, low, high T, o NumberFieldOptions, delta T, measure string, format func(T) string, parse func(string) (T, error), display func(T) string) bool {
@@ -101,6 +171,11 @@ func numericField[T int | float32](u *UI, localID string, value *T, low, high T,
 	}
 	*value = min(high, max(low, *value))
 	i := u.input
+	if o.DragSpeed > 0 && (u.w >= 96 || i.numberDrag.id == id+"/drag") {
+		cols := u.Split(Fixed(28), Flex(1))
+		dragNumber(cols[0], id, value, low, high, o.DragSpeed)
+		u = cols[1]
+	}
 	d, active := i.numbers[id]
 	if active && d.last != *value {
 		delete(i.numbers, id)
@@ -241,11 +316,14 @@ func (u *UI) GroupBox(title string, layout func(*UI), style ...PanelStyle) {
 type SplitterOptions struct {
 	MinLeft, MinRight, HandleWidth, KeyboardStep float32
 	HandleColor, HoverColor                      Color
+	Stacked, Collapsible                         bool
+	MinTop, MinBottom                            float32
+	ResetFraction                                float32 // Positive enables double-click and Enter reset.
 }
 
-// Splitter starts two columns separated by a draggable divider. height
-// sets the minimum group height and the divider's hit area. The left
-// fraction is clamped to 0.1–0.9. Left and Right adjust it by 2%.
+// Splitter starts two panes separated by a draggable divider. By default
+// height is the minimum group height; Stacked clips both panes to their
+// share of height. The fraction describes the left or top pane.
 func (u *UI) Splitter(id string, fraction *float32, height float32, options ...SplitterOptions) []*UI {
 	id = u.widgetID(id)
 	before := *fraction
@@ -257,32 +335,107 @@ func (u *UI) Splitter(id string, fraction *float32, height float32, options ...S
 	gap := u.Theme.Gap
 	handle := positive(o.HandleWidth, max(10, gap))
 	step := positive(o.KeyboardStep, 0.02)
-	space := max(0, u.w-handle-2*gap)
-	for _, e := range u.input.actions[id] {
-		switch {
-		case e.drag && space > 0:
-			*fraction = (e.x - u.x - gap - handle/2) / space
-		case e.key == keyLeft:
-			*fraction -= step
-		case e.key == keyRight:
-			*fraction += step
-		}
+	extent, origin := u.w, u.x
+	height = max(0, height)
+	if o.Stacked {
+		extent, origin = height, u.y
+	}
+	space := max(0, extent-handle-2*gap)
+	left, right := o.MinLeft, o.MinRight
+	if o.Stacked {
+		left, right = o.MinTop, o.MinBottom
 	}
 	lo, hi := float32(0.1), float32(0.9)
-	if o.MinLeft > 0 || o.MinRight > 0 {
-		left, right := max(0, o.MinLeft), max(0, o.MinRight)
+	if left > 0 || right > 0 {
+		left, right = max(0, left), max(0, right)
 		total := max(space, left+right)
 		lo, hi = left/total, 1-right/total
 	}
-	*fraction = min(hi, max(lo, *fraction))
+	reset := positive(o.ResetFraction, .5)
+	i := u.input
+	for _, e := range u.input.actions[id] {
+		if u.disabled {
+			break
+		}
+		if e.cancel && i.sliderID == id {
+			*fraction = i.sliderStart[0]
+			i.sliderID = ""
+			u.editEvent(id, editCanceled)
+			continue
+		}
+		switch {
+		case (e.double || e.key == keyEnter) && (o.ResetFraction > 0 || o.Collapsible):
+			*fraction = reset
+		case e.drag && space > 0:
+			pos := e.x
+			if o.Stacked {
+				pos = e.y
+			}
+			*fraction = (pos - origin - gap - handle/2) / space
+			if o.Collapsible {
+				if *fraction < lo/2 {
+					*fraction = 0
+				}
+				if *fraction > (hi+1)/2 {
+					*fraction = 1
+				}
+			}
+		case e.key == keyHome && o.Collapsible:
+			*fraction = 0
+		case e.key == keyEnd && o.Collapsible:
+			*fraction = 1
+		case e.key == keyLeft || o.Stacked && e.key == keyUp:
+			*fraction -= step
+		case e.key == keyRight || o.Stacked && e.key == keyDown:
+			*fraction += step
+		default:
+			continue
+		}
+		if e.press {
+			i.sliderID = id
+			i.sliderStart[0] = before
+			u.editEvent(id, editStarted)
+		}
+		if e.release {
+			i.sliderID = ""
+			u.editEvent(id, editCommitted)
+		} else if !e.drag && i.sliderID != id {
+			u.editEvent(id, editStarted|editCommitted)
+		}
+	}
+	if o.Collapsible && (*fraction <= 0 || *fraction >= 1) {
+		*fraction = min(1, max(0, *fraction))
+	} else {
+		*fraction = min(hi, max(lo, *fraction))
+	}
 	u.markChanged(id, *fraction != before)
-	cols := u.Split(Fixed(space*(*fraction)), Fixed(handle), Fixed(space*(1-*fraction)))
-	b := cols[1].next(max(0, height))
+	sizes := []ColumnSize{Fixed(space * (*fraction)), Fixed(handle), Fixed(space * (1 - *fraction))}
+	var cols []*UI
+	if o.Stacked {
+		cols = u.splitVertical(height, sizes...)
+		height = cols[1].AvailableHeight()
+	} else {
+		cols = u.Split(sizes...)
+	}
+	for _, pane := range []*UI{cols[0], cols[2]} {
+		if pane.w == 0 || o.Stacked && pane.AvailableHeight() == 0 {
+			pane.disabled = true
+			pane.view = &viewport{parent: pane.view}
+		}
+	}
+	b := cols[1].next(height)
 	n := len(u.targets)
 	u.controlWithHover(id, b, false, colorOr(o.HoverColor, u.Theme.Hover))
 	if len(u.targets) > n {
 		u.targets[n].slider = true
+		if o.Stacked {
+			u.targets[n].canvas.Cursor = CursorResizeVertical
+		}
 	}
-	u.fill(Rect{X: b.X + b.W/2 - 1, Y: b.Y + b.H/3, W: min(2, b.W), H: b.H / 3}, colorOr(o.HandleColor, u.Theme.Muted))
+	grip := Rect{X: b.X + b.W/2 - 1, Y: b.Y + b.H/3, W: min(2, b.W), H: b.H / 3}
+	if o.Stacked {
+		grip = Rect{X: b.X + b.W/3, Y: b.Y + b.H/2 - 1, W: b.W / 3, H: min(2, b.H)}
+	}
+	u.fill(grip, colorOr(o.HandleColor, u.Theme.Muted))
 	return []*UI{cols[0], cols[2]}
 }

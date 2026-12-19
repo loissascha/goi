@@ -4,6 +4,8 @@ Soundi reported against v1.1.1 (`4768e1c`), Linux/X11. Work started from `f27710
 
 ## Next validation
 
+The [visual inspector](../examples/inspector/main.go) now exercises nonlinear sliders, two handles and numeric dragging without audio. Native X11 and SDL3 on Xvfb were exercised with both integer and decimal grips. Verify Soundi's actual frequency and duration mappings before removing its conversions. Hardware checks below remain open.
+
 - [ ] **Native audio devices.** Run the muted device tests on Windows WinMM and macOS Audio Queue Services, including both Darwin FFI bindings. Only cross-builds have been checked here. Test tiny clips, 8-bit WAV, stereo restart, loop boundaries, queue end, output unplug and closing during an update. Verify that clip tails play fully, canceled writers exit and queues release their resources. Keep existing no-cgo build coverage.
 - [ ] **Audible timing.** Use recorded loopback with timestamped clicks to compare submitted frames with output. Measure startup and edit-to-sound delay independently of PCM construction. Explore device-reported position and in-place seeking if practical. `PlayFromFrame` currently reopens output.
 - [ ] **Soundi integration.** Run its tests and try Ambience → Rain, Rainy Campsite at 30 and 120 seconds, and a 55 Hz drone. Compare two independent clips with one stream and frame-aligned complementary gains. Measure dropouts, producer stalls, allocations, output levels, device opens and stop latency. Confirm the editor no longer needs WAV encoding for previews, full remixes on gain changes or wall-clock loop rotation before claiming any workaround removed. Keep synthesis, phase alignment and mixing in Soundi.

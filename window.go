@@ -154,6 +154,9 @@ func (s *windowState) revealFocus(height float32) {
 		if t.parent != nil {
 			b = t.full
 			for v := t.parent; v != nil; v = v.parent {
+				if x := v.xAxis; x != nil {
+					x.reveal(b.X-x.box.X+x.start, b.W)
+				}
 				v.reveal(b.Y-v.box.Y+v.start, b.H)
 				b = v.box
 			}
@@ -265,6 +268,14 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	}
 	if !u.seen[s.sliderID] {
 		s.sliderID = ""
+	}
+	if !u.seen[s.numberDrag.id] {
+		s.numberDrag = numberDrag{}
+	}
+	for id := range s.rangeUpper {
+		if !u.seen[id] {
+			delete(s.rangeUpper, id)
+		}
 	}
 	for id := range s.hexDrafts {
 		if !u.seen[id] || s.focus != id {

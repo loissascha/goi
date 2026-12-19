@@ -36,18 +36,19 @@ func contains(r Rect, x, y float32) bool {
 }
 
 type target struct {
-	collection *collectionHits
-	skipTab    bool
-	numeric    bool
-	canvas     CanvasOptions
-	custom     bool
-	context    bool
-	parent     *viewport
-	full       Rect
-	id         string
-	box        Rect
-	edit       bool
-	slider     bool
+	rangeSlider bool
+	collection  *collectionHits
+	skipTab     bool
+	numeric     bool
+	canvas      CanvasOptions
+	custom      bool
+	context     bool
+	parent      *viewport
+	full        Rect
+	id          string
+	box         Rect
+	edit        bool
+	slider      bool
 }
 
 type action struct {
@@ -65,14 +66,18 @@ type action struct {
 }
 
 type input struct {
-	itemDrag    *itemDrag
-	lastItem    string
-	pickers     map[string]*pickerState
-	colorPanel  *colorPanel
-	histories   map[string]*editHistory
-	numbers     map[string]numberDraft
-	sliderID    string
-	sliderStart float32
+	sliderRelative           bool
+	numberDrag               numberDrag
+	itemDrag                 *itemDrag
+	lastItem                 string
+	pickers                  map[string]*pickerState
+	colorPanel               *colorPanel
+	histories                map[string]*editHistory
+	numbers                  map[string]numberDraft
+	sliderID                 string
+	sliderStart              [2]float32
+	sliderPos, sliderPointer float32
+	rangeUpper               map[string]bool
 	keyboardState
 	pointerInput
 	shortcuts                     []keyPress
@@ -87,6 +92,7 @@ type input struct {
 	popup                         *popup
 	views                         []*viewport
 	scrollDrag                    string
+	scrollX                       bool
 	grab                          float32
 	targets                       []target
 	actions                       map[string][]action
@@ -163,13 +169,24 @@ func (i *input) button(x, y float32, down bool) {
 	}
 	if down {
 		i.scrollDrag = ""
-		for _, v := range i.views {
-			if !v.disabled && v.hasScrollbar() && contains(v.clip, x, y) && contains(v.track(), x, y) {
+		for _, view := range i.views {
+			v := view
+			if ax := view.xAxis; ax != nil && contains(ax.track(), x, y) {
+				v = ax
+			}
+			if !view.disabled && v.hasScrollbar() && contains(v.clip, x, y) && contains(v.track(), x, y) {
 				i.scrollDrag = v.id
+				i.scrollX = v.horizontal
 				thumb := v.thumb()
 				i.grab = y - thumb.Y
+				if v.horizontal {
+					i.grab = x - thumb.X
+				}
 				if !contains(thumb, x, y) {
 					i.grab = thumb.H / 2
+					if v.horizontal {
+						i.grab = thumb.W / 2
+					}
 					i.motion(x, y)
 				}
 				return
@@ -215,6 +232,14 @@ func (i *input) motion(x, y float32) {
 	if i.scrollDrag != "" {
 		for _, v := range i.views {
 			if v.id == i.scrollDrag {
+				if i.scrollX {
+					if ax := v.xAxis; ax != nil {
+						if travel := ax.box.W - ax.thumb().W; travel > 0 {
+							ax.offset = min(ax.limit, max(0, (x-ax.box.X-i.grab)*ax.limit/travel))
+						}
+					}
+					return
+				}
 				if travel := v.box.H - v.thumb().H; travel > 0 {
 					v.offset = min(v.limit, max(0, (y-v.box.Y-i.grab)*v.limit/travel))
 				}
@@ -283,7 +308,7 @@ func (s *windowState) backendInput() backend.Input {
 		CancelDrag: s.cancelDrag, Blur: func() { s.focus = ""; s.cancelDrag(); s.mods = 0; s.pen = PenState{}; s.resetKeyboard() },
 		KeyState: s.keyState,
 		Aux:      s.auxiliary, Modifiers: func(m backend.Modifiers) { s.mods = m }, Shortcut: s.keyPress,
-		CanvasScroll: s.canvasScroll,
+		CanvasScroll: s.scrollAxes,
 		Pen:          func(p backend.PenState) { s.pen = p },
 		Wheel:        s.wheel, Tab: s.tab, Escape: func() {
 			if !s.repeatActivation {

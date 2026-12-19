@@ -85,12 +85,15 @@ func (u *UI) Center(maxWidth float32, layout func(*UI)) {
 // tracks and gaps are reserved first; Flex tracks share the remainder.
 // As with Split, populate the children before resuming the parent.
 func (u *UI) SplitVertical(sizes ...ColumnSize) []*UI {
+	return u.splitVertical(u.AvailableHeight(), sizes...)
+}
+
+func (u *UI) splitVertical(space float32, sizes ...ColumnSize) []*UI {
 	n := len(sizes)
 	if n == 0 || !u.valid() {
 		return nil
 	}
 	u.finishColumns()
-	space := u.AvailableHeight()
 	gap := u.Theme.Gap
 	if n > 1 {
 		gap = min(gap, space/float32(n-1))

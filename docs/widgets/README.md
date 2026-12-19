@@ -14,11 +14,11 @@ See [widget defaults and scoped styles](../style.md#widget-styles-and-scoped-def
 | Display | [Label](label.md), [SVG icons](icons.md), [Separator](separator.md), [Progress](progress.md), [Spinner](spinner.md), [Toast](toast.md) |
 | Images and backgrounds | [Image](images.md), [Background and gradients](images.md#window-backgrounds) |
 | Actions and help | [Button](button.md), [IconButton](icons.md), [Dialog](dialog.md), [Tooltip](tooltip.md) |
-| Choices | [Checkbox](checkbox.md), [Toggle](toggle.md), [Radio](radio.md), [Select](select.md), [Slider](slider.md) |
+| Choices | [Checkbox](checkbox.md), [Toggle](toggle.md), [Radio](radio.md), [Select](select.md), [Slider and RangeSlider](slider.md) |
 | Input | [TextField](text-field.md), [TextArea](text-area.md), [NumberField](number-field.md), [FloatField](float-field.md) |
 | Pickers | [ColorPicker, ColorSwatch and ColorWheel](color-picker.md), [DatePicker](date-picker.md) |
 | Menus | [MenuBar](menu-bar.md), [ContextMenu](context-menu.md) |
-| Navigation | [Tabs](tabs.md), [Disclosure](disclosure.md), [ScrollArea](scroll-area.md) |
+| Navigation | [Tabs](tabs.md), [Disclosure](disclosure.md), [ScrollArea and ScrollArea2D](scroll-area.md) |
 | Data | [ListView](list-view.md), [Table](table.md), [TreeView](tree-view.md) |
 | File and asset browsers | [ListCollection, TreeCollection, GridView, Selection and drag-and-drop](collections.md) |
 | Layout | [Panel](panel.md), [GroupBox](group-box.md), [Columns](columns.md), [Split](split.md), [SplitVertical, Center and available space](../layout.md#remaining-space), [Splitter](splitter.md), [Row](row.md) |

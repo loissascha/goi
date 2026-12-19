@@ -30,6 +30,7 @@ type TextAreaOptions struct {
 }
 
 type NumberFieldOptions struct {
+	DragSpeed      float32 // Positive units per logical pixel adds a drag handle.
 	Style          TextFieldStyle
 	Step           int
 	HideButtons    bool // Always omit steppers. Narrow fields also omit them automatically.
@@ -37,6 +38,7 @@ type NumberFieldOptions struct {
 }
 
 type FloatFieldOptions struct {
+	DragSpeed      float32 // Positive units per logical pixel adds a drag handle.
 	Style          TextFieldStyle
 	Step           float32              // default 1
 	Precision      int                  // decimal places when unfocused; zero uses shortest representation

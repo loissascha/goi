@@ -2,6 +2,11 @@
 
 Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5b` (v1.1.1 plus one commit). See [application guide](guide.md) for available APIs. Check off work only with evidence. Pici is a separate application; its tests and workaround removals have **not** been verified here.
 
+## Creative controls and layout
+
+- [x] Linux X11 and SDL3 on Xvfb: `go run ./examples/inspector` (add `-tags sdl3` before the package). Reveal channel 12, drag a fader and the playback range, adjust numeric grips, move both splitters, save layout and relaunch with the same temporary configuration directory. Both backends saved and restored the divider positions. `creative_test.go` covers nested wheel capture, focus reveal, range constraints and cancellation. No application workaround removal verified.
+- [ ] Repeat on physical trackpads, Wayland, Cocoa and Win32. Verify Shift-wheel and native horizontal deltas, capture loss and keyboard reachability with scaled fonts and collapsed panes.
+
 ## Collection validation
 
 - [x] Linux X11 and SDL3 on Xvfb: `go run ./examples/files ./examples` (add `-tags sdl3` before the package). Shift-select three folders, drag to Bookmarks and switch to List. Both views kept the three IDs. On both backends, right-clicking a single bookmark, choosing Rename, typing a replacement and pressing Enter changed only the bookmark label. `collection_test.go` covers filtered anchors, disabled rows, branch navigation, scoped cells, edge scrolling, rejected drops and Escape. No application workaround removal verified.

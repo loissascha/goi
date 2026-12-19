@@ -506,95 +506,19 @@ type SliderStyle struct {
 }
 
 type SliderOptions struct {
-	Style                SliderStyle
-	Step                 float32
-	ShowValue, ShowTicks bool
-	Format               func(float32) string
+	Style                       SliderStyle
+	Step                        float32
+	ShowValue, ShowTicks        bool
+	Format                      func(float32) string
+	Vertical, Bipolar, Editable bool
+	Height                      float32 // Vertical track region, default 160.
+	Scale                       SliderScale
+	SnapPoints                  []float32 // Magnetize drags within six logical pixels.
+	DefaultValue                *float32  // Double-click reset; nil leaves it disabled.
 }
 
 func (u *UI) Slider(id string, value *float32, low, high float32, options ...SliderOptions) bool {
-	id = u.widgetID(id)
-	o := option(options)
-	s := styled(u.styles().Slider, []SliderStyle{o.Style})
-	b := u.next(u.Theme.Height)
-	n := len(u.targets)
-	events := u.control(id, b, false)
-	if len(u.targets) > n {
-		u.targets[n].slider = true
-	}
-	if high <= low || b.W < 20 {
-		return false
-	}
-	thumbW := min(b.W, positive(s.ThumbWidth, 8))
-	track := inset(b, max(10, thumbW/2))
-	var label Rect
-	if o.ShowValue {
-		label = b
-		label.W = min(70, b.W/3)
-		label.X += b.W - label.W
-		track.W = max(0, track.W-label.W)
-	}
-	step := positive(o.Step, (high-low)/100)
-	before := *value
-	for _, e := range events {
-		switch {
-		case e.cancel:
-			if u.input.sliderID == id {
-				*value = u.input.sliderStart
-				u.input.sliderID = ""
-				u.editEvent(id, editCanceled)
-			}
-			continue
-		case e.drag && track.W > 0:
-			if e.press {
-				u.input.sliderID, u.input.sliderStart = id, *value
-				u.editEvent(id, editStarted)
-			}
-			if e.release {
-				u.input.sliderID = ""
-				u.editEvent(id, editCommitted)
-			}
-			*value = low + (high-low)*(e.x-track.X)/track.W
-		case e.key == keyLeft:
-			*value -= step
-		case e.key == keyRight:
-			*value += step
-		case e.key == keyHome:
-			*value = low
-		case e.key == keyEnd:
-			*value = high
-		default:
-			continue
-		}
-		if !e.drag && u.input.sliderID != id {
-			u.editEvent(id, editStarted|editCommitted)
-		}
-		if o.Step > 0 && *value < high && e.drag {
-			*value = low + float32(math.Round(float64((*value-low)/step)))*step
-		}
-		*value = min(high, max(low, *value))
-	}
-	*value = min(high, max(low, *value))
-	track.H = min(b.H, positive(s.TrackHeight, 4))
-	track.Y += (b.H - track.H) / 2
-	u.paintBox(track, paintOr(s.Track, Solid(u.Theme.Muted)), 0)
-	if o.ShowTicks && o.Step > 0 && (high-low)/step <= min(512, track.W/2) {
-		for i := 1; float32(i)*step < high-low; i++ {
-			u.fill(Rect{X: track.X + track.W*float32(i)*step/(high-low), Y: track.Y + track.H, W: 1, H: 3}, u.Theme.Muted)
-		}
-	}
-	track.W *= (*value - low) / (high - low)
-	u.paintBox(track, paintOr(s.FilledTrack, Solid(u.Theme.Accent)), 0)
-	thumbH := min(b.H, positive(s.ThumbHeight, 14))
-	u.rounded(Rect{X: track.X + track.W - thumbW/2, Y: b.Y + (b.H-thumbH)/2, W: thumbW, H: thumbH}, s.ThumbRadius, colorOr(s.Thumb, u.Theme.Text))
-	if o.ShowValue {
-		text := strconv.FormatFloat(float64(*value), 'f', -1, 32)
-		if o.Format != nil {
-			text = o.Format(*value)
-		}
-		u.alignedLabel(inset(label, 4), text, u.Theme.Text, AlignRight)
-	}
-	return u.markChanged(id, *value != before)
+	return u.slider(id, value, nil, low, high, option(options))
 }
 
 type ProgressStyle struct {

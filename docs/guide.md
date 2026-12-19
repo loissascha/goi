@@ -16,6 +16,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Manage overlays | [Modal timing, dismissal and scoped IDs](widgets/dialog.md#modal-timing) |
 | Add keyboard shortcuts | [Window shortcuts, focused controls and menu accelerators](widgets/menu-bar.md#keyboard-shortcuts) |
 | Edit precise values | [FloatField and edit lifecycle](widgets/float-field.md), [nonlinear sliders](widgets/slider.md), [text undo and redo](editor.md#undo-and-redo) |
+| Build an inspector | [Vertical, bipolar and range sliders](widgets/slider.md), [numeric dragging](widgets/number-field.md), [stacked panes](widgets/splitter.md), [two-axis scrolling](widgets/scroll-area.md#two-axis-scrolling) |
 | Build a draggable curve | [Envelope, grouped undo and keyboard editing](../examples/envelope/main.go), [save with overwrite confirmation](../examples/envelope/save.go) |
 | Style the interface | [Themes, fonts and scaling](style.md), [button and label presets](style.md#presets), [images and backgrounds](widgets/images.md) |
 | Manage windows | [Sizing, fullscreen and titles](windows.md), [custom title bars](windows.md#title-bars), [window and launcher icons](icons.md) |
@@ -32,6 +33,8 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Ship to users | [Build and package for Windows, Linux and macOS](shipping.md), [sign and notarize a macOS app](macos-packaging.md) |
 
 Run `go run ./examples/linked` from the repository root to try the [linked painting example](../examples/linked/main.go). Paint in either pane to update both views, zoom with the wheel, then close the window to try the discard prompt.
+
+Run `go run ./examples/inspector` to try [a visual mixer](../examples/inspector/main.go). Drag the vertical faders, type a frequency, use Shift while dragging a numeric grip, and press Space on the playback range to switch handles. **Save layout** stores only the pane ratios in `goi/examples/inspector.json` under the user configuration directory. The demo opens no audio device.
 
 ## Backend development
 

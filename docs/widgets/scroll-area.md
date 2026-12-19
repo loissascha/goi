@@ -1,5 +1,28 @@
 # ScrollArea
 
+## Two-axis scrolling
+
+Keep a `goi.ScrollState` across frames or pass `nil` for automatic offset storage. `ScrollArea2D` takes viewport height followed by minimum content width. The child lays out at least that wide. The content height follows the widgets declared inside it. The two scrollbars appear independently.
+
+```go
+var board goi.ScrollState
+
+func frame(ui *goi.UI) {
+    if ui.Button("last", "Last channel") {
+        board.Reveal = &goi.Rect{X: 1100, Y: 0, W: 100, H: 38}
+    }
+    ui.ScrollArea2D("board", 240, 1200, &board, func(body *goi.UI) {
+        for i, col := range body.Columns(12) {
+            col.Label(fmt.Sprintf("Channel %d", i+1))
+        }
+    })
+}
+```
+
+Set `Offset.X` or `Offset.Y` before layout to scroll directly. `Reveal` brings a content-relative rectangle into view once and is then cleared. Read `Visible` for the viewport in content coordinates and `ContentHeight` for the measured height. Tab reveals nested controls on both axes. Drag either scrollbar or use horizontal wheel input; Shift-wheel scrolls sideways. An [InteractiveCanvas](interactive-canvas.md) with `CaptureWheel` keeps priority over the container.
+
+## Vertical scrolling
+
 [Widgets](README.md) · `ScrollArea(id string, height float32, offset *float32, layout func(*goi.UI), style ...goi.ScrollbarStyle)`
 
 `Width` includes thumb padding. `Track`, `Thumb`, `HoverThumb`, `Radius`, `Padding` and `MinThumbSize` affect the scrollbar. Set `WidgetStyles.Scrollbar` to share geometry and appearance across lists, trees, tables and text areas.

@@ -26,6 +26,8 @@ func (s ScrollbarStyle) resolve(t Theme) ScrollbarStyle {
 // Keep the last drawn geometry for hit testing. Input can change offset
 // several times before the next draw; start is the offset on screen.
 type viewport struct {
+	horizontal           bool
+	xAxis                *viewport
 	prefix               string
 	searchAt             time.Time
 	bar                  ScrollbarStyle
@@ -41,7 +43,11 @@ func (u *UI) visible(b Rect) Rect {
 	if u.view == nil {
 		return b
 	}
-	return intersectRect(u.view.clip, b)
+	clip := u.view.clip
+	if x := u.view.xAxis; x != nil {
+		clip = intersectRect(clip, x.box)
+	}
+	return intersectRect(clip, b)
 }
 
 func intersectRect(c, b Rect) Rect {
@@ -61,6 +67,9 @@ func (s *windowState) wheel(dy float32) {
 	if s.canvasScroll(0, dy) {
 		return
 	}
+	if s.mods.Shift() && s.horizontalWheel(dy) {
+		return
+	}
 	for j := len(s.views) - 1; j >= 0 && dy != 0; j-- {
 		v := s.views[j]
 		if !v.disabled && contains(v.clip, s.x, s.y) {
@@ -74,18 +83,70 @@ func (s *windowState) wheel(dy float32) {
 	}
 }
 
+// Route both axes before the backend falls back to vertical scrolling.
+// A canvas that explicitly captures the wheel takes precedence.
+func (s *windowState) scrollAxes(dx, dy float32) bool {
+	if s.canvasScroll(dx, dy) {
+		return true
+	}
+	if dx == 0 || s.popup != nil {
+		return false
+	}
+	s.horizontalWheel(dx)
+	if dy != 0 {
+		s.wheel(dy)
+	}
+	return true
+}
+
+func (s *windowState) horizontalWheel(dx float32) bool {
+	used := false
+	for j := len(s.views) - 1; j >= 0 && dx != 0; j-- {
+		v := s.views[j]
+		x := v.xAxis
+		if x == nil || v.disabled || x.limit <= 0 || !contains(x.clip, s.x, s.y) {
+			continue
+		}
+		old := x.offset
+		x.offset = min(x.limit, max(0, old+dx))
+		dx -= x.offset - old
+		used = true
+	}
+	return used
+}
+
+func (v *viewport) axisLength() float32 {
+	if v.horizontal {
+		return v.box.W
+	}
+	return v.box.H
+}
+
 func (v *viewport) reveal(y, h float32) {
-	v.offset = min(v.limit, max(0, min(y, max(v.offset, y+h-v.box.H))))
+	v.offset = min(v.limit, max(0, min(y, max(v.offset, y+h-v.axisLength()))))
 }
 
 const gutter = 12
 
 func (v *viewport) track() Rect {
 	width := positive(v.bar.Width, gutter)
+	if v.horizontal {
+		return Rect{X: v.box.X, Y: v.box.Y + v.box.H - width, W: v.box.W, H: width}
+	}
 	return Rect{X: v.box.X + v.box.W - width, Y: v.box.Y, W: width, H: v.box.H}
 }
 
 func (v *viewport) thumb() Rect {
+	if v.horizontal {
+		b := v.track()
+		b.Y += v.bar.Padding
+		b.H -= 2 * v.bar.Padding
+		if v.limit > 0 {
+			b.W = min(b.W, max(v.bar.MinThumbSize, b.W*b.W/(b.W+v.limit)))
+			b.X += (v.box.W - b.W) * v.offset / v.limit
+		}
+		return b
+	}
 	b := inset(v.track(), v.bar.Padding)
 	if v.limit > 0 {
 		b.H = min(b.H, max(positive(v.bar.MinThumbSize, 18), b.H*b.H/(b.H+v.limit)))
@@ -115,7 +176,7 @@ func (u *UI) beginView(id string, b Rect, offset *float32) *viewport {
 }
 
 func (v *viewport) measure(height float32) {
-	v.limit = max(0, height-v.box.H)
+	v.limit = max(0, height-v.axisLength())
 	v.offset = min(v.offset, v.limit)
 }
 
@@ -124,6 +185,9 @@ func (v *viewport) hasScrollbar() bool {
 }
 
 func (v *viewport) showScrollbar(overflow bool) bool {
+	if v.horizontal {
+		return overflow && v.box.H >= v.bar.Width
+	}
 	return overflow && v.box.W >= v.bar.Width
 }
 
@@ -141,10 +205,105 @@ func (u *UI) scrollbar(v *viewport) {
 	}
 	u.paintBox(v.track(), v.bar.Track, v.bar.Radius)
 	color := v.bar.Thumb
-	if u.input.scrollDrag == v.id || contains(u.visible(v.track()), u.input.x, u.input.y) {
+	if u.input.scrollDrag == v.id && u.input.scrollX == v.horizontal || contains(u.visible(v.track()), u.input.x, u.input.y) {
 		color = v.bar.HoverThumb
 	}
 	u.rounded(v.thumb(), v.bar.Radius, color)
+}
+
+// ScrollState is owned by the application. Offset and Reveal use logical
+// content coordinates. Visible and ContentHeight are updated after layout.
+type ScrollState struct {
+	Offset        Point
+	Reveal        *Rect // One-shot request; cleared after consumption.
+	Visible       Rect
+	ContentHeight float32
+}
+
+// ScrollArea2D gives its child at least contentWidth logical units, with
+// overflow on either axis. Pass nil for automatic offset storage.
+func (u *UI) ScrollArea2D(id string, height, contentWidth float32, state *ScrollState, layout func(*UI), style ...ScrollbarStyle) {
+	id = u.widgetID(id)
+	b := u.next(max(0, height))
+	if !u.reserve(id) {
+		return
+	}
+	var y *float32
+	if state != nil {
+		y = &state.Offset.Y
+	}
+	v := u.beginView(id, b, y)
+	if len(style) > 0 {
+		v.bar = styled(u.styles().Scrollbar, style).resolve(u.Theme)
+	}
+	x := &viewport{id: id, horizontal: true, box: b, bar: v.bar, disabled: v.disabled}
+	v.xAxis = x
+	if state != nil {
+		x.offset = state.Offset.X
+	}
+	for _, old := range u.input.views {
+		if old.id == id && old.xAxis != nil && (state == nil || state.Offset.X == old.xAxis.start) {
+			x.offset = old.xAxis.offset
+			break
+		}
+	}
+	// As with ScrollArea, the last measured height supplies the vertical
+	// gutter. Never run application layout twice to settle scrollbar widths.
+	x.box.W = v.contentWidth()
+	x.clip = u.visible(x.box)
+	x.measure(contentWidth)
+	if x.hasScrollbar() {
+		v.box.H -= v.bar.Width
+		v.clip = u.visible(v.box)
+	}
+	var reveal *Rect
+	if state != nil && state.Reveal != nil {
+		reveal = state.Reveal
+		r := *reveal
+		x.reveal(r.X, r.W)
+		// The height is unknown on the first frame; clamp after measuring.
+		v.limit = max(v.limit, r.Y+r.H)
+		v.reveal(r.Y, r.H)
+		state.Reveal = nil
+	}
+	width := max(contentWidth, x.box.W)
+	top := b.Y - v.offset
+	body := u.child(b.X-x.offset, top, width, top+v.box.H, v)
+	layout(&body)
+	body.finishColumns()
+	body.finished = true
+	measured := max(0, body.y-top-body.Theme.Gap)
+	// Resolve both gutters from the new extent. Starting without gutters
+	// lets both disappear together when the content shrinks to fit.
+	v.box = b
+	wide := x.showScrollbar(contentWidth > b.W)
+	if wide {
+		v.box.H -= v.bar.Width
+	}
+	x.box.W = b.W
+	if v.showScrollbar(measured > v.box.H) {
+		x.box.W -= v.bar.Width
+	}
+	x.measure(contentWidth)
+	if !wide && x.hasScrollbar() {
+		v.box.H -= v.bar.Width
+	}
+	v.measure(measured)
+	v.clip, x.clip = u.visible(v.box), u.visible(x.box)
+	if reveal != nil {
+		x.reveal(reveal.X, reveal.W)
+		v.reveal(reveal.Y, reveal.H)
+	}
+	if width != max(contentWidth, x.box.W) || top != b.Y-v.offset || body.x != b.X-x.offset {
+		u.RequestRedraw()
+	}
+	if state != nil {
+		state.Offset = Point{X: x.offset, Y: v.offset}
+		state.ContentHeight = measured
+		state.Visible = Rect{X: x.offset, Y: v.offset, W: x.box.W, H: v.box.H}
+	}
+	u.scrollbar(v)
+	u.scrollbar(x)
 }
 
 // ScrollArea lays out a vertical stack inside a fixed-height viewport.

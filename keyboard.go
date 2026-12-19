@@ -65,7 +65,7 @@ func (s *windowState) keyState(code uint32, key rune, down, repeat bool) {
 			if key == KeySpace {
 				for _, t := range s.targets {
 					if t.id == s.focus {
-						owned = !t.slider && !t.canvas.UseSpace
+						owned = t.rangeSlider || !t.slider && !t.canvas.UseSpace
 						break
 					}
 				}

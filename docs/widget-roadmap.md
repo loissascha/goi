@@ -12,13 +12,14 @@ Keep existing simple calls working. Put specialized workflows in runnable exampl
 - [x] [Read-only file browser](../examples/files/main.go) with a folder tree, list/grid switching and editable temporary bookmarks.
 - [ ] Follow-ups: measure large multi-selections, variable-height rows and provider-backed collections. Explore rubber-band selection, F2 across backends, lazy thumbnail loading, general widget drag sources and cross-window transfers. Validate touchpads, scaled displays and native focus loss.
 
-## Round 2 — Creative controls and layout (next)
+## Round 2 — Creative controls and layout
 
-- [ ] Extend sliders with vertical and bipolar layouts, nonlinear mappings, precision adjustments, reset, snapping and exact entry. Add a two-handle range control with keyboard operation.
-- [ ] Add numeric dragging while retaining typed drafts, cancellation and one undo operation per gesture.
-- [ ] Support horizontal and two-axis scrolling, programmatic reveal, stacked splitters, pane collapse, minimum sizes and reset. Exercise these in a resizable inspector with persistent layout.
+- [x] [Slider and RangeSlider](widgets/slider.md): vertical and bipolar layouts, logarithmic and quadratic mappings, precision adjustments, reset, snapping, exact entry and keyboard handle selection.
+- [x] [Numeric dragging](widgets/number-field.md#numeric-dragging) with typed drafts, cancellation and edit events for one undo operation per gesture.
+- [x] [Two-axis scrolling](widgets/scroll-area.md#two-axis-scrolling), programmatic reveal, [stacked splitters](widgets/splitter.md), pane collapse, minimum sizes and reset. [Resizable inspector](../examples/inspector/main.go) with persistent layout.
+- [ ] Check physical trackpads, fractional scaling and capture loss on native desktops. Evaluate custom mappings, vertical range editing on narrow tracks and default-value reset for paired ranges in real applications.
 
-## Round 3 — Data and forms
+## Round 3 — Data and forms (next)
 
 - [ ] Build an interactive data grid on the selection model: sortable and resizable headers, column visibility/order, frozen columns, custom cells, editing, copy and large data sources. Try a file details view.
 - [ ] Add editable combo boxes, autocomplete, rich choices and multiple selection.

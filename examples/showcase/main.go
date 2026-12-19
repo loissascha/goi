@@ -54,6 +54,7 @@ type widgetSettings struct {
 	palette        int
 	pickerOpen     bool
 	level          float32
+	start, end     float32
 	x, y           float32
 }
 
@@ -69,7 +70,7 @@ func defaults() gallery {
 func defaultSettings() widgetSettings {
 	return widgetSettings{
 		title: "Morning signal", grid: true, tipsOpen: true,
-		level: 65, x: 0.65, y: 0.35,
+		level: 65, start: 20, end: 80, x: 0.65, y: 0.35,
 	}
 }
 
@@ -312,5 +313,7 @@ func (g *gallery) settings(ui *goi.UI) {
 			Format: func(n float32) string { return fmt.Sprintf("%.0f%%", n) },
 		})
 		body.Progress(g.level/100, goi.ProgressStyle{Height: 12, Radius: 6})
+		body.Label("Range   /   Space switches handles")
+		body.RangeSlider("range", &g.start, &g.end, 0, 100, goi.SliderOptions{Editable: true, Step: 1, SnapPoints: []float32{25, 50, 75}, ShowTicks: true})
 	})
 }

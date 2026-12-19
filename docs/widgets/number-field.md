@@ -1,5 +1,18 @@
 # NumberField
 
+## Numeric dragging
+
+```go
+ui.NumberField("voices", &voices, 1, 64, goi.NumberFieldOptions{DragSpeed: 0.25})
+ui.FloatField("delay", &delay, 0, 10, goi.FloatFieldOptions{DragSpeed: 0.01})
+```
+
+Positive `DragSpeed` adds a grip on the left when the field has at least 96 logical units. Drag right to increase, left to decrease. The speed is in value units per logical pixel; integer fields accumulate fractional changes and round the total. Hold Shift for one-tenth speed. The text area retains normal selection, typing and stepping. `Step` controls keyboard and button increments independently.
+
+Reserve `id+"/drag"`. Read `ui.State(id)` for the [edit lifecycle](float-field.md#edit-lifecycle). Release commits once and Escape or capture cancellation restores the pre-drag value.
+
+## Typing and stepping
+
 [Widgets](README.md) · `NumberField(id string, value *int, low, high int, options ...goi.NumberFieldOptions) bool`
 
 For example, `goi.NumberFieldOptions{Step: 5, Suffix: "%", HideButtons: true}` keeps keyboard stepping. `Prefix` and `Suffix` are display-only; `Style` takes a `TextFieldStyle`.
