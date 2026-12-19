@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/draw"
 	"runtime"
+	"sync/atomic"
 	"time"
 
 	"github.com/Zyko0/go-sdl3/sdl"
@@ -53,7 +54,7 @@ func setWindowIcon(w *sdl.Window, icon image.Image) {
 	_ = w.SetIcon(surface)
 }
 
-func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32, float32, float32) (bool, bool, error), closeFrame func(*sdl.Renderer)) error {
+func Run(o backend.Config, library string, setWake func(func()), drawFrame func(*sdl.Renderer, float32, float32, float32) (bool, bool, error), closeFrame func(*sdl.Renderer)) error {
 	if library == "" {
 		library = sdl.Path()
 	}
@@ -133,9 +134,34 @@ func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32
 	var lastCaret sdl.Rect
 	var composing bool
 	o.Open(driver, func(text string) bool { return sdl.SetClipboardText(text) == nil })
-	clipboard, detach := attach(library)
+	// SDL presents directly, so we cannot compare command buffers. After
+	// startup or an event, allow two follow-up frames for late UI changes.
+	remaining := 3
+	var wake func()
+	var queued atomic.Bool
+	if setWake != nil {
+		wake = func() {
+			// A burst of worker results needs only one event in the SDL queue.
+			if !queued.Swap(true) {
+				if err := sdl.PushEvent(&sdl.Event{Type: sdl.EVENT_USER}); err != nil {
+					queued.Store(false)
+				}
+			}
+		}
+		setWake(wake)
+		defer setWake(nil)
+	}
+	clipboard, detach := attach(library, wake)
 	defer detach()
 	for {
+		var e sdl.Event
+		waited := setWake != nil && remaining == 0
+		if waited {
+			// WaitEvent consumes the first event. Deliver it before polling.
+			if err := sdl.WaitEvent(&e); err != nil {
+				return err
+			}
+		}
 		clipboard.service()
 		if o.Dispatch() {
 			return nil
@@ -157,9 +183,12 @@ func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32
 			return err
 		}
 		width, height := float32(pw)/scale, float32(ph)/scale
-		var e sdl.Event
-		for sdl.PollEvent(&e) {
+		for waited || sdl.PollEvent(&e) {
+			waited = false
+			remaining = 3
 			switch e.Type {
+			case sdl.EVENT_USER:
+				queued.Store(false)
 			case sdl.EVENT_QUIT, sdl.EVENT_WINDOW_CLOSE_REQUESTED:
 				if o.AllowClose == nil || o.AllowClose() {
 					return nil
@@ -283,6 +312,9 @@ func Run(o backend.Config, library string, drawFrame func(*sdl.Renderer, float32
 		}
 		if closed {
 			return nil
+		}
+		if setWake != nil {
+			remaining--
 		}
 		if composing && in.Composing != nil && !in.Composing() {
 			_ = w.ClearComposition()

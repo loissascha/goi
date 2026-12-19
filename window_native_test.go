@@ -47,7 +47,9 @@ func TestNativeInputSurvivesSkippedDraws(t *testing.T) {
 	in := s.backendInput()
 	update := func(events ...gc.InputEvent) {
 		q := testEvents(events)
-		native.Events(&in, &q, 1)
+		if native.Events(&in, &q, 1) != (len(events) > 0) {
+			t.Fatal("wrong input redraw signal")
+		}
 	}
 	draw() // Establish the hit targets.
 	// On Wayland, the compositor can withhold the next frame callback

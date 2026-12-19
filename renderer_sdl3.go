@@ -71,7 +71,11 @@ func Vulkan(r *Renderer) (VulkanContext, bool) {
 }
 
 func run(o Options, s *windowState) error {
-	return platform.Run(s.backendConfig(o), o.Library, s.draw, func(r *Renderer) {
+	var setWake func(func())
+	if o.OnDemand {
+		setWake = s.redraw.app.setWake
+	}
+	return platform.Run(s.backendConfig(o), o.Library, setWake, s.draw, func(r *Renderer) {
 		s.cache.close()
 		if o.OnClose != nil {
 			o.OnClose(r)

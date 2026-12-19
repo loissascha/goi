@@ -2,7 +2,7 @@
 
 [Application guide](guide.md) · [Widget reference](widgets/README.md) · [Editor follow-ups](editor-followups.md) · [Audio follow-ups](audio-followups.md)
 
-**Current: [Round 8 — Advanced application layouts](#round-8--advanced-application-layouts).** Rounds 1–5 delivered the widget set. Rounds 6–11 focus on using it in desktop applications. Each checkpoint includes a runnable example or reproducer, a reference, automated checks and a list of remaining platform tests. Checkmarks indicate implementation with the documented scope. Record runtime coverage separately from [build and dependency checks](../AGENTS.md).
+**Current: [Round 9 — Performance and efficiency](#round-9--performance-and-efficiency).** Rounds 1–5 delivered the widget set. Rounds 6–11 focus on using it in desktop applications. Each checkpoint includes a runnable example or reproducer, a reference, automated checks and a list of remaining platform tests. Checkmarks indicate implementation with the documented scope. Record runtime coverage separately from [build and dependency checks](../AGENTS.md).
 
 Keep existing simple calls working. Leave filesystem operations, document history, painting and synthesis with applications. Native clipboard interoperability is the highest outstanding editor priority. Native audio device, loopback latency and device-loss checks remain open.
 
@@ -89,8 +89,9 @@ Keep existing simple calls working. Leave filesystem operations, document histor
 
 ## Round 9 — Performance and efficiency
 
-- [ ] Measure idle CPU, wake latency and animation pacing using the same workload on each backend. Evaluate event-driven SDL3 and GoGPU loops.
-- [ ] Profile large wrapped edits, very long lines, collection scrolling and texture/glyph cache churn. Add repeatable benchmarks and runtime diagnostics before optimizing.
+- [x] 9A: [Idle CPU, wake and animation probe](performance.md), SDL3 and GoGPU on-demand drawing, warm frame benchmarks and lower widget allocation costs. Measured on private X11/Xvfb.
+- [ ] Repeat 9A on physical Wayland, Cocoa and Win32 desktops. Investigate active GoGPU software presentation allocations and revisit X11 polling when the upstream event wait changes.
+- [ ] 9B: Profile large wrapped edits, very long lines, collection scrolling and texture/glyph cache churn. Add repeatable benchmarks and runtime diagnostics before optimizing.
 - [ ] Use a real document editor to assess incremental layout, interactive diagnostic gutters and a dedicated editor.
 
 ## Round 10 — Accessibility and application polish

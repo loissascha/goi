@@ -5,6 +5,7 @@ package gogpu
 import (
 	"fmt"
 	"image"
+	"os"
 	"runtime"
 	"time"
 
@@ -30,10 +31,11 @@ type nativeInput interface {
 	ClipboardRead() (string, error)
 }
 
-func Events(in *backend.Input, app nativeInput, zoom float32) {
+func Events(in *backend.Input, app nativeInput, zoom float32) (received bool) {
 	_, h := app.Size()
 	height := float32(h) / zoom
 	for ev, ok := app.PollInputEvent(); ok; ev, ok = app.PollInputEvent() {
+		received = true
 		switch e := ev.(type) {
 		case gc.FocusEvent:
 			if !e.Focused {
@@ -125,6 +127,7 @@ func Events(in *backend.Input, app nativeInput, zoom float32) {
 			}
 		}
 	}
+	return received
 }
 
 func nativeIcon(icon image.Image) image.Image {
@@ -145,8 +148,8 @@ func nativeIcon(icon image.Image) image.Image {
 	return dst
 }
 
-func Run(o backend.Config, drawFrame func(*gpu.Context, *wgpu.Device, int, int, float32) (bool, error), closeFrame func()) error {
-	config := gpu.DefaultConfig().WithTitle(o.Title).WithSize(o.Width, o.Height).WithContinuousRender(true).WithResizable(!o.FixedSize)
+func Run(o backend.Config, setWake func(func()), drawFrame func(*gpu.Context, *wgpu.Device, int, int, float32) (bool, error), closeFrame func()) error {
+	config := gpu.DefaultConfig().WithTitle(o.Title).WithSize(o.Width, o.Height).WithContinuousRender(setWake == nil).WithResizable(!o.FixedSize)
 	config = config.WithMinSize(o.MinWidth, o.MinHeight).WithMaxSize(o.MaxWidth, o.MaxHeight)
 	if o.Fullscreen {
 		config = config.WithFullscreen()
@@ -192,7 +195,33 @@ func Run(o backend.Config, drawFrame func(*gpu.Context, *wgpu.Device, int, int, 
 	var device *wgpu.Device
 	var frameErr error
 	var lastFrame time.Time
+	// GoGPU v0.56's X11 WaitEvents checks its wake channel only between
+	// 100 ms socket polls. Keep updates paced and interruptible there,
+	// while still rendering only on demand.
+	poll := setWake != nil && runtime.GOOS == "linux" && os.Getenv("WAYLAND_DISPLAY") == "" && os.Getenv("DISPLAY") != ""
+	var updates *gpu.AnimationToken
+	var timer *time.Timer
+	wake := make(chan struct{}, 1)
+	remaining := 3
 	app.OnUpdate(func(float64) {
+		// The invalidator exists only after App.Run starts. Disconnect it
+		// in OnClose, before the platform wake resources are destroyed.
+		if setWake != nil && lastFrame.IsZero() {
+			if poll {
+				updates = app.StartAnimation()
+				timer = time.NewTimer(0)
+				timer.Stop()
+			}
+			setWake(func() {
+				select {
+				case wake <- struct{}{}:
+					if !poll {
+						app.RequestRedraw()
+					}
+				default:
+				}
+			})
+		}
 		if o.Dispatch() {
 			app.Quit()
 			return
@@ -202,9 +231,35 @@ func Run(o backend.Config, drawFrame func(*gpu.Context, *wgpu.Device, int, int, 
 			o.Maximized = false
 		}
 		// Software and some presentation modes do not block on vsync.
-		time.Sleep(time.Second/60 - time.Since(lastFrame))
+		delay := time.Second/60 - time.Since(lastFrame)
+		if poll && remaining == 0 && delay > 0 {
+			timer.Reset(delay)
+			select {
+			case <-wake:
+				timer.Stop()
+				remaining = 3
+			case <-timer.C:
+			}
+		} else {
+			time.Sleep(delay)
+		}
 		lastFrame = time.Now()
-		Events(&o.Input, app, o.Scale)
+		input := Events(&o.Input, app, o.Scale)
+		if setWake != nil {
+			select {
+			case <-wake:
+				remaining = 3
+			default:
+			}
+			if input {
+				remaining = 3
+			}
+			// A compositor can skip OnDraw. Keep requesting until the
+			// pending input and follow-up frames have actually drawn.
+			if remaining > 0 {
+				app.RequestRedraw()
+			}
+		}
 	})
 	app.OnDraw(func(ctx *gpu.Context) {
 		if frameErr != nil {
@@ -226,9 +281,22 @@ func Run(o backend.Config, drawFrame func(*gpu.Context, *wgpu.Device, int, int, 
 		frameErr = err
 		if closed || err != nil {
 			app.Quit()
+		} else if setWake != nil && remaining > 0 {
+			remaining--
+			if remaining > 0 {
+				app.RequestRedraw()
+			}
 		}
 	})
-	app.OnClose(closeFrame)
+	app.OnClose(func() {
+		if setWake != nil {
+			setWake(nil)
+		}
+		if updates != nil {
+			updates.Stop()
+		}
+		closeFrame()
+	})
 	if err := app.Run(); err != nil {
 		return err
 	}

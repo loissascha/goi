@@ -19,6 +19,7 @@ type Presenter struct {
 	device  *gpu.Device
 	gpu     gpuPipeline
 	surface *gogpu.Texture
+	history render.History
 }
 
 // Device returns the borrowed wgpu device. Do not release it.
@@ -43,11 +44,13 @@ func (r *Presenter) Present(f *render.Frame) error {
 		r.surface.Destroy()
 		r.surface = nil
 	}
-	software.Rasterize(f)
+	// Keep the last software image and texture across follow-up frames.
+	// Even when the pixels match, a new swapchain image needs presentation.
+	damage := software.Redraw(f, &r.history)
 	var err error
 	if r.surface == nil {
 		r.surface, err = r.ctx.Renderer().NewTextureFromRGBA(f.Bounds.Dx(), f.Bounds.Dy(), f.Pixels.Pix)
-	} else {
+	} else if !damage.Empty() {
 		err = r.surface.UpdateData(f.Pixels.Pix)
 	}
 	if err != nil {

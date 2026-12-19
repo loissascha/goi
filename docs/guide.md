@@ -19,7 +19,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Pick and edit colors | [Compact swatches, wheels, squares, HEX/RGB/HSV/HSL entry](widgets/color-picker.md), [palette and recent colors example](../examples/colors/main.go) |
 | Edit text on a canvas | [Caret placement, selection and custom drawing](editor.md), [runnable example](../examples/editor/main.go) |
 | Handle held keys and multi-selection | [Key transitions, temporary tools and click modifiers](editor.md#keys-and-selection) |
-| Sleep while idle and wake for changes | [Options.OnDemand, timers and worker wakeups](editor.md#on-demand-rendering), [redraw deadlines](editor.md#redraws) |
+| Sleep while idle and wake for changes | [Options.OnDemand, timers and worker wakeups](editor.md#on-demand-rendering), [redraw deadlines](editor.md#redraws), [CPU and frame benchmarks](performance.md) |
 | Manage overlays | [Anchored popovers and focus](widgets/popover.md), [modal timing, dismissal and scoped IDs](widgets/dialog.md#modal-timing) |
 | Add keyboard shortcuts | [Window shortcuts, focused controls and menu accelerators](widgets/menu-bar.md#keyboard-shortcuts) |
 | Edit precise values | [FloatField and edit lifecycle](widgets/float-field.md), [nonlinear sliders](widgets/slider.md), [text undo and redo](editor.md#undo-and-redo) |
@@ -38,6 +38,8 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Update live previews | [Reuse image buffers and mark changed regions with `DynamicImage`](widgets/images.md#frequently-changing-pixels) |
 | Choose a platform backend | [Backends, renderers and build tags](backends.md) |
 | Ship to users | [Build and package for Windows, Linux and macOS](shipping.md), [sign and notarize a macOS app](macos-packaging.md) |
+
+Try [Round 9A performance checks](performance.md) with `go run ./examples/performance`. Leave the window visible and untouched until it closes. Run again with `-on-demand=false` to compare idle CPU and wake times. `Options.OnDemand` now works with SDL3 and GoGPU too.
 
 Try [Round 8C docking](widgets/docking.md) with `go run ./examples/docking`. Drag **Sky** to the opposite edge. Drop **Terrain** in the center to float it on native Linux or Win32. Choose **Save layout**, **Reset**, then **Restore**. To keep the layout between runs, pass `-layout workspace.json` and click **Save layout**.
 

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 )
 
 func TestClipboardService(t *testing.T) {
@@ -46,5 +47,25 @@ func TestClipboardService(t *testing.T) {
 	close(e.done)
 	if _, err, ok := Clipboard(t.Context(), "image/png", false, nil, 4); !ok || !errors.Is(err, errClosed) {
 		t.Fatal(err)
+	}
+}
+
+func TestClipboardWakesAfterPublication(t *testing.T) {
+	e := &exchange{queue: make(chan request, 1), done: make(chan struct{})}
+	e.wake = func() {
+		select {
+		case req := <-e.queue:
+			req.reply <- result{data: []byte(req.mime)}
+		default:
+			t.Error("wake arrived before request")
+		}
+	}
+	active.Store(e)
+	defer active.Store(nil)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	data, err, ok := Clipboard(ctx, "image/png", false, nil, 1)
+	if !ok || err != nil || string(data) != "image/png" {
+		t.Fatal(ok, err, string(data))
 	}
 }

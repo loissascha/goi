@@ -34,7 +34,7 @@ type Options struct {
 	Renderer            string          // Goi Linux/Cocoa/Win32 default to software; opt into "gles" on Linux or "metal" on Cocoa
 	FrameInterval       time.Duration   // Goi Linux, Cocoa and Win32: minimum time between frame starts
 	IdleInterval        time.Duration   // longer interval after unchanged frames; see backend defaults
-	OnDemand            bool            // Goi native backends: stop periodic draws once the picture settles
+	OnDemand            bool            // Stop periodic draws when idle. Schedule animations with RequestRedrawAt.
 	Library             string          // SDL3 library path (only with -tags sdl3)
 	OnClose             func(*Renderer) // release resources before renderer destruction
 	OnCloseRequest      func() bool     // return false to keep the window open; see UI.ConfirmClose
@@ -42,8 +42,10 @@ type Options struct {
 }
 
 type windowState struct {
-	onDemand bool
-	redraw   *redrawState
+	spareTargets []target
+	seenIDs      map[string]bool
+	onDemand     bool
+	redraw       *redrawState
 	input
 	allowClose     func() bool
 	deferredQuit   bool
@@ -212,9 +214,14 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	if err = s.cache.resize(t.FontSize * scale); err != nil {
 		return
 	}
+	if s.seenIDs == nil {
+		s.seenIDs = make(map[string]bool)
+	} else {
+		clear(s.seenIDs)
+	}
 	u := UI{Theme: t, Width: width, Height: height, input: &s.input, bottom: height - t.Padding - s.scroll,
 		x: t.Padding, y: t.Padding - s.scroll, w: max(0, width-2*t.Padding),
-		frameState: &frameState{window: s, windowWidth: width, r: r, font: s.cache, scale: scale, seen: make(map[string]bool)}}
+		frameState: &frameState{window: s, windowWidth: width, r: r, font: s.cache, scale: scale, seen: s.seenIDs, targets: s.spareTargets}}
 	c := t.Background
 	u.check(r.SetDrawColor(c.R, c.G, c.B, c.A))
 	u.check(r.Clear())
@@ -253,6 +260,16 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 		}
 	}
 	s.views = u.views
+	// Input and document strips consult the last frame during layout. Only
+	// recycle its storage after all deferred controls have consumed it.
+	clear(s.targets)
+	s.spareTargets = s.targets[:0]
+	if cap(s.spareTargets) > max(256, 4*len(u.targets)) {
+		s.spareTargets = nil
+	}
+	if len(u.seen) > 4096 {
+		s.seenIDs = nil
+	}
 	s.targets = u.targets
 	if d := s.itemDrag; d != nil {
 		if s.collectionAt(d.owner) == nil || s.capture != d.owner {

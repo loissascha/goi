@@ -1,5 +1,7 @@
 # Linux performance and resource checks
 
+For a cross-backend comparison of periodic and on-demand rendering, see the [performance probe](performance.md).
+
 Wayland follows compositor callbacks; X11 targets 60 Hz. By default, eight
 consecutive unchanged frames switch either backend to a 100 ms interval.
 Input, window changes and application wakeups interrupt the idle wait.

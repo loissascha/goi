@@ -60,6 +60,7 @@ Resize the [gallery](examples/showcase/main.go) to see columns stack. Try the [w
 | `go run ./examples/workspace` | [Edit several notes](examples/workspace/main.go). Open the [command palette](docs/widgets/workspace.md#command-palette) with Ctrl/Cmd+K, switch toolbar presets and hide the inspector. |
 | `go run ./examples/windows` | [Design a postcard](examples/windows/main.go) with a live preview. Try [two independent windows](docs/multiple-windows.md) on native Linux and Win32, or a split view on other builds. |
 | `go run ./examples/docking` | [Make a mountain print](examples/docking/main.go). Drag tool tabs between edges, float an inspector and [restore your workspace](docs/widgets/docking.md). |
+| `go run ./examples/performance` | [Measure idle CPU, worker wakes and animation timing](docs/performance.md). Compare with `-on-demand=false`. |
 | `go run ./examples/inspector` | [Resize a mixer and inspector](examples/inspector/main.go), edit a range, drag numeric values and scroll in two dimensions. |
 | `go run ./examples/images` | [Compare fit modes](examples/images/main.go) or pass a PNG or JPEG path. |
 | `go run ./examples/fonts` | [Edit a multilingual sample](examples/fonts/main.go), toggle [font fallback](docs/widgets/studio.md#font-fallback) and inspect missing Unicode characters. |

@@ -48,6 +48,6 @@ func Vulkan(r *Renderer) (ctx VulkanContext, ok bool) {
 	return ctx, err == nil && family >= 0 && ctx.Instance != 0 && ctx.PhysicalDevice != 0
 }
 
-func Run(config backend.Config, library string, draw func(*Renderer, float32, float32, float32) (bool, bool, error), closeFrame func(*Renderer)) error {
-	return sdl3.Run(config, library, draw, closeFrame)
+func Run(config backend.Config, library string, setWake func(func()), draw func(*Renderer, float32, float32, float32) (bool, bool, error), closeFrame func(*Renderer)) error {
+	return sdl3.Run(config, library, setWake, draw, closeFrame)
 }

@@ -22,7 +22,11 @@ func (r *Graphics) Name() (string, error) { return r.presenter.Name() }
 
 func Run(o *Window) error {
 	r := o.Graphics
-	return native.Run(o.Config, func(ctx *gogpu.Context, device *wgpu.Device, w, h int, scale float32) (bool, error) {
+	var setWake func(func())
+	if o.OnDemand && o.App != nil {
+		setWake = o.App.SetWake
+	}
+	return native.Run(o.Config, setWake, func(ctx *gogpu.Context, device *wgpu.Device, w, h int, scale float32) (bool, error) {
 		r.presenter.Bind(ctx, device)
 		closed, err := o.Draw(w, h, float32(w)/scale, float32(h)/scale, scale)
 		if err == nil {

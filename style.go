@@ -46,11 +46,17 @@ func styled[T any](base T, opts []T) T {
 	if len(opts) == 0 {
 		return base
 	}
+	// Keep the default path out of the reflective merge: taking the
+	// address of base there causes a heap allocation even for no options.
+	return mergeStyle(base, opts[0])
+}
+
+func mergeStyle[T any](base, override T) T {
 	v := reflect.ValueOf(&base).Elem()
 	if v.IsZero() {
-		return opts[0]
+		return override
 	}
-	src := reflect.ValueOf(opts[0])
+	src := reflect.ValueOf(override)
 	for i := 0; i < v.NumField(); i++ {
 		if !src.Field(i).IsZero() {
 			v.Field(i).Set(src.Field(i))

@@ -30,6 +30,8 @@ type result struct {
 	err  error
 }
 type exchange struct {
+	mu    sync.Mutex
+	wake  func()
 	queue chan request
 	done  chan struct{}
 	get   func(string, *uintptr) *byte
@@ -38,12 +40,15 @@ type exchange struct {
 
 var active atomic.Pointer[exchange]
 
-// SDL clipboard access is main-thread only. The regular frame loop accepts
-// at most one waiting worker per turn, with no queue retained after close.
+// SDL clipboard access is main-thread only. Queue one request before waking
+// the event loop so a sleeping window can service clipboard workers.
 func Clipboard(ctx context.Context, mime string, write bool, data []byte, limit int) ([]byte, error, bool) {
 	e := active.Load()
 	if e == nil {
 		return nil, nil, false
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err, true
 	}
 	r := request{ctx, mime, write, data, limit, make(chan result, 1)}
 	select {
@@ -53,6 +58,13 @@ func Clipboard(ctx context.Context, mime string, write bool, data []byte, limit 
 		return nil, errClosed, true
 	case e.queue <- r:
 	}
+	// Publish before waking. Detach must wait for an in-flight PushEvent
+	// before SDL can unload its shared library.
+	e.mu.Lock()
+	if e.wake != nil {
+		e.wake()
+	}
+	e.mu.Unlock()
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err(), true
@@ -63,8 +75,8 @@ func Clipboard(ctx context.Context, mime string, write bool, data []byte, limit 
 	}
 }
 
-func attach(library string) (*exchange, func()) {
-	e := &exchange{queue: make(chan request), done: make(chan struct{})}
+func attach(library string, wake func()) (*exchange, func()) {
+	e := &exchange{queue: make(chan request, 1), done: make(chan struct{}), wake: wake}
 	// go-sdl3 wraps SetClipboardData but lacks GetClipboardData.
 	get, free, closeLib := clipboardSymbols(library)
 	if get == 0 || free == 0 {
@@ -73,7 +85,14 @@ func attach(library string) (*exchange, func()) {
 	purego.RegisterFunc(&e.get, get)
 	purego.RegisterFunc(&e.free, free)
 	active.Store(e)
-	return e, func() { active.CompareAndSwap(e, nil); close(e.done); closeLib() }
+	return e, func() {
+		active.CompareAndSwap(e, nil)
+		e.mu.Lock()
+		e.wake = nil
+		close(e.done)
+		e.mu.Unlock()
+		closeLib()
+	}
 }
 
 func (e *exchange) service() {

@@ -156,8 +156,8 @@ func (u *UI) rounded(b Rect, radius float32, c Color) {
 	if visible.W <= 0 || visible.H <= 0 || b.Y+b.H <= 0 || b.Y >= u.Height {
 		return
 	}
-	radius = min(radius, b.W/2, b.H/2)
-	if radius <= 0 {
+	r := min(radius, b.W/2, b.H/2)
+	if r <= 0 {
 		u.fill(b, c)
 		return
 	}
@@ -165,7 +165,7 @@ func (u *UI) rounded(b Rect, radius float32, c Color) {
 		u.check(u.r.SetClipRect(renderClip(visible)))
 		defer u.r.SetClipRect(nil)
 	}
-	u.check(u.drawPaint(Solid(c), b, radius))
+	u.check(u.drawPaint(Solid(c), b, r))
 }
 
 func roundedPoints(b Rect, radius float32) [21]Point {

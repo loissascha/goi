@@ -177,12 +177,12 @@ func (u *UI) IconLabel(icon *Icon, text string, style ...LabelStyle) {
 	if !u.valid() {
 		return
 	}
-	body := *u
-	body.Theme.FontSize = positive(s.FontSize, u.Theme.FontSize)
 	if !s.Wrap {
-		body.iconLabel(u.next(h), icon, text, s)
+		u.withFontSize(s.FontSize).iconLabel(u.next(h), icon, text, s)
 		return
 	}
+	body := *u
+	body.Theme.FontSize = positive(s.FontSize, u.Theme.FontSize)
 	indent := float32(0)
 	if icon != nil {
 		indent = min(h, positive(s.IconSize, body.Theme.FontSize)) + dimension(s.IconGap, u.Theme.Gap)
@@ -217,6 +217,17 @@ func (u *UI) IconButton(id string, icon *Icon, label string, style ...ButtonStyl
 	return u.buttonContent(id, icon, label, false, style...)
 }
 
+// Label drawing can be deferred by a panel. Only copy the UI when the
+// text actually needs a different theme from its enclosing region.
+func (u *UI) withFontSize(size float32) *UI {
+	if size <= 0 || size == u.Theme.FontSize {
+		return u
+	}
+	body := *u
+	body.Theme.FontSize = size
+	return &body
+}
+
 func (u *UI) buttonContent(id string, icon *Icon, label string, arrow bool, style ...ButtonStyle) bool {
 	id = u.widgetID(id)
 	s := styled(u.styles().Button, style)
@@ -242,8 +253,7 @@ func (u *UI) buttonContent(id string, icon *Icon, label string, arrow bool, styl
 	} else {
 		b = inset(b, dimension(s.Padding, 12))
 	}
-	body := *u
-	body.Theme.FontSize = positive(s.FontSize, u.Theme.FontSize)
+	body := u.withFontSize(s.FontSize)
 	if arrow && b.W > 0 {
 		size := min(b.W, b.H/3, body.Theme.FontSize*.75)
 		x, y := b.X+b.W-size, b.Y+b.H/2-size/4
