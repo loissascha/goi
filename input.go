@@ -36,6 +36,7 @@ func contains(r Rect, x, y float32) bool {
 }
 
 type target struct {
+	documents   *documentStrip
 	rangeSlider bool
 	collection  *collectionHits
 	skipTab     bool
@@ -260,7 +261,7 @@ func (i *input) cancelDrag() {
 	i.itemDrag = nil
 	if i.capture != "" {
 		for _, t := range i.targets {
-			if t.id == i.capture && t.slider {
+			if t.id == i.capture && (t.slider || t.documents != nil) {
 				i.send(t.id, action{cancel: true})
 				break
 			}

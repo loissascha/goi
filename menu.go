@@ -29,17 +29,17 @@ func (i *input) escape() {
 		i.cancelDrag()
 		return
 	}
+	if i.popup != nil {
+		i.popup = nil
+		return
+	}
 	if p := i.panel; p != nil {
 		p.cancel = true
 		i.cancelDrag()
 		return
 	}
-	if i.popup != nil {
-		i.popup = nil
-		return
-	}
 	for _, t := range i.targets {
-		if t.id == i.capture && t.slider {
+		if t.id == i.capture && (t.slider || t.documents != nil) {
 			i.cancelDrag()
 			return
 		}

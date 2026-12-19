@@ -1,5 +1,56 @@
 package goi
 
+type PopoverOptions struct {
+	Width, Height, Padding float32
+}
+
+// Popover attaches a scrollable panel to a previously declared control.
+// Set *open on activation and clear it inside layout to accept. Escape
+// returns true for cancellation; callers own any draft and its rollback.
+func (u *UI) Popover(anchor string, open *bool, layout func(*UI), options ...PopoverOptions) bool {
+	if !u.valid() || u.inPanel {
+		return false
+	}
+	key := u.widgetID(anchor)
+	state := u.State(anchor)
+	visible := !state.Disabled && state.Visible.W > 0 && state.Visible.H > 0
+	existing := u.input.panel
+	active := existing != nil && existing.owner == key
+	if !visible || !*open {
+		*open = false
+		if active {
+			existing.cancel = !visible
+			u.closePanel(existing)
+			return existing.cancel
+		}
+		return false
+	}
+	p := u.openPanel(key, "", !active, nil)
+	if p == nil {
+		*open = false
+		return false
+	}
+	if !p.cancel && !p.done {
+		o := option(options)
+		u.layoutPanel(anchor, p, state.Visible, positive(o.Width, 300), positive(o.Height, 200), dimension(o.Padding, 10), func(body *UI) {
+			body.Scope(anchor, layout)
+			if !active && u.input.focus == "" {
+				for _, t := range u.targets {
+					if !t.skipTab {
+						u.setFocus(t.id)
+						break
+					}
+				}
+			}
+		})
+	}
+	if p.cancel || p.done || !*open {
+		*open = false
+		u.closePanel(p)
+	}
+	return p.cancel
+}
+
 // A single anchored panel can own input above a page or a modal. Only its
 // state survives across frames. Widgets consume input during layout; deferred
 // painting escapes parent clipping without delaying application updates.
@@ -50,6 +101,7 @@ func (u *UI) layoutPanel(id string, p *popupPanel, anchor Rect, w, h, pad float3
 	}
 	overflow := h > limit
 	h = min(h, limit)
+	pad = min(pad, w/2, h/2)
 	x := max(0, min(anchor.X, u.windowWidth-w))
 	y := below
 	if y+h > u.Height && above >= h {

@@ -141,6 +141,9 @@ func runWindow(o Options, frame func(*UI), app *App) error {
 func (s *windowState) scrollBy(dy float32) { s.scroll = min(s.limit, max(0, s.scroll+dy)) }
 
 func (s *windowState) tab(reverse bool, height float32) {
+	if s.documentCycle() != "" {
+		return
+	}
 	s.input.tab(reverse)
 	s.revealFocus(height)
 }

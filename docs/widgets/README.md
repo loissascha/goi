@@ -11,6 +11,7 @@ See [widget defaults and scoped styles](../style.md#widget-styles-and-scoped-def
 | Task | Reference |
 |---|---|
 | Components | [Scope, State, focus and custom widgets](widget.md) |
+| Desktop workspaces | [DocumentTabs](document-tabs.md), [Toolbar, StatusBar, PropertyGroup and Property](workspace.md), [MixedCheckbox](checkbox.md#mixed-values), [Popover](popover.md) |
 | Display | [Label](label.md), [SVG icons](icons.md), [Separator](separator.md), [Progress](progress.md), [Spinner](spinner.md), [Toast](toast.md) |
 | Images and backgrounds | [Image](images.md), [Background and gradients](images.md#window-backgrounds) |
 | Actions and help | [Button](button.md), [IconButton](icons.md), [Dialog](dialog.md), [Tooltip](tooltip.md) |

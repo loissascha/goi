@@ -55,6 +55,7 @@ Resize the [gallery](examples/showcase/main.go) to see columns stack. Try the [w
 | `go run ./examples/todo` | [Add tasks, mark them done and clear completed tasks](examples/todo/main.go). |
 | `go run ./examples/files [directory]` | [Browse folders](examples/files/main.go), sort the Details view, and drag selections into temporary bookmarks. |
 | `go run ./examples/forms` | [Schedule tasks](examples/forms/main.go) with autocomplete, date filters, editable cells and a column chooser. |
+| `go run ./examples/workspace` | [Edit several notes](examples/workspace/main.go), drag tabs, cancel a close, open a popover and change shared properties. |
 | `go run ./examples/inspector` | [Resize a mixer and inspector](examples/inspector/main.go), edit a range, drag numeric values and scroll in two dimensions. |
 | `go run ./examples/images` | [Compare fit modes](examples/images/main.go) or pass a PNG or JPEG path. |
 | `go run ./examples/canvas` | [Drag a triangle](examples/canvas/main.go) and change the canvas height. |

@@ -8,6 +8,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 |---|---|
 | Build an app | [Frames and state](app.md), [widget IDs and keyboard input](app.md#controls-and-layout), [responsive layouts](layout.md), [panels](widgets/panel.md) |
 | Build reusable controls | [Local IDs, widget state and focus](widgets/widget.md), [custom widgets](widgets/widget.md#custom-widgets) |
+| Build a desktop workspace | [Document tabs and unsaved changes](widgets/document-tabs.md), [toolbars, status bars and grouped properties](widgets/workspace.md), [mixed checkboxes](widgets/checkbox.md#mixed-values) |
 | Build a file or asset browser | [ListCollection, TreeCollection, GridView, multiple selection and drag-and-drop](widgets/collections.md), [read-only file browser](../examples/files/main.go) |
 | Display and edit rows | [DataGrid: sorting, frozen columns, custom cells and copying](widgets/data-grid.md), [file details example](../examples/files/details.go) |
 | Build a scheduling form | [ComboBox and MultiSelect](widgets/combo-box.md), [date ranges, time and date-time fields](widgets/date-picker.md#compact-fields), [schedule example](../examples/forms/main.go) |
@@ -15,7 +16,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Edit text on a canvas | [Caret placement, selection and custom drawing](editor.md), [runnable example](../examples/editor/main.go) |
 | Handle held keys and multi-selection | [Key transitions, temporary tools and click modifiers](editor.md#keys-and-selection) |
 | Schedule animation or wake a worker result | [Redraw deadlines and thread-safe wakeups](editor.md#redraws) |
-| Manage overlays | [Modal timing, dismissal and scoped IDs](widgets/dialog.md#modal-timing) |
+| Manage overlays | [Anchored popovers and focus](widgets/popover.md), [modal timing, dismissal and scoped IDs](widgets/dialog.md#modal-timing) |
 | Add keyboard shortcuts | [Window shortcuts, focused controls and menu accelerators](widgets/menu-bar.md#keyboard-shortcuts) |
 | Edit precise values | [FloatField and edit lifecycle](widgets/float-field.md), [nonlinear sliders](widgets/slider.md), [text undo and redo](editor.md#undo-and-redo) |
 | Build an inspector | [Vertical, bipolar and range sliders](widgets/slider.md), [numeric dragging](widgets/number-field.md), [stacked panes](widgets/splitter.md), [two-axis scrolling](widgets/scroll-area.md#two-axis-scrolling) |
@@ -33,6 +34,8 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Update live previews | [Reuse image buffers and mark changed regions with `DynamicImage`](widgets/images.md#frequently-changing-pixels) |
 | Choose a platform backend | [Backends, renderers and build tags](backends.md) |
 | Ship to users | [Build and package for Windows, Linux and macOS](shipping.md), [sign and notarize a macOS app](macos-packaging.md) |
+
+Run `go run ./examples/workspace` to try the [multi-document notebook](../examples/workspace/main.go). Drag a tab, switch with Ctrl+Tab, edit a note and press Ctrl/Cmd+W to test the discard prompt. Open **View** or change **Line numbers** for all documents. **Checkpoint** keeps a copy in memory until you close the note or exit. The example writes no files.
 
 Run `go run ./examples/forms` to schedule a task in memory. Type an owner or choose a suggestion, pick a date and enter the time. Double-click a task or owner to edit it. Try hiding a column, dragging a header and sorting by date. In `go run ./examples/files`, switch to **Details** to try the same grid on a read-only directory listing.
 

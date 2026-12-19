@@ -1,5 +1,7 @@
 # Tabs
 
+For reorderable pages with stable IDs, dirty indicators and close requests, see [DocumentTabs](document-tabs.md).
+
 [Widgets](README.md) · `Tabs(id string, labels []string, selected *int, style ...goi.TabsStyle) bool`
 
 One focus stop. Left/Right wrap; Home/End jump to the ends. Returns true on change. Render only the selected page, keeping its state outside the frame. An empty label slice draws nothing.

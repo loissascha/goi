@@ -46,6 +46,20 @@ func (s *windowState) keyState(code uint32, key rune, down, repeat bool) {
 	if !down {
 		delete(s.held, code)
 	}
+	// Modified Tab is tracked even on backends which omit the Tab callback
+	// for shortcuts. Keep ordinary focus traversal separate.
+	if down && key == KeyTab {
+		if id := s.documentCycle(); id != "" {
+			if !repeat {
+				k := keyRight
+				if s.mods.Shift() {
+					k = keyLeft
+				}
+				s.send(id, action{key: k})
+			}
+			return
+		}
+	}
 	if s.popup != nil || s.panel != nil || s.editing() {
 		return
 	}

@@ -312,7 +312,7 @@ type ChoiceStyle struct {
 	CheckIcon                                                 *Icon
 }
 
-func (u *UI) choice(id, label string, selected *bool, radio bool, style []ChoiceStyle) bool {
+func (u *UI) choice(id, label string, selected *bool, radio, mixed bool, style []ChoiceStyle) bool {
 	id = u.widgetID(id)
 	s := styled(u.styles().Choice, style)
 	b := u.next(u.Theme.Height)
@@ -341,7 +341,10 @@ func (u *UI) choice(id, label string, selected *bool, radio bool, style []Choice
 	box.Y += border
 	box.W -= 2 * border
 	box.H -= 2 * border
-	if *selected {
+	if mixed && !hit {
+		u.rounded(box, radius, colorOr(s.IndicatorColor, u.Theme.Surface))
+		u.fill(Rect{X: box.X + box.W*.15, Y: box.Y + box.H*.4, W: box.W * .7, H: box.H * .2}, colorOr(s.SelectedColor, u.Theme.Accent))
+	} else if *selected {
 		u.rounded(box, radius, colorOr(s.SelectedColor, u.Theme.Accent))
 		if s.CheckIcon != nil {
 			u.tintIcon(s.CheckIcon, box, u.Theme.Background)
@@ -357,12 +360,26 @@ func (u *UI) choice(id, label string, selected *bool, radio bool, style []Choice
 }
 
 func (u *UI) Checkbox(id, label string, value *bool, style ...ChoiceStyle) bool {
-	return u.choice(id, label, value, false, style)
+	return u.choice(id, label, value, false, false, style)
+}
+
+// MixedCheckbox shows a dash when the selection has differing values.
+// Activation resolves mixed to true. Apply the result to the selection.
+func (u *UI) MixedCheckbox(id, label string, value *bool, mixed bool, style ...ChoiceStyle) bool {
+	if !mixed {
+		return u.Checkbox(id, label, value, style...)
+	}
+	off := false
+	if !u.choice(id, label, &off, false, true, style) {
+		return false
+	}
+	*value = true
+	return true
 }
 
 // Radio returns true on activation. Store the selected option in application state.
 func (u *UI) Radio(id, label string, selected bool, style ...ChoiceStyle) bool {
-	return u.choice(id, label, &selected, true, style)
+	return u.choice(id, label, &selected, true, false, style)
 }
 
 // TextField edits a single line. Enter returns true for submission.

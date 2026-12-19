@@ -2,6 +2,11 @@
 
 Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5b` (v1.1.1 plus one commit). See [application guide](guide.md) for available APIs. Check off work only with evidence. Pici is a separate application; its tests and workaround removals have **not** been verified here.
 
+## Desktop workspace validation
+
+- [x] X11 and SDL3 on Xvfb: `go run ./examples/workspace` (add `-tags sdl3` before the package). Open View, press Escape, drag a tab, focus the editor, press Ctrl+Tab, type a character and press Ctrl+W. Cancel kept the edited note. Toggle All documents → Line numbers and narrow the window to 590 logical units. Both backends showed the active dirty tab and overflow arrows. `desktop_widgets_test.go` covers keyboard reordering, cancellation, disabled actions and popover focus inside a modal. No application workaround removal verified.
+- [ ] Check Ctrl+Tab, close accelerators, focus restoration and overflow on Wayland, Cocoa and Win32 with scaled text. Native clipboard ownership and interoperability remain the highest open editor priority.
+
 ## Data and forms
 
 - [x] X11 and SDL3 on Xvfb: `go run ./examples/forms` (add `-tags sdl3` before the package). Pick an owner, open the date popup, press Right and Enter, double-click a title, type a replacement, press Enter and sort by Task. `go run ./examples/files` also shows Details. `data_forms_test.go` covers 100,000 virtual rows, copy through a test callback, editing, keyboard navigation and cancellation. No application workaround removal verified.

@@ -26,13 +26,14 @@ Keep existing simple calls working. Put specialized workflows in runnable exampl
 - [x] [Date, range, time and date-time fields](widgets/date-picker.md#compact-fields) with a shared anchored panel, month/year entry and clearing. [Schedule example](../examples/forms/main.go).
 - [ ] Check native clipboard exchange, large selections, keyboard access in narrow grids and localized date entry on physical desktops.
 
-## Round 4 — Desktop workspaces (next)
+## Round 4 — Desktop workspaces
 
-- [ ] Document tabs with stable IDs, dirty indicators, vetoable close, reordering, overflow and keyboard cycling.
-- [ ] Compose toolbars, status bars and grouped property inspectors, including mixed checkbox states.
-- [ ] Unify anchored popovers, clipping, focus restoration and dismissal. Evaluate docking after nested splitters and document tabs are proven.
+- [x] [DocumentTabs](widgets/document-tabs.md) with stable IDs, dirty indicators, close requests, pointer and keyboard reordering, overflow and keyboard cycling.
+- [x] [Toolbar, StatusBar, PropertyGroup and Property](widgets/workspace.md) with [mixed checkboxes](widgets/checkbox.md#mixed-values). Try the [multi-document notebook](../examples/workspace/main.go).
+- [x] [Popover](widgets/popover.md) shares anchored positioning, scrolling, focus restoration and dismissal with the color, date and choice panels.
+- [ ] Check scaled displays and native desktop input. Evaluate docking with real applications that need to move tabs between panes or windows. The current notebook uses a splitter and a single document strip.
 
-## Round 5 — Advanced editors
+## Round 5 — Advanced editors (next)
 
 - [ ] Improve shared text editing, including IME, selection APIs, search, indentation and large documents. Evaluate styled spans, gutters and diagnostics in a separate editor.
 - [ ] Add an image viewer with pan, zoom, fit, pixel inspection and overlays after validating per-image filtering.
