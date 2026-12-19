@@ -1,0 +1,131 @@
+# Android development
+
+[Application guide](guide.md) · [Your own module](#your-own-go-module) · [USB phone](#usb-phone) · [Emulator](#emulator) · [Release checklist](android-release.md)
+
+The development checkout after v1.7.0 includes `goiandroid`, an experimental native backend. It runs one `goi.Run` window. A Java Activity forwards input and displays the software renderer's bitmap. The builder uses a temporary Go overlay to add the JNI entry point. You can keep your existing Go `main` and frame callback.
+
+**Current output: signed debug APKs for testing.** See [Android releases](android-release.md) before planning distribution. If you already have `tasks.apk`, skip the build and use [ADB](#usb-phone) or [install directly](#install-without-adb).
+
+## Setup
+
+These commands use a Linux x86_64 host. Install Go 1.27.4 or newer and a full JDK (tested with 21). Use Android Studio's **SDK Manager** to install:
+
+- SDK Platform **Android 15 (API 35)**, even if your device runs a newer version. The builder reads `platforms/android-35/android.jar`.
+- Android SDK Build-Tools (tested with 36.0.0), Platform-Tools (`adb`) and NDK (Side by side, tested with 30). Select **Show Package Details** to choose versions.
+- For virtual devices, Android Emulator and an x86_64 system image. Enable hardware virtualization and check Linux KVM access.
+
+Set these in each development shell, adjusting the SDK path if necessary:
+
+```sh
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+go version
+javac -version
+adb version
+```
+
+The builder also accepts `ANDROID_SDK_ROOT` if `ANDROID_HOME` is unset. Set `ANDROID_NDK_HOME` to a specific NDK directory to override automatic selection. The builder calls the JDK, Go and SDK tools directly; Gradle and `gomobile` are unnecessary.
+
+## Build a debug APK
+
+From the Goi repository root:
+
+```sh
+go run ./cmd/goi-android -id io.goi.tasks -name Tasks \
+  -o dist/android/tasks.apk ./examples/todo
+```
+
+The first build creates a debug signing key in `goi/android/debug.keystore` under the user cache directory (usually `~/.cache` on Linux). Keep the same key for repeat installs. The `.apk` is sufficient; you can leave any `.idsig` file on the build machine.
+
+| Flag | Default | Use |
+|---|---|---|
+| `-id` | `io.goi.demo` | Android application ID. Use a distinct ID per app. This controls installation and private data independently of `goi.Options.AppID`. |
+| `-name` | `Goi` | Launcher label. Quote names containing spaces. |
+| `-o` | `dist/android/app.apk` | Output APK path. |
+| `-abi` | `arm64-v8a,x86_64` | Both architectures in one APK. Choose `arm64-v8a` for most modern phones or `x86_64` for an Intel/AMD emulator to shorten rebuilds. |
+
+Put flags before the main package (default `.`). The minimum Android version is 7.0 (API 24); the APK targets API 35. A plain `go build` does not package an Activity, manifest or signed APK.
+
+## Your own Go module
+
+In an existing module that imports Goi, use the local checkout containing Android support. Replace the absolute path below. Keep this machine-specific replacement local.
+
+```sh
+go mod edit -replace github.com/loissascha/goi=/absolute/path/to/goi
+go mod tidy
+go run github.com/loissascha/goi/cmd/goi-android \
+  -id com.example.notes.debug -name "Notes Dev" -o dist/android/notes.apk .
+```
+
+Use `./cmd/notes` instead of `.` if that contains `main`. For the install commands below, substitute `dist/android/notes.apk` and `com.example.notes.debug`. Keep `io.goi.GoiActivity` after the slash. Leave `Options.Renderer` empty or set it to `software`. Use [portable storage](storage.md) for app-private files and save during use: Android may stop the process without calling close handlers.
+
+## USB phone
+
+1. Enable [Developer options and USB debugging](https://developer.android.com/studio/debug/dev-options) on the phone.
+2. Connect a data-capable USB cable, unlock the phone and authorize the computer after checking the fingerprint.
+3. Run these commands from the same directory as the build:
+
+```sh
+adb devices -l
+adb -d shell getprop ro.product.cpu.abi
+adb -d install -r dist/android/tasks.apk
+adb -d shell am start -W -n io.goi.tasks/io.goi.GoiActivity
+```
+
+`-d` selects the single USB device even if an emulator is running. With multiple phones use `adb -s SERIAL` instead, taking the serial from `adb devices -l`. For each code change, rebuild, reinstall with `-r` and relaunch. With the same application ID and signing key, `-r` preserves app data.
+
+### Install without ADB
+
+Copy the APK to the phone, open it in Files and allow installation from that source if prompted. Open the app from the launcher. Revoke the source's installation permission afterwards. Only install builds you trust.
+
+## Emulator
+
+Create a virtual device in Android Studio's **Device Manager** with an x86_64 image at API 24 or above. Start it there or run:
+
+```sh
+emulator -accel-check
+emulator -list-avds
+emulator -avd Pixel_9_Pro
+```
+
+Replace `Pixel_9_Pro` with a listed name. After Android boots, open another terminal with the [same environment](#setup). Use the two-architecture APK above:
+
+```sh
+adb devices -l
+adb -e install -r dist/android/tasks.apk
+adb -e shell am start -W -n io.goi.tasks/io.goi.GoiActivity
+```
+
+Use `-s emulator-5554` with the actual serial if more than one emulator or TCP device is connected. To stop the selected emulator, run `adb -e emu kill`. If the keyboard stays hidden, enable the virtual keyboard while a physical keyboard is connected in Android's keyboard settings.
+
+## Device checks
+
+- **Tasks:** Add enough rows to scroll. Toggle items, clear completed tasks and rotate. Wait for **Tasks saved**, then test a cold start with the commands below. Submitted tasks should return. An unsubmitted draft is process-local and may disappear.
+
+```sh
+adb -d shell am force-stop io.goi.tasks
+adb -d shell am start -W -n io.goi.tasks/io.goi.GoiActivity
+```
+
+- **Text counter:** For a separate, temporary draft, run the following. It leaves Tasks and its data alone. Replace `-d` with `-e` for the emulator.
+
+```sh
+go run ./cmd/goi-android -id io.goi.textcounter -name "Text counter" \
+  -o dist/android/textcounter.apk ./examples/startertext
+adb -d install -r dist/android/textcounter.apk
+adb -d shell am start -W -n io.goi.textcounter/io.goi.GoiActivity
+```
+
+Type `café` and `München` on separate lines. Look for duplicated or missing characters, try backspace and check the caret near the bottom of the field. Rotate with the keyboard open. Press Back to dismiss it, tap again, then go Home and return via Recents. Record the keyboard app and the first step that behaves unexpectedly. This example does not persist drafts across process death.
+
+Basic text input is available. Full IME composition, predictive Back, accessibility, clipboard integration, document pickers, Android audio and GPU rendering remain open. See [validation notes](editor-followups.md#android-prototype).
+
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| `unauthorized` or no phone | Unlock and accept the USB debugging prompt. Check the cable and [Linux USB permissions](https://developer.android.com/studio/run/device). |
+| `INSTALL_FAILED_NO_MATCHING_ABIS` | Compare `adb -d shell getprop ro.product.cpu.abi` with `-abi`. Rebuild with both defaults if unsure. |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | Restore the previous signing key or choose a separate `-id`. Uninstalling deletes private data, including saved tasks. |
+| App exits at launch | Check `adb -d logcat -b crash -d` and `adb -d logcat --pid="$(adb -d shell pidof -s io.goi.tasks)"` for a running app. Review logs for private data before sharing. |
+| Missing `android.jar`, `aapt2` or `clang` | Verify the SDK root, exact platform 35, build tools and side-by-side NDK. |

@@ -2,4 +2,4 @@
 
 package goi
 
-func prefersTouch() bool { return false }
+func prefersTouch() bool { return Backend == "goiandroid" }

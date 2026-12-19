@@ -2,6 +2,12 @@
 
 Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5b` (v1.1.1 plus one commit). See [application guide](guide.md) for available APIs. Check off work only with evidence. Pici is a separate application; its tests and workaround removals have **not** been verified here.
 
+## Android prototype
+
+- [x] `goiandroid` software, Linux host, x86_64 Android 37.1 emulator: tap a checklist item and rotate; the check and progress survive. In `todo`, type with the soft keyboard and injected keys, submit, force-stop and relaunch; the task returns. See [Android setup](android.md). No Pici workaround removed.
+- [x] `goiandroid` software, Pixel 9 Pro XL, Android 17 (API 37), ARM64: user tested `io.goi.tasks` from `examples/todo`. Sizing and fonts looked normal, input felt responsive, scrolling, adding and clearing tasks worked, rotation worked and saved tasks returned after closing and reopening. No measured frame times or Pici workaround removal.
+- [ ] Check multi-touch, keyboard composition, background/resume and frame pacing on hardware. See [device checks](android.md#device-checks).
+
 ## Browser validation
 
 - [x] After v1.6.0 the user reported that the web examples worked in manual testing, including the TODO, inspector and file browser demos. Browser and device details were not recorded.

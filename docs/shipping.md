@@ -7,6 +7,7 @@ For browsers, publish one static build. For desktop, build one package for each 
 | Target | Deliverable | Build environment |
 |---|---|---|
 | [Browser](#browser) | Contents of `dist/web/` | Go with `js/wasm` support |
+| [Android](android-release.md) | [Debug APK for devices and emulators](android.md); production APK/AAB packaging pending | Linux x86_64, Go, JDK, Android SDK and NDK |
 | [Windows](#windows) | ZIP with `Notes.exe` and any required DLLs | PowerShell, or cross-compile the executable |
 | [Linux](#linux) | `.tar.gz` with the executable, launcher and icon | A Linux shell with `tar` |
 | [macOS](#macos) | ZIP containing a signed `.app` | macOS with Apple Command Line Tools |

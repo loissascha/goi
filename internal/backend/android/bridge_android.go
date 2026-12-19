@@ -1,0 +1,61 @@
+//go:build cgo && !gogpu && !sdl3
+
+package android
+
+/*
+#cgo LDFLAGS: -ljnigraphics
+#include <jni.h>
+#include <android/bitmap.h>
+static int textLength(JNIEnv *env, jbyteArray str) {
+    return (*env)->GetArrayLength(env, str);
+}
+static void textCopy(JNIEnv *env, jbyteArray str, int n, void *dst) {
+    (*env)->GetByteArrayRegion(env, str, 0, n, dst);
+}
+*/
+import "C"
+
+import (
+	"image"
+	"time"
+	"unsafe"
+)
+
+//export Java_io_goi_GoiActivity_waitRedraw
+func Java_io_goi_GoiActivity_waitRedraw(env *C.JNIEnv, cls C.jclass) { <-redraw }
+
+//export Java_io_goi_GoiActivity_event
+func Java_io_goi_GoiActivity_event(env *C.JNIEnv, cls C.jclass, kind, id C.jint, x, y C.jfloat, bytes C.jbyteArray) {
+	var text string
+	if bytes != 0 {
+		n := C.textLength(env, bytes)
+		if n > 0 {
+			b := make([]byte, n)
+			C.textCopy(env, bytes, n, unsafe.Pointer(&b[0]))
+			text = string(b)
+		}
+	}
+	dispatch(func(w *Window) (bool, error) { return w.event(int(kind), int(id), float32(x), float32(y), text) })
+}
+
+//export Java_io_goi_GoiActivity_draw
+func Java_io_goi_GoiActivity_draw(env *C.JNIEnv, cls C.jclass, bitmap C.jobject, density C.jfloat, fresh, focused C.jboolean) C.jint {
+	var info C.AndroidBitmapInfo
+	var pixels unsafe.Pointer
+	if C.AndroidBitmap_getInfo(env, bitmap, &info) != 0 || info.format != C.ANDROID_BITMAP_FORMAT_RGBA_8888 || density <= 0 || uint64(info.height)*uint64(info.stride) > 256<<20 {
+		return -1
+	}
+	if C.AndroidBitmap_lockPixels(env, bitmap, &pixels) != 0 {
+		return -1
+	}
+	defer C.AndroidBitmap_unlockPixels(env, bitmap)
+	dst := &image.RGBA{Rect: image.Rect(0, 0, int(info.width), int(info.height)), Stride: int(info.stride), Pix: unsafe.Slice((*byte)(pixels), int(info.height)*int(info.stride))}
+	var flags int
+	dispatch(func(w *Window) (bool, error) {
+		var closed bool
+		var err error
+		flags, closed, err = w.frame(dst, float32(density), fresh != 0, focused != 0, time.Now())
+		return closed, err
+	})
+	return C.jint(flags)
+}

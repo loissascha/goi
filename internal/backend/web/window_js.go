@@ -25,7 +25,7 @@ type Window struct {
 	OnDrop              func([]desktop.Document)
 	drops               [][]desktop.Document
 	fullscreen, focused bool
-	touch               touchState
+	touch               backend.Touch
 
 	canvas, editor, ctx, pixels js.Value
 	width, height               int
@@ -109,9 +109,9 @@ func (w *Window) Run(display *render.Frame, draw func(int, int, float32) (bool, 
 	w.Open(backend.Driver{Title: title, Minimize: noop, Maximize: noop, Restore: noop,
 		Fullscreen: w.setFullscreen}, w.copyText)
 	w.bindInput(doc)
-	w.touch.base = w.Scale
+	w.touch.Base = w.Scale
 	if media := g.Get("matchMedia"); media.Truthy() {
-		w.touch.reduced = g.Call("matchMedia", "(prefers-reduced-motion: reduce)").Get("matches").Bool()
+		w.touch.Reduced = g.Call("matchMedia", "(prefers-reduced-motion: reduce)").Get("matches").Bool()
 	}
 	if viewport := g.Get("visualViewport"); viewport.Truthy() {
 		w.listen(viewport, "resize", func(js.Value) {})
@@ -176,7 +176,7 @@ func (w *Window) Run(display *render.Frame, draw func(int, int, float32) (bool, 
 				w.invalidate()
 			}
 			w.logicalHeight = h
-			w.inertia(now)
+			w.touch.Inertia(&w.Config, now)
 			closed, err := draw(int(width), int(height), scale)
 			if closed || err != nil {
 				return err
@@ -193,7 +193,7 @@ func (w *Window) Run(display *render.Frame, draw func(int, int, float32) (bool, 
 			w.updateCursor()
 			w.syncEditor(doc, rect)
 		}
-		if w.OnDemand && !w.touch.coasting || width == 0 || height == 0 || lost {
+		if w.OnDemand && !w.touch.Coasting || width == 0 || height == 0 || lost {
 			select {
 			case <-w.events:
 			case <-w.Wake:

@@ -16,9 +16,13 @@ Starting from an empty directory? Run `go mod init example.com/hello` first. By 
 
 ## Try the web showcase
 
-Browser support starts with [v1.6.0](docs/releases/v1.6.0.md). See [building a web app](docs/web.md#build-your-app) and [publishing to a static host](docs/web.md#publish-to-a-static-host).
+Browser support starts with [v1.6.0](docs/releases/v1.6.0.md). [v1.7.0](docs/releases/v1.7.0.md) adds portable storage, Web Audio and browser file browsing. See [building a web app](docs/web.md#build-your-app) and [publishing to a static host](docs/web.md#publish-to-a-static-host).
 
 From this repository, run `go run ./cmd/goi-web -serve ./examples/showcase` and open [localhost:8080](http://127.0.0.1:8080/). The experimental `goiweb` backend uses WebAssembly and defaults to WebGL 2 with automatic Canvas 2D fallback. Add `-renderer software` to force software rendering or `-pwa` for offline packaging before the example path. [Build and host your own app](docs/web.md).
+
+## Try Android
+
+The development checkout after v1.7.0 includes an experimental native Android backend. From the repository root, run `go run ./cmd/goi-android -id io.goi.tasks -name Tasks -o dist/android/tasks.apk ./examples/todo` with the [Android toolchain](docs/android.md#setup). See [install on a phone](docs/android.md#usb-phone), [run on an emulator](docs/android.md#emulator) and [release requirements](docs/android-release.md). The builder currently produces debug APKs only.
 
 ## Hello, world
 

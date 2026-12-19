@@ -14,10 +14,10 @@ Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Try the text field, tabs 
 
 ## Build your app
 
-Use Go 1.27.4 or newer and Goi v1.6.0 or newer. Starting from an empty directory? Run `go mod init example.com/hello` and save the [Hello, world example](../README.md#hello-world) as `main.go`. In your application module, install the first web release as shown below, or keep your current version if it is newer. You can also [use a local checkout](starters.md#copy-into-your-own-module).
+Use Go 1.27.4 or newer. Starting from an empty directory? Run `go mod init example.com/hello` and save the [Hello, world example](../README.md#hello-world) as `main.go`. In your application module, install Goi v1.7.0 as shown below, or keep your current version if it is newer. You can also [use a local checkout](starters.md#copy-into-your-own-module).
 
 ```sh
-go get github.com/loissascha/goi@v1.6.0
+go get github.com/loissascha/goi@v1.7.0
 ```
 
 Run the preview from the directory containing your `main` package. The tool builds for `GOOS=js GOARCH=wasm` and copies the matching Go runtime. Leave your shell's `GOOS` and `GOARCH` at their host defaults when running the tool.
@@ -39,7 +39,7 @@ Keep the `goi.Run` callback, widgets and application state. Check these boundari
 
 - All imported packages must compile for `js/wasm` without cgo. Isolate native dependencies in files with `//go:build !js` and provide browser implementations in `_js.go` files.
 - Embed bundled resources with `//go:embed`. Use [document pickers and downloads](#files-and-browser-services) for user files. A browser cannot browse arbitrary local paths or use a desktop settings directory.
-- Plan for one canvas. Detached windows and tray icons require a desktop backend. Offline packaging caches application assets only. The development checkout after v1.6.0 adds [persistent and session storage](storage.md) and optional [Web Audio](sound.md#web-audio).
+- Plan for one canvas. Detached windows and tray icons require a desktop backend. Offline packaging caches application assets only. Goi v1.7.0 adds [persistent and session storage](storage.md) and optional [Web Audio](sound.md#web-audio).
 - Keep HTTP credentials and private keys on a server. Visitors can download the whole Wasm module and its embedded assets. Browser requests to other origins follow CORS rules.
 
 ## Publish to a static host

@@ -1,0 +1,191 @@
+// Command goi-android builds a Goi main package into a debug APK.
+package main
+
+import (
+	"bytes"
+	_ "embed"
+	"encoding/json"
+	"encoding/xml"
+	"flag"
+	"fmt"
+	"log"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"slices"
+	"strings"
+	"text/template"
+)
+
+//go:embed entry.go.txt
+var entry []byte
+
+//go:embed AndroidManifest.xml
+var manifest string
+
+//go:embed GoiActivity.java
+var activity []byte
+
+var abis = map[string][2]string{
+	"arm64-v8a": {"arm64", "aarch64"},
+	"x86_64":    {"amd64", "x86_64"},
+}
+
+func main() {
+	id := flag.String("id", "io.goi.demo", "Android application ID")
+	name := flag.String("name", "Goi", "launcher label")
+	out := flag.String("o", "dist/android/app.apk", "output debug APK")
+	abi := flag.String("abi", "arm64-v8a,x86_64", "comma-separated Android ABIs")
+	flag.Parse()
+	pkg := "."
+	if flag.NArg() == 1 {
+		pkg = flag.Arg(0)
+	} else if flag.NArg() > 1 {
+		log.Fatal("usage: goi-android [options] [main-package]")
+	}
+	if err := build(pkg, *id, *name, *out, strings.Split(*abi, ",")); err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("Built debug APK:", *out)
+}
+
+func run(env []string, tool string, args ...string) error {
+	cmd := exec.Command(tool, args...)
+	cmd.Env = env
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("%s: %w", tool, err)
+	}
+	return nil
+}
+
+func latest(dir, tool string) (string, error) {
+	candidates, _ := filepath.Glob(filepath.Join(dir, "*", tool))
+	if len(candidates) == 0 {
+		return "", fmt.Errorf("missing %s under %s", tool, dir)
+	}
+	slices.Sort(candidates)
+	return candidates[len(candidates)-1], nil
+}
+
+func build(pkg, id, name, out string, targets []string) error {
+	if !regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$`).MatchString(id) {
+		return fmt.Errorf("invalid application ID: %q", id)
+	}
+	sdk := os.Getenv("ANDROID_HOME")
+	if sdk == "" {
+		sdk = os.Getenv("ANDROID_SDK_ROOT")
+	}
+	if sdk == "" {
+		return fmt.Errorf("set ANDROID_HOME to the Android SDK directory")
+	}
+	aapt, err := latest(filepath.Join(sdk, "build-tools"), "aapt2")
+	if err != nil {
+		return err
+	}
+	tools := filepath.Dir(aapt)
+	jar := filepath.Join(sdk, "platforms", "android-35", "android.jar")
+	if _, err := os.Stat(jar); err != nil {
+		return err
+	}
+	tmp, err := os.MkdirTemp("", "goi-android-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	path := func(s string) string { return filepath.Join(tmp, s) }
+	var label, xmlFile bytes.Buffer
+	if err = xml.EscapeText(&label, []byte(name)); err != nil {
+		return err
+	}
+	t := template.Must(template.New("manifest").Parse(manifest))
+	if err = t.Execute(&xmlFile, map[string]string{"ID": id, "Name": label.String()}); err != nil {
+		return err
+	}
+	for file, data := range map[string][]byte{"AndroidManifest.xml": xmlFile.Bytes(), "GoiActivity.java": activity, "entry.go": entry} {
+		if err = os.WriteFile(path(file), data, 0600); err != nil {
+			return err
+		}
+	}
+	for _, abi := range targets {
+		target, ok := abis[abi]
+		if !ok {
+			return fmt.Errorf("unsupported ABI: %q", abi)
+		}
+		rel := filepath.Join("toolchains", "llvm", "prebuilt", runtime.GOOS+"-x86_64", "bin", target[1]+"-linux-android24-clang")
+		cc := filepath.Join(os.Getenv("ANDROID_NDK_HOME"), rel)
+		if os.Getenv("ANDROID_NDK_HOME") == "" {
+			cc, err = latest(filepath.Join(sdk, "ndk"), rel)
+			if err != nil {
+				return err
+			}
+		}
+		env := append(os.Environ(), "GOOS=android", "GOARCH="+target[0], "CGO_ENABLED=1", "CC="+cc)
+		list := exec.Command("go", "list", "-f", `{{if eq .Name "main"}}{{.Dir}}{{end}}`, "--", pkg)
+		list.Env = env
+		list.Stderr = os.Stderr
+		dir, err := list.Output()
+		if err != nil {
+			return err
+		}
+		root := strings.TrimSpace(string(dir))
+		if root == "" || strings.Contains(root, "\n") {
+			return fmt.Errorf("expected one main package")
+		}
+		// Supply the JNI entry point without modifying the application.
+		overlay, err := json.Marshal(map[string]any{"Replace": map[string]string{filepath.Join(root, "zz_goi_entry_android.go"): path("entry.go")}})
+		if err != nil {
+			return err
+		}
+		if err = os.WriteFile(path("overlay.json"), overlay, 0600); err != nil {
+			return err
+		}
+		lib := path("lib/" + abi + "/libgoi.so")
+		if err = os.MkdirAll(filepath.Dir(lib), 0700); err != nil {
+			return err
+		}
+		fmt.Println("Building", abi)
+		if err = run(env, "go", "build", "-overlay="+path("overlay.json"), "-buildmode=c-shared", "-trimpath", "-ldflags=-s -w", "-o", lib, "--", pkg); err != nil {
+			return err
+		}
+		os.Remove(strings.TrimSuffix(lib, ".so") + ".h")
+	}
+	if err = run(nil, "javac", "--release", "8", "-cp", jar, "-d", path("classes"), path("GoiActivity.java")); err != nil {
+		return err
+	}
+	classes, err := filepath.Glob(path("classes/io/goi/*.class"))
+	if err != nil {
+		return err
+	}
+	if err = run(nil, filepath.Join(tools, "d8"), append([]string{"--lib", jar, "--min-api", "24", "--output", tmp}, classes...)...); err != nil {
+		return err
+	}
+	if err = run(nil, aapt, "link", "-I", jar, "--manifest", path("AndroidManifest.xml"), "-o", path("base.apk")); err != nil {
+		return err
+	}
+	if err = run(nil, "jar", "uf", path("base.apk"), "-C", tmp, "classes.dex", "-C", tmp, "lib"); err != nil {
+		return err
+	}
+	if err = run(nil, filepath.Join(tools, "zipalign"), "-f", "-P", "16", "4", path("base.apk"), path("aligned.apk")); err != nil {
+		return err
+	}
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return err
+	}
+	key := filepath.Join(cache, "goi", "android", "debug.keystore")
+	if err = os.MkdirAll(filepath.Dir(key), 0700); err != nil {
+		return err
+	}
+	if _, err = os.Stat(key); os.IsNotExist(err) {
+		if err = run(nil, "keytool", "-genkeypair", "-keystore", key, "-alias", "goi", "-storepass", "android", "-keypass", "android", "-keyalg", "RSA", "-validity", "10000", "-dname", "CN=Goi Debug"); err != nil {
+			return err
+		}
+	}
+	if err = os.MkdirAll(filepath.Dir(out), 0755); err != nil {
+		return err
+	}
+	return run(nil, filepath.Join(tools, "apksigner"), "sign", "--ks", key, "--ks-pass", "pass:android", "--out", out, path("aligned.apk"))
+}

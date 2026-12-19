@@ -11,6 +11,7 @@ serving that window. In a combined Linux build this is `goiwayland` or
 | Build flag | `goi.Backend` | When to use it |
 |---|---|---|
 | None on `js/wasm` | `goiweb` | [WebAssembly](web.md) with WebGL 2 by default and Canvas 2D software fallback. |
+| None on Android | `goiandroid` | [Experimental Android APK](android.md) via the NDK and cgo, software rendering only. |
 | `-tags gogpu` | `native` | GoGPU/wgpu with automatic graphics selection. |
 | None on Windows, or `-tags goiwin32` | `goiwin32` | [Win32](win32.md) with software rendering and GDI presentation. |
 | None on macOS, or `-tags goicocoa` | `goicocoa` | Cocoa with software rendering or opt-in Metal. |

@@ -7,7 +7,7 @@ The optional `github.com/loissascha/goi/storage` package stores bytes by key. It
 | `storage.Persistent(id)` | IndexedDB, shared by tabs on the same origin | Files under `os.UserConfigDir()/goi/storage` |
 | `storage.Session(id)` | `sessionStorage`, scoped to the current tab and origin, survives reload | Process memory |
 
-These APIs are in the development checkout after v1.6.0. In v1.6.0 a web app can also use `syscall/js` directly in a `_js.go` file to reach IndexedDB, `localStorage`, `sessionStorage` or `document.cookie`. Cookies travel with matching HTTP requests. For login sessions, have the server set a `Secure`, `HttpOnly` cookie with an appropriate `SameSite` policy. Browser scripts cannot read `HttpOnly` cookies.
+These APIs require Goi v1.7.0 or newer. A web app can also use `syscall/js` directly in a `_js.go` file to reach IndexedDB, `localStorage`, `sessionStorage` or `document.cookie`. Cookies travel with matching HTTP requests. For login sessions, have the server set a `Secure`, `HttpOnly` cookie with an appropriate `SameSite` policy. Browser scripts cannot read `HttpOnly` cookies.
 
 ## Save and restore
 

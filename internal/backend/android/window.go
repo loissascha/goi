@@ -1,0 +1,189 @@
+//go:build !gogpu && !sdl3
+
+// Package android connects a single Activity to the Go frame goroutine.
+package android
+
+import (
+	"errors"
+	"image"
+	"sync/atomic"
+	"time"
+
+	"github.com/loissascha/goi/internal/backend"
+	"github.com/loissascha/goi/internal/render"
+	"github.com/loissascha/goi/internal/render/software"
+)
+
+type Window struct {
+	backend.Config
+	Frame    *render.Frame
+	Draw     func(int, int, float32, float32, float32) (bool, error)
+	Wake     <-chan struct{}
+	OnDemand bool
+	Interval time.Duration
+
+	requests chan request
+	done     chan struct{}
+	history  render.History
+	touch    backend.Touch
+	next     time.Time
+	height   float32
+	editing  bool
+}
+
+type request struct {
+	run func(*Window) (bool, error)
+	ack chan struct{}
+}
+
+var active atomic.Pointer[Window]
+var redraw = make(chan struct{}, 1)
+
+// Coalesce wakes until the Activity's notifier thread requests another draw.
+func wake() {
+	select {
+	case redraw <- struct{}{}:
+	default:
+	}
+}
+
+// Process input and drawing on the goroutine that entered goi.Run. The
+// Android UI thread owns the bitmap until this synchronous call returns.
+func dispatch(fn func(*Window) (bool, error)) {
+	w := active.Load()
+	if w == nil {
+		return
+	}
+	r := request{fn, make(chan struct{})}
+	select {
+	case w.requests <- r:
+		<-r.ack
+	case <-w.done:
+	}
+}
+
+func Run(w *Window) error {
+	if w.Renderer != "" && w.Renderer != "software" {
+		return errors.New("goiandroid: only software rendering is available")
+	}
+	w.requests = make(chan request)
+	w.done = make(chan struct{})
+	w.touch.Base = w.Scale
+	if !active.CompareAndSwap(nil, w) {
+		return errors.New("goiandroid: window already running")
+	}
+	defer func() { active.Store(nil); close(w.done) }()
+	noop := func() error { return nil }
+	w.Open(backend.Driver{Title: func(string) error { return nil }, Minimize: noop, Maximize: noop, Restore: noop, Fullscreen: func(bool) error { return nil }}, func(string) bool { return false })
+	wake()
+	for {
+		select {
+		case <-w.Wake:
+			wake()
+		case r := <-w.requests:
+			closed, err := r.run(w)
+			close(r.ack)
+			if closed || err != nil {
+				return err
+			}
+		}
+	}
+}
+
+// Flags shared with GoiActivity. A zero result means to retain the bitmap
+// and wait for input, a resize or an explicit application wake.
+const (
+	again  = 1
+	editor = 2
+)
+
+func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, now time.Time) (int, bool, error) {
+	if w.Dispatch() {
+		return 0, true, nil
+	}
+	flags := 0
+	if w.editing {
+		flags |= editor
+	}
+	if !fresh && now.Before(w.next) {
+		return flags | again, false, nil
+	}
+	w.next = now.Add(w.Interval)
+	w.State(false, false, focused)
+	w.touch.Inertia(&w.Config, now)
+	scale := density * w.Scale
+	width, height := dst.Rect.Dx(), dst.Rect.Dy()
+	h := float32(height) / scale
+	if h != w.height && w.Input.Editing() {
+		w.Input.RevealFocus(h)
+		flags |= again
+	}
+	w.height = h
+	closed, err := w.Draw(width, height, float32(width)/scale, h, scale)
+	if closed || err != nil {
+		return 0, closed, err
+	}
+	damage := software.Redraw(w.Frame, &w.history)
+	if fresh {
+		damage = dst.Rect
+	}
+	if !damage.Empty() {
+		src := w.Frame.Pixels
+		for y := damage.Min.Y; y < damage.Max.Y; y++ {
+			i := dst.PixOffset(damage.Min.X, y)
+			j := src.PixOffset(damage.Min.X, y)
+			copy(dst.Pix[i:i+4*damage.Dx()], src.Pix[j:])
+		}
+	}
+	if !w.OnDemand || w.touch.Coasting {
+		flags |= again
+	}
+	w.editing = w.Input.Editing()
+	if w.editing {
+		flags |= editor
+	} else {
+		flags &^= editor
+	}
+	return flags, false, nil
+}
+
+func (w *Window) event(kind, id int, x, y float32, text string) (bool, error) {
+	in := &w.Input
+	switch kind {
+	case 0, 1, 2, 3:
+		name := [...]string{"pointerdown", "pointerup", "pointermove", "pointercancel"}[kind]
+		w.touch.Handle(&w.Config, func() {}, name, id, x, y, time.Now())
+	case 4:
+		w.touch.Reset()
+		in.Blur()
+		w.State(false, false, false)
+	case 5:
+		return w.AllowClose(), nil
+	case 6:
+		return true, nil
+	case 7:
+		in.Text(text)
+	case 8:
+		switch id {
+		case 67:
+			in.Key(backend.KeyBackspace, false)
+		case 112:
+			in.Key(backend.KeyDelete, false)
+		case 66:
+			in.Key(backend.KeyEnter, false)
+		case 61:
+			in.Tab(false, w.height)
+		case 19:
+			in.Key(backend.KeyUp, false)
+		case 20:
+			in.Key(backend.KeyDown, false)
+		case 21:
+			in.Key(backend.KeyLeft, false)
+		case 22:
+			in.Key(backend.KeyRight, false)
+		case 111:
+			in.Escape()
+		}
+	}
+	return false, nil
+}

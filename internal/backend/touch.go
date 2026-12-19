@@ -1,6 +1,4 @@
-//go:build !sdl3 && !gogpu
-
-package web
+package backend
 
 import (
 	"math"
@@ -8,38 +6,42 @@ import (
 )
 
 type contact struct{ x, y float32 }
-type touchState struct {
+
+// Touch tracks contacts in density-independent units before UI zoom.
+type Touch struct {
 	points                                      map[int]contact
 	start                                       contact
 	pressed, last                               time.Time
-	vx, vy, base                                float32
-	direct, scrolling, multi, coasting, reduced bool
+	vx, vy, Base                                float32
+	direct, scrolling, multi, Coasting, Reduced bool
 }
 
-func (t *touchState) reset() {
-	*t = touchState{base: t.base, reduced: t.reduced}
+func (t *Touch) Reset() {
+	*t = Touch{Base: t.Base, Reduced: t.Reduced}
 }
+
+func (t *Touch) Active() bool { return len(t.points) != 0 }
 
 func distance(a, b contact) float64 {
 	return math.Hypot(float64(a.x-b.x), float64(a.y-b.y))
 }
 
-// Keep contacts in CSS pixels: changing the UI zoom during a pinch must
+// Keep contacts in CSS pixels or dp: changing the UI zoom during a pinch must
 // not itself generate another pinch. Defer ordinary taps until release.
-func (w *Window) handleTouch(kind string, id int, x, y float32, now time.Time) {
-	t, in := &w.touch, &w.Input
+func (t *Touch) Handle(w *Config, focus func(), kind string, id int, x, y float32, now time.Time) {
+	in := &w.Input
 	p := contact{x, y}
 	prev, held := t.points[id]
 	lx, ly := x/w.Scale, y/w.Scale
 	if kind == "pointerdown" {
 		if len(t.points) == 0 {
-			t.reset()
+			t.Reset()
 			t.points = map[int]contact{id: p}
 			t.start, t.last, t.pressed = p, now, now
 			t.direct = in.DirectTouch(lx, ly)
 			if t.direct {
 				in.Button(lx, ly, true)
-				w.focus()
+				focus()
 			}
 		} else {
 			if t.direct {
@@ -56,7 +58,7 @@ func (w *Window) handleTouch(kind string, id int, x, y float32, now time.Time) {
 	}
 	if kind == "pointercancel" {
 		in.CancelDrag()
-		t.reset()
+		t.Reset()
 		return
 	}
 	if kind == "pointerup" {
@@ -66,14 +68,14 @@ func (w *Window) handleTouch(kind string, id int, x, y float32, now time.Time) {
 		case t.direct:
 			in.Button(lx, ly, false)
 		case t.scrolling:
-			t.coasting = !t.reduced && now.Sub(t.last) < 80*time.Millisecond
+			t.Coasting = !t.Reduced && now.Sub(t.last) < 80*time.Millisecond
 			t.last = now
 		case distance(p, t.start) > 8:
 		case now.Sub(t.pressed) > 550*time.Millisecond:
 			in.ContextClick(lx, ly)
 		default:
 			in.Button(lx, ly, true)
-			w.focus()
+			focus()
 			in.Button(lx, ly, false)
 		}
 		return
@@ -93,7 +95,7 @@ func (w *Window) handleTouch(kind string, id int, x, y float32, now time.Time) {
 			}
 			in.SetPosition((x+q.x)/(2*w.Scale), (y+q.y)/(2*w.Scale))
 			if !in.CanvasScroll(0, float32(-180*math.Log2(b/a))) {
-				w.Scale = max(t.base*.65, min(t.base*3, w.Scale*float32(b/a)))
+				w.Scale = max(t.Base*.65, min(t.Base*3, w.Scale*float32(b/a)))
 			}
 		}
 		return
@@ -117,15 +119,14 @@ func (w *Window) handleTouch(kind string, id int, x, y float32, now time.Time) {
 	t.last = now
 }
 
-func (w *Window) inertia(now time.Time) {
-	t := &w.touch
-	if !t.coasting {
+func (t *Touch) Inertia(w *Config, now time.Time) {
+	if !t.Coasting {
 		return
 	}
 	dt := now.Sub(t.last).Seconds()
 	t.last = now
 	if dt > .15 || math.Hypot(float64(t.vx), float64(t.vy)) < 12 {
-		t.coasting = false
+		t.Coasting = false
 		return
 	}
 	decay := float32(math.Exp(-7 * dt))

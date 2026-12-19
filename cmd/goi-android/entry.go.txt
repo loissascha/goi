@@ -1,0 +1,33 @@
+package main
+
+/*
+#include <jni.h>
+static const char *path(JNIEnv *env, jstring s) {
+    return (*env)->GetStringUTFChars(env, s, NULL);
+}
+static void releasePath(JNIEnv *env, jstring s, const char *p) {
+    (*env)->ReleaseStringUTFChars(env, s, p);
+}
+*/
+import "C"
+
+import (
+    "flag"
+    "os"
+)
+
+// Keep flags registered by package initializers across Activity relaunches.
+var goiInitialFlags = flag.CommandLine
+
+//export Java_io_goi_GoiActivity_runApp
+func Java_io_goi_GoiActivity_runApp(env *C.JNIEnv, cls C.jclass, files, cache C.jstring) {
+    for key, value := range map[string]C.jstring{"HOME":files,"XDG_CONFIG_HOME":files,"TMPDIR":cache} {
+        p := C.path(env,value)
+        os.Setenv(key,C.GoString(p))
+        C.releasePath(env,value,p)
+    }
+    os.Args=[]string{"goi"}
+    flag.CommandLine=flag.NewFlagSet("goi",flag.ExitOnError)
+    goiInitialFlags.VisitAll(func(f *flag.Flag){flag.Var(f.Value,f.Name,f.Usage)})
+    main()
+}

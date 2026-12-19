@@ -71,7 +71,7 @@ func (w *Window) bindInput(doc js.Value) {
 		w.listen(el, "blur", func(e js.Value) {
 			to := e.Get("relatedTarget")
 			if !to.Equal(t) && !to.Equal(w.canvas) {
-				w.touch.reset()
+				w.touch.Reset()
 				w.composing = false
 				t.Set("value", "")
 				in.Blur()
@@ -159,11 +159,11 @@ func (w *Window) pointer(e js.Value) {
 		if kind == "pointerdown" && e.Get("isTrusted").Bool() {
 			w.canvas.Call("setPointerCapture", e.Get("pointerId"))
 		}
-		w.handleTouch(kind, e.Get("pointerId").Int(), x*w.Scale, y*w.Scale, time.Now())
+		w.touch.Handle(&w.Config, w.focus, kind, e.Get("pointerId").Int(), x*w.Scale, y*w.Scale, time.Now())
 		return
 	}
 	if kind == "wheel" || kind == "pointerdown" {
-		w.touch.coasting = false
+		w.touch.Coasting = false
 	}
 	switch kind {
 	case "pointercancel":

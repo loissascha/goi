@@ -13,7 +13,7 @@ import (
 
 func TestTouchScrollAndPinch(t *testing.T) {
 	w := Window{}
-	w.Scale, w.touch.base = 2, 2
+	w.Scale, w.touch.Base = 2, 2
 	var moved float32
 	w.Input = backend.Input{
 		DirectTouch:  func(float32, float32) bool { return false },
@@ -26,7 +26,7 @@ func TestTouchScrollAndPinch(t *testing.T) {
 	now := time.Now()
 	event := func(kind string, id int, y float32) {
 		now = now.Add(16 * time.Millisecond)
-		w.handleTouch("pointer"+kind, id, 40, y, now)
+		w.touch.Handle(&w.Config, w.focus, "pointer"+kind, id, 40, y, now)
 	}
 	event("down", 1, 100)
 	event("move", 1, 96)
@@ -35,10 +35,10 @@ func TestTouchScrollAndPinch(t *testing.T) {
 	}
 	event("move", 1, 50)
 	event("up", 1, 50)
-	if moved != 25 || !w.touch.coasting {
+	if moved != 25 || !w.touch.Coasting {
 		t.Fatal(moved, w.touch)
 	}
-	w.inertia(now.Add(16 * time.Millisecond))
+	w.touch.Inertia(&w.Config, now.Add(16*time.Millisecond))
 	if moved <= 25 {
 		t.Fatal("missing inertia")
 	}
@@ -47,12 +47,12 @@ func TestTouchScrollAndPinch(t *testing.T) {
 	event("move", 2, 150)
 	event("up", 1, 50)
 	event("up", 2, 150)
-	if w.touch.coasting || w.Scale != 4 {
+	if w.touch.Coasting || w.Scale != 4 {
 		t.Fatal(w.touch, w.Scale)
 	}
 	event("down", 1, 70)
 	event("cancel", 1, 70)
-	if len(w.touch.points) != 0 {
+	if w.touch.Active() {
 		t.Fatal("canceled contact retained")
 	}
 }

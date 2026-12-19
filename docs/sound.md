@@ -40,7 +40,7 @@ Use uncompressed **8- or 16-bit PCM WAV** files with one or two channels. macOS 
 
 ## Web Audio
 
-The development checkout after v1.6.0 adds browser output to the same optional `goi/sound` package. Run `go run ./cmd/goi-web -serve ./examples/sound` for a bundled WAV or substitute `./examples/stream` for generated stereo PCM. Start at low volume and click **Play from start** or **Play**.
+Goi v1.7.0 adds browser output to the optional `goi/sound` package. Run `go run ./cmd/goi-web -serve ./examples/sound` for a bundled WAV or substitute `./examples/stream` for generated stereo PCM. Start at low volume and click **Play from start** or **Play**.
 
 Call `Play` or `NewStream` from a user action so the browser can start an `AudioContext`. Use `LoadBytes` with embedded or [user-selected files](web.md#files-and-browser-services). The web backend accepts mono and stereo at 8,000–96,000 Hz, subject to browser support. Check both the initial error and the later `Err()` result. If the context stays suspended for two seconds, playback ends with an error; offer another play action.
 
