@@ -2,14 +2,25 @@
 
 [Starter apps](starters.md) · [Application guide](guide.md) · [Backends and renderers](backends.md) · [Window and launcher icons](icons.md)
 
-Build one package for each operating system and CPU architecture you support. Your users don't need Go installed. These examples package an app called **Notes**, version `1.2.0`, with its main package in the current directory. Substitute your own name and replace `.` with `./cmd/notes` if that's where `main` lives.
+For browsers, publish one static build. For desktop, build one package for each operating system and CPU architecture you support. Your users don't need Go installed. These examples package an app called **Notes**, version `1.2.0`, with its main package in the current directory. Substitute your own name and replace `.` with `./cmd/notes` if that's where `main` lives.
 
 | Target | Deliverable | Build environment |
 |---|---|---|
-| [Browser](web.md) | Static HTML, `wasm_exec.js`, `app.wasm` | Go with `js/wasm` support |
+| [Browser](#browser) | Contents of `dist/web/` | Go with `js/wasm` support |
 | [Windows](#windows) | ZIP with `Notes.exe` and any required DLLs | PowerShell, or cross-compile the executable |
 | [Linux](#linux) | `.tar.gz` with the executable, launcher and icon | A Linux shell with `tar` |
 | [macOS](#macos) | ZIP containing a signed `.app` | macOS with Apple Command Line Tools |
+
+## Browser
+
+From your [web-enabled application module](web.md#build-your-app), choose a standard build or an installable build with offline support:
+
+```sh
+go run github.com/loissascha/goi/cmd/goi-web .
+go run github.com/loissascha/goi/cmd/goi-web -pwa -name Notes .
+```
+
+Publish the contents of `dist/web/` to a static HTTPS host. Follow the [deployment checklist](web.md#publish-to-a-static-host) to verify paths, compression, MIME types and updates. The remaining packaging steps apply to desktop builds.
 
 ## Prepare the app
 

@@ -1,6 +1,13 @@
-# Start a desktop app
+# Start a desktop or web app
 
-Run either template from a Goi checkout with Go 1.27.4 or newer and a desktop session:
+With Go 1.27.4 or newer, run either template from a Goi checkout. For a browser, choose one command and open [the local preview](http://127.0.0.1:8080/). Stop it with Ctrl+C before switching.
+
+```sh
+go run ./cmd/goi-web -serve ./examples/starterchecklist
+go run ./cmd/goi-web -serve ./examples/startertext
+```
+
+For a desktop session:
 
 ```sh
 go run ./examples/starterchecklist
@@ -30,11 +37,11 @@ From the checkout root in a POSIX shell, choose a new directory outside the repo
   go mod init example.com/myapp
   go mod edit -replace="github.com/loissascha/goi=$root"
   go mod tidy
-  go run .
+  go run .  # For web, use: go run github.com/loissascha/goi/cmd/goi-web -serve .
 )
 ```
 
-The local replacement builds against this checkout. Before sharing your module, switch to a published version that provides the APIs you use. For example, to try the latest release:
+The local replacement builds against this checkout. To publish the browser version, follow [the web deployment steps](web.md#publish-to-a-static-host). Before sharing your module, switch to a published version that provides the APIs you use. For web, [check the required revision](web.md#build-your-app) before using `@latest`. For example, to try the latest release:
 
 ```sh
 (

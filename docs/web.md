@@ -14,7 +14,13 @@ Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Try the text field, tabs 
 
 ## Build your app
 
-In a module that depends on a version of Goi containing `cmd/goi-web`, run:
+Use Go 1.27.4 or newer. In your application module, use a Goi revision containing `cmd/goi-web`. If your release lacks it, pin the revision below or [use a local checkout](starters.md#copy-into-your-own-module). Skip `go get` if you already use a newer web-enabled version.
+
+```sh
+go get github.com/loissascha/goi@61024a2
+```
+
+Run the preview from the directory containing your `main` package:
 
 ```sh
 go run github.com/loissascha/goi/cmd/goi-web -serve .
@@ -27,7 +33,15 @@ Omit `-serve` to build only. Use `-o directory` before the package to change the
 - `wasm_exec.js` comes from the same Go toolchain that built the module. Deploy the two runtime files together when upgrading Go.
 - `app.wasm.gz` is a precompressed copy for servers that support gzip negotiation. The local server uses it automatically. Set both `Content-Encoding: gzip` and `Content-Type: application/wasm` when serving this variant at `app.wasm`.
 
-Publish the directory on a static HTTP server. The loader preloads Wasm and uses streaming compilation. Serve `.wasm` as `application/wasm`. Use HTTPS in production for clipboard access, notifications and service workers. Opening `index.html` via `file://` won't work.
+## Publish to a static host
+
+1. Build from your app module with `go run github.com/loissascha/goi/cmd/goi-web .`. From the Goi repository, use `go run ./cmd/goi-web ./examples/starterchecklist` to practice. Start with a clean output directory for each release, especially when switching off `-pwa`.
+2. Set your host's publish directory to `dist/web` or upload its contents together. For example, if you publish at `https://example.org/notes/`, `index.html`, `app.wasm` and `wasm_exec.js` must sit side by side under `/notes/`. Use the trailing slash. No Go process is required on the host.
+3. Use HTTPS for clipboard access, notifications and service workers. Serve `app.wasm` as `application/wasm` for streaming compilation. If your host cannot negotiate precompressed files, serve the plain `app.wasm` and omit `app.wasm.gz`. Opening `index.html` via `file://` won't work.
+4. Open the published URL in a fresh browser session. In the Network panel, confirm `wasm_exec.js` and `app.wasm` return 200 and the expected file types. A response containing HTML usually means a missing file or a rewrite to `index.html`. Check the Wasm headers with `curl -I -H 'Accept-Encoding: gzip' https://example.org/notes/app.wasm`.
+5. On updates, deploy the whole build together. The filenames stay fixed, so configure caches to revalidate these files (for example, `Cache-Control: no-cache`). Reload and confirm the new version starts. For [offline builds](#install-and-run-offline), also test a second launch with the network disabled.
+
+## Custom host
 
 For a custom host, copy the [loader](../cmd/goi-web/index.html) outside the generated directory and compile with `GOOS=js GOARCH=wasm go build -o app.wasm .`. Start after the body exists. Give `canvas#goi` explicit CSS width and height, independent of its pixel attributes, with no border or padding. If absent, Goi creates a canvas at `Options.Width` × `Options.Height` CSS pixels. Goi owns its backing dimensions, focus and input while running.
 

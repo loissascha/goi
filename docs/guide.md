@@ -7,6 +7,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Task | Guide |
 |---|---|
 | Start a new project | [Copyable checklist and text counter](starters.md), [packaging smoke test](shipping.md#smoke-test-the-starters-on-linux) |
+| Run in a browser | [Build a WebAssembly app](web.md#build-your-app), [test the software fallback](web.md#rendering-input-and-accessibility), [enable offline use](web.md#install-and-run-offline) |
 | Find a widget's source or debug its layout | [Gallery source viewer, ID, bounds, clipping and keyboard focus](inspector.md) |
 | Test an app without a display | [Headless input, controlled time and screenshot comparison](testing.md), [working test](../examples/startertext/main_test.go) |
 | Support keyboard navigation and visual preferences | [Focus outlines, high contrast and reduced motion](accessibility.md), [keyboard walkthrough](accessibility.md#try-it-without-a-mouse) |
@@ -43,7 +44,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Position precise artwork | [Cursors, tilt and pixel alignment](widgets/interactive-canvas.md#cursors-and-pixel-alignment) |
 | Update live previews | [Reuse image buffers and mark changed regions with `DynamicImage`](widgets/images.md#frequently-changing-pixels) |
 | Choose a platform backend | [Backends, renderers and build tags](backends.md) |
-| Ship to users | [Build and package for Windows, Linux and macOS](shipping.md), [sign and notarize a macOS app](macos-packaging.md) |
+| Ship to users | [Publish a static web app](web.md#publish-to-a-static-host), [build and package for Windows, Linux and macOS](shipping.md), [sign and notarize a macOS app](macos-packaging.md) |
 
 Try **Round 11** with `go run ./examples/showcase`. Press Ctrl/Cmd+I to [inspect a widget](inspector.md), then Ctrl/Cmd+U to open its source. [Copy a starter](starters.md) and run its [headless screenshot test](testing.md).
 
