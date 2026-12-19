@@ -223,7 +223,11 @@ func numericField[T int | float32](u *UI, localID string, value *T, low, high T,
 		}
 	}
 	nTargets := len(u.targets)
-	submit := parts[0].textField(localID, "", &draft, display == nil, TextFieldOptions{Style: o.Style}, o.Prefix, o.Suffix)
+	kind := integerField
+	if display != nil {
+		kind = decimalField
+	}
+	submit := parts[0].textField(localID, "", &draft, kind, TextFieldOptions{Style: o.Style}, o.Prefix, o.Suffix)
 	// Report changes to the bound number, independently of draft text.
 	delete(u.changed, id)
 	if len(u.targets) > nTargets {

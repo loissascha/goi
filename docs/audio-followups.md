@@ -15,6 +15,8 @@ For each follow-up record the Goi revision, OS, window and audio backend, reprod
 
 ## Reproducers
 
+- Round 9C: `go run ./examples/editor` includes a decimal gain field. Double-click the numeric text to select the entire draft, then type a replacement. `TestNumericAndPasswordSelection` checks integer and decimal selection without an audio device. Verify in Soundi before removing any application handling. No audio backend changes or hardware checks in this round.
+
 ```sh
 go test ./sound
 go test -bench 'Benchmark(GeneratedPreview|StreamBlocks)' -benchmem ./sound

@@ -264,6 +264,9 @@ func Run(o backend.Config, library string, setWake func(func()), drawFrame func(
 					ch = backend.Tab
 				}
 				in.Track(uint32(k.Scancode), ch, sdlKeys[k.Key], true, k.Repeat)
+				if in.EditMotion(sdlKeys[k.Key], modifiers(k.Mod)) {
+					continue
+				}
 				if k.Mod&(sdl.KMOD_CTRL|sdl.KMOD_GUI) != 0 {
 					if !backend.EditChord(modifiers(k.Mod), k.Repeat) {
 						continue

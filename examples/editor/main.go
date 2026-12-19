@@ -9,14 +9,23 @@ import (
 
 func main() {
 	text := "Click or drag to edit this label"
+	name := "mountain_lake — Étude 2026"
+	notes := "A line can wrap across several rows. Triple-click anywhere on this paragraph to select the entire logical line.\nDouble-click and drag across words.\nTry dragging back to the first line."
+	var area goi.TextEditor
+	gain := float32(-12.5)
 	var editor goi.TextEditor
 	size := float32(20)
 	var scroll float32
 	names := []string{"Sky", "Mountains", "Forest", "Lake", "Foreground"}
 	selected := make([]bool, len(names))
 	anchor := 0
-	if err := goi.Run(goi.Options{Title: "Custom text and selection", Width: 540, Height: 420}, func(u *goi.UI) {
-		u.Label("Click to place the caret. Drag to select. Try copy and paste.")
+	if err := goi.Run(goi.Options{Title: "Custom text and selection", Width: 620, Height: 734}, func(u *goi.UI) {
+		u.Label("Double-click a word or triple-click a line. Hold the last click and drag.")
+		fields := u.Split(goi.Flex(1), goi.Fixed(190))
+		fields[0].TextField("name", "Name", &name)
+		fields[1].FloatField("gain", &gain, -60, 12, goi.FloatFieldOptions{Suffix: "dB"})
+		u.TextArea("notes", "Notes", &notes, 160, goi.TextAreaOptions{Editor: &area, LineNumbers: true})
+		u.Label("Custom editor • adjust the text size and try the same gestures.")
 		u.Slider("size", &size, 12, 36, goi.SliderOptions{ShowValue: true, Step: 1})
 		style := goi.LabelStyle{FontSize: size}
 		box := u.Widget("title", 54, nil, goi.CanvasOptions{Cursor: goi.CursorText, UseSpace: true})

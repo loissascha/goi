@@ -97,6 +97,9 @@ func Events(in *backend.Input, app nativeInput, zoom float32) (received bool) {
 			if !e.Pressed {
 				continue
 			}
+			if in.EditMotion(nativeKeys[e.Key], backend.Modifiers(e.Mods)) {
+				continue
+			}
 			if e.Mods&(gc.ModControl|gc.ModSuper) != 0 {
 				if !backend.EditChord(backend.Modifiers(e.Mods), repeat) {
 					continue

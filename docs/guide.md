@@ -39,6 +39,8 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Choose a platform backend | [Backends, renderers and build tags](backends.md) |
 | Ship to users | [Build and package for Windows, Linux and macOS](shipping.md), [sign and notarize a macOS app](macos-packaging.md) |
 
+Try [Round 9C text selection](editor.md#word-and-line-selection) with `go run ./examples/editor`. Double-click `mountain_lake`, triple-click the wrapped paragraph, then hold the last click and drag. The same gestures work in the custom label below the slider.
+
 Try [Round 9B large documents](performance.md#large-documents) with `go run ./examples/largeedit`. Click in a paragraph, type and check the edit time below the document. Switch to **100,000 characters** and try Home, End and Shift+Left. See the [scrolling and cache measurements](performance.md#collections-and-caches) for file browsers and image editors.
 
 Try [Round 9A performance checks](performance.md) with `go run ./examples/performance`. Leave the window visible and untouched until it closes. Run again with `-on-demand=false` to compare idle CPU and wake times. `Options.OnDemand` now works with SDL3 and GoGPU too.

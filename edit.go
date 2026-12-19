@@ -37,7 +37,7 @@ func wordBoundary(text string, pos int, forward bool) int {
 			r, n = utf8.DecodeLastRuneInString(text[:pos])
 			n = -n
 		}
-		word := unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r) || r == '_'
+		word := textClass(r) == wordRune
 		if n == 0 || inWord && !word {
 			return pos
 		}

@@ -154,11 +154,11 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 	lineAt := func(pos int) int {
 		return sort.Search(len(lines), func(i int) bool { return lines[i].start > pos }) - 1
 	}
-	index := func(j int, x float32) int {
+	index := func(j int, x, fraction float32) int {
 		j = max(0, min(j, len(lines)-1))
 		l := lines[j]
 		start, offset := v.textLayout.visibleStart(l, x)
-		pos := start + face.indexAt((*value)[start:l.end], offset, u.scale)
+		pos := start + face.advanceTo((*value)[start:l.end], offset, u.scale, fraction)
 		if pos == l.end && j+1 < len(lines) && lines[j+1].start == pos {
 			_, n := utf8.DecodeLastRuneInString((*value)[l.start:pos])
 			pos -= n
@@ -194,26 +194,24 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 			}
 		case e.drag:
 			line := min(len(lines)-1, int(max(0, e.y-b.Y+v.offset)/h))
-			sel.cursor = index(line, e.x-b.X-shift(line)+sel.offset)
-			if e.press && !e.mods.Shift() {
-				sel.anchor = sel.cursor
-			}
+			pos := index(line, e.x-b.X-shift(line)+sel.offset, u.input.textHitFraction(id, e))
+			u.input.selectAt(id, &sel, *value, pos, e, false)
 		case e.key == keyHome || e.key == keyEnd || e.key == keyUp || e.key == keyDown:
 			switch e.key {
 			case keyHome:
 				sel.cursor = l.start
 			case keyEnd:
-				sel.cursor = index(j, b.W+h)
+				sel.cursor = index(j, b.W+h, .5)
 				if o.NoWrap {
 					sel.cursor = l.end
 				}
 			case keyUp:
 				if j > 0 {
-					sel.cursor = index(j-1, width(l.start, sel.cursor))
+					sel.cursor = index(j-1, width(l.start, sel.cursor), .5)
 				}
 			case keyDown:
 				if j+1 < len(lines) {
-					sel.cursor = index(j+1, width(l.start, sel.cursor))
+					sel.cursor = index(j+1, width(l.start, sel.cursor), .5)
 				}
 			}
 			if !e.shift {

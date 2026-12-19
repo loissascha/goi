@@ -14,6 +14,47 @@ func EditChord(m Modifiers, repeat bool) bool {
 	return !repeat && m == Control
 }
 
+// EditMotion routes modified navigation and deletion before clipboard
+// filtering, so Shift selections and held keys work without accepting AltGr.
+func (in *Input) EditMotion(k Key, m Modifiers) bool {
+	mod := m &^ Shift
+	word := Control
+	if runtime.GOOS == "darwin" {
+		word = Alt
+	}
+	if mod == word {
+		switch k {
+		case KeyLeft:
+			k = KeyWordLeft
+		case KeyRight:
+			k = KeyWordRight
+		case KeyBackspace:
+			k = KeyDeleteWordLeft
+		case KeyDelete:
+			k = KeyDeleteWordRight
+		default:
+			return false
+		}
+	} else if runtime.GOOS == "darwin" && mod == Super {
+		switch k {
+		case KeyLeft:
+			k = KeyHome
+		case KeyRight:
+			k = KeyEnd
+		case KeyBackspace:
+			k = KeyDeleteToStart
+		case KeyDelete:
+			k = KeyDeleteToEnd
+		default:
+			return false
+		}
+	} else {
+		return false
+	}
+	in.Key(k, m&Shift != 0)
+	return true
+}
+
 type Driver struct {
 	DragFiles                   func([]byte) bool
 	Backend                     string // concrete backend for a runtime-selected window

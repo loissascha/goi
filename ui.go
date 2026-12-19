@@ -386,10 +386,18 @@ func (u *UI) Radio(id, label string, selected bool, style ...ChoiceStyle) bool {
 
 // TextField edits a single line. Enter returns true for submission.
 func (u *UI) TextField(id, placeholder string, value *string, options ...TextFieldOptions) bool {
-	return u.textField(id, placeholder, value, false, option(options), "", "")
+	return u.textField(id, placeholder, value, plainField, option(options), "", "")
 }
 
-func (u *UI) textField(id, placeholder string, value *string, number bool, o TextFieldOptions, prefix, suffix string) bool {
+type fieldKind uint8
+
+const (
+	plainField fieldKind = iota
+	integerField
+	decimalField
+)
+
+func (u *UI) textField(id, placeholder string, value *string, kind fieldKind, o TextFieldOptions, prefix, suffix string) bool {
 	id = u.widgetID(id)
 	before := *value
 	b := u.next(u.Theme.Height)
@@ -452,7 +460,7 @@ func (u *UI) textField(id, placeholder string, value *string, number bool, o Tex
 				continue
 			}
 			display := fieldText(*value, o.Password)
-			pos := face.indexAt(display, e.x-b.X+sel.offset-u.fieldOffset(display, b, style.Align), u.scale)
+			pos := face.advanceTo(display, e.x-b.X+sel.offset-u.fieldOffset(display, b, style.Align), u.scale, u.input.textHitFraction(id, e))
 			if o.Password {
 				count := utf8.RuneCountInString(display[:pos])
 				pos = 0
@@ -461,16 +469,13 @@ func (u *UI) textField(id, placeholder string, value *string, number bool, o Tex
 					pos += n
 				}
 			}
-			sel.cursor = pos
-			if e.press && !e.mods.Shift() {
-				sel.anchor = sel.cursor
-			}
+			u.input.selectAt(id, &sel, *value, pos, e, o.Password || kind != plainField)
 		} else if e.key == keyEnter {
 			submit = !o.ReadOnly
 		} else {
 			old, prev := *value, sel
 			sel.fieldEdit(value, e, copyText, false, o.ReadOnly, o.MaxLength)
-			if number && *value != "" && *value != "-" {
+			if kind == integerField && *value != "" && *value != "-" {
 				if _, err := strconv.Atoi(*value); err != nil {
 					*value, sel = old, prev
 				}
@@ -516,7 +521,7 @@ func (u *UI) textField(id, placeholder string, value *string, number bool, o Tex
 	if !o.ReadOnly && u.input.focus == id {
 		u.drawPreedit(id, b, caretX, o.Password)
 	}
-	if !number {
+	if kind != integerField {
 		u.markChanged(id, before != *value)
 	}
 	return submit

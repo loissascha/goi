@@ -12,6 +12,8 @@ if ui.TextArea("notes", "Write here…", &notes, 160) {
 }
 ```
 
+Double-click a word or triple-click a logical line. Hold the last press and drag to extend by words or lines, including across soft wraps. See [selection and keyboard shortcuts](../editor.md#word-and-line-selection).
+
 Use separate IDs for separate documents. See [station notes](../../examples/showcase/data.go).
 
 ## Search and highlighting

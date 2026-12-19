@@ -55,6 +55,7 @@ type target struct {
 }
 
 type action struct {
+	clicks                             uint8 // press count for text selection
 	indent                             bool
 	item                               string
 	marker                             bool
@@ -70,6 +71,8 @@ type action struct {
 }
 
 type input struct {
+	textClicks               clickSequence
+	textDrag                 textDrag
 	pressX, pressY           float32
 	preedit                  Composition
 	preeditID                string
@@ -125,6 +128,9 @@ func (i *input) hit(x, y float32) string {
 }
 
 func (i *input) send(id string, a action) {
+	if a.key != keyNone || a.text != "" || a.right || a.undo || a.redo {
+		i.textClicks = clickSequence{}
+	}
 	a.mods = i.mods
 	if a.click || a.right {
 		if c := i.collectionAt(id); c != nil {
@@ -214,7 +220,8 @@ func (i *input) button(x, y float32, down bool) {
 		i.pressX, i.pressY = x, y
 		i.startItemDrag(id, x, y)
 		i.transition(id, LeftButton, true)
-		i.send(id, action{drag: true, press: true, x: x, y: y})
+		count := i.textClicks.press(id, x, y, time.Now(), i.mods.Shift())
+		i.send(id, action{drag: true, press: true, clicks: count, x: x, y: y})
 		return
 	}
 	a := action{drag: true, release: true, x: x, y: y, click: id != "" && id == i.capture}
@@ -230,12 +237,18 @@ func (i *input) button(x, y float32, down bool) {
 	if !a.click || a.double {
 		i.lastClickID = ""
 	}
+	if !a.click || !i.textClicks.near(x, y) {
+		i.textClicks = clickSequence{}
+	}
 	i.transition(i.capture, LeftButton, false)
 	i.send(i.capture, a)
 	i.capture = ""
 }
 
 func (i *input) motion(x, y float32) {
+	if i.capture != "" && !i.textClicks.near(x, y) {
+		i.textClicks = clickSequence{}
+	}
 	dx, dy := x-i.x, y-i.y
 	i.x, i.y = x, y
 	if d := i.itemDrag; d != nil {
@@ -267,6 +280,7 @@ func (i *input) motion(x, y float32) {
 }
 
 func (i *input) cancelDrag() {
+	i.textClicks = clickSequence{}
 	i.itemDrag = nil
 	if i.capture != "" {
 		for _, t := range i.targets {
@@ -281,6 +295,7 @@ func (i *input) cancelDrag() {
 }
 
 func (i *input) tab(reverse bool) {
+	i.textClicks = clickSequence{}
 	i.popup = nil
 	if len(i.targets) == 0 {
 		return

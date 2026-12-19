@@ -16,6 +16,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Advanced editor validation
 
+- [x] Round 9C: on private X11/Xvfb, `go run ./examples/editor` with native Goi, SDL3 and GoGPU. Double-click `mountain_lake`, triple-click the first wrapped line and try Ctrl+Backspace. `TestTextSelectionGestures`, `TestTripleDragWrappedLines`, `TestGridEditorWordSelection` and `TestWordDeleteUndo` cover dragging, editing and undo. Repeat on physical Wayland, Cocoa and Win32, particularly Option versus Command on macOS. No Pici workaround removal verified.
+
 - [x] Round 9B: `go run ./examples/largeedit` on X11/Xvfb with native Goi, SDL3 and GoGPU. Click and type in the wrapped document, scroll, jump to the end, switch to the long line, type, resize and close. `TestAreaReflowMatchesFreshLayout` compares 300 changes against fresh layout. `TestLongLineMetricsAndHitTest` checks UTF-8 widths and pointer positions. See [measurements and remaining costs](performance.md#large-documents). No Pici workaround removal verified.
 
 - [x] Round 9A: [performance probe](performance.md) on private X11/Xvfb. Native software and GLES, SDL3 software and GoGPU software each recorded zero idle callbacks in three seconds and no skipped 105 ms deadlines in 15 samples. A separate race-enabled app exercised worker wake, text entry, click and quit from idle on both optional backends, plus SDL3 clipboard write/read on the disposable display. `TestFrameTargetReuse`, `TestClipboardWakesAfterPublication` and `TestNativeInputSurvivesSkippedDraws` cover storage reuse and queued work. No Pici workaround removal verified.

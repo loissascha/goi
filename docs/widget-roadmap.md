@@ -92,6 +92,7 @@ Keep existing simple calls working. Leave filesystem operations, document histor
 - [x] 9A: [Idle CPU, wake and animation probe](performance.md), SDL3 and GoGPU on-demand drawing, warm frame benchmarks and lower widget allocation costs. Measured on private X11/Xvfb.
 - [ ] Repeat 9A on physical Wayland, Cocoa and Win32 desktops. Investigate active GoGPU software presentation allocations and revisit X11 polling when the upstream event wait changes.
 - [x] 9B: [Large edits and long lines](performance.md#large-documents), incremental paragraph layout, [collection scrolling and texture/glyph churn](performance.md#collections-and-caches). Run `go run ./examples/largeedit` for live edit timing and use the benchmarks for repeatable comparisons.
+- [x] 9C: [Word and line selection](editor.md#word-and-line-selection), dragging by selection unit and word navigation/deletion. Try `go run ./examples/editor` with standard and custom controls.
 - [ ] Measure edits near the start of one very long paragraph, whole-string replacement costs and large-tree traversal in applications.
 - [ ] Use a real document editor to assess incremental layout, interactive diagnostic gutters and a dedicated editor.
 

@@ -24,6 +24,24 @@ if err := ui.DrawText(title, box.Bounds); err != nil { log.Print(err) }
 
 `Multiline` enables line breaks and vertical navigation by rune column on explicit lines. Supply your own line hit test. `MaxLength` counts runes; zero is unlimited. `ReadOnly` allows selection and copying. See [search and highlighting](widgets/text-area.md#search-and-highlighting) for sharing a selection with standard fields.
 
+## Word and line selection
+
+Run `go run ./examples/editor`. The gestures work automatically in `TextField`, `TextArea` and custom `EditText` widgets with `HitTest`. Leave `HitTest` nil if your application handles pointer selection itself.
+
+| Gesture | Result |
+|---|---|
+| Click or drag | Place the caret or select a range. Shift-click keeps the existing anchor. |
+| Double-click | Select the word under the pointer. Hold the second press and drag to extend by whole words. |
+| Triple-click | Select the logical line, including soft wraps and excluding the final newline. Hold the third press and drag to extend by lines. |
+| Ctrl+Left or Right | Move by word. Add Shift to extend the selection. |
+| Ctrl+Backspace or Delete | Delete the selection, or delete to the previous or next word boundary. |
+
+On macOS use **Option** for word operations. Command with those arrows or deletion keys acts on line boundaries. Repeated presses must land in the same control within 500 ms and four logical units of the previous press. A fourth click starts over.
+
+Letters, numbers, combining marks and underscores form words. Consecutive spaces and consecutive punctuation or symbols each form separate runs. This is a simple Unicode grouping rule; it does not do language-specific segmentation. Custom editors select at the byte position returned by their hit test.
+
+Double-click a numeric draft to select its entire value, including sign and decimal point. Password fields select the entire masked value and keep copy and cut disabled. Read-only text supports selection and copy. In a [data grid](widgets/data-grid.md), double-click an editable cell to open its editor, then double-click within the editor to select a word.
+
 ## Composition
 
 SDL3 delivers provisional IME text separately from committed edits. `TextField` and `TextArea` display it automatically. After `EditText`, custom controls can call `draft := ui.TextComposition("title", caret)` every frame. Pass a logical window rectangle after applying zoom, scroll and padding. Draw `draft.Text` separately, highlighting `draft.Text[draft.Start:draft.End]` (UTF-8 bytes). Never append it to the document. Commit arrives through normal input; cancellation or focus loss clears the draft.

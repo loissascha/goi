@@ -163,11 +163,9 @@ func (u *UI) EditText(id string, value *string, editor *TextEditor) bool {
 				if editor.HitTest == nil {
 					continue
 				}
-				s.cursor = editor.HitTest(*value, a.x-t.full.X, a.y-t.full.Y)
-				s.clamp(*value)
-				if a.press && !a.mods.Shift() {
-					s.anchor = s.cursor
-				}
+				hit := selection{cursor: editor.HitTest(*value, a.x-t.full.X, a.y-t.full.Y)}
+				hit.clamp(*value)
+				u.input.selectAt(id, &s, *value, hit.cursor, a, false)
 			case editor.Multiline && (a.key == keyHome || a.key == keyEnd || a.key == keyUp || a.key == keyDown):
 				s.moveLine(*value, a)
 			default:

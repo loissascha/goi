@@ -4,6 +4,8 @@
 
 Edits update the string immediately. Enter returns true; it does not add a newline. Click or drag to position the caret or select. Shift extends keyboard selection. Use Home/End and Ctrl+A/C/X/V (Command on macOS). Pasted newlines are removed.
 
+Double-click a word or triple-click the field to select the line. Hold the second press and drag to select whole words. See [word navigation and deletion](../editor.md#word-and-line-selection).
+
 ```go
 submitted := ui.TextField("name", "Your name", &draft)
 if ui.Button("apply", "Apply") || submitted {

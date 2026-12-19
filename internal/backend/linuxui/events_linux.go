@@ -51,6 +51,9 @@ func Deliver(in *backend.Input, e Event, zoom, height float32) {
 			ch = backend.Escape
 		}
 		in.Track(e.Code, ch, keys[e.Sym], true, e.Repeat)
+		if in.EditMotion(keys[e.Sym], mods) {
+			return
+		}
 		if e.Ctrl || e.Super {
 			if !backend.EditChord(mods, e.Repeat) {
 				return
