@@ -1,8 +1,10 @@
-# Desktop widget roadmap
+# Widget and desktop roadmap
 
 [Application guide](guide.md) · [Widget reference](widgets/README.md) · [Editor follow-ups](editor-followups.md) · [Audio follow-ups](audio-followups.md)
 
-Keep existing simple calls working. Put specialized workflows in runnable examples. For shared changes, run the [backend checks](../AGENTS.md) and record actual runtime coverage separately. The highest outstanding editor priority is native clipboard ownership and interoperability. Native audio device, loopback latency and device-loss checks remain open.
+**Current: [Round 6 — Desktop integration](#round-6--desktop-integration).** Rounds 1–5 delivered the widget set. Rounds 6–11 focus on using it in desktop applications. Each checkpoint includes a runnable example or reproducer, a reference, automated checks and a list of remaining platform tests. Checkmarks indicate implementation with the documented scope. Record runtime coverage separately from [build and dependency checks](../AGENTS.md).
+
+Keep existing simple calls working. Leave filesystem operations, document history, painting and synthesis with applications. Native clipboard interoperability is the highest outstanding editor priority. Native audio device, loopback latency and device-loss checks remain open.
 
 ## Round 1 — Collections and interaction
 
@@ -39,8 +41,45 @@ Keep existing simple calls working. Put specialized workflows in runnable exampl
 - [x] [ImageViewer](widgets/image-viewer.md) with fit, pan, cursor-centered zoom, pixel inspection, clipped overlays and optional CPU smoothing. Software tests compare nearest and smooth previews at 1×, 1.25× and 2×.
 - [x] [FontPicker and GradientEditor](widgets/studio.md) in the [studio](../examples/studio/main.go). The application supplies fonts, paints the picture and owns document history.
 
-## Next review
+## Round 6 — Desktop integration
 
-- [ ] Prioritize [native clipboard ownership and interoperability](editor-followups.md#next-priorities). Verify real IME candidate placement on SDL3 and extend composition to native backends.
-- [ ] Profile edits in large wrapped documents and very long lines. Revisit incremental layout, interactive diagnostic gutters and a dedicated editor with a real application.
-- [ ] Measure smooth pan and zoom on high-DPI displays before adding renderer-level filtering. Check the [remaining backend and hardware work](editor-followups.md) before retiring application workarounds.
+### 6A · Clipboard, file picking and idle windows
+
+- [x] [Text, PNG and file references](desktop.md#clipboard) on the four Goi-owned desktop backends, including X11 incremental transfer and Wayland selection ownership.
+- [x] [Picker starting folders and application-owned RecentPaths](desktop.md#folders-and-recent-paths). Try `go run ./examples/exchange` with the [walkthrough](desktop.md#try-desktop-exchange).
+- [x] Bring [opt-in on-demand rendering](editor.md#on-demand-rendering) forward from Round 9. Preserve default pacing and wake for timers, input and worker results.
+- [ ] **Next validation:** repeat the [exchange checks](editor-followups.md#desktop-exchange-validation) on physical desktops. Verify alpha, file references, ownership replacement, cancellation, focus and idle behavior across applications.
+
+### 6B · Dragging files and desktop parity
+
+- [ ] Extend the exchange example with outgoing file drags. Begin with a copy operation from explicit user input. Test cancellation, target rejection, ownership loss and release outside the window. Keep deletion and moves application-controlled.
+- [ ] Check Windows bitmap interoperability (DIB/DIBV5), SDL clipboard MIME support and file-manager-specific formats. Retire a workaround only after checking the consuming application.
+- [ ] Test moving between monitors, scaling changes, restored window bounds and pointer alignment. Audit Ctrl/Cmd shortcuts in fields, menus, modal dialogs and different keyboard layouts.
+
+## Round 7 — Rendering and graphics
+
+- [ ] Compare [studio](../examples/studio/main.go) CPU smoothing with per-image GPU filtering. Check alpha, atlas edges, image reuse and tiled large images at multiple display scales.
+- [ ] Add transforms, paths and Bézier curves, masks, offscreen surfaces and blend modes in stages. Compare pixels across software and accelerated renderers.
+- [ ] Investigate font fallback, shaping and Unicode text coverage. Verify real IME candidate placement on SDL3 and extend composition to native backends.
+
+## Round 8 — Advanced application layouts
+
+- [ ] Extend [workspace](../examples/workspace/main.go) with a searchable command palette, configurable toolbars and collapsible sidebars.
+- [ ] Establish simultaneous window lifetimes and focus routing before floating tool windows and docking. Save and restore layouts with missing monitors and panes.
+
+## Round 9 — Performance and efficiency
+
+- [ ] Measure idle CPU, wake latency and animation pacing using the same workload on each backend. Evaluate event-driven SDL3 and GoGPU loops.
+- [ ] Profile large wrapped edits, very long lines, collection scrolling and texture/glyph cache churn. Add repeatable benchmarks and runtime diagnostics before optimizing.
+- [ ] Use a real document editor to assess incremental layout, interactive diagnostic gutters and a dedicated editor.
+
+## Round 10 — Accessibility and application polish
+
+- [ ] Audit keyboard-only navigation, focus indicators, high contrast and reduced motion. Build screen reader support around control roles, names, values and actions.
+- [ ] Exercise configurable shortcuts, localization, longer translations and right-to-left layouts with the same sample application.
+
+## Round 11 — Developer experience
+
+- [ ] Link gallery controls to source and add an inspector for widget IDs, bounds, clipping and focus.
+- [ ] Provide headless interaction tests and reproducible screenshot comparisons with fixed fonts, scale and time.
+- [ ] Build starter templates and test [packaging](shipping.md) from clean environments. Recheck real applications and [remaining hardware work](editor-followups.md).

@@ -2,6 +2,8 @@
 
 [Application guide](guide.md) · [Widgets and layout](widgets/README.md)
 
+For windows that can sleep between changes, see [Options.OnDemand and worker wakeups](editor.md#on-demand-rendering).
+
 Use [`Options.OnCloseRequest`](widgets/window.md#protect-unsaved-changes) to check for unsaved work before teardown.
 
 `Options.MinWidth`, `MinHeight`, `MaxWidth` and `MaxHeight` set windowed size limits in logical pixels. Zero leaves a dimension unconstrained. Goi clamps the initial size to the limits. Set `FixedSize: true` to request a non-resizable window. `Maximized: true` starts maximized and cannot be combined with `FixedSize` or `Fullscreen`. Desktop window managers can override size hints.

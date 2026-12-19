@@ -31,6 +31,7 @@ type Window struct {
 	App                         *App
 	AppID                       string
 	FrameInterval, IdleInterval time.Duration
+	OnDemand                    bool
 	OnDrop                      func([]string)
 	ClientDecorations           bool
 	Bar                         *titlebar.Bar

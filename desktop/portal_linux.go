@@ -114,6 +114,9 @@ func request(ctx context.Context, method string, target any, opts map[string]dbu
 func pick(ctx context.Context, o FileDialog, save bool, name string) ([]string, error) {
 	method := "FileChooser.OpenFile"
 	opts := map[string]dbus.Variant{}
+	if o.InitialDirectory != "" {
+		opts["current_folder"] = dbus.MakeVariant([]byte(o.InitialDirectory + "\x00"))
+	}
 	if len(o.Filters) > 0 {
 		type pattern struct {
 			Kind uint32

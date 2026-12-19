@@ -46,6 +46,8 @@ and newer, waits at frame intervals below 50 ms request a 1 ms process timer
 period. Longer idle intervals, suspension and shutdown release that request.
 Earlier Windows releases keep their shared system timer period.
 
+[`Options.OnDemand`](editor.md#on-demand-rendering) releases the timer request and waits for messages after two unchanged frames. See [desktop clipboard formats](desktop.md#clipboard) for file references, PNG and Unicode text.
+
 `software.Redraw` updates the retained RGBA image. Only damaged rows and
 columns are converted to top-down BGRA for `StretchDIBits`. The staging
 buffer uses `CreateDIBSection` so it occupies one Windows allocation.

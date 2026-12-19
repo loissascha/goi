@@ -29,9 +29,61 @@ path, err := desktop.SaveFileWithOptions(ctx, opts, "art.png")
 
 The [envelope exporter](../examples/envelope/save.go) snapshots the data and parent, runs the picker on a worker, appends `.json` if needed and tries exclusive creation. If the **final** path exists, a scoped modal asks before replacement. The worker wakes the window after sending its result. Cancellation can prevent a write before it begins; it cannot roll back an already opened file.
 
-`desktop.ReadImage(ctx)` and `desktop.WriteImage(ctx, img)` exchange PNG on Linux. `ReadText` and `WriteText` exchange UTF-8 on Linux and macOS. Run on a worker with a timeout. Linux uses **wl-clipboard** (`wl-copy`, `wl-paste`) when `WAYLAND_DISPLAY` is set, otherwise **xclip** with `DISPLAY`. Missing helpers return `ErrUnavailable`. A helper maintains selection ownership after successful writes. Canceling a context cannot undo a published selection. macOS text uses `pbcopy` and `pbpaste`. Other combinations return `ErrUnsupported`. Ordinary text fields continue using their backend clipboard.
+## Folders and recent paths
+
+`FileDialog.InitialDirectory` suggests an absolute starting folder to `OpenFiles` and `SaveFileWithOptions`. An empty value leaves placement to the desktop. Relative paths, invalid UTF-8 and NUL are rejected. Portals and native pickers may ignore the hint. Use `Directory: true` for folders and `Multiple: true` for multiple selections. Save takes a single filename. Directory mode cannot use extension filters.
+
+```go
+// Worker: capture lastFolder and the parent handle before starting.
+paths, err := desktop.OpenFiles(desktop.WithParent(ctx, parent), desktop.FileDialog{
+    Title: "Choose assets", Multiple: true, InitialDirectory: lastFolder,
+})
+```
+
+Keep `var recent desktop.RecentPaths` in application state. On the UI goroutine, after a successful operation, call `recent.Add(path, 8)` for each path. Iterate newest first, use `recent.Remove(path)` to forget one, and assign `nil` to clear. Both methods return whether the list changed. `Add` accepts absolute paths, cleans them lexically and compares case-sensitively. A nonpositive limit uses ten entries. This slice is local to your app. Choose whether to persist it and revalidate paths before opening; no file is inspected or deleted.
+
+## Clipboard
+
+Import `github.com/loissascha/goi/desktop`. Use a worker and a context with a timeout, especially when another app owns the clipboard. **Each write replaces the system clipboard.** Request a specific format only in response to a user action.
+
+| Read | Write | Payload |
+|---|---|---|
+| `ReadText(ctx)` | `WriteText(ctx, text)` | UTF-8 string. Win32 uses Unicode text and converts CRLF to LF on read. |
+| `ReadImage(ctx)` | `WriteImage(ctx, img)` | `image.Image` encoded as PNG, including transparency. |
+| `ReadFiles(ctx)` | `WriteFiles(ctx, paths)` | `[]string` of absolute local paths. File contents stay on disk. |
+
+```go
+// Inside a worker; results is a buffered channel of your result type.
+ctx, cancel := context.WithTimeout(parentCtx, 5*time.Second)
+defer cancel()
+paths, err := desktop.ReadFiles(ctx)
+results <- selection{paths: paths, err: err}
+wake.RequestRedraw()
+```
+
+Treat pasted paths as untrusted input. Local URI lists use percent encoding and CRLF, support spaces and Unicode, and ignore comments, malformed entries and remote hosts. Windows accepts local drive paths. Supply 1–65,536 paths. Goi does no cut, move, overwrite or permission check. Your app decides what to do with the result.
+
+| Backend | Exchange and ownership |
+|---|---|
+| Native X11 | A separate unmapped X11 window serves `TARGETS`, UTF-8, `image/png` or `text/uri-list` and incremental transfers. Ownership ends on replacement or process exit. No `xclip` required. |
+| Native Wayland | A running Goi window uses its seat, recent key or click serial and `wl_data_device_manager`. The window loop services nonblocking pipes. A read can be canceled on focus loss or close. Issue one request at a time. Selection persistence after exit depends on the compositor or clipboard manager. |
+| Native Cocoa | `NSPasteboard` uses `public.utf8-plain-text`, `public.png` and individual `public.file-url` items. |
+| Native Win32 | `CF_UNICODETEXT`, registered `PNG` and Unicode `CF_HDROP`. Apps offering only DIB images or ANSI drop lists require additional format support. |
+| Other builds | Linux uses `wl-copy`/`wl-paste` or `xclip` when no matching native service is active. macOS fallback uses `pbcopy`/`pbpaste` for text. Unsupported combinations return `ErrUnsupported`. |
+
+Native providers can distinguish `ErrClipboardFormat` from `ErrUnavailable` (missing service or input serial). Helpers may report command errors for a missing format. Cancellation cannot undo an ownership change or interrupt every OS call. Text fields retain their existing editing shortcuts and limits.
 
 Transfers are limited to 64 MiB, images to 16,384 pixels per side and 32 megapixels. PNG encoding and decoding are synchronous within the worker. Keep the image stable until the call returns. See [worker wakeups](editor.md#redraws).
+
+## Try desktop exchange
+
+Run `go run ./examples/exchange` from the repository root. Start with expendable clipboard contents. The [example](../examples/exchange/main.go) uses `Options.OnDemand`, one worker at a time, a buffered result channel and `Waker.RequestRedraw`.
+
+1. Copy the sample note, paste into another editor and copy back a multilingual line. Press **Paste text**.
+2. Copy the transparent gradient, paste into a PNG-capable editor and paste a PNG back. Zoom with the wheel. The demo limits previews to 4,096 pixels per side and text to 1 MiB.
+3. Choose **Folder**, then **Files** (Ctrl/Cmd+O). The last picker location seeds the next dialog. Cancel once. Drop two local paths or paste a file manager selection.
+4. Choose a recent path. **Copy files** publishes that selection. **Clear list** forgets history for this session; it leaves the current selection intact.
+5. Leave the window idle. Hover **Files** for delayed help, then complete a copy. The toast should disappear without mouse movement. Try resizing and closing while a request is pending.
 
 ## Calling desktop services
 

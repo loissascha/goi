@@ -6,8 +6,10 @@ import (
 	"context"
 	"errors"
 	"image"
+	"path/filepath"
 	"runtime"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/loissascha/goi/internal/backend"
 )
@@ -38,13 +40,17 @@ func WithParent(ctx context.Context, handle string) context.Context {
 
 // FileDialog configures the native open picker. The zero value picks one file.
 type FileDialog struct {
-	Filters   []FileFilter
-	Title     string
-	Multiple  bool
-	Directory bool
+	Filters          []FileFilter
+	Title            string
+	Multiple         bool
+	Directory        bool
+	InitialDirectory string // Optional absolute starting folder for open and save.
 }
 
 func (o FileDialog) validate() error {
+	if dir := o.InitialDirectory; dir != "" && (!filepath.IsAbs(dir) || strings.ContainsRune(dir, 0) || !utf8.ValidString(dir)) {
+		return errors.New("expected an absolute initial directory")
+	}
 	for _, f := range o.Filters {
 		if o.Directory || f.Name == "" || strings.ContainsRune(f.Name, 0) || len(f.Extensions) == 0 {
 			return errors.New("invalid file filter")

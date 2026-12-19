@@ -31,6 +31,7 @@ type Options struct {
 	WantPen                                  func() bool
 	Pen                                      func(backend.PenState)
 	FrameInterval, IdleInterval              time.Duration
+	OnDemand                                 bool
 	Title, AppID                             string
 	Width, Height                            int
 	MinWidth, MinHeight, MaxWidth, MaxHeight int

@@ -70,4 +70,12 @@ go func() {
 }()
 ```
 
-Start the worker once per request and poll `results` in the frame callback. The waker becomes inert after close. Native loops use their existing wake mechanisms; SDL3 and GoGPU continue their regular frame loops. Requests respect platform pacing and visibility. Frames still run periodically; a deadline is a wakeup hint, with no guarantee of exact presentation time.
+Start the worker once per request and poll `results` in the frame callback. The waker becomes inert after close. Requests respect platform pacing and visibility. A deadline is a wakeup hint, with no guarantee of exact presentation time.
+
+## On-demand rendering
+
+Set `goi.Options{OnDemand: true}` for apps that can wait for input between changes. Native X11, Wayland, Cocoa and Win32 stop periodic draws after two unchanged frames. This allows a follow-up frame for state changed late in layout. Input, window events, application dispatch, redraw deadlines and worker wakes can resume drawing. The zero value keeps the existing periodic behavior. SDL3 and GoGPU continue their regular loops.
+
+`FrameInterval` still limits the active rate. On-demand mode takes precedence over `IdleInterval`. Widgets schedule their own tooltip, spinner and toast deadlines. For application animation, schedule the next frame using the [deadline example](#redraws). For a worker, send the result **before** calling `wake.RequestRedraw()`. If you only check a channel each frame without a wake, the result may wait until the next input event.
+
+Try [desktop exchange](desktop.md#try-desktop-exchange). When porting an application, check idle playback, paused previews, timer expiry, resize, modal dismissal and close with work in flight. Any changing frame content, including a frame counter, can keep the window drawing.

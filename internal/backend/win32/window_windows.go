@@ -113,6 +113,7 @@ func PumpShell() {
 type Window struct {
 	backend.Config
 	FrameInterval, IdleInterval time.Duration
+	OnDemand                    bool
 	SetWake                     func(func())
 	AppID                       string
 	DarkCaption                 bool
@@ -356,7 +357,14 @@ func (w *Window) Run(draw drawFrame) error {
 		if delay <= 0 {
 			delay = time.Second / 60
 		}
-		if quiet > 0 && w.IdleInterval > 0 {
+		if w.OnDemand && quiet >= 2 {
+			clock.active(false)
+			if err := wait(0); err != nil {
+				return err
+			}
+			continue
+		}
+		if !w.OnDemand && quiet > 0 && w.IdleInterval > 0 {
 			delay = max(delay, w.IdleInterval)
 		} else if quiet >= 8 && w.FrameInterval <= 0 && w.IdleInterval == 0 {
 			delay = 100 * time.Millisecond

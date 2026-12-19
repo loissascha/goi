@@ -15,6 +15,7 @@ type appSource struct {
 	fd       int
 	c        *client
 	dispatch func() bool
+	requests chan clipboardRequest
 }
 
 func (s *appSource) wake() {
@@ -41,7 +42,9 @@ func (s *appSource) dispatchReady(_ int16, _ time.Time) error {
 	}
 	if s.dispatch() {
 		s.c.closed = true
+		return nil
 	}
+	s.serviceClipboard()
 	// Resume active pacing for application changes without bypassing frame gates.
 	s.c.pacer.Wake()
 	return nil

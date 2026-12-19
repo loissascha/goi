@@ -31,3 +31,22 @@ func TestCocoaIdleWake(t *testing.T) {
 		t.Fatal("explicit active/idle intervals ignored")
 	}
 }
+
+func TestOnDemandClock(t *testing.T) {
+	c := NewClock(0, time.Hour)
+	c.OnDemand = true
+	for range 2 {
+		c.Begin(c.next, false, false)
+		c.Unchanged()
+	}
+	if !c.next.IsZero() {
+		t.Fatal("still drawing")
+	}
+	if !c.Begin(c.earliest, true, false) {
+		t.Fatal("missed input")
+	}
+	c.Unchanged()
+	if c.next.IsZero() {
+		t.Fatal("missed follow-up frame")
+	}
+}

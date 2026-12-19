@@ -75,7 +75,7 @@ func Run(o Options, draw drawFrame) error {
 	c.frame.Copy = c.clipboard.copyText
 	c.frame.Paste = c.clipboard.paste
 	c.repeat.client = &c
-	sources := []eventSource{&c.repeat, &c.clipboard.read, &c.clipboard.write, &c.clipboard.drop}
+	sources := []eventSource{&c.repeat, &c.clipboard.read, &c.clipboard.write, &c.clipboard.drop, &c.clipboard.desktop}
 	if o.SetWake != nil {
 		fd, err := unix.Eventfd(0, unix.EFD_CLOEXEC|unix.EFD_NONBLOCK)
 		if err != nil {
@@ -83,6 +83,7 @@ func Run(o Options, draw drawFrame) error {
 		}
 		defer unix.Close(fd)
 		source := &appSource{fd: fd, c: &c, dispatch: o.Dispatch}
+		defer source.attachClipboard()()
 		o.SetWake(source.wake)
 		defer o.SetWake(nil)
 		sources = append(sources, source)
@@ -126,10 +127,10 @@ func (c *client) loop(draw drawFrame, sources ...eventSource) error {
 			return errors.New("Wayland timed out waiting for initial xdg_surface.configure")
 		}
 		wake := deadline
-		if b := c.readyBuffer(); b != nil {
+		at := c.nextFrame(lastFrame)
+		if b := c.readyBuffer(); b != nil && !c.pacer.Sleeping(&c.geometry) {
 			// Only arm a timer when both compositor gates are open. Input
 			// cancels idle throttling, but still respects the frame limit.
-			at := c.nextFrame(lastFrame)
 			if now := time.Now(); now.Before(at) {
 				wake = at
 			} else if err := c.present(b, draw); err != nil || c.closed {
@@ -433,6 +434,7 @@ func (c *client) dispatch(id, op uint32, m message) error {
 			return c.configureTop(m)
 		case 1:
 			c.closed = c.geometry.AllowClose == nil || c.geometry.AllowClose()
+			c.pacer.Wake()
 		}
 	case c.shell:
 		if op == 0 {

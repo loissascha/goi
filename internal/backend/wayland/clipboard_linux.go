@@ -3,6 +3,7 @@
 package wayland
 
 import (
+	"context"
 	"io"
 	"strings"
 	"time"
@@ -24,11 +25,16 @@ type clipboard struct {
 	manager, version, device, serial uint32
 	selection, drag                  uint32
 	offers                           map[uint32]offer
-	sources                          map[uint32]string
+	sources                          map[uint32]payload
+	desktop                          transfer
 	read, write, drop                transfer
 }
 
-type offer struct{ text, files string }
+type offer struct{ text, files, png string }
+type payload struct {
+	mime string
+	data []byte
+}
 
 func (b *clipboard) bind(c *client) {
 	if b.manager == 0 || c.seat == 0 || b.device != 0 {
@@ -38,12 +44,13 @@ func (b *clipboard) bind(c *client) {
 	b.device = c.id()
 	b.offers = make(map[uint32]offer)
 	if b.sources == nil {
-		b.sources = make(map[uint32]string)
+		b.sources = make(map[uint32]payload)
 	}
 	c.send(b.manager, 1, b.device, c.seat)
 }
 
 func (b *clipboard) close() {
+	b.desktop.close()
 	b.read.close()
 	b.write.close()
 	b.drop.close()
@@ -62,7 +69,7 @@ func (b *clipboard) detach() {
 	for id := range b.sources {
 		if !b.c.retired[id] {
 			b.c.destroy(id, 1)
-			b.sources[id] = ""
+			b.sources[id] = payload{}
 		}
 	}
 	if b.version >= 2 {
@@ -132,9 +139,11 @@ func (b *clipboard) event(id, op uint32, m message) error {
 			}
 		case "text/uri-list":
 			formats.files = name
+		case "image/png":
+			formats.png = name
 		}
 		b.offers[id] = formats
-	} else if text, ok := b.sources[id]; ok {
+	} else if src, ok := b.sources[id]; ok {
 		switch op {
 		case 1: // send
 			if len(b.c.fds) == 0 {
@@ -143,29 +152,43 @@ func (b *clipboard) event(id, op uint32, m message) error {
 			fd := b.c.fds[0]
 			b.c.fds = b.c.fds[1:]
 			name, err := m.str(0)
-			if err != nil || (name != plainText && name != utf8Text) || b.write.active || unix.SetNonblock(fd, true) != nil {
+			if err != nil || (name != src.mime && !(name == plainText && src.mime == utf8Text)) || b.write.active || unix.SetNonblock(fd, true) != nil {
 				unix.Close(fd)
 				return err
 			}
 			b.write.begin(fd, unix.POLLOUT)
-			b.write.data = []byte(text)
+			b.write.data = src.data
 		case 2: // cancelled
 			b.c.destroy(id, 1)
-			b.sources[id] = ""
+			b.sources[id] = payload{}
 		}
 	}
 	return b.c.err
 }
 
 func (b *clipboard) copyText(text string) bool {
-	if b.device == 0 || b.serial == 0 || text == "" || len(text) > maxClipboard {
+	return text != "" && len(text) <= maxClipboard && b.publish(utf8Text, []byte(text))
+}
+
+func (b *clipboard) publish(mime string, data []byte) bool {
+	if b.device == 0 || b.serial == 0 {
 		return false
 	}
+	// Compositors may delay cancellation. Bound retained snapshots while
+	// keeping an already-started write alive until the peer finishes.
+	for old, src := range b.sources {
+		if src.mime != "" {
+			b.c.destroy(old, 1)
+			b.sources[old] = payload{}
+		}
+	}
 	id := b.c.id()
-	b.sources[id] = text
+	b.sources[id] = payload{mime, data}
 	b.c.send(b.manager, 0, id)
-	b.c.send(id, 0, utf8Text)
-	b.c.send(id, 0, plainText)
+	b.c.send(id, 0, mime)
+	if mime == utf8Text {
+		b.c.send(id, 0, plainText)
+	}
 	b.c.send(b.device, 1, id, b.serial)
 	return b.c.err == nil
 }
@@ -177,6 +200,22 @@ func (b *clipboard) paste(target string) {
 }
 
 func (b *clipboard) receive(t *transfer, id uint32, mime string, kind Kind, target string) {
+	if t.active {
+		return
+	}
+	b.startReceive(t, id, mime)
+	if !t.active {
+		return
+	}
+	t.complete = func(data []byte) error {
+		if len(data) == 0 || !utf8.Valid(data) {
+			return nil
+		}
+		return b.c.enqueue(Event{Kind: kind, Target: target, Text: string(data)})
+	}
+}
+
+func (b *clipboard) startReceive(t *transfer, id uint32, mime string) {
 	if mime == "" || t.active {
 		return
 	}
@@ -191,17 +230,14 @@ func (b *clipboard) receive(t *transfer, id uint32, mime string, kind Kind, targ
 	}
 	b.c.request(pipe[1], id, 1, mime)
 	t.begin(pipe[0], unix.POLLIN)
-	t.complete = func(data []byte) error {
-		if len(data) == 0 || !utf8.Valid(data) {
-			return nil
-		}
-		return b.c.enqueue(Event{Kind: kind, Target: target, Text: string(data)})
-	}
 }
 
 // A peer may stop reading or writing at any point. Limit each turn's work
 // and abandon stalled transfers without blocking input or closing the app.
 type transfer struct {
+	ctx      context.Context
+	limit    int
+	abort    func()
 	active   bool
 	poll     unix.PollFd
 	deadline time.Time
@@ -210,6 +246,7 @@ type transfer struct {
 }
 
 func (t *transfer) begin(fd int, events int16) {
+	t.limit = maxClipboard
 	t.active = true
 	t.poll = unix.PollFd{Fd: int32(fd), Events: events}
 	t.deadline = time.Now().Add(5 * time.Second)
@@ -217,6 +254,9 @@ func (t *transfer) begin(fd int, events int16) {
 func (t *transfer) close() {
 	if t.active {
 		unix.Close(int(t.poll.Fd))
+		if t.abort != nil {
+			t.abort()
+		}
 	}
 	*t = transfer{}
 }
@@ -249,11 +289,12 @@ func (t *transfer) dispatchReady(_ int16, now time.Time) error {
 	if err == unix.EINTR || err == unix.EAGAIN {
 		return nil
 	}
-	if err != nil || len(t.data)+n > maxClipboard {
+	if err != nil || len(t.data)+n > t.limit {
 		t.close()
 		return nil
 	}
 	if n == 0 {
+		t.abort = nil
 		defer t.close()
 		return t.complete(t.data)
 	}

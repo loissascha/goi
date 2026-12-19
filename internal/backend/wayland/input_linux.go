@@ -60,6 +60,7 @@ func (c *client) keyboardLost() {
 	c.repeat.stop()
 	c.clipboard.serial = 0
 	c.clipboard.read.close()
+	c.clipboard.desktop.close()
 }
 
 func (k *keyboardState) event(code uint32) Event {
@@ -239,6 +240,7 @@ func (c *client) input(id, op uint32, m message) error {
 			e.Serial, e.Time = m.word(0), m.word(1)
 			if m.word(3) != 0 {
 				e.Kind = Press
+				c.clipboard.serial = e.Serial
 				c.repeat.stop()
 			}
 		case 4:

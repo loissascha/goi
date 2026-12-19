@@ -143,6 +143,35 @@ func TestHiddenWake(t *testing.T) {
 	}
 }
 
+func TestOnDemandWake(t *testing.T) {
+	xvfb(t, true)
+	var wake func()
+	var dispatched bool
+	opts := ui.Options{Width: 100, Height: 100, OnDemand: true, FrameInterval: time.Millisecond,
+		SetWake: func(fn func()) { wake = fn }, Dispatch: func() bool { dispatched = true; return false }}
+	pixels := image.NewRGBA(image.Rect(0, 0, 100, 100))
+	frames := 0
+	var timer *time.Timer
+	err := Run(opts, func(f ui.Frame) (*image.RGBA, bool, error) {
+		frames++
+		if frames == 1 {
+			timer = time.AfterFunc(180*time.Millisecond, wake)
+		}
+		f.Damage(image.Rectangle{})
+		if frames > 20 {
+			return nil, true, fmt.Errorf("periodic redraws continued")
+		}
+		return pixels, dispatched, nil
+	})
+	if timer != nil {
+		timer.Stop()
+	}
+	if err != nil || !dispatched || frames < 3 {
+		t.Fatal(frames, dispatched, err)
+	}
+	t.Logf("%d draws including startup and worker wake", frames)
+}
+
 func TestResizeStream(t *testing.T) {
 	xvfb(t, true)
 	// Resize while uploading every frame. Verify each upload from the

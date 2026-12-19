@@ -111,6 +111,7 @@ func Run(o *Window) (runErr error) {
 		}
 	}()
 	clock := cocoa.NewClock(o.FrameInterval, o.IdleInterval)
+	clock.OnDemand = o.OnDemand
 	var cursors []cocoa.CursorRect
 	var focused bool
 	draw := func(f cocoa.Frame) (bool, error) {

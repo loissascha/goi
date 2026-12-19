@@ -55,7 +55,7 @@ Goi uses X11 when `DISPLAY` is set and `WAYLAND_DISPLAY` is empty or the Wayland
 
 Both Linux backends default to software rendering. Set `Options.Renderer` to `"gles"` for [offscreen OpenGL ES 3](wayland.md#offscreen-opengl-es) with surfaceless EGL and readback to the presentation buffer.
 
-**Wayland limitations:** no public GPU device, IME, touchscreen input or fractional-scale protocol. Clipboard transfers require `wl_data_device_manager` and accept up to 1 MiB of UTF-8 text. Cursor shapes require `wp_cursor_shape_manager_v1`. Goi prefers server decorations and [draws its own title bar](windows.md#title-bars) when necessary.
+**Wayland limitations:** no public GPU device, IME, touchscreen input or fractional-scale protocol. Clipboard transfers require `wl_data_device_manager`. Fields accept up to 1 MiB of UTF-8 text; the [desktop clipboard](desktop.md#clipboard) also handles PNG and local file references. Cursor shapes require `wp_cursor_shape_manager_v1`. Goi prefers server decorations and [draws its own title bar](windows.md#title-bars) when necessary.
 
 ## SDL3 (optional fallback)
 

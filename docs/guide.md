@@ -17,7 +17,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Pick and edit colors | [Compact swatches, wheels, squares, HEX/RGB/HSV/HSL entry](widgets/color-picker.md), [palette and recent colors example](../examples/colors/main.go) |
 | Edit text on a canvas | [Caret placement, selection and custom drawing](editor.md), [runnable example](../examples/editor/main.go) |
 | Handle held keys and multi-selection | [Key transitions, temporary tools and click modifiers](editor.md#keys-and-selection) |
-| Schedule animation or wake a worker result | [Redraw deadlines and thread-safe wakeups](editor.md#redraws) |
+| Sleep while idle and wake for changes | [Options.OnDemand, timers and worker wakeups](editor.md#on-demand-rendering), [redraw deadlines](editor.md#redraws) |
 | Manage overlays | [Anchored popovers and focus](widgets/popover.md), [modal timing, dismissal and scoped IDs](widgets/dialog.md#modal-timing) |
 | Add keyboard shortcuts | [Window shortcuts, focused controls and menu accelerators](widgets/menu-bar.md#keyboard-shortcuts) |
 | Edit precise values | [FloatField and edit lifecycle](widgets/float-field.md), [nonlinear sliders](widgets/slider.md), [text undo and redo](editor.md#undo-and-redo) |
@@ -27,7 +27,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Manage windows | [Sizing, fullscreen and titles](windows.md), [custom title bars](windows.md#title-bars), [window and launcher icons](icons.md) |
 | Protect unsaved work | [Intercept close requests and prompt to save, discard or cancel](widgets/window.md#protect-unsaved-changes) |
 | Use desktop services | [File pickers, launching and notifications](desktop.md), [messages and file drops](desktop.md#messages-and-file-drops) |
-| Exchange files and clipboard content | [Extension filters, chooser errors, PNG and text](desktop.md#filters-and-clipboard) |
+| Exchange files and clipboard content | [UTF-8, PNG and file references](desktop.md#clipboard), [picker starting folders and RecentPaths](desktop.md#folders-and-recent-paths), [exchange example](../examples/exchange/main.go) |
 | Keep running after a window closes | [Tray icons, menus and app lifetime](tray.md) |
 | Play audio | [WAV clips](sound.md), [generated PCM, position and fades](sound.md#generated-clips), [continuous streaming](sound.md#persistent-output) |
 | Draw custom content | [Custom graphics](graphics.md), [Canvas](widgets/canvas.md), [InteractiveCanvas](widgets/interactive-canvas.md) |
@@ -36,6 +36,8 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Update live previews | [Reuse image buffers and mark changed regions with `DynamicImage`](widgets/images.md#frequently-changing-pixels) |
 | Choose a platform backend | [Backends, renderers and build tags](backends.md) |
 | Ship to users | [Build and package for Windows, Linux and macOS](shipping.md), [sign and notarize a macOS app](macos-packaging.md) |
+
+Run `go run ./examples/exchange` to try [Round 6](widget-roadmap.md#round-6--desktop-integration). Choose a folder, open **Files** with Ctrl/Cmd+O, then select a recent path. **Copy files** replaces the clipboard with references to your selection. **Paste files** reads those references. The example never opens or changes their contents. See the [walkthrough](desktop.md#try-desktop-exchange) for checks with other applications.
 
 Run `go run ./examples/studio` for the [landscape editor](../examples/studio/main.go). Drag a sky color stop, zoom in with the wheel and toggle **Smooth**. Hover to read the original pixel color. Pick a caption font, search for `the` and use **Next** to select each match. The artwork and caption live in memory.
 
@@ -49,7 +51,7 @@ Run `go run ./examples/inspector` to try [a visual mixer](../examples/inspector/
 
 ## Backend development
 
-See the [widget roadmap](widget-roadmap.md) for upcoming controls and validation work across backends.
+See the [widget and desktop roadmap](widget-roadmap.md) for delivered features, the current round and validation work across backends.
 
 | Platform | Implementation and testing |
 |---|---|

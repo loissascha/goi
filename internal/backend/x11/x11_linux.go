@@ -35,6 +35,7 @@ type client struct {
 	cursor             ui.Cursor
 	rootX, rootY       int16
 	clipboard, target  string
+	offer              map[x.Atom][]byte
 	keyTime, pasteTime x.Timestamp
 	pasteDeadline      time.Time
 	pasteType          x.Atom
@@ -47,6 +48,12 @@ type client struct {
 }
 
 type drawFrame func(ui.Frame) (*image.RGBA, bool, error)
+
+var activeWindows atomic.Int32
+
+// Active identifies the selected display when both environment variables
+// are set but the Wayland socket was unavailable.
+func Active() bool { return activeWindows.Load() > 0 }
 
 func Run(o ui.Options, draw drawFrame) error {
 	conn, err := xgb.NewConn()
@@ -80,6 +87,8 @@ func Run(o ui.Options, draw drawFrame) error {
 		})
 		defer o.SetWake(nil)
 	}
+	activeWindows.Add(1)
+	defer activeWindows.Add(-1)
 	return c.loop(q, wake, draw)
 }
 
@@ -134,7 +143,7 @@ func (c *client) loop(q *queue, wake <-chan struct{}, draw drawFrame) error {
 		c.expireTransfers(time.Now())
 		var tick <-chan time.Time
 		var next time.Time
-		if c.mapped && !c.buffer.busy && c.frame.Height > c.frame.BarHeight {
+		if c.mapped && !c.buffer.busy && c.frame.Height > c.frame.BarHeight && !c.pacer.Sleeping(&c.opts) {
 			next = c.pacer.Next(last, &c.opts, interval)
 			if time.Until(next) <= 0 {
 				last = time.Now()
@@ -144,7 +153,7 @@ func (c *client) loop(q *queue, wake <-chan struct{}, draw drawFrame) error {
 				if c.opts.WantSamples != nil {
 					q.samples.Store(c.opts.WantSamples())
 				}
-				if c.buffer.busy {
+				if c.buffer.busy || c.pacer.Sleeping(&c.opts) {
 					next = time.Time{}
 				} else {
 					next = c.pacer.Next(last, &c.opts, interval)

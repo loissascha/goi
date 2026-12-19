@@ -3,12 +3,122 @@
 package wayland
 
 import (
+	"bytes"
+	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
 	"golang.org/x/sys/unix"
 )
+
+func TestClipboardWorkerLifetime(t *testing.T) {
+	c, _ := pair(t)
+	fd, err := unix.Eventfd(0, unix.EFD_CLOEXEC|unix.EFD_NONBLOCK)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(fd)
+	s := &appSource{fd: fd, c: c, dispatch: func() bool { return false }}
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	for _, closeFirst := range []bool{false, true} {
+		detach := s.attachClipboard()
+		result := make(chan error, 1)
+		go func() {
+			_, err, active := Clipboard(ctx, "image/png", false, nil, 1024)
+			if !active {
+				err = errors.New("skipped active window")
+			}
+			result <- err
+		}()
+		poll, _ := s.interest()
+		if n, err := unix.Poll([]unix.PollFd{poll}, 1000); err != nil || n != 1 {
+			detach()
+			t.Fatal("worker failed to wake window", err)
+		}
+		if !closeFirst {
+			if err := s.dispatchReady(unix.POLLIN, time.Now()); err != nil {
+				detach()
+				t.Fatal(err)
+			}
+		}
+		detach()
+		if err := <-result; !errors.Is(err, ErrUnavailable) {
+			t.Fatal(err)
+		}
+		if _, _, active := Clipboard(ctx, "image/png", false, nil, 1024); active {
+			t.Fatal("retained closed session")
+		}
+	}
+}
+
+func TestDesktopClipboard(t *testing.T) {
+	c, server := pair(t)
+	b := &c.clipboard
+	c.seat, b.manager = 6, 7
+	c.pointer, c.capabilities = 8, hasPointer
+	if err := c.input(c.pointer, 3, words(42, 1, 0x110, 1)); err != nil || b.serial != 42 {
+		t.Fatal("missing click serial", err)
+	}
+	c.frame.Events = nil
+	b.bind(c)
+	if _, _, _, err := server.receive(); err != nil {
+		t.Fatal(err)
+	}
+	r := clipboardRequest{ctx: t.Context(), mime: "image/png", limit: 64 << 20, reply: make(chan clipboardResult, 1)}
+	if err := b.exchange(r); !errors.Is(err, ErrNoFormat) {
+		t.Fatal(err)
+	}
+	r.write = true
+	r.data = []byte{0, 255, 1, 128}
+	if err := b.exchange(r); err != nil {
+		t.Fatal(err)
+	}
+	<-r.reply
+	for range 3 {
+		if _, _, _, err := server.receive(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const selected = uint32(0xff000001)
+	server.send(b.device, 0, selected)
+	server.send(selected, 0, r.mime)
+	server.send(b.device, 5, selected)
+	for range 3 {
+		if err := c.nextEvent(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.write = false
+	if err := b.exchange(r); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := server.receive(); err != nil || len(server.fds) != 1 {
+		t.Fatal(err)
+	}
+	if _, err := unix.Write(server.fds[0], r.data); err != nil {
+		t.Fatal(err)
+	}
+	unix.Close(server.fds[0])
+	server.fds = nil
+	for range 2 {
+		if err := b.desktop.dispatchReady(unix.POLLIN, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := <-r.reply; got.err != nil || !bytes.Equal(got.data, r.data) || len(c.frame.Events) > 0 {
+		t.Fatal(got)
+	}
+	if err := b.exchange(r); err != nil {
+		t.Fatal(err)
+	}
+	c.keyboardLost()
+	if got := <-r.reply; got.err == nil || b.desktop.active {
+		t.Fatal("read survived focus loss")
+	}
+}
 
 func TestDropSeparateFromPaste(t *testing.T) {
 	for _, enabled := range []bool{false, true} {

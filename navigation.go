@@ -152,6 +152,9 @@ func (u *UI) drawTooltip() {
 		o.Delay = 450 * time.Millisecond
 	}
 	if u.tipID == "" || time.Since(s.hoverSince) < o.Delay {
+		if u.tipID != "" && s.onDemand {
+			u.RequestRedrawAt(s.hoverSince.Add(o.Delay))
+		}
 		return
 	}
 	local := *u

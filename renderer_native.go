@@ -42,7 +42,8 @@ func run(o Options, s *windowState) error {
 	defer s.cache.close()
 	r := &Renderer{}
 	w := platform.Window{
-		Config: s.backendConfig(o), App: s.redraw.app.platformApp(), AppID: o.AppID,
+		OnDemand: o.OnDemand,
+		Config:   s.backendConfig(o), App: s.redraw.app.platformApp(), AppID: o.AppID,
 		FrameInterval: o.FrameInterval, IdleInterval: o.IdleInterval, OnDrop: o.OnDrop,
 		Graphics: &r.renderBackend, Frame: &r.commands.Frame,
 		Draw: func(w, h int, width, height, scale float32) (bool, error) {

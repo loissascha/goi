@@ -28,6 +28,36 @@ func widgetFrames(t *testing.T, frame func(*UI)) (*windowState, func()) {
 	return s, draw
 }
 
+func TestOnDemandWidgetDeadlines(t *testing.T) {
+	for _, kind := range []string{"spinner", "toast", "tooltip"} {
+		t.Run(kind, func(t *testing.T) {
+			s, draw := widgetFrames(t, func(u *UI) {
+				switch kind {
+				case "spinner":
+					u.Spinner("Busy")
+				case "toast":
+					u.Toast("Done", time.Hour)
+				case "tooltip":
+					u.Button("button", "Files")
+					u.Tooltip("button", "Open files", TooltipOptions{Delay: time.Hour})
+				}
+			})
+			a := NewApp(AppOptions{})
+			defer a.cancel()
+			s.onDemand = true
+			s.redraw = &redrawState{app: a}
+			defer s.redraw.stop()
+			s.motion(45, 34)
+			draw()
+			s.redraw.mu.Lock()
+			defer s.redraw.mu.Unlock()
+			if s.redraw.deadline.IsZero() {
+				t.Fatal("missing deadline")
+			}
+		})
+	}
+}
+
 func TestIconWidgets(t *testing.T) {
 	icon, err := NewSVGIcon([]byte(`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8 L14 8"/></svg>`))
 	if err != nil {

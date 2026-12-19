@@ -150,6 +150,22 @@ func pick(ctx context.Context, o FileDialog, save bool, name string) ([]string, 
 		return nil, err
 	}
 	defer d.release()
+	if o.InitialDirectory != "" {
+		path, err := windows.UTF16PtrFromString(o.InitialDirectory)
+		if err != nil {
+			return nil, err
+		}
+		itemID, _ := windows.GUIDFromString("{43826D1E-E718-42EE-BC55-A1E261C37BFE}")
+		var folder *object
+		create := windows.NewLazySystemDLL("shell32.dll").NewProc("SHCreateItemFromParsingName")
+		hr, _, _ := create.Call(uintptr(unsafe.Pointer(path)), 0, uintptr(unsafe.Pointer(&itemID)), uintptr(unsafe.Pointer(&folder)))
+		// A recently used directory may no longer exist. Let the shell
+		// choose its usual location if the hint cannot be resolved.
+		if result(hr) == nil && folder != nil {
+			_ = d.call(12, uintptr(unsafe.Pointer(folder))) // IFileDialog::SetFolder
+			folder.release()
+		}
+	}
 	if len(o.Filters) > 0 {
 		type spec struct{ name, pattern *uint16 }
 		var specs []spec

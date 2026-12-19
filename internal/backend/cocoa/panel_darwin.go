@@ -13,6 +13,7 @@ import (
 )
 
 type PanelOptions struct {
+	InitialDirectory          string
 	Extensions                []string
 	Parent, Title, Name       string
 	Save, Multiple, Directory bool
@@ -80,6 +81,9 @@ func (p *panel) begin(o PanelOptions) error {
 	}
 	if o.Title != "" {
 		msg(p.obj, "setMessage:", str(o.Title))
+	}
+	if o.InitialDirectory != "" {
+		msg(p.obj, "setDirectoryURL:", msg(class("NSURL"), "fileURLWithPath:isDirectory:", str(o.InitialDirectory), true))
 	}
 	if len(o.Extensions) > 0 {
 		types := msg(class("NSMutableArray"), "array")

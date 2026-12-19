@@ -7,6 +7,24 @@ import (
 	"time"
 )
 
+func TestOnDemandPacing(t *testing.T) {
+	o := Options{OnDemand: true, IdleInterval: time.Hour}
+	var p Pacer
+	last := time.Now()
+	p.Presented(false)
+	if p.Sleeping(&o) || p.Next(last, &o, time.Millisecond).Sub(last) != time.Millisecond {
+		t.Fatal("missing settling frame")
+	}
+	p.Presented(false)
+	if !p.Sleeping(&o) || p.Sleeping(&Options{}) {
+		t.Fatal("on-demand sleep")
+	}
+	p.Wake()
+	if p.Sleeping(&o) {
+		t.Fatal("wake")
+	}
+}
+
 func TestFramePacing(t *testing.T) {
 	last := time.Now()
 	for _, fallback := range []time.Duration{0, time.Second / 60} {

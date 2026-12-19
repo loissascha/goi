@@ -53,6 +53,7 @@ func Run(o *Window) error {
 	}()
 	opts := linuxui.Options{Title: o.Title, AppID: o.AppID, Icon: o.Icon, Width: o.Width, Height: o.Height,
 		AllowClose:  o.AllowClose,
+		OnDemand:    o.OnDemand,
 		WantSamples: in.WantSamples,
 		WantPen:     in.WantPen, Pen: in.Pen,
 		FileDrops:     o.OnDrop != nil,

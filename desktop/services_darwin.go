@@ -19,8 +19,9 @@ func pick(ctx context.Context, o FileDialog, save bool, name string) ([]string, 
 		extensions = append(extensions, f.Extensions...)
 	}
 	paths, err := cocoa.Pick(ctx, cocoa.PanelOptions{
-		Extensions: extensions,
-		Parent:     parent, Title: o.Title, Name: name, Save: save,
+		InitialDirectory: o.InitialDirectory,
+		Extensions:       extensions,
+		Parent:           parent, Title: o.Title, Name: name, Save: save,
 		Multiple: o.Multiple, Directory: o.Directory,
 	})
 	if err == nil && len(paths) == 0 {

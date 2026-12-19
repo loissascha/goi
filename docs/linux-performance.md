@@ -8,6 +8,8 @@ An explicit positive `FrameInterval` disables automatic backoff. A positive
 the active rate. Use a fixed interval for animations that pause on a still
 image but need to resume on a precise schedule.
 
+Set [`Options.OnDemand`](editor.md#on-demand-rendering) to suspend periodic drawing after two unchanged frames. Use deadline or worker wakeups for changes without input. The measurements below describe the default periodic mode.
+
 ## Measurements
 
 Linux/amd64, Ryzen 7 9800X3D, integrated AMD graphics (`radeonsi`), Go 1.27.5.

@@ -3,7 +3,9 @@
 package x11
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"os/exec"
@@ -17,6 +19,41 @@ import (
 	ui "github.com/loissascha/goi/internal/backend/linuxui"
 	"github.com/loissascha/goi/internal/fileuri"
 )
+
+func TestDesktopSelection(t *testing.T) {
+	xvfb(t, true)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	const limit = 64 << 20
+	large := bytes.Repeat([]byte{0, 255, 1, 7, 9}, 300000)
+	if _, err := Clipboard(ctx, "image/png", true, large, limit); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Clipboard(ctx, "text/uri-list", false, nil, limit); !errors.Is(err, ErrNoFormat) {
+		t.Fatal(err)
+	}
+	if got, err := Clipboard(ctx, "image/png", false, nil, limit); err != nil || !bytes.Equal(got, large) {
+		t.Fatal(len(got), err)
+	}
+	if _, err := exec.LookPath("xclip"); err == nil {
+		for _, mime := range []string{"TARGETS", "image/png"} {
+			got, err := exec.CommandContext(ctx, "xclip", "-selection", "clipboard", "-out", "-target", mime).Output()
+			if err != nil || mime == "TARGETS" && !bytes.Contains(got, []byte("image/png")) || mime == "image/png" && !bytes.Equal(got, large) {
+				t.Fatal(mime, len(got), err)
+			}
+		}
+	}
+	files := []byte("file:///tmp/a%20b\r\n")
+	if _, err := Clipboard(ctx, "text/uri-list", true, files, limit); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Clipboard(ctx, "text/uri-list", false, nil, 4); !errors.Is(err, errSelectionData) {
+		t.Fatal(err)
+	}
+	if got, err := Clipboard(ctx, "text/uri-list", false, nil, limit); err != nil || !bytes.Equal(got, files) {
+		t.Fatal(got, err)
+	}
+}
 
 func TestXClip(t *testing.T) {
 	if _, err := exec.LookPath("xclip"); err != nil {

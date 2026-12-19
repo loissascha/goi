@@ -5,6 +5,7 @@ package cocoa
 import "time"
 
 type Clock struct {
+	OnDemand       bool
 	interval, idle time.Duration
 	earliest, next time.Time
 	quiet, grace   int
@@ -39,6 +40,13 @@ func (c *Clock) Begin(now time.Time, input, nativeFrame bool) bool {
 }
 
 func (c *Clock) Unchanged() {
+	if c.OnDemand {
+		c.quiet++
+		if c.quiet >= 2 {
+			c.next = time.Time{}
+		}
+		return
+	}
 	if c.quiet < c.grace {
 		c.quiet++
 		return
@@ -50,5 +58,8 @@ func (c *Clock) Unchanged() {
 
 func (c *Clock) Changed() { c.quiet = 0 }
 func (c *Clock) Step(w *Window, dispatch func() bool, draw func(Frame) (bool, error)) (bool, error) {
+	if c.next.IsZero() {
+		c.quiet = 0
+	}
 	return w.Step(c.next, c.next == c.earliest, dispatch, draw)
 }

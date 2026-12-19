@@ -12,7 +12,7 @@ if ui.Button("full", "Toggle fullscreen") {
 if ui.Button("close", "Close") { ui.Close() }
 ```
 
-See [window controls](../windows.md) for minimize, maximize, restore, title and sizing.
+See [window controls](../windows.md) for minimize, maximize, restore, title and sizing. For idle windows, see [Options.OnDemand and worker wakeups](../editor.md#on-demand-rendering).
 
 ### Protect unsaved changes
 

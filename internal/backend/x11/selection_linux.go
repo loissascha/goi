@@ -88,13 +88,20 @@ func (c *client) copyText(text string) bool {
 	if len(text) > selectionLimit {
 		return false
 	}
+	if !c.claim() {
+		return false
+	}
+	c.clipboard = text
+	return true
+}
+
+func (c *client) claim() bool {
 	selection := c.atoms["CLIPBOARD"]
 	x.SetSelectionOwner(c.conn, c.win, selection, x.TimeCurrentTime)
 	r, err := x.GetSelectionOwner(c.conn, selection).Reply()
 	if err != nil || r.Owner != c.win {
 		return false
 	}
-	c.clipboard = text
 	return true
 }
 
@@ -117,34 +124,47 @@ func (c *client) cancelPaste() {
 }
 
 func (c *client) readPaste() {
-	a := c.atoms
-	r, err := x.GetProperty(c.conn, true, c.win, a["GOI_PASTE"], x.AtomAny, 0, selectionLimit/4).Reply()
-	if err != nil || r.BytesAfter != 0 {
-		x.DeleteProperty(c.conn, c.win, a["GOI_PASTE"])
+	data, done, err := c.readSelection(selectionLimit)
+	if err != nil {
 		c.cancelPaste()
 		return
 	}
-	if c.incoming == nil && r.Type == a["INCR"] && r.Format == 32 {
-		// The initial size is a lower bound, not a trusted allocation size.
-		c.incoming = []byte{}
+	if !done {
 		return
-	}
-	if r.Type != c.pasteType || r.Format != 8 || len(r.Value) > selectionLimit-len(c.incoming) {
-		c.cancelPaste()
-		return
-	}
-	data := r.Value
-	if c.incoming != nil {
-		if len(data) > 0 {
-			c.incoming = append(c.incoming, data...)
-			return
-		}
-		data = c.incoming
 	}
 	if utf8.Valid(data) {
 		c.push(ui.Event{Kind: ui.Paste, Target: c.target, Text: string(data)})
 	}
 	c.cancelPaste()
+}
+
+func (c *client) readSelection(limit int) ([]byte, bool, error) {
+	a := c.atoms
+	r, err := x.GetProperty(c.conn, true, c.win, a["GOI_PASTE"], x.AtomAny, 0, uint32((limit-len(c.incoming)+3)/4)).Reply()
+	if err != nil || r.BytesAfter != 0 {
+		x.DeleteProperty(c.conn, c.win, a["GOI_PASTE"])
+		if err != nil {
+			return nil, false, err
+		}
+		return nil, false, errSelectionData
+	}
+	if c.incoming == nil && r.Type == a["INCR"] && r.Format == 32 {
+		// The initial size is a lower bound, not a trusted allocation size.
+		c.incoming = []byte{}
+		return nil, false, nil
+	}
+	if r.Type != c.pasteType || r.Format != 8 || len(r.Value) > limit-len(c.incoming) {
+		return nil, false, errSelectionData
+	}
+	data := r.Value
+	if c.incoming != nil {
+		if len(data) > 0 {
+			c.incoming = append(c.incoming, data...)
+			return nil, false, nil
+		}
+		data = c.incoming
+	}
+	return data, true, nil
 }
 
 func (c *client) serve(e x.SelectionRequestEvent) {
@@ -157,15 +177,22 @@ func (c *client) serve(e x.SelectionRequestEvent) {
 	if e.Selection == a["CLIPBOARD"] {
 		var data []byte
 		format, kind := byte(8), e.Target
-		switch e.Target {
-		case a["TARGETS"]:
+		offer := c.offer
+		if offer == nil {
+			text := []byte(c.clipboard)
+			offer = map[x.Atom][]byte{a["UTF8_STRING"]: text, a["text/plain;charset=utf-8"]: text}
+		}
+		if e.Target == a["TARGETS"] {
 			format, kind = 32, x.AtomAtom
-			data = make([]byte, 12)
+			data = make([]byte, 4*(1+len(offer)))
 			xgb.Put32(data, c.atom("TARGETS"))
-			xgb.Put32(data[4:], c.atom("UTF8_STRING"))
-			xgb.Put32(data[8:], c.atom("text/plain;charset=utf-8"))
-		case a["UTF8_STRING"], a["text/plain;charset=utf-8"]:
-			data = []byte(c.clipboard)
+			at := 4
+			for target := range offer {
+				xgb.Put32(data[at:], uint32(target))
+				at += 4
+			}
+		} else {
+			data = offer[e.Target]
 		}
 		if len(data) > 4*(c.buffer.maxWords-6) {
 			if c.startSending(e.Requestor, prop, kind, data) {

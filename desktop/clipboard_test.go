@@ -6,6 +6,9 @@ import (
 	"image"
 	"image/color"
 	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
 	"testing"
 	"time"
 )
@@ -53,9 +56,73 @@ func TestClipboardLive(t *testing.T) {
 	if v, err := ReadText(ctx); err != nil || v != text {
 		t.Fatal(v, err)
 	}
+	dir := t.TempDir()
+	files := []string{filepath.Join(dir, "λ space #%.png"), dir}
+	if err := WriteFiles(ctx, files); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ReadFiles(ctx); err != nil || !slices.Equal(got, files) {
+		t.Fatal(got, err)
+	}
+}
+
+func TestFileClipboardAndRecents(t *testing.T) {
+	dir := t.TempDir()
+	a, b, c := filepath.Join(dir, "a #λ%"), filepath.Join(dir, "b"), filepath.Join(dir, "c")
+	for _, bad := range [][]string{nil, {"relative"}, {a + "\x00"}, {a + "\xff"}} {
+		if _, err := fileList(bad); err == nil {
+			t.Fatal(bad)
+		}
+	}
+	data, err := fileList([]string{a, b})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data = append(data, []byte("# comment\r\nfile://remote/home/name\r\nhttps://example.org/\nfile:///bad%00path")...)
+	if got := localPaths(data); !slices.Equal(got, []string{a, b}) {
+		t.Fatal(got)
+	}
+	var r RecentPaths
+	if !r.Add(a, 2) || r.Add(a, 2) || r.Add("relative", 2) || !r.Add(b, 2) || !r.Add(a, 2) || !r.Add(c, 2) || !slices.Equal(r, []string{c, a}) {
+		t.Fatal(r)
+	}
+	if !r.Remove(a) || r.Remove(a) || len(r) != 1 {
+		t.Fatal(r)
+	}
+	if runtime.GOOS != "windows" {
+		raw, err := fileList([]string{a + "\nfile:///another"})
+		if err != nil || !slices.Equal(localPaths(raw), []string{a + "\nfile:///another"}) {
+			t.Fatal(string(raw), err)
+		}
+	}
+}
+
+func TestDropFilesEncoding(t *testing.T) {
+	paths := []string{`C:\photos\λ 🐦.png`, `D:\work`}
+	buf, err := encodeDropFiles(paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := decodeDropFiles(buf); err != nil || !slices.Equal(got, paths) {
+		t.Fatal(got, err)
+	}
+	for i := range buf {
+		if _, err := decodeDropFiles(buf[:i]); err == nil {
+			t.Fatal("accepted truncated data", i)
+		}
+	}
+	buf[0] = 255
+	if _, err := decodeDropFiles(buf); err == nil {
+		t.Fatal("accepted bad offset")
+	}
 }
 
 func TestFileFilters(t *testing.T) {
+	for _, bad := range []string{"relative", t.TempDir() + "\x00", t.TempDir() + "\xff"} {
+		if (FileDialog{InitialDirectory: bad}).validate() == nil {
+			t.Fatal(bad)
+		}
+	}
 	for _, ext := range []string{"", "*.png", "png;*", "p/ng", ".jpg"} {
 		o := FileDialog{Filters: []FileFilter{{"Images", []string{ext}}}}
 		if o.validate() == nil {

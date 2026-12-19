@@ -87,7 +87,8 @@ func (s *fakeDesktop) reply(code uint32, paths ...string) (dbus.ObjectPath, *dbu
 
 func (s *fakeDesktop) OpenFile(parent, title string, o map[string]dbus.Variant) (dbus.ObjectPath, *dbus.Error) {
 	if o["directory"].Value() == true {
-		if parent != "wayland:test" {
+		folder, _ := o["current_folder"].Value().([]byte)
+		if parent != "wayland:test" || !slices.Equal(folder, []byte("/tmp/Start here\x00")) {
 			return s.reply(2)
 		}
 		return s.reply(0, "file:///tmp/Folder")
@@ -164,7 +165,7 @@ func TestDesktopServices(t *testing.T) {
 	if err != nil || !slices.Equal(paths, []string{"/tmp/a b", "/tmp/c"}) {
 		t.Fatalf("multiple: %q %v", paths, err)
 	}
-	if paths, err = OpenFiles(WithParent(ctx, "wayland:test"), FileDialog{Directory: true}); err != nil || !slices.Equal(paths, []string{"/tmp/Folder"}) {
+	if paths, err = OpenFiles(WithParent(ctx, "wayland:test"), FileDialog{Directory: true, InitialDirectory: "/tmp/Start here"}); err != nil || !slices.Equal(paths, []string{"/tmp/Folder"}) {
 		t.Fatalf("folder: %q %v", paths, err)
 	}
 	if _, err = OpenFiles(ctx, FileDialog{}); !errors.Is(err, ErrCanceled) {

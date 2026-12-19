@@ -33,6 +33,7 @@ func Run(o *Window) error {
 		return fmt.Errorf("goi: goiwin32 supports software, got %q", o.Renderer)
 	}
 	w := win32.Window{Config: o.Config, AppID: o.AppID, DarkCaption: desktop.PrefersDark(),
+		OnDemand:      o.OnDemand,
 		FrameInterval: o.FrameInterval, IdleInterval: o.IdleInterval, OnDrop: o.OnDrop}
 	if o.ClientDecorations {
 		w.Bar, w.BarHeight = o.Bar, o.BarHeight

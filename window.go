@@ -34,6 +34,7 @@ type Options struct {
 	Renderer            string          // Goi Linux/Cocoa/Win32 default to software; opt into "gles" on Linux or "metal" on Cocoa
 	FrameInterval       time.Duration   // Goi Linux, Cocoa and Win32: minimum time between frame starts
 	IdleInterval        time.Duration   // longer interval after unchanged frames; see backend defaults
+	OnDemand            bool            // Goi native backends: stop periodic draws once the picture settles
 	Library             string          // SDL3 library path (only with -tags sdl3)
 	OnClose             func(*Renderer) // release resources before renderer destruction
 	OnCloseRequest      func() bool     // return false to keep the window open; see UI.ConfirmClose
@@ -41,7 +42,8 @@ type Options struct {
 }
 
 type windowState struct {
-	redraw *redrawState
+	onDemand bool
+	redraw   *redrawState
 	input
 	allowClose     func() bool
 	deferredQuit   bool
@@ -129,6 +131,7 @@ func runWindow(o Options, frame func(*UI), app *App) error {
 		return err
 	}
 	s := &windowState{app: app, theme: theme, cache: cache, frame: frame, window: WindowState{Title: o.Title, Resizable: !o.FixedSize}}
+	s.onDemand = o.OnDemand
 	s.redraw = &redrawState{app: app}
 	if app == nil {
 		s.redraw.app = NewApp(AppOptions{})
