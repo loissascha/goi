@@ -52,10 +52,12 @@ type target struct {
 	box         Rect
 	edit        bool
 	multiline   bool
+	selectable  bool
 	slider      bool
 }
 
 type action struct {
+	handle                             int   // -1 start, 1 end, 2 insertion
 	clicks                             uint8 // press count for text selection
 	indent                             bool
 	item                               string
@@ -81,6 +83,8 @@ type input struct {
 	preedit                  Composition
 	preeditID                string
 	textCaret                Rect
+	handles                  backend.TextHandles
+	wantHandles              bool
 	grids                    map[string]*gridInteraction
 	dateDrafts               map[string]dateDraft
 	sliderRelative           bool
@@ -348,6 +352,7 @@ func nextTabStop(targets []target, from string, reverse bool) string {
 }
 
 func (s *windowState) backendInput() backend.Input {
+	s.wantHandles = Backend == "goiandroid"
 	return backend.Input{
 		RevealFocus: s.revealFocus,
 		DirectTouch: func(x, y float32) bool {
@@ -365,6 +370,19 @@ func (s *windowState) backendInput() backend.Input {
 			return false
 		},
 		Editing: s.editing,
+		TextHandles: func() backend.TextHandles {
+			if s.focus == "" || s.focus != s.editor || s.popup != nil {
+				return backend.TextHandles{}
+			}
+			return s.handles
+		},
+		MoveHandle: func(which int, x, y float32) {
+			if s.focus != "" && s.focus == s.editor && s.popup == nil {
+				s.textDrag = textDrag{}
+				s.textClicks = clickSequence{}
+				s.send(s.focus, action{drag: true, handle: which, x: x, y: y})
+			}
+		},
 		Multiline: func() bool {
 			for _, t := range s.targets {
 				if t.id == s.focus && t.multiline {
@@ -379,7 +397,7 @@ func (s *windowState) backendInput() backend.Input {
 			}
 			id := s.hit(x, y)
 			for _, t := range s.targets {
-				if t.id == id && t.edit && !t.numeric {
+				if t.id == id && (t.edit || t.selectable) && !t.numeric {
 					s.pointerButton(x, y, true, true)
 					return s.capture == id
 				}

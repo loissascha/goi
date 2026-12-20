@@ -10,6 +10,7 @@ import (
 
 	"github.com/loissascha/goi/desktop"
 	"github.com/loissascha/goi/internal/a11y"
+	"github.com/loissascha/goi/internal/backend"
 	"github.com/loissascha/goi/internal/platform"
 )
 
@@ -248,6 +249,7 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	t := s.theme
 	s.layoutScroll = s.scroll
 	s.textCaret = Rect{}
+	s.handles = backend.TextHandles{}
 	if err = s.cache.resize(t.FontSize * scale); err != nil {
 		return
 	}

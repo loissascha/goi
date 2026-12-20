@@ -80,9 +80,18 @@ type Config struct {
 	State                            func(maximized, fullscreen, focused bool)
 }
 
+// TextHandles describes the focused editor without exporting its text.
+// Each endpoint is (x, top, height) in logical units; zero height means hidden.
+type TextHandles struct {
+	Start, End                            [3]float32
+	Selected, HasText, Password, ReadOnly bool
+}
+
 // Input delivers logical coordinates and editing commands synchronously.
 // The UI owns focus, capture and action queues across updates.
 type Input struct {
+	TextHandles              func() TextHandles
+	MoveHandle               func(which int, x, y float32)
 	DirectTouch              func(x, y float32) bool // drag the control instead of scrolling
 	PressWord                func(x, y float32) bool // begin a word selection, continuing as a drag
 	Multiline                func() bool

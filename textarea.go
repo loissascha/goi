@@ -255,6 +255,16 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 	}
 	body := *u
 	body.view = v
+	if focused && u.input.wantHandles {
+		body.setTextHandles(*value, sel, o.ReadOnly, false, func(pos int) Rect {
+			j := lineAt(pos)
+			x := shift(j) + width(lines[j].start, pos) - sel.offset
+			if x < 0 || x > b.W {
+				return Rect{}
+			}
+			return Rect{X: b.X + x, Y: b.Y + float32(j)*h - v.offset, W: 1, H: h}
+		})
+	}
 	lo, hi := min(sel.cursor, sel.anchor), max(sel.cursor, sel.anchor)
 	for j := int(v.offset / h); j < len(lines); j++ {
 		l := lines[j]

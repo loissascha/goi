@@ -4,11 +4,13 @@
 package android
 
 import (
+	"context"
 	"errors"
 	"image"
 	"sync/atomic"
 	"time"
 
+	"github.com/loissascha/goi/desktop"
 	"github.com/loissascha/goi/internal/backend"
 	"github.com/loissascha/goi/internal/render"
 	"github.com/loissascha/goi/internal/render/software"
@@ -75,7 +77,7 @@ func Run(w *Window) error {
 	}
 	defer func() { active.Store(nil); close(w.done) }()
 	noop := func() error { return nil }
-	w.Open(backend.Driver{Title: func(string) error { return nil }, Minimize: noop, Maximize: noop, Restore: noop, Fullscreen: func(bool) error { return nil }}, func(string) bool { return false })
+	w.Open(backend.Driver{Title: func(string) error { return nil }, Minimize: noop, Maximize: noop, Restore: noop, Fullscreen: func(bool) error { return nil }}, func(text string) bool { return desktop.WriteText(context.Background(), text) == nil })
 	wake()
 	for {
 		select {
@@ -171,7 +173,20 @@ func (w *Window) event(kind, id int, x, y float32, text string) (bool, error) {
 		in.Text(text)
 	case 9:
 		if w.touch.Hold(&w.Config) {
-			w.showKeyboard = true
+			w.showKeyboard = in.Editing()
+		}
+	case 10:
+		in.MoveHandle(id, x/w.Scale, y/w.Scale)
+	case 11:
+		switch id {
+		case 1:
+			in.Key(backend.KeyCut, false)
+		case 2:
+			in.Key(backend.KeyCopy, false)
+		case 3:
+			in.Paste(func() (string, error) { return desktop.ReadText(context.Background()) })
+		case 4:
+			in.Key(backend.KeySelectAll, false)
 		}
 	case 8:
 		switch id {

@@ -77,6 +77,9 @@ func (u *UI) field(id string, b Rect, style TextFieldStyle, readOnly bool) (Text
 		}
 	}
 	events, _, _ := u.surface(id, b, !readOnly, SurfaceStyle{Background: s.Background, HoverBackground: s.HoverBackground, BorderColor: s.BorderColor, BorderWidth: s.BorderWidth, Radius: s.Radius})
+	if readOnly && !u.disabled && len(u.targets) > 0 && u.targets[len(u.targets)-1].id == id {
+		u.targets[len(u.targets)-1].selectable = true
+	}
 	return s, events
 }
 

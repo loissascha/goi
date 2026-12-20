@@ -5,7 +5,25 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/loissascha/goi/internal/backend"
 )
+
+func (u *UI) setTextHandles(text string, s selection, readOnly, password bool, caret func(int) Rect) {
+	point := func(pos int) [3]float32 {
+		b := u.visible(caret(pos))
+		if b.W <= 0 || b.H <= 0 {
+			return [3]float32{}
+		}
+		return [3]float32{b.X, b.Y, b.H}
+	}
+	h := backend.TextHandles{ReadOnly: readOnly, Password: password, HasText: text != "", Selected: s.anchor != s.cursor}
+	h.Start = point(min(s.anchor, s.cursor))
+	if h.Selected {
+		h.End = point(max(s.anchor, s.cursor))
+	}
+	u.input.handles = h
+}
 
 // Text selects on press so a held second or third click can extend the
 // selection. Other controls keep their existing release-based double click.
@@ -51,6 +69,24 @@ func (i *input) textHitFraction(id string, e action) float32 {
 }
 
 func (i *input) selectAt(id string, s *selection, text string, pos int, e action, whole bool) {
+	// Keep the other endpoint fixed even for a backwards selection. Do not
+	// collapse the range when a finger passes over the opposite handle.
+	if e.handle != 0 {
+		lo, hi := min(s.cursor, s.anchor), max(s.cursor, s.anchor)
+		switch e.handle {
+		case -1:
+			if pos < hi {
+				s.anchor, s.cursor = hi, pos
+			}
+		case 1:
+			if pos > lo {
+				s.anchor, s.cursor = lo, pos
+			}
+		case 2:
+			s.anchor, s.cursor = pos, pos
+		}
+		return
+	}
 	d := &i.textDrag
 	if e.press {
 		*d = textDrag{}

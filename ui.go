@@ -482,7 +482,7 @@ func (u *UI) textField(id, placeholder string, value *string, kind fieldKind, o 
 		}
 		snapshot := editSnapshot{*value, sel}
 		if e.drag {
-			if contains(clear, e.x, e.y) {
+			if e.handle == 0 && contains(clear, e.x, e.y) {
 				if e.click {
 					*value = ""
 					sel = selection{}
@@ -543,6 +543,15 @@ func (u *UI) textField(id, placeholder string, value *string, kind fieldKind, o 
 		sel.offset = offset
 		caretX = b.X + caret - offset
 		u.input.editor, u.input.selection = id, sel
+		if u.input.wantHandles {
+			u.setTextHandles(*value, sel, o.ReadOnly, o.Password, func(pos int) Rect {
+				x := face.width(fieldText((*value)[:pos], o.Password), u.scale) - offset
+				if x < 0 || x > b.W {
+					return Rect{}
+				}
+				return Rect{X: b.X + x, Y: b.Y + 6, W: 1, H: b.H - 12}
+			})
+		}
 		if b.W >= margin {
 			if sel.cursor != sel.anchor {
 				other := face.width(fieldText((*value)[:sel.anchor], o.Password), u.scale)

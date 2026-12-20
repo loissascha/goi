@@ -38,6 +38,96 @@ func TestTouchWordSelection(t *testing.T) {
 	}
 }
 
+func TestTouchHandlesAndClipboard(t *testing.T) {
+	for _, area := range []bool{false, true} {
+		text := "one été three"
+		var ed TextEditor
+		s, draw := widgetFrames(t, func(u *UI) {
+			if area {
+				u.TextArea("edit", "", &text, 150, TextAreaOptions{Editor: &ed})
+			} else {
+				u.TextField("edit", "", &text, TextFieldOptions{Editor: &ed})
+			}
+		})
+		in := s.backendInput()
+		s.wantHandles = true
+		s.focus = "edit"
+		ed.Select(len("one été"), len("one "))
+		draw()
+		h := in.TextHandles()
+		if !h.Selected || h.Start[2] <= 0 || h.End[0] <= h.Start[0] {
+			t.Fatalf("invalid geometry %+v", h)
+		}
+		y := h.Start[1] + h.Start[2]/2
+		in.MoveHandle(-1, 0, y)
+		draw()
+		if got := ed.SelectedText(text); got != "one été" {
+			t.Fatal(got)
+		}
+		in.MoveHandle(1, 370, y)
+		draw()
+		if got := ed.SelectedText(text); got != text {
+			t.Fatal(got)
+		}
+		in.MoveHandle(-1, h.Start[0], y)
+		in.MoveHandle(1, h.End[0], y)
+		draw()
+		if got := ed.SelectedText(text); got != "été" {
+			t.Fatal(got)
+		}
+		var clip string
+		writeOK := false
+		s.copyText = func(v string) bool { clip = v; return writeOK }
+		in.Key(keyCut, false)
+		draw()
+		if clip != "été" || text != "one été three" {
+			t.Fatal("failed cut lost text", clip, text)
+		}
+		writeOK = true
+		in.Key(keyCut, false)
+		draw()
+		if text != "one  three" || in.TextHandles().Selected {
+			t.Fatal(text)
+		}
+		in.MoveHandle(2, 0, y)
+		in.Paste(func() (string, error) { return clip, nil })
+		draw()
+		if text != "étéone  three" {
+			t.Fatal(text)
+		}
+		in.Blur()
+		if in.TextHandles() != (backend.TextHandles{}) {
+			t.Fatal("handles survived blur")
+		}
+	}
+}
+
+func TestTouchReadOnlyAndPassword(t *testing.T) {
+	for _, password := range []bool{true, false} {
+		text := "one two"
+		s, draw := widgetFrames(t, func(u *UI) { u.TextField("edit", "", &text, TextFieldOptions{Password: password, ReadOnly: !password}) })
+		in := s.backendInput()
+		s.wantHandles = true
+		if !in.PressWord(40, 36) {
+			t.Fatal("hold missed field")
+		}
+		in.Button(40, 36, false)
+		draw()
+		h := in.TextHandles()
+		if !h.Selected || h.Password != password || h.ReadOnly == password {
+			t.Fatal(h)
+		}
+		var clip string
+		s.copyText = func(v string) bool { clip = v; return true }
+		in.Key(keyCopy, false)
+		in.Key(keyCut, false)
+		draw()
+		if text != "one two" || password && clip != "" || !password && clip != "one" {
+			t.Fatal(text, clip)
+		}
+	}
+}
+
 func TestSelectionUnits(t *testing.T) {
 	for _, tt := range []struct {
 		text string

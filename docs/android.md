@@ -118,9 +118,22 @@ adb -d shell am start -W -n io.goi.textcounter/io.goi.GoiActivity
 
 Type `café` and `München` on separate lines. Look for duplicated or missing characters, try backspace and check the caret near the bottom of the field. Rotate with the keyboard open. Press Back to dismiss it, tap again, then go Home and return via Recents. Record the keyboard app and the first step that behaves unexpectedly. This example does not persist drafts across process death.
 
-Multiline fields request a Return key. After hiding the keyboard with Back, tap the same field once to reopen it. Hold a word until it highlights, then drag before lifting to extend the selection. Type to replace it. Native selection handles and the floating edit menu remain open.
+Multiline fields request a Return key. After hiding the keyboard with Back, tap the same field once to reopen it.
 
-Try `😀🚀👍` using the keyboard's emoji panel. The Android fallback draws individual supported emoji in color (U+1F300–U+1FAFF). Complex sequences such as families and skin-tone combinations may display as separate symbols. Full IME composition, predictive Back, accessibility, clipboard integration, document pickers, Android audio and GPU rendering remain open. See [validation notes](editor-followups.md#android-prototype).
+Try `😀🚀👍` using the keyboard's emoji panel. The Android fallback draws individual supported emoji in color (U+1F300–U+1FAFF). Complex sequences such as families and skin-tone combinations may display as separate symbols. Full IME composition, predictive Back, accessibility, document pickers, Android audio and GPU rendering remain open. See [validation notes](editor-followups.md#android-prototype).
+
+## Text selection and clipboard
+
+`TextField` and `TextArea` use Android's themed handles and floating edit menu. No app setup is required. With both example APKs updated, try these checks:
+
+1. In Text counter, type `one two three four`. Hold **two** and lift. Drag the left handle to the start of **one**, then the right handle to the end of **three**. Choose **Copy**.
+2. Switch to Tasks, hold the empty draft field and choose **Paste**. Check that `one two three` appears. Also try copying `München 😀` from a different Android app.
+3. Tap in the draft and drag the single insertion handle between words. Type a character to verify its position. Tap the handle to open the menu.
+4. Choose **Select all**, then **Cut**. Paste back into Text counter. Repeat across multiple lines, near the keyboard and after rotation.
+
+The menu adapts to the field. Read-only text supports selection and copying. Password fields suppress Cut and Copy. Hardware keyboards can use Ctrl+X, Ctrl+C, Ctrl+V and Ctrl+A.
+
+For app commands, `desktop.ReadText(ctx)` and `desktop.WriteText(ctx, text)` use the same Android system clipboard. Call them while the app has window focus, in response to a user action, and handle errors. The menu checks clipboard availability without reading the contents. Android can display a clipboard preview or paste notification. Only plain text is supported; image and file clipboard formats are unavailable.
 
 ## Troubleshooting
 

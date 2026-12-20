@@ -1,6 +1,10 @@
 package io.goi;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.res.TypedArray;
+import android.graphics.drawable.Drawable;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Insets;
@@ -9,6 +13,9 @@ import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
+import android.view.ActionMode;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -24,7 +31,8 @@ public final class GoiActivity extends Activity {
     private static native void runApp(String files, String cache);
     private static native void waitRedraw();
     private static native void initEmoji();
-    private static native int draw(Bitmap bitmap, float density, boolean fresh, boolean focused);
+    private static native void initClipboard();
+    private static native int draw(Bitmap bitmap, float density, boolean fresh, boolean focused, int[] handles);
     private static native void event(int kind, int id, float x, float y, byte[] text);
 
     // One Go application per process. A recreated Activity can reattach
@@ -35,6 +43,7 @@ public final class GoiActivity extends Activity {
     static {
         System.loadLibrary("goi");
         initEmoji();
+        initClipboard();
         Thread notifier = new Thread(() -> {
             for (;;) {
                 waitRedraw();
@@ -44,6 +53,22 @@ public final class GoiActivity extends Activity {
         }, "Goi redraw");
         notifier.setDaemon(true);
         notifier.start();
+    }
+
+    // Called from Go, including workers. Only read actual text on request;
+    // never resolve a clipboard URI or inspect contents to populate the menu.
+    private static byte[] clipboard(byte[] write) {
+        Surface view = current;
+        if (view == null || !view.foreground) return null;
+        ClipboardManager manager = view.clipboard;
+        if (write != null) {
+            manager.setPrimaryClip(ClipData.newPlainText("", new String(write, StandardCharsets.UTF_8)));
+            return new byte[0];
+        }
+        ClipData clip = manager.getPrimaryClip();
+        if (clip == null || clip.getItemCount() == 0) return null;
+        CharSequence value = clip.getItemAt(0).getText();
+        return value == null ? null : value.toString().getBytes(StandardCharsets.UTF_8);
     }
 
     // Called on a glyph cache miss. Use Android's installed emoji font.
@@ -107,11 +132,17 @@ public final class GoiActivity extends Activity {
 
     @Override protected void onPause() {
         surface.paused = true;
+        surface.dismissEditing();
         event(4, 0, 0, 0, null);
         super.onPause();
     }
 
     @Override public void onBackPressed() {
+        if (surface.menu != null) {
+            surface.dismissEditing();
+            surface.invalidate();
+            return;
+        }
         event(5, 0, 0, 0, null);
         surface.invalidate();
     }
@@ -125,20 +156,165 @@ public final class GoiActivity extends Activity {
     }
 
     private static final class Surface extends View {
+        final ClipboardManager clipboard;
+        volatile boolean foreground;
+        // Go supplies flags and two (x, top, height) triples in view pixels.
+        static final int RANGE = 1, HAS_TEXT = 2, PASSWORD = 4, READ_ONLY = 8;
+        final int[] handles = new int[7];
+        final Drawable left, right, insertion;
+        ActionMode menu;
+        boolean showHandles, menuRequested, held, touching;
+        int dragging, menuFlags;
+        float offsetX, offsetY;
         Bitmap bitmap;
-        boolean paused, editing, multiline;
+        boolean paused, editing, multiline, password;
         final Runnable hold = () -> {
+            held = true;
             event(9, 0, 0, 0, null);
             postInvalidateOnAnimation();
         };
         Surface(Activity activity) {
             super(activity);
+            clipboard = activity.getSystemService(ClipboardManager.class);
+            TypedArray a = activity.obtainStyledAttributes(new int[]{
+                android.R.attr.textSelectHandleLeft, android.R.attr.textSelectHandleRight,
+                android.R.attr.textSelectHandle});
+            left = handle(a.getDrawable(0));
+            right = handle(a.getDrawable(1));
+            insertion = handle(a.getDrawable(2));
+            a.recycle();
             setFocusableInTouchMode(true);
+        }
+
+        private Drawable handle(Drawable icon) {
+            if (icon != null && icon.getIntrinsicWidth() > 0 && icon.getIntrinsicHeight() > 0)
+                return icon.mutate();
+            android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
+            int size = Math.round(20 * getResources().getDisplayMetrics().density);
+            dot.setSize(size, size);
+            dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            dot.setColor(0xff80cbc4);
+            return dot;
+        }
+
+        void finishMenu() {
+            if (menu != null) menu.finish();
+        }
+
+        void dismissEditing() {
+            removeCallbacks(hold);
+            showHandles = menuRequested = held = touching = false;
+            dragging = 0;
+            finishMenu();
+        }
+
+        boolean command(int action) {
+            if ((handles[0] & PASSWORD) != 0 && (action == 1 || action == 2)) return false;
+            if ((handles[0] & READ_ONLY) != 0 && (action == 1 || action == 3)) return false;
+            finishMenu();
+            showHandles = menuRequested = action == 4;
+            event(11, action, 0, 0, null);
+            postInvalidateOnAnimation();
+            return true;
+        }
+
+        final ActionMode.Callback2 actions = new ActionMode.Callback2() {
+            @Override public boolean onCreateActionMode(ActionMode mode, Menu items) {
+                menuFlags = handles[0];
+                boolean writable = (menuFlags & READ_ONLY) == 0;
+                if ((menuFlags & (RANGE | PASSWORD)) == RANGE) {
+                    if (writable) add(items, 1, android.R.string.cut);
+                    add(items, 2, android.R.string.copy);
+                }
+                if (writable && clipboard.hasPrimaryClip()) add(items, 3, android.R.string.paste);
+                if ((menuFlags & HAS_TEXT) != 0) add(items, 4, android.R.string.selectAll);
+                return items.size() != 0;
+            }
+            private void add(Menu items, int id, int label) {
+                items.add(Menu.NONE, id, id, label).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
+            }
+            @Override public boolean onPrepareActionMode(ActionMode mode, Menu items) { return false; }
+            @Override public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
+                return command(item.getItemId());
+            }
+            @Override public void onDestroyActionMode(ActionMode mode) {
+                if (menu == mode) menu = null;
+            }
+            @Override public void onGetContentRect(ActionMode mode, View v, Rect rect) {
+                rect.setEmpty();
+                for (int i = 1; i <= 4; i += 3) {
+                    if (handles[i+2] > 0) rect.union(handles[i], handles[i+1],
+                        handles[i]+1, handles[i+1]+handles[i+2]);
+                }
+                // Near the top of the screen Android places the menu below
+                // the text. Keep both drag targets clear in that case too.
+                rect.union(left.getBounds());
+                rect.union(right.getBounds());
+                rect.union(insertion.getBounds());
+            }
+        };
+
+        void updateMenu() {
+            if (!showHandles || touching || !foreground || !isAttachedToWindow() ||
+                    (handles[3] == 0 && handles[6] == 0)) {
+                finishMenu();
+                return;
+            }
+            if (menu != null && menuFlags != handles[0]) finishMenu();
+            if (menu != null) menu.invalidateContentRect();
+            else if (menuRequested) menu = startActionMode(actions, ActionMode.TYPE_FLOATING);
+            menuRequested = false;
+        }
+
+        void paintHandle(Canvas canvas, Drawable icon, int i, float anchor) {
+            icon.setBounds(0, 0, 0, 0);
+            if (!showHandles || i < 0 || handles[i+2] <= 0) return;
+            int w = icon.getIntrinsicWidth(), h = icon.getIntrinsicHeight();
+            int x = handles[i] - Math.round(w * anchor), y = handles[i+1] + handles[i+2];
+            x = Math.max(0, Math.min(getWidth()-w, x));
+            y = Math.max(0, Math.min(getHeight()-h, y));
+            icon.setBounds(x, y, x+w, y+h);
+            icon.draw(canvas);
+        }
+
+        float distance(Drawable icon, MotionEvent e) {
+            Rect r = icon.getBounds();
+            if (r.isEmpty() || e.getY() < r.top) return Float.MAX_VALUE;
+            return (float)Math.hypot(e.getX()-r.centerX(), e.getY()-r.centerY());
+        }
+
+        boolean dragHandle(MotionEvent e, float density) {
+            int a = e.getActionMasked();
+            if (a == MotionEvent.ACTION_DOWN && showHandles) {
+                float l = distance(left,e), r = distance(right,e), c = distance(insertion,e);
+                if (Math.min(c, Math.min(l,r)) > 22*density) return false;
+                dragging = c < Math.min(l,r) ? 2 : l < r ? -1 : 1;
+                int i = dragging == 1 ? 4 : 1;
+                offsetX = handles[i] - e.getX();
+                offsetY = handles[i+1] + handles[i+2]/2f - e.getY();
+                finishMenu();
+                touching = true;
+            }
+            if (dragging == 0) return false;
+            if (a == MotionEvent.ACTION_MOVE || a == MotionEvent.ACTION_UP) {
+                event(10, dragging, (e.getX()+offsetX)/density, (e.getY()+offsetY)/density, null);
+            }
+            if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+                dragging = 0;
+                touching = false;
+                menuRequested = a == MotionEvent.ACTION_UP;
+            }
+            postInvalidateOnAnimation();
+            return true;
         }
 
         @Override public void onWindowFocusChanged(boolean focused) {
             super.onWindowFocusChanged(focused);
-            if (!focused) event(4, 0, 0, 0, null);
+            foreground = focused;
+            if (!focused) {
+                dismissEditing();
+                event(4, 0, 0, 0, null);
+            }
             invalidate();
         }
 
@@ -147,16 +323,28 @@ public final class GoiActivity extends Activity {
             if (paused || w <= 0 || h <= 0) return;
             boolean fresh = bitmap == null || bitmap.getWidth() != w || bitmap.getHeight() != h;
             if (fresh) bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            int flags = GoiActivity.draw(bitmap, getResources().getDisplayMetrics().density, fresh, hasWindowFocus());
+            int flags = GoiActivity.draw(bitmap, getResources().getDisplayMetrics().density, fresh, hasWindowFocus(), handles);
             if (flags < 0) throw new IllegalStateException("Goi: invalid bitmap");
             canvas.drawBitmap(bitmap, 0, 0, null);
+            boolean range = (handles[0] & RANGE) != 0;
+            if ((flags & 8) != 0 || range && held) showHandles = true;
+            if (!touching && showHandles && (held || range && (flags & 8) != 0)) {
+                menuRequested = true;
+                held = false;
+            }
+            paintHandle(canvas, left, range ? 1 : -1, .75f);
+            paintHandle(canvas, right, 4, .25f);
+            paintHandle(canvas, insertion, range ? -1 : 1, .5f);
+            if (menu != null || menuRequested) post(this::updateMenu);
             if ((flags & 1) != 0) postInvalidateOnAnimation();
             boolean wantsEditor = (flags & 2) != 0;
             boolean wantsLines = (flags & 4) != 0;
-            boolean restart = wantsEditor != editing || wantsLines != multiline;
+            boolean wantsPassword = (handles[0] & PASSWORD) != 0;
+            boolean restart = wantsEditor != editing || wantsLines != multiline || wantsPassword != password;
             if (restart || (flags & 8) != 0) {
                 editing = wantsEditor;
                 multiline = wantsLines;
+                password = wantsPassword;
                 post(() -> {
                     InputMethodManager ime = getContext().getSystemService(InputMethodManager.class);
                     if (restart) ime.restartInput(this);
@@ -168,9 +356,15 @@ public final class GoiActivity extends Activity {
 
         @Override public boolean onTouchEvent(MotionEvent e) {
             int a = e.getActionMasked(), index = e.getActionIndex();
+            float d = getResources().getDisplayMetrics().density;
+            if (dragHandle(e,d)) return true;
+            if (a == MotionEvent.ACTION_DOWN) {
+                dismissEditing();
+                touching = true;
+            }
+            if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) touching = false;
             if (a != MotionEvent.ACTION_MOVE) removeCallbacks(hold);
             if (a == MotionEvent.ACTION_DOWN) postDelayed(hold, ViewConfiguration.getLongPressTimeout());
-            float d = getResources().getDisplayMetrics().density;
             if (a == MotionEvent.ACTION_POINTER_DOWN) a = MotionEvent.ACTION_DOWN;
             if (a == MotionEvent.ACTION_POINTER_UP) a = MotionEvent.ACTION_UP;
             for (int i = 0; i < e.getPointerCount(); i++) {
@@ -183,11 +377,21 @@ public final class GoiActivity extends Activity {
 
         @Override public boolean onCheckIsTextEditor() { return editing; }
         private void text(CharSequence text) {
+            dismissEditing();
             event(7, 0, 0, 0, text.toString().getBytes(StandardCharsets.UTF_8));
             postInvalidateOnAnimation();
         }
         @Override public boolean onKeyDown(int code, KeyEvent key) {
             if (code == KeyEvent.KEYCODE_BACK || key.isSystem()) return super.onKeyDown(code, key);
+            if (key.isCtrlPressed() && (editing || (handles[0]&READ_ONLY)!=0)) {
+                switch (code) {
+                    case KeyEvent.KEYCODE_X: return command(1);
+                    case KeyEvent.KEYCODE_C: return command(2);
+                    case KeyEvent.KEYCODE_V: return command(3);
+                    case KeyEvent.KEYCODE_A: return command(4);
+                }
+            }
+            dismissEditing();
             int ch = key.getUnicodeChar();
             if (ch >= 32 && Character.isValidCodePoint(ch) && editing) text(new String(Character.toChars(ch)));
             else event(8, code, 0, 0, null);
@@ -197,21 +401,31 @@ public final class GoiActivity extends Activity {
         @Override public InputConnection onCreateInputConnection(EditorInfo info) {
             if (!editing) return null;
             info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+            if (password) info.inputType |= InputType.TYPE_TEXT_VARIATION_PASSWORD;
             if (multiline) info.inputType |= InputType.TYPE_TEXT_FLAG_MULTI_LINE;
             info.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI |
                 (multiline ? EditorInfo.IME_FLAG_NO_ENTER_ACTION | EditorInfo.IME_ACTION_NONE : EditorInfo.IME_ACTION_DONE);
             return new BaseInputConnection(this, false) {
+                @Override public boolean performContextMenuAction(int id) {
+                    if (id == android.R.id.cut) return command(1);
+                    if (id == android.R.id.copy) return command(2);
+                    if (id == android.R.id.paste) return command(3);
+                    if (id == android.R.id.selectAll) return command(4);
+                    return false;
+                }
                 @Override public boolean commitText(CharSequence value, int cursor) {
                     text(value);
                     return true;
                 }
                 @Override public boolean deleteSurroundingText(int before, int after) {
+                    dismissEditing();
                     for (int i = 0; i < before; i++) event(8, KeyEvent.KEYCODE_DEL, 0, 0, null);
                     for (int i = 0; i < after; i++) event(8, KeyEvent.KEYCODE_FORWARD_DEL, 0, 0, null);
                     postInvalidateOnAnimation();
                     return true;
                 }
                 @Override public boolean performEditorAction(int action) {
+                    dismissEditing();
                     event(8, KeyEvent.KEYCODE_ENTER, 0, 0, null);
                     postInvalidateOnAnimation();
                     return true;

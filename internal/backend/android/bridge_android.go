@@ -6,6 +6,9 @@ package android
 #cgo LDFLAGS: -ljnigraphics
 #include <jni.h>
 #include <android/bitmap.h>
+static void setHandles(JNIEnv *env, jintArray dst, jint *values) {
+    (*env)->SetIntArrayRegion(env, dst, 0, 7, values);
+}
 static int textLength(JNIEnv *env, jbyteArray str) {
     return (*env)->GetArrayLength(env, str);
 }
@@ -17,6 +20,7 @@ import "C"
 
 import (
 	"image"
+	"math"
 	"time"
 	"unsafe"
 )
@@ -39,7 +43,7 @@ func Java_io_goi_GoiActivity_event(env *C.JNIEnv, cls C.jclass, kind, id C.jint,
 }
 
 //export Java_io_goi_GoiActivity_draw
-func Java_io_goi_GoiActivity_draw(env *C.JNIEnv, cls C.jclass, bitmap C.jobject, density C.jfloat, fresh, focused C.jboolean) C.jint {
+func Java_io_goi_GoiActivity_draw(env *C.JNIEnv, cls C.jclass, bitmap C.jobject, density C.jfloat, fresh, focused C.jboolean, handles C.jintArray) C.jint {
 	var info C.AndroidBitmapInfo
 	var pixels unsafe.Pointer
 	if C.AndroidBitmap_getInfo(env, bitmap, &info) != 0 || info.format != C.ANDROID_BITMAP_FORMAT_RGBA_8888 || density <= 0 || uint64(info.height)*uint64(info.stride) > 256<<20 {
@@ -51,11 +55,31 @@ func Java_io_goi_GoiActivity_draw(env *C.JNIEnv, cls C.jclass, bitmap C.jobject,
 	defer C.AndroidBitmap_unlockPixels(env, bitmap)
 	dst := &image.RGBA{Rect: image.Rect(0, 0, int(info.width), int(info.height)), Stride: int(info.stride), Pix: unsafe.Slice((*byte)(pixels), int(info.height)*int(info.stride))}
 	var flags int
+	var coords [7]C.jint
 	dispatch(func(w *Window) (bool, error) {
 		var closed bool
 		var err error
 		flags, closed, err = w.frame(dst, float32(density), fresh != 0, focused != 0, time.Now())
+		h := w.Input.TextHandles()
+		if h.Selected {
+			coords[0] |= 1
+		}
+		if h.HasText {
+			coords[0] |= 2
+		}
+		if h.Password {
+			coords[0] |= 4
+		}
+		if h.ReadOnly {
+			coords[0] |= 8
+		}
+		for i, p := range [2][3]float32{h.Start, h.End} {
+			for j, v := range p {
+				coords[1+i*3+j] = C.jint(math.Round(float64(v * w.Scale * float32(density))))
+			}
+		}
 		return closed, err
 	})
+	C.setHandles(env, handles, &coords[0])
 	return C.jint(flags)
 }
