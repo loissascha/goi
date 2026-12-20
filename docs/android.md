@@ -1,6 +1,6 @@
 # Android development
 
-[Application guide](guide.md) · [Your own module](#your-own-go-module) · [USB phone](#usb-phone) · [Emulator](#emulator) · [Release checklist](android-release.md)
+[Application guide](guide.md) · [Your own module](#your-own-go-module) · [Internet access](#internet-access) · [USB phone](#usb-phone) · [Emulator](#emulator) · [Release checklist](android-release.md) · [Android TODOs](android-todos.md)
 
 [Goi v1.8.0](releases/v1.8.0.md) introduces `goiandroid`, an experimental native backend. It runs one `goi.Run` window. A Java Activity forwards input and displays the software renderer's bitmap. The builder uses a temporary Go overlay to add the JNI entry point. You can keep your existing Go `main` and frame callback.
 
@@ -43,6 +43,7 @@ The first build creates a debug signing key in `goi/android/debug.keystore` unde
 | `-name` | `Goi` | Launcher label. Quote names containing spaces. |
 | `-o` | `dist/android/app.apk` | Output APK path. |
 | `-abi` | `arm64-v8a,x86_64` | Both architectures in one APK. Choose `arm64-v8a` for most modern phones or `x86_64` for an Intel/AMD emulator to shorten rebuilds. |
+| `-internet` | `false` | Add `android.permission.INTERNET` to the APK. Requires the [updated builder](#internet-access) after v1.8.0. |
 
 Put flags before the main package (default `.`). The minimum Android version is 7.0 (API 24); the APK targets API 35. A plain `go build` does not package an Activity, manifest or signed APK.
 
@@ -64,10 +65,45 @@ Use `./cmd/notes` instead of `.` if that contains `main`. Choose your own `-id` 
 
 ### Porting an existing app
 
-- Start with a single-window app that works offline. Leave `Options.Renderer` empty or set it to `software`. Lay out controls using the available space: rotation and the keyboard can change it.
+- Start with a single-window app. Leave `Options.Renderer` empty or set it to `software`. Lay out controls using the available space: rotation and the keyboard can change it.
 - Embed bundled resources with `//go:embed`. Use [portable storage](storage.md) for app-private data and save during use: Android may stop the process without calling close handlers. Desktop paths and file chooser workflows need alternatives.
 - Check Linux-specific dependencies. Go also selects `_linux.go` files on Android. Use `//go:build linux && !android` for desktop-only code and `_android.go` for the alternative implementation.
-- The [generated manifest](../cmd/goi-android/AndroidManifest.xml) requests no permissions, including `android.permission.INTERNET`. Apps that call network services need a custom manifest and build pipeline. The builder has no permission flag. Native document pickers, audio output, GPU rendering and multiple windows are also unavailable in this version.
+- Enable [Internet access](#internet-access) if the app calls a server. See [Android TODOs](android-todos.md) for missing platform services and remaining device checks.
+
+## Internet access
+
+The builder shipped with v1.8.0 omits `android.permission.INTERNET`. The development builder adds it when you pass `-internet` before the package path. Android grants this normal permission at installation without a runtime prompt. It applies to the whole app, including dependencies. Omit the flag for offline apps.
+
+You can keep your application on Goi v1.8.0. Build the updated tool once from the Goi checkout:
+
+```sh
+go build -o dist/android/goi-android ./cmd/goi-android
+export GOI_ANDROID="$PWD/dist/android/goi-android"
+```
+
+In the **same shell**, change to your application's module, then build and reinstall. Use the same ID and signing key to update an existing app.
+
+```sh
+"$GOI_ANDROID" -internet -id com.example.notes.debug -name "Notes Dev" \
+  -o dist/android/notes.apk .
+adb -d install -r dist/android/notes.apk
+adb -d shell am start -W -n com.example.notes.debug/io.goi.GoiActivity
+```
+
+Use Go's `net/http` as usual. Prefer HTTPS, keep certificate verification enabled and set a timeout. Run requests outside the frame callback, publish results over a channel and wake on-demand windows with `ui.Waker()`. The flag leaves Android's cleartext policy unchanged. For a server running on the development machine, the Android emulator uses `10.0.2.2` to reach host loopback. `localhost` inside the app refers to the Android device.
+
+### Test a connection
+
+From the Goi checkout, build the [network check](../cmd/goi-android/testdata/netcheck/main.go). It contacts `https://example.com/` only when you tap the button.
+
+```sh
+go run ./cmd/goi-android -internet -id io.goi.netcheck -name "Network check" \
+  -o dist/android/netcheck.apk ./cmd/goi-android/testdata/netcheck
+adb -d install -r dist/android/netcheck.apk
+adb -d shell am start -W -n io.goi.netcheck/io.goi.GoiActivity
+```
+
+Expect `HTTPS: 200 OK` on a working connection. If you see `no such host`, check connectivity and run `adb -d shell dumpsys package io.goi.netcheck | grep INTERNET` to verify `granted=true`. If the builder rejects the flag, check `"$GOI_ANDROID" -h` and rebuild the tool from the updated checkout.
 
 ## USB phone
 

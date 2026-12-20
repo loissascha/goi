@@ -28,7 +28,7 @@ Native Android support starts with [v1.8.0](docs/releases/v1.8.0.md). The builde
 go run ./cmd/goi-android -id io.goi.tasks -name Tasks -o dist/android/tasks.apk ./examples/todo
 ```
 
-See [install on a phone](docs/android.md#usb-phone), [run on an emulator](docs/android.md#emulator) and [production release requirements](docs/android-release.md).
+See [install on a phone](docs/android.md#usb-phone), [run on an emulator](docs/android.md#emulator), [enable Internet access](docs/android.md#internet-access), [production release requirements](docs/android-release.md) and [Android TODOs](docs/android-todos.md).
 
 ## Hello, world
 

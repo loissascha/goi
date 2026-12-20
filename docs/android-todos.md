@@ -1,0 +1,25 @@
+# Android support TODOs
+
+[Development guide](android.md) · [Device checks](android.md#device-checks) · [Distribution checklist](android-release.md)
+
+**Baseline: v1.8.0.** The experimental `goiandroid` backend supports a single software-rendered window, touch input, basic text editing, plain-text clipboard, app-private storage and signed debug APKs for ARM64 and x86_64. The priorities below reflect what to check when porting existing applications.
+
+## App development
+
+- [x] **Internet permission (after v1.8.0).** Add opt-in [`-internet`](android.md#internet-access) and preserve the permission-free default. On an Android 37.1 x86_64 emulator the network check returned `HTTPS: 200 OK` with verified TLS, including from a separate module pinned to v1.8.0. The control build without the flag failed DNS lookup.
+- [ ] **Network reliability on hardware.** Try the [network check](android.md#test-a-connection) on Wi-Fi and mobile data. Disable connectivity, verify a useful error and retry after reconnecting. Check an existing app's API calls after backgrounding and resuming.
+- [ ] **Documents and sharing.** Connect the portable document APIs to Android's system picker. Test opening, creating and sharing files, cancellation, large files and content URIs from local and cloud providers.
+- [ ] **Lifecycle and navigation.** Handle predictive Back, close requests, activity recreation and process death. Verify recovery of saved work after rotation, backgrounding and low-memory termination.
+- [ ] **Text and accessibility.** Support full IME composition, combined emoji sequences and TalkBack semantics. Verify focus traversal, text scaling, hardware keyboards and the [remaining editor checks](editor-followups.md#android-prototype).
+
+## Rendering and audio
+
+- [ ] **GPU rendering.** Evaluate OpenGL ES with software fallback. Compare scrolling, large images, text clarity, frame pacing, memory and battery use on physical devices. Test surface recreation and graphics context loss.
+- [ ] **Audio output.** Implement Android playback in optional `goi/sound`. Cover clips, streaming, audio focus, interrupted playback and output-device changes. Measure latency and listen for glitches on hardware; keep [device-free and muted tests](audio-followups.md) separate.
+- [ ] **Larger screens.** Test split-screen resizing, tablets, foldables, cutouts, stylus and multi-touch. Evaluate multiple activities for applications that currently use desktop tool windows.
+
+## Shipping and automation
+
+- [ ] **Production APKs.** Add configurable version codes, display versions, launcher icons and a non-debuggable manifest. Support release signing with external keys. Verify the signer, 16 KB page compatibility and updates that retain app data.
+- [ ] **Google Play.** Generate upload-signed Android App Bundles and verify installation via an internal test track. Follow the [release checklist](android-release.md).
+- [ ] **Android CI.** Build both ABIs from a clean application module. Inspect permissions, signing and alignment. Exercise launch, touch, rotation, text editing, clipboard and persistence on an emulator. Keep live Internet checks opt-in.

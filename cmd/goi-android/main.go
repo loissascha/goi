@@ -38,6 +38,7 @@ func main() {
 	name := flag.String("name", "Goi", "launcher label")
 	out := flag.String("o", "dist/android/app.apk", "output debug APK")
 	abi := flag.String("abi", "arm64-v8a,x86_64", "comma-separated Android ABIs")
+	internet := flag.Bool("internet", false, "request android.permission.INTERNET for network access")
 	flag.Parse()
 	pkg := "."
 	if flag.NArg() == 1 {
@@ -45,7 +46,8 @@ func main() {
 	} else if flag.NArg() > 1 {
 		log.Fatal("usage: goi-android [options] [main-package]")
 	}
-	if err := build(pkg, *id, *name, *out, strings.Split(*abi, ",")); err != nil {
+	app := manifestOptions{ID: *id, Name: *name, Internet: *internet}
+	if err := build(pkg, app, *out, strings.Split(*abi, ",")); err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println("Built debug APK:", *out)
@@ -70,9 +72,31 @@ func latest(dir, tool string) (string, error) {
 	return candidates[len(candidates)-1], nil
 }
 
-func build(pkg, id, name, out string, targets []string) error {
-	if !regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$`).MatchString(id) {
-		return fmt.Errorf("invalid application ID: %q", id)
+type manifestOptions struct {
+	ID, Name string
+	Internet bool
+}
+
+func (app manifestOptions) render() ([]byte, error) {
+	if !regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$`).MatchString(app.ID) {
+		return nil, fmt.Errorf("invalid application ID: %q", app.ID)
+	}
+	var label, xmlFile bytes.Buffer
+	if err := xml.EscapeText(&label, []byte(app.Name)); err != nil {
+		return nil, err
+	}
+	app.Name = label.String()
+	t := template.Must(template.New("manifest").Parse(manifest))
+	if err := t.Execute(&xmlFile, app); err != nil {
+		return nil, err
+	}
+	return xmlFile.Bytes(), nil
+}
+
+func build(pkg string, app manifestOptions, out string, targets []string) error {
+	xmlFile, err := app.render()
+	if err != nil {
+		return err
 	}
 	sdk := os.Getenv("ANDROID_HOME")
 	if sdk == "" {
@@ -96,15 +120,7 @@ func build(pkg, id, name, out string, targets []string) error {
 	}
 	defer os.RemoveAll(tmp)
 	path := func(s string) string { return filepath.Join(tmp, s) }
-	var label, xmlFile bytes.Buffer
-	if err = xml.EscapeText(&label, []byte(name)); err != nil {
-		return err
-	}
-	t := template.Must(template.New("manifest").Parse(manifest))
-	if err = t.Execute(&xmlFile, map[string]string{"ID": id, "Name": label.String()}); err != nil {
-		return err
-	}
-	for file, data := range map[string][]byte{"AndroidManifest.xml": xmlFile.Bytes(), "GoiActivity.java": activity, "entry.go": entry} {
+	for file, data := range map[string][]byte{"AndroidManifest.xml": xmlFile, "GoiActivity.java": activity, "entry.go": entry} {
 		if err = os.WriteFile(path(file), data, 0600); err != nil {
 			return err
 		}
