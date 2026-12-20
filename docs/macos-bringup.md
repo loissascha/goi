@@ -1,6 +1,12 @@
 # macOS backend: running and testing Cocoa
 
-The Cocoa backend supports one resizable window at a time, optional menu-bar-only startup, sequential windows and software or Metal rendering.
+Use [WindowGroup](multiple-windows.md) for simultaneous native windows or `App` for sequential windows and optional menu-bar-only startup. Each window has its own renderer, display link, redraw schedule and input queue. A shared AppKit pump waits for the earliest frame deadline or an event, routing input by native window and Edit commands by key window.
+
+Run the multi-window checks on a logged-in desktop, one test process at a time so they don't compete for focus:
+
+```sh
+GOI_TEST_COCOA=1 GOI_TEST_METAL=1 MTL_DEBUG_LAYER=1 go test -race -p 1 -count=1 -run 'TestWindowGroupCocoa|TestDockWindowsCocoa|TestCocoaPeers' . ./internal/backend/cocoa
+```
 
 [Build and sign a macOS application](macos-packaging.md) · [Recorded parity checks](platform-parity.md) · [Remaining Wayland gaps](wayland.md#remaining-gaps-compared-with-cocoa)
 

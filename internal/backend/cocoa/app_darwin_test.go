@@ -249,6 +249,15 @@ func exerciseDrag(w *Window) error {
 }
 
 func exerciseEditMenu(w *Window) error {
+	// A dismissed sheet may still be resigning key status.
+	msg(w.obj, "makeKeyAndOrderFront:", 0)
+	until := time.Now().Add(time.Second)
+	for keyWindow() != w && time.Now().Before(until) {
+		pump(time.Now().Add(10 * time.Millisecond))
+	}
+	if keyWindow() != w {
+		return fmt.Errorf("editor did not become key")
+	}
 	edit := msg(msg(msg(app, "mainMenu"), "itemWithTitle:", str("Edit")), "submenu")
 	copyItem := msg(edit, "itemWithTitle:", str("Copy"))
 	if copyItem == 0 {

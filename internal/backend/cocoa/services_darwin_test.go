@@ -104,7 +104,7 @@ func exercisePaste(w *Window) error {
 		w.readPasteboard("field", name, deadline)
 		var got string
 		for w.paste != nil && time.Now().Before(until) {
-			pump(w, time.Now().Add(10*time.Millisecond))
+			pump(time.Now().Add(10 * time.Millisecond))
 			w.frame(func(f Frame) (bool, error) {
 				for _, e := range f.Events {
 					if e.Kind == Paste && e.Target == "field" {
@@ -134,7 +134,7 @@ func exercisePanel(w *Window, o PanelOptions) error {
 	}()
 	checked := false
 	for {
-		pump(w, time.Now().Add(10*time.Millisecond))
+		pump(time.Now().Add(10 * time.Millisecond))
 		if !checked && activePanel != nil && msg(w.obj, "attachedSheet") != 0 {
 			obj := activePanel.obj
 			checked = true

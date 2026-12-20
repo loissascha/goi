@@ -88,8 +88,9 @@ func Start(name string) error {
 		{Cmd: sel("validateMenuItem:"), Fn: validateMenuItem},
 		{Cmd: sel("mouseEntered:"), Fn: trackPointer},
 		{Cmd: sel("mouseExited:"), Fn: trackPointer},
+		{Cmd: sel("windowDidBecomeKey:"), Fn: windowChanged},
 		{Cmd: sel("windowDidResignKey:"), Fn: func(_ id, _ objc.SEL, note id) {
-			if w := activeWindow; w != nil && msg(note, "object") == w.obj {
+			if w := windows[msg(note, "object")]; w != nil {
 				w.dragging = false
 				if w.dragEvent != 0 {
 					msg(w.dragEvent, "release")
@@ -106,47 +107,65 @@ func Start(name string) error {
 			}
 		}},
 		{Cmd: sel("windowShouldClose:"), Fn: func(_ id, _ objc.SEL, obj id) bool {
-			w := activeWindow
-			return w == nil || w.obj != obj || w.allowClose == nil || w.allowClose()
+			w := windows[obj]
+			if w == nil || w.allowClose == nil || w.allowClose() {
+				return true
+			}
+			w.RequestFrame()
+			return false
 		}},
 		{Cmd: sel("windowWillClose:"), Fn: func(_ id, _ objc.SEL, note id) {
-			if w := activeWindow; w != nil && msg(note, "object") == w.obj {
+			if w := windows[msg(note, "object")]; w != nil {
 				w.closed = true
 				Wake()
 			}
 		}},
 		// Native actions can run inside nextEventMatchingMask: without
 		// returning an event. End the suspended wait to resume drawing.
-		{Cmd: sel("applicationDidUnhide:"), Fn: func(id, objc.SEL, id) { Wake() }},
-		{Cmd: sel("windowDidDeminiaturize:"), Fn: func(id, objc.SEL, id) { Wake() }},
+		{Cmd: sel("applicationDidUnhide:"), Fn: func(id, objc.SEL, id) {
+			for _, w := range windows {
+				w.RequestFrame()
+			}
+		}},
+		{Cmd: sel("windowDidDeminiaturize:"), Fn: windowChanged},
 		{Cmd: sel("windowDidResize:"), Fn: func(_ id, _ objc.SEL, note id) {
 			// Live resize runs a nested AppKit tracking loop, so the outer
 			// event pump may not get control back until mouse-up.
-			if w := activeWindow; w != nil && msg(note, "object") == w.obj && flag(w.view, "inLiveResize") {
-				w.resizeFrame()
+			if w := windows[msg(note, "object")]; w != nil {
+				if flag(w.view, "inLiveResize") {
+					w.resizeFrame()
+				} else {
+					w.RequestFrame()
+				}
 			}
 		}},
-		{Cmd: sel("windowDidEndLiveResize:"), Fn: func(id, objc.SEL, id) { Wake() }},
-		{Cmd: sel("windowDidChangeBackingProperties:"), Fn: func(id, objc.SEL, id) { Wake() }},
+		{Cmd: sel("windowDidEndLiveResize:"), Fn: windowChanged},
+		{Cmd: sel("windowDidChangeBackingProperties:"), Fn: windowChanged},
 		{Cmd: sel("goiDisplayTick:"), Fn: func(_ id, _ objc.SEL, link id) {
 			// A display link fires inside nextEventMatchingMask:. Only
 			// wake the pump; never enter a widget callback recursively.
-			if w := activeWindow; w != nil && w.link == link && w.syncing && !w.tick {
-				w.tick = true
-				msg(app, "postEvent:atStart:", wakeEvent, false)
+			for _, w := range windows {
+				if w.link == link && w.syncing && !w.tick {
+					w.tick = true
+					msg(app, "postEvent:atStart:", wakeEvent, false)
+					break
+				}
 			}
 		}},
 		// Dock Quit and Cmd+Q must run the same teardown as an explicit
 		// App.Quit, instead of letting AppKit exit the process immediately.
 		{Cmd: sel("applicationShouldTerminate:"), Fn: func(id, objc.SEL, id) uintptr {
-			if w := activeWindow; w != nil {
+			// Group windows all share the same application quit callback.
+			for _, w := range windows {
 				if w.quit != nil {
 					w.quit()
 				} else {
 					w.closed = w.allowClose == nil || w.allowClose()
 				}
 				Wake()
-			} else if quitWhileWaiting != nil {
+				return 0
+			}
+			if quitWhileWaiting != nil {
 				quitWhileWaiting()
 			}
 			return 0 // NSTerminateCancel; Goi unwinds its own event loop.
@@ -164,6 +183,12 @@ func Start(name string) error {
 	// NSApplicationDefined. postEvent:atStart: is safe on worker threads.
 	wakeEvent = msg(msg(class("NSEvent"), "otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:", 15, point{}, 0, float64(0), 0, 0, wakeSubtype, 0, 0), "retain")
 	return nil
+}
+
+func windowChanged(_ id, _ objc.SEL, note id) {
+	if w := windows[msg(note, "object")]; w != nil {
+		w.RequestFrame()
+	}
 }
 
 func installMenu(name string) {
@@ -197,6 +222,7 @@ func installMenu(name string) {
 	msg(window, "addItemWithTitle:action:keyEquivalent:", str("Zoom"), sel("performZoom:"), str(""))
 	msg(window, "addItemWithTitle:action:keyEquivalent:", str("Close"), sel("performClose:"), str("w"))
 	msg(app, "setMainMenu:", bar)
+	msg(app, "setWindowsMenu:", window)
 }
 
 func Wake() {
@@ -212,12 +238,12 @@ func Wait(quit func()) {
 	// System Quit can arrive between windows or at menu-bar-only startup.
 	quitWhileWaiting = quit
 	defer func() { quitWhileWaiting = nil }()
-	pump(nil, time.Time{})
+	pump(time.Time{})
 }
 
 // A zero deadline blocks until an event. Drain a bounded batch so that
 // continuous pointer motion cannot starve application actions or drawing.
-func pump(w *Window, deadline time.Time) {
+func pump(deadline time.Time) {
 	past := msg(class("NSDate"), "distantPast")
 	until := past
 	if deadline.IsZero() {
@@ -230,7 +256,8 @@ func pump(w *Window, deadline time.Time) {
 		if e == 0 || isWake(e) {
 			break
 		}
-		if w == nil || activePanel != nil || msg(e, "window") != w.obj || !w.input(e) {
+		w := windows[msg(e, "window")]
+		if w == nil || w.closed || w.blocked() || !w.input(e) {
 			msg(app, "sendEvent:", e)
 		}
 		until = past

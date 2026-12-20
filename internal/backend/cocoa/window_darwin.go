@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/draw"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/ebitengine/purego/objc"
@@ -16,7 +17,7 @@ type Window struct {
 	HandlesCloseKey   func() bool
 	paste             chan Event
 	Parent            string
-	stopServices      func()
+	requested         atomic.Bool
 	obj, view         id
 	dragging          bool
 	dragEvent         id
@@ -24,7 +25,6 @@ type Window struct {
 	closed            bool
 	quit              func()
 	allowClose        func() bool
-	customIcon        bool
 	cursors           []CursorRect
 	dragArea          func(x, y float32) bool
 	draw              func(Frame) (bool, error)
@@ -56,8 +56,20 @@ type Options struct {
 	Fixed, Maximized, Fullscreen, FileDrops                 bool
 }
 
-var activeWindow *Window
+// Only the AppKit thread accesses the registry and shared application state.
+var windows = make(map[id]*Window)
+var stopWindowServices func()
+var customIcon bool
 var windowSerial uint64
+
+func keyWindow() *Window { return windows[msg(app, "keyWindow")] }
+
+// A shared NSEvent wakes the pump; this flag identifies the requested view.
+func (w *Window) RequestFrame() {
+	if !w.requested.Swap(true) {
+		Wake()
+	}
+}
 
 func Open(o Options) (*Window, error) {
 	if err := Start(o.AppName); err != nil {
@@ -95,6 +107,7 @@ func Open(o Options) (*Window, error) {
 		return nil, errors.New("goicocoa: cannot create NSWindow")
 	}
 	msg(obj, "setReleasedWhenClosed:", false)
+	msg(obj, "setTabbingMode:", 2) // NSWindowTabbingModeDisallowed: keep tools independent
 	msg(obj, "setAcceptsMouseMovedEvents:", true)
 	if o.DragArea != nil {
 		msg(obj, "setTitleVisibility:", 1) // NSWindowTitleHidden
@@ -120,20 +133,24 @@ func Open(o Options) (*Window, error) {
 	msg(view, "release")
 	// Promote only after all fallible setup. The policy follows the lifetime
 	// of the window, not focus, miniaturization, or application hiding.
-	if !objc.Send[bool](app, sel("setActivationPolicy:"), regular) {
-		msg(obj, "release")
-		return nil, errors.New("goicocoa: could not activate the application in the Dock")
+	if len(windows) == 0 {
+		if !objc.Send[bool](app, sel("setActivationPolicy:"), regular) {
+			msg(obj, "release")
+			return nil, errors.New("goicocoa: could not activate the application in the Dock")
+		}
+		installMenu(o.AppName)
+		stopWindowServices = StartServices()
 	}
-	if icon != 0 {
+	if icon != 0 && !customIcon {
 		msg(app, "setApplicationIconImage:", icon)
+		customIcon = true
 	}
-	installMenu(o.AppName)
 	windowSerial++
 	w := &Window{
 		obj: obj, view: view, Parent: "cocoa:" + strconv.FormatUint(windowSerial, 10),
-		stopServices: StartServices(), quit: o.Quit, allowClose: o.AllowClose, customIcon: icon != 0, dragArea: o.DragArea,
+		quit: o.Quit, allowClose: o.AllowClose, dragArea: o.DragArea,
 	}
-	activeWindow = w
+	windows[obj] = w
 	if o.DisplaySync && objc.Send[bool](view, sel("respondsToSelector:"), sel("displayLinkWithTarget:selector:")) {
 		// NSView's link automatically follows the window between screens
 		// on macOS 14+. Older systems retain timer-based scheduling.
@@ -153,6 +170,20 @@ func Open(o Options) (*Window, error) {
 	}
 	w.Title(o.Title)
 	msg(obj, "center")
+	peer := keyWindow()
+	if peer == nil && len(windows) > 1 {
+		// During startup AppKit may not have assigned a key window yet.
+		for _, other := range windows {
+			if other != w && !other.closed {
+				peer = other
+				break
+			}
+		}
+	}
+	if peer != nil && peer != w {
+		r := objc.Send[rect](peer.obj, sel("frame"))
+		objc.Send[point](obj, sel("cascadeTopLeftFromPoint:"), point{r.X + 24, r.Y + r.H - 24})
+	}
 	if flag(app, "isHidden") {
 		msg(app, "unhide:", 0)
 	}
@@ -173,19 +204,26 @@ func (w *Window) Close() {
 		msg(w.dragEvent, "release")
 		w.dragEvent = 0
 	}
-	cancelPanel()
-	activeWindow = nil
+	if activePanel != nil && (activePanel.parent == w || len(windows) == 1) {
+		cancelPanel()
+	}
+	delete(windows, w.obj)
 	if w.link != 0 {
 		msg(w.link, "invalidate")
 		msg(w.link, "release")
 	}
-	w.stopServices()
 	msg(w.obj, "setDelegate:", 0)
 	msg(w.obj, "close")
 	msg(w.obj, "release")
+	if len(windows) != 0 {
+		return
+	}
+	stopWindowServices()
+	stopWindowServices = nil
 	msg(app, "setActivationPolicy:", accessory)
-	if w.customIcon {
+	if customIcon {
 		msg(app, "setApplicationIconImage:", 0)
+		customIcon = false
 	}
 }
 
@@ -217,6 +255,16 @@ func (w *Window) Fullscreen(on bool) error {
 // Step scopes autoreleased native objects to one event batch and frame.
 func (w *Window) Step(deadline time.Time, syncFrame bool, dispatch func() bool, draw func(Frame) (bool, error)) (bool, error) {
 	defer pool()()
+	deadline = w.prepare(deadline, syncFrame)
+	if !w.closed {
+		w.draw = draw
+		pump(deadline)
+		w.draw = nil
+	}
+	return w.finish(deadline, dispatch, draw, true)
+}
+
+func (w *Window) prepare(deadline time.Time, syncFrame bool) time.Time {
 	if !w.closed && (flag(w.obj, "isMiniaturized") || flag(app, "isHidden")) {
 		deadline = time.Time{}
 	}
@@ -230,25 +278,27 @@ func (w *Window) Step(deadline time.Time, syncFrame bool, dispatch func() bool, 
 		// bounded fallback for timers and application-owned work.
 		deadline = deadline.Add(80 * time.Millisecond)
 	}
-	if !w.closed {
-		w.draw = draw
-		pump(w, deadline)
-		w.draw = nil
-	}
+	return deadline
+}
+
+func (w *Window) finish(deadline time.Time, dispatch func() bool, draw func(Frame) (bool, error), single bool) (bool, error) {
+	requested := w.requested.Swap(false)
 	if w.drawErr != nil {
 		return true, w.drawErr
 	}
-	if dispatch != nil && dispatch() {
+	if w.closed {
 		return true, nil
 	}
-	if w.closed {
+	if dispatch != nil && dispatch() {
 		return true, nil
 	}
 	if flag(w.obj, "isMiniaturized") || flag(app, "isHidden") {
 		return false, nil
 	}
-	if syncFrame && !w.tick && time.Now().Before(deadline) {
-		return false, nil
+	if !w.tick && (deadline.IsZero() || time.Now().Before(deadline)) {
+		if w.syncing || !single && !requested && len(w.events) == 0 {
+			return false, nil
+		}
 	}
 	return w.frame(draw, false)
 }

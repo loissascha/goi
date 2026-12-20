@@ -4,7 +4,7 @@
 
 Run `go run ./examples/docking`. Drag on the print to move the sun. Drag the **Sky** tab over **Terrain** to reorder the tabs, or drop it on **Dock right** to share the other edge with **Inks**. Press Escape during a drag to cancel. Drag a divider to resize a stack. With the tab strip focused, Left/Right changes tabs and Shift+Left/Right reorders them.
 
-On native Linux and Win32, drag **Terrain** onto the center **Float** target or click **Float**. Click **New range** in its window to edit the same print. **Dock left** and **Dock right** return the tool to a chosen edge. Closing the floating window returns it to its previous edge. **Hide** removes the tool from view. In this example the top toolbar recalls hidden or detached tools.
+On native Linux, Win32 and Cocoa, drag **Terrain** onto the center **Float** target or click **Float**. Click **New range** in its window to edit the same print. **Dock left** and **Dock right** return the tool to a chosen edge. Closing the floating window returns it to its previous edge. **Hide** removes the tool from view. In this example the top toolbar recalls hidden or detached tools.
 
 ## Set up the workspace
 

@@ -28,7 +28,7 @@ func TestCocoaLifetime(t *testing.T) {
 				done <- fmt.Errorf("window %d: %w", i, err)
 				return
 			}
-			if activeWindow != nil || current.Load() != nil || msg(app, "activationPolicy") != accessory {
+			if len(windows) != 0 || current.Load() != nil || msg(app, "activationPolicy") != accessory {
 				done <- fmt.Errorf("window %d retained AppKit state", i)
 				return
 			}

@@ -48,7 +48,7 @@ var contentViewClass = sync.OnceValues(func() (id, error) {
 // Let AppKit restore the arrow outside the controls and manage native
 // title-bar and window-edge cursors independently of Goi's frame rate.
 func resetCursorRects(view id, _ objc.SEL) {
-	w := activeWindow
+	w := windows[msg(view, "window")]
 	if w == nil || w.view != view {
 		return
 	}

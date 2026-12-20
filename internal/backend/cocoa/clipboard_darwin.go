@@ -44,6 +44,6 @@ func (w *Window) readPasteboard(target, name string, deadline time.Time) {
 		}
 		<-readingPasteboard
 		result <- e
-		Wake()
+		w.RequestFrame()
 	}()
 }

@@ -11,7 +11,7 @@ import (
 
 // DragFiles gives AppKit one file URL per item on its private pasteboard.
 func (w *Window) DragFiles(data []byte) bool {
-	if w.dragEvent == 0 || !w.dragging || activePanel != nil {
+	if w.dragEvent == 0 || !w.dragging || w.blocked() {
 		return false
 	}
 	defer pool()()
@@ -56,7 +56,8 @@ func dropPaths(board id) []string {
 var dropViewClass = sync.OnceValues(func() (id, error) {
 	const copyOperation = 1
 	operation := func(view id, _ objc.SEL, sender id) uintptr {
-		if activeWindow == nil || activeWindow.view != view || activePanel != nil {
+		w := windows[msg(view, "window")]
+		if w == nil || w.view != view || w.closed || w.blocked() {
 			return 0
 		}
 		return uintptr(msg(sender, "draggingSourceOperationMask")) & copyOperation
@@ -79,7 +80,9 @@ var dropViewClass = sync.OnceValues(func() (id, error) {
 			if len(paths) == 0 {
 				return false
 			}
-			activeWindow.events = append(activeWindow.events, Event{Paths: paths})
+			w := windows[msg(view, "window")]
+			w.events = append(w.events, Event{Paths: paths})
+			w.RequestFrame()
 			return true
 		}},
 		{Cmd: sel("concludeDragOperation:"), Fn: func(id, objc.SEL, id) {}},

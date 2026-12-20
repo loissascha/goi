@@ -57,9 +57,38 @@ func (c *Clock) Unchanged() {
 }
 
 func (c *Clock) Changed() { c.quiet = 0 }
-func (c *Clock) Step(w *Window, dispatch func() bool, draw func(Frame) (bool, error)) (bool, error) {
-	if c.next.IsZero() {
-		c.quiet = 0
+
+type Loop struct {
+	Window   *Window
+	Clock    Clock
+	Dispatch func() bool
+	Draw     func(Frame) (bool, error)
+	Closed   bool
+	Err      error
+	deadline time.Time
+}
+
+// StepWindows waits once for the earliest frame or any AppKit event.
+// Only expose live-resize entry points while the native pump owns the stack.
+func StepWindows(loops []*Loop) {
+	defer pool()()
+	var until time.Time
+	for _, l := range loops {
+		c := &l.Clock
+		if c.next.IsZero() {
+			c.quiet = 0
+		}
+		l.deadline = l.Window.prepare(c.next, c.next == c.earliest)
+		if !l.deadline.IsZero() && (until.IsZero() || l.deadline.Before(until)) {
+			until = l.deadline
+		}
+		l.Window.draw = l.Draw
 	}
-	return w.Step(c.next, c.next == c.earliest, dispatch, draw)
+	pump(until)
+	for _, l := range loops {
+		l.Window.draw = nil
+	}
+	for _, l := range loops {
+		l.Closed, l.Err = l.Window.finish(l.deadline, l.Dispatch, l.Draw, len(loops) == 1)
+	}
 }

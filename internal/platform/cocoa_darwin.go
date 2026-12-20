@@ -55,9 +55,23 @@ func (a *App) StartLoop() (wait, stop func(), err error) {
 }
 
 func Run(o *Window) (runErr error) {
+	if o.App != nil && o.App.Group != nil {
+		return o.App.Group.submit(o)
+	}
+	l, err := openCocoa(o)
+	if err != nil {
+		return err
+	}
+	defer func() { runErr = closeCocoa(o, l) }()
+	for !l.Closed && l.Err == nil {
+		cocoa.StepWindows([]*cocoa.Loop{l})
+	}
+	return l.Err
+}
 
+func openCocoa(o *Window) (*cocoa.Loop, error) {
 	if o.Renderer != "" && o.Renderer != "software" && o.Renderer != "metal" {
-		return fmt.Errorf("goi: goicocoa supports software or metal, got %q", o.Renderer)
+		return nil, fmt.Errorf("goi: goicocoa supports software or metal, got %q", o.Renderer)
 	}
 	bar, barHeight := o.Bar, o.BarHeight
 
@@ -79,44 +93,36 @@ func Run(o *Window) (runErr error) {
 	}
 	w, err := cocoa.Open(opts)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer w.Close()
 	w.HandlesCloseKey = o.Input.HandlesCloseKey
 
 	driver := backend.Driver{DragFiles: w.DragFiles, Title: w.Title, Minimize: w.Minimize, Maximize: w.Maximize, Restore: w.Restore, Fullscreen: w.Fullscreen}
 	o.Open(driver, cocoa.Copy)
-	var dispatch func() bool
-	if o.App != nil {
-		dispatch = o.Dispatch
-		if !o.App.HasWake() {
-			o.App.SetWake(cocoa.Wake)
-		}
-	}
+	l := &cocoa.Loop{Window: w, Clock: cocoa.NewClock(o.FrameInterval, o.IdleInterval)}
 	in := &o.Input
 	r := o.Graphics
 	if o.Renderer == "metal" {
 		o.Frame.LinearImages = true
 		r.gpu, err = w.NewMetal()
 		if err != nil {
-			return err
+			w.Close()
+			return nil, err
 		}
-		defer func() {
-			if err := r.gpu.Close(); runErr == nil {
-				runErr = err
-			}
-		}()
 	}
-	defer func() {
-		if o.Frame.Atlas != nil {
-			o.Close()
+	if o.App != nil {
+		l.Dispatch = o.Dispatch
+		if o.App.Group != nil {
+			o.App.SetWake(w.RequestFrame)
+		} else if !o.App.HasWake() {
+			o.App.SetWake(cocoa.Wake)
 		}
-	}()
-	clock := cocoa.NewClock(o.FrameInterval, o.IdleInterval)
+	}
+	clock := &l.Clock
 	clock.OnDemand = o.OnDemand
 	var cursors []cocoa.CursorRect
 	var focused bool
-	draw := func(f cocoa.Frame) (bool, error) {
+	l.Draw = func(f cocoa.Frame) (bool, error) {
 		if !f.Focused && focused {
 			in.Blur()
 			bar.Leave(true)
@@ -190,12 +196,23 @@ func Run(o *Window) (runErr error) {
 		clock.Changed()
 		return false, w.Present(f, o.Frame.Pixels, dirty)
 	}
-	for {
-		closed, err := clock.Step(w, dispatch, draw)
-		if err != nil || closed {
+	return l, nil
+}
+
+func closeCocoa(o *Window, l *cocoa.Loop) error {
+	defer l.Window.Close()
+	if o.App != nil && o.App.Group != nil {
+		o.App.SetWake(nil)
+	}
+	if o.Frame.Atlas != nil {
+		o.Close()
+	}
+	if gpu := o.Graphics.gpu; gpu != nil {
+		if err := gpu.Close(); l.Err == nil {
 			return err
 		}
 	}
+	return l.Err
 }
 
 func cocoaCursors(dst []cocoa.CursorRect, target func(int) (Target, bool), zoom, top float32, bar *titlebar.Bar) []cocoa.CursorRect {

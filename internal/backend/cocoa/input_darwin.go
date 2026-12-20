@@ -50,8 +50,8 @@ func nativeEvent(e id, kind int) Event {
 }
 
 func trackPointer(_ id, action objc.SEL, e id) {
-	w := activeWindow
-	if w == nil || w.closed || msg(e, "window") != w.obj || activePanel != nil {
+	w := windows[msg(e, "window")]
+	if w == nil || w.closed || w.blocked() {
 		return
 	}
 	if action == sel("mouseExited:") {
@@ -90,7 +90,10 @@ func (w *Window) input(e id) bool {
 		}
 		ev.X, ev.Y = float32(p.X), float32(b.H-p.Y)
 		if ev.Kind == Down {
-			msg(w.obj, "makeKeyWindow")
+			// Goi consumes the click before AppKit's normal ordering path.
+			if keyWindow() != w {
+				msg(w.obj, "makeKeyAndOrderFront:", 0)
+			}
 			// Start a system drag synchronously, while AppKit still owns
 			// the original mouse-down event. Never retain it across frames.
 			if w.dragArea != nil && !w.fullscreen() && w.dragArea(ev.X, ev.Y) {
@@ -192,8 +195,8 @@ func validateMenuItem(_ id, _ objc.SEL, item id) bool {
 	action := objc.Send[objc.SEL](item, sel("action"))
 	for _, entry := range editCommands {
 		if action == sel(entry.action) {
-			w := activeWindow
-			return w != nil && !w.closed && activePanel == nil && w.editing &&
+			w := keyWindow()
+			return w != nil && !w.closed && !w.blocked() && w.editing &&
 				(w.selected || entry.key == "v" || entry.key == "a")
 		}
 	}
@@ -201,8 +204,8 @@ func validateMenuItem(_ id, _ objc.SEL, item id) bool {
 }
 
 func editAction(_ id, action objc.SEL, _ id) {
-	w := activeWindow
-	if w == nil || w.closed || activePanel != nil || !w.editing {
+	w := keyWindow()
+	if w == nil || w.closed || w.blocked() || !w.editing {
 		return
 	}
 	for _, entry := range editCommands {

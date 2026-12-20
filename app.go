@@ -269,7 +269,12 @@ func (a *App) platformApp() *platform.App {
 	if a == nil {
 		return nil
 	}
-	return &platform.App{Name: a.options.Name, Tray: a.tray != nil, Wake: a.wake, SetWake: a.setWake, Quit: a.Quit,
+	p := &platform.App{Name: a.options.Name, Tray: a.tray != nil, Wake: a.wake, SetWake: a.setWake, Quit: a.Quit,
 		HasWake: func() bool { a.mu.Lock(); defer a.mu.Unlock(); return a.wakeWindow != nil },
 	}
+	if a.group != nil && Backend == "goicocoa" {
+		p.Group = &a.group.loop
+		p.Quit = a.group.Quit
+	}
+	return p
 }

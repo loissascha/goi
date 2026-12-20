@@ -24,6 +24,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ### Cocoa regression pass
 
+- [x] 2026-12-20, `goicocoa` on Apple M4 after `152f6a4`: [multi-window tests](macos-bringup.md) cover click and Edit routing, background file drops, parented sheets, close veto/confirmation, reopen, peer failure and docking. Temporary race-enabled overlays ran `examples/windows` with both postcard views and `examples/docking` with Terrain, Sky and Inks floating together. Each view drew at least twice with software and again with Metal under API validation. No Pici workaround removed.
+
 2026-12-20, `d7e8c1b` plus this pass, `goicocoa` software and Metal on Apple M4. [Environment and results](platform-parity.md#2026-12-20-regression-pass). No Pici workaround removed.
 
 - [x] Metal upload follow-up to `96bf178`: temporary `examples/studio -renderer metal -smooth` overlay changed pixel (33,22) and called `MarkDirtyRect` on that pixel every frame. Timed `uploadAtlas` after 10 warmups, 100 samples. Median/p95 dropped from 1,642/2,393 µs to 16.2/32.0 µs, reusing the 1024×1536 texture on all 100 edits. These are CPU upload times, not total frame times. `TestMetal` and `BenchmarkMetalAtlasUpload` cover the new path. No application workaround removed.

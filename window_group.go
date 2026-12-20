@@ -4,16 +4,19 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+
+	"github.com/loissascha/goi/internal/platform"
 )
 
-// SupportsMultiWindow reports whether this build has independent native window loops.
-const SupportsMultiWindow = Backend == "goilinux" || Backend == "goix11" || Backend == "goiwayland" || Backend == "goiwin32"
+// SupportsMultiWindow reports whether this build supports simultaneous native windows.
+const SupportsMultiWindow = Backend == "goilinux" || Backend == "goix11" || Backend == "goiwayland" || Backend == "goiwin32" || Backend == "goicocoa"
 
 // WindowGroup runs independently closable windows with serialized application
 // callbacks. Construct with NewWindowGroup. Call Run once from main. The other
 // methods are safe from callbacks and workers. Never wait for another window's
 // callback inside a callback.
 type WindowGroup struct {
+	loop             platform.Group
 	callbacks        sync.Mutex
 	mu               sync.Mutex
 	windows          map[string]*groupWindow
@@ -121,7 +124,7 @@ func (g *WindowGroup) Run() error {
 		g.startLocked(id, w)
 	}
 	g.mu.Unlock()
-	<-g.done
+	g.loop.Wait(g.done)
 	return g.err
 }
 

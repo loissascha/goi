@@ -25,6 +25,7 @@ type panelResult struct {
 }
 
 type panel struct {
+	parent *Window
 	obj    id
 	ctx    context.Context
 	result chan panelResult
@@ -32,6 +33,10 @@ type panel struct {
 
 // Only the AppKit thread reads or changes the active panel.
 var activePanel *panel
+
+func (w *Window) blocked() bool {
+	return activePanel != nil && (activePanel.parent == nil || activePanel.parent == w)
+}
 
 func Pick(ctx context.Context, o PanelOptions) ([]string, error) {
 	for _, s := range []string{o.Title, o.Name} {
@@ -62,8 +67,16 @@ func (p *panel) begin(o PanelOptions) error {
 	if activePanel != nil {
 		return errors.New("goicocoa: a file dialog is already open")
 	}
-	if o.Parent != "" && (activeWindow == nil || activeWindow.Parent != o.Parent) {
-		return errors.New("goicocoa: file dialog parent is no longer available")
+	if o.Parent != "" {
+		for _, w := range windows {
+			if w.Parent == o.Parent && !w.closed {
+				p.parent = w
+				break
+			}
+		}
+		if p.parent == nil {
+			return errors.New("goicocoa: file dialog parent is no longer available")
+		}
 	}
 	if o.Save {
 		p.obj = msg(class("NSSavePanel"), "savePanel")
@@ -108,7 +121,7 @@ func (p *panel) begin(o PanelOptions) error {
 	})
 	defer complete.Release()
 	if o.Parent != "" {
-		msg(p.obj, "beginSheetModalForWindow:completionHandler:", activeWindow.obj, complete)
+		msg(p.obj, "beginSheetModalForWindow:completionHandler:", p.parent.obj, complete)
 	} else {
 		msg(p.obj, "beginWithCompletionHandler:", complete)
 	}

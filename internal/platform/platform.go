@@ -4,6 +4,7 @@
 package platform
 
 type App struct {
+	Group   *Group
 	Name    string
 	Tray    bool
 	Wake    <-chan struct{}
