@@ -8,6 +8,23 @@ Run the [showcase](../examples/showcase), [window](../examples/window), [canvas]
 
 ## Cocoa progress
 
+### 2026-12-20 regression pass
+
+`d7e8c1b` plus the Cocoa input fix and tests in this pass. macOS 27.0.1 (26A434), Apple M4 arm64, Go 1.27.5, three 2560×1440 displays at 1×. [Native test commands](macos-bringup.md). Example automation used temporary Go build overlays and synthetic AppKit events; the named tests are in the repository.
+
+| Status | Evidence |
+|---|---|
+| Pass | `go test ./...`, cgo-free, race, `gogpu` and `sdl3` suites, `go vet ./...` and `sh scripts/check-backends.sh`. The cgo-free canvas dependency list contained Cocoa and Metal and excluded GoGPU, wgpu and SDL3. Optional backend suites do not establish native window behavior on those backends. |
+| Pass | All 27 examples other than `performance` opened on software and Metal. The overlay selected the renderer, reduced content size by 91×59 points, posted Tab and Shift-Tab, then invoked native Close on frame four. `windows` and `docking` used the single-window fallback. Unmodified four-frame canvas reported both renderers. `TestBundle` passed; `open -n -W` launched an ad hoc signed canvas bundle on Metal and it exited after four frames. |
+| Pass | `examples/performance` on demand: zero callbacks in 3.001 s idle and no skipped 105 ms intervals in 15 samples per renderer. Worker wake p50/p95: software 295/361 µs, Metal 323/538 µs. Animation lateness p95: 1.52/1.43 ms respectively. |
+| Pass | `TestCocoaLifetime`: 40 windows, 2,400 frames alternating renderers with synthetic 1× → 2× → 1×. Samples from windows 4–40: 9 descriptors, 3 goroutines, 0.3 MiB live Go heap; peak RSS 112.2 → 119.9 MiB. On each renderer, moved canvas and custom-bar window across actual screens 0 → 1 → 2 → 0. Display ticks continued at 1× with unchanged 720×520 and 540×392 point views. |
+| Pass | `TestAppKit` reproduced lost Shift on pointer entry/exit. The fix preserves native modifiers; `TestCocoaMenuAndPastePreserveModifiers` covers menu edits and asynchronous paste. Native tests also exercise an Option drag released beyond the view, retained drag event cleanup, veto then close, Save directory and extension filters, and private pasteboard size limits and replacement. |
+| Pass | Race-enabled example walkthroughs: editor double/triple click, Cut/Paste and word/line deletion; workspace palette, dirty tab and window veto; showcase `-tray-only` (software) and `-tray` (Metal) reopened via Pages → Widgets, retained `é` at both closes, showed `goicocoa` in the title and quit windowless. TODO restored `λ🎵` after relaunch with no session draft on both renderers, using a temporary home and private Command-V paste for the emoji. |
+| Partial | `TestMetal` with API validation now checks alpha-aware filtering, atlas edge clamping and switching back to nearest. In offscreen comparisons with software at synthetic 1×, 1.25× and 2×, canvas and fonts matched exactly; Studio `-smooth`, layers and custom window differed by at most one RGB level. [Nearest and vector exceptions](editor-followups.md#cocoa-regression-pass) remain. |
+| Partial | Private pasteboard `TestClipboardLive` and a separate Swift/AppKit process exchanged text, PNG and file URLs after writer exit. Still check general clipboard managers, real Finder drags, overwrite prompts, notification permissions, physical input and mixed-DPI displays. [Muted Audio Queue results](audio-followups.md#next-validation) do not measure audible output. |
+
+### Earlier Retina checks
+
 2026-12-14 · macOS 27.0.1 (26A434), arm64, built-in Retina display, 2× backing scale. [Commands and manual checks](macos-bringup.md).
 
 | Status | Evidence |

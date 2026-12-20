@@ -162,6 +162,9 @@ func exerciseWindow(t *testing.T, w *Window) error {
 	if err := exerciseTracking(w); err != nil {
 		return err
 	}
+	if err := exerciseDrag(w); err != nil {
+		return err
+	}
 	// Exercise the live-resize entry point while an outer event pump is
 	// suspended. A second resize from user code must not reenter draw.
 	calls := 0
@@ -179,6 +182,15 @@ func exerciseWindow(t *testing.T, w *Window) error {
 	w.draw = nil
 	if calls != 1 || w.drawErr != nil {
 		return fmt.Errorf("resize: %d callbacks, %v", calls, w.drawErr)
+	}
+	requests := 0
+	w.allowClose = func() bool {
+		requests++
+		return requests == 2
+	}
+	msg(w.obj, "performClose:", 0)
+	if requests != 1 || w.closed {
+		return fmt.Errorf("native close ignored veto: requests=%d closed=%v", requests, w.closed)
 	}
 	msg(w.obj, "performClose:", 0)
 	closed, err := w.Step(time.Now(), false, nil, func(Frame) (bool, error) { return false, fmt.Errorf("draw after native close") })
@@ -204,12 +216,33 @@ func exerciseTracking(w *Window) error {
 	n := len(w.events)
 	for i, action := range []string{"mouseEntered:", "mouseExited:"} {
 		event := msg(class("NSEvent"), "enterExitEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:trackingNumber:userData:",
-			8+i, point{20, 150}, 0, float64(0), msg(w.obj, "windowNumber"), 0, 1, 1, 0)
+			8+i, point{20, 150}, 1<<17, float64(0), msg(w.obj, "windowNumber"), 0, 1, 1, 0)
 		msg(owner, action, event)
 	}
 	got := w.events[n:]
-	if len(got) != 2 || got[0].Kind != Move || got[0].X != 20 || got[0].Y != 50 || got[1].Kind != Leave {
+	if len(got) != 2 || got[0].Kind != Move || got[0].X != 20 || got[0].Y != 50 || got[1].Kind != Leave || !got[0].Shift || !got[1].Shift {
 		return fmt.Errorf("tracking events: %+v", got)
+	}
+	w.events = w.events[:n]
+	return nil
+}
+
+func exerciseDrag(w *Window) error {
+	n := len(w.events)
+	for i, kind := range []int{Down, Drag, Drag, Up} {
+		p := point{20, 140}
+		if i >= 2 {
+			p = point{410, -12}
+		}
+		e := msg(class("NSEvent"), "mouseEventWithType:location:modifierFlags:timestamp:windowNumber:context:eventNumber:clickCount:pressure:",
+			kind, p, 1<<19, float64(0), msg(w.obj, "windowNumber"), 0, i, 1, float32(0))
+		if !w.input(e) || w.dragging != (kind != Up) || (w.dragEvent != 0) != (kind == Drag) {
+			return fmt.Errorf("drag event %d: dragging=%v retained=%v", i, w.dragging, w.dragEvent != 0)
+		}
+	}
+	got := w.events[n:]
+	if len(got) != 4 || got[0].Y != 60 || got[3].Kind != Up || got[3].X != 410 || got[3].Y != 212 || !got[3].Option {
+		return fmt.Errorf("outside release: %+v", got)
 	}
 	w.events = w.events[:n]
 	return nil
@@ -233,8 +266,16 @@ func exerciseEditMenu(w *Window) error {
 	}
 	n := len(w.events)
 	msg(edit, "performActionForItemAtIndex:", msg(edit, "indexOfItem:", copyItem))
-	if len(w.events) != n+1 || !w.events[n].Command || w.events[n].Text != "c" {
+	if len(w.events) != n+1 || w.events[n].Kind != EditMenu || w.events[n].Text != "c" {
 		return fmt.Errorf("copy action not delivered: %+v", w.events[n:])
+	}
+	paste := msg(edit, "indexOfItemWithTitle:", str("Paste"))
+	if int(paste) < 0 {
+		return fmt.Errorf("missing Paste menu item")
+	}
+	msg(edit, "performActionForItemAtIndex:", paste)
+	if len(w.events) != n+2 || !w.events[n+1].RequestsPaste() {
+		return fmt.Errorf("paste action not delivered: %+v", w.events[n:])
 	}
 	w.events = w.events[:n]
 	w.SetEditor(false, false)

@@ -40,7 +40,14 @@ const (
 	Leave = 100 + iota
 	Blur
 	Paste
+	EditMenu
 )
+
+func nativeEvent(e id, kind int) Event {
+	flags := msg(e, "modifierFlags")
+	return Event{Kind: kind, Shift: flags&(1<<17) != 0, Control: flags&(1<<18) != 0,
+		Option: flags&(1<<19) != 0, Command: flags&(1<<20) != 0}
+}
 
 func trackPointer(_ id, action objc.SEL, e id) {
 	w := activeWindow
@@ -48,19 +55,18 @@ func trackPointer(_ id, action objc.SEL, e id) {
 		return
 	}
 	if action == sel("mouseExited:") {
-		w.events = append(w.events, Event{Kind: Leave})
+		w.events = append(w.events, nativeEvent(e, Leave))
 		return
 	}
 	p := objc.Send[point](e, sel("locationInWindow"))
 	b := objc.Send[rect](w.view, sel("bounds"))
-	w.events = append(w.events, Event{Kind: Move, X: float32(p.X), Y: float32(b.H - p.Y)})
+	ev := nativeEvent(e, Move)
+	ev.X, ev.Y = float32(p.X), float32(b.H-p.Y)
+	w.events = append(w.events, ev)
 }
 
 func (w *Window) input(e id) bool {
-	ev := Event{Kind: int(msg(e, "type"))}
-	flags := msg(e, "modifierFlags")
-	ev.Shift, ev.Command = flags&(1<<17) != 0, flags&(1<<20) != 0
-	ev.Option, ev.Control = flags&(1<<19) != 0, flags&(1<<18) != 0
+	ev := nativeEvent(e, int(msg(e, "type")))
 	switch ev.Kind {
 	case 12: // flagsChanged
 		w.events = append(w.events, ev)
@@ -201,7 +207,7 @@ func editAction(_ id, action objc.SEL, _ id) {
 	}
 	for _, entry := range editCommands {
 		if action == sel(entry.action) {
-			w.events = append(w.events, Event{Kind: Key, Command: true, Text: entry.key})
+			w.events = append(w.events, Event{Kind: EditMenu, Text: entry.key})
 			Wake()
 			return
 		}

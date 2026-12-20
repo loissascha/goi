@@ -135,7 +135,7 @@ func Run(o *Window) (runErr error) {
 			if e.Kind == cocoa.Blur || e.Kind == cocoa.Leave {
 				bar.Leave(e.Kind == cocoa.Blur)
 			}
-			if e.Kind == cocoa.Key && e.Command && !e.Control && !e.Shift && !e.Option && !e.Repeat && e.Text == "v" {
+			if e.RequestsPaste() {
 				if id := o.PasteTarget(); f.Focused && id != "" {
 					w.Paste(id)
 					continue

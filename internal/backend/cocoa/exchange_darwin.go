@@ -39,7 +39,8 @@ func Clipboard(ctx context.Context, mime string, write bool, data []byte, limit 
 			return
 		}
 		defer pool()()
-		b, err := exchange(ctx, mime, write, data, limit)
+		board := msg(class("NSPasteboard"), "generalPasteboard")
+		b, err := exchange(ctx, board, mime, write, data, limit)
 		ch <- result{b, err}
 	}()
 	select {
@@ -50,8 +51,7 @@ func Clipboard(ctx context.Context, mime string, write bool, data []byte, limit 
 	}
 }
 
-func exchange(ctx context.Context, mime string, write bool, data []byte, limit int) ([]byte, error) {
-	board := msg(class("NSPasteboard"), "generalPasteboard")
+func exchange(ctx context.Context, board id, mime string, write bool, data []byte, limit int) ([]byte, error) {
 	if board == 0 {
 		return nil, errors.New("cannot open pasteboard")
 	}

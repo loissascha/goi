@@ -48,6 +48,22 @@ func TestCocoaEditing(t *testing.T) {
 
 func BenchmarkCocoaFrame(b *testing.B) { benchmarkIncrementalFrame(b) }
 
+func TestCocoaMenuAndPastePreserveModifiers(t *testing.T) {
+	var s windowState
+	s.targets = []target{{id: "field", edit: true}}
+	s.focus = "field"
+	in := s.backendInput()
+	cocoa.Deliver(&in, cocoa.Event{Kind: cocoa.Move, Shift: true}, 1, 100)
+	cocoa.Deliver(&in, cocoa.Event{Kind: cocoa.EditMenu, Text: "a"}, 1, 100)
+	if s.mods != ModShift || len(s.actions["field"]) != 1 || s.actions["field"][0].key != keySelectAll {
+		t.Fatal("menu select all", s.mods, s.actions)
+	}
+	cocoa.Deliver(&in, cocoa.Event{Kind: cocoa.Paste, Target: "field", Text: "λ"}, 1, 100)
+	if s.mods != ModShift || len(s.actions["field"]) != 2 || s.actions["field"][1].text != "λ" {
+		t.Fatal("paste", s.mods, s.actions)
+	}
+}
+
 func TestCocoaLeaveBlurAndPaste(t *testing.T) {
 	var s windowState
 	s.targets = []target{{id: "field", edit: true}, {id: "other", edit: true}}

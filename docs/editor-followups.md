@@ -22,6 +22,17 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Desktop exchange validation
 
+### Cocoa regression pass
+
+2026-12-20, `d7e8c1b` plus this pass, `goicocoa` software and Metal on Apple M4. [Environment and results](platform-parity.md#2026-12-20-regression-pass). No Pici workaround removed.
+
+- [x] `GOI_TEST_COCOA=1 CGO_ENABLED=0 go test -count=1 ./internal/backend/cocoa` checks modifier tracking on entry/exit, outside release, close veto, picker hints and private pasteboard exchange. A temporary overlay redirected the general board to a disposable named board for `TestClipboardLive` and separate Goi → Swift/AppKit → Goi processes. Swift appended to 1.95 MB of Unicode text, reversed two `NSURL`s with escaped characters and edited a 2×2 PNG while preserving alpha 128. Each writer exited before the reader started. macOS logged `sandbox_extension_consume failed` during the live test; these checks establish path transfer, not sandbox file access.
+- [x] Race-enabled `examples/editor` with native synthetic events: double-click `mountain_lake`, replace with `é`, Edit → Select All, Cut, Paste, Command-Right, Option-Delete and Command-Delete. Triple-click the first wrapped line and replace it with `λ`. `examples/workspace` at 1.25× UI scale: Ctrl-Tab and reverse, Command-K → `read` → Enter, edit Reading list, undo/redo, toggle inspector twice. Command-W prompted for the dirty document, another Command-W left the modal intact. Tab → Enter canceled both document and native close prompts. Command-S then Command-W removed only the saved tab.
+- [x] `GOI_TEST_METAL=1 MTL_DEBUG_LAYER=1 CGO_ENABLED=0 go test -count=1 ./internal/backend/cocoa -run TestMetal` exercises a magnified opaque red/transparent green pair over blue with a white atlas gutter. Software vs offscreen Metal full-frame comparisons used a temporary overlay at 1×, 1.25× and 2×.
+- [ ] Nearest sampling: substitute `DrawImage` for `DrawImageLinear` in `examples/layers` at 1.25×. Of the RGB channels, 293 differed by more than three levels (maximum 171); `examples/studio` without `-smooth` had six such channels at 2×. `examples/vector` at 2× differed at one pixel (701,373), cream on software and dark blue on Metal. Investigate texel ties and edge coverage before promising exact equality.
+
+### Other desktop checks
+
 - [x] Round 6B, private Xvfb: send `file:///tmp/one%20two` and `file:///tmp/three` from **Drag files out** to another Goi process and a GTK 3 URI target. Both received the list. `xclip` still read the GNOME copy offer after the GTK drop. `TestXdndSource` covers delayed status, acceptance, rejection, cancellation, timeout and replacement. `TestFileDragSource` simulates the Wayland press, pipe write, simultaneous clipboard ownership and cancellation.
 - [x] SDL3 with an active window on Xvfb: exchanged text, PNG and file references with `xclip` through SDL. `TestClipboardService` covers copying before free, limits, cancellation and close. `TestClipboardDIB` checks padded top-down rows, transparency, truncation and dimensions without a Windows desktop.
 - [x] Changing `Xft.dpi` through 120, 192 and 96 updated the exchange label to 1.25×, 2× and 1×. `TestX11DecorationScale` checks title bars and size hints. `TestOutputTransitions` simulates multiple Wayland outputs, removal and a preferred scale. `TestClipboardModifiers`, `TestScopedShortcuts` and `TestDocumentCloseKey` cover editing, menu and modal routing.
@@ -53,7 +64,7 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 - [x] X11 on Xvfb: [Studio comparison](widgets/images.md#bilinear-filtering) at fit and after eight wheel steps. In the 530×315 landscape sample, RGB channels differed by at most one level between software and GLES. No Pici workaround removal verified.
 
 - [x] Linux X11 and SDL3 on Xvfb: `go run ./examples/studio` (add `-tags sdl3` before the package). Drag a gradient stop, toggle Smooth, wheel over the landscape and drag to pan. Try the searchable font list, Next and Tab in the caption. `advanced_editor_test.go` covers selection, undo, a 100,001-line layout, synthetic preedit/commit/cancel, font cache cleanup, stop cancellation, source coordinates, dynamic preview reuse and software checkerboards at 1×, 1.25× and 2×. No Pici workaround removal verified.
-- [ ] Repeat on physical fractional-DPI displays, Wayland, Cocoa and Win32. Verify the Metal shader on macOS; Go cross-compilation only embeds its source. Compare smooth preview cost and alpha against application resampling.
+- [ ] Repeat on physical fractional-DPI displays, Wayland, Cocoa and Win32. Compare smooth preview cost and alpha against application resampling. See the [Metal shader checks](#cocoa-regression-pass).
 
 ## Desktop workspace validation
 
@@ -95,7 +106,7 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 - [x] Round 7B: `go run ./examples/vector` on X11/Xvfb with software, GLES and SDL3 software. Dragged a Bézier handle, rotated, zoomed and hid guides; Reset restored identical canvas pixels on each renderer. `GOI_GLES_LIVE=1 EGL_PLATFORM=surfaceless go test -count=1 . -run 'TestPath|TestTransform'` compares software and GLES at 1×, 1.25× and 2× and checks winding, transparency, clipping, cache release and inverse mapping. Physical displays, Metal and GoGPU presentation still need runtime checks. No application workaround removal verified.
 
-- [ ] **Per-image filtering follow-up.** Verify Metal and evaluate native SDL and GoGPU sampling. Compare `BenchmarkViewportPixels` with `GOI_GLES_LIVE=1 go test ./internal/render/gles -bench BenchmarkGLESImageUpload`; add SDL and end-to-end present timing. Pici currently resamples on the CPU.
+- [ ] **Per-image filtering follow-up.** Evaluate native SDL and GoGPU sampling and investigate [Metal nearest differences](#cocoa-regression-pass). Compare `BenchmarkViewportPixels` with `GOI_GLES_LIVE=1 go test ./internal/render/gles -bench BenchmarkGLESImageUpload`; add SDL and end-to-end present timing. Pici currently resamples on the CPU.
 - [ ] **Cursors.** Add GoGPU shapes when supported; test Cocoa capture, missing Wayland cursor-shape protocol, fallback shapes and restoration. For image cursors define hotspot, DPI and resource ownership.
 - [ ] **Choosers and close.** Live-test filters, missing portal, cancellation, parent ownership and overwrite prompts. Avoid inferring guaranteed overwrite status from a filesystem check. Exercise OS close and application quit with multiple dirty tabs, canceled Save As and resource retention. GoGPU needs an earlier OS close notification for veto.
 - [ ] **Controls and layout.** Test 100% and 8192 px at multiple font sizes and scales. Consider minimum-width measurement and compact steppers. Extend modal diagnostics beyond page/modal if useful; define same-frame submission and external-close semantics before adding a dismissal callback. Test reusable selection anchors after filtering/reordering. Build an example with resizable, keyboard-adjustable splits, persistent inspector position and Tab order before designing docking.

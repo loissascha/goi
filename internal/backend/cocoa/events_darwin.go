@@ -24,7 +24,26 @@ var cocoaOptionKeys = map[string]backend.Key{
 	"\uf702": backend.KeyWordLeft, "\uf703": backend.KeyWordRight, "\x7f": backend.KeyDeleteWordLeft, "\uf728": backend.KeyDeleteWordRight,
 }
 
+func (e Event) RequestsPaste() bool {
+	if e.Text != "v" {
+		return false
+	}
+	return e.Kind == EditMenu || e.Kind == Key && e.Command && !e.Control && !e.Shift && !e.Option && !e.Repeat
+}
+
 func Deliver(in *backend.Input, e Event, zoom, height float32) {
+	// Paste completions and menu actions have no physical key transition
+	// or modifier snapshot. Keep the last native state intact.
+	switch e.Kind {
+	case Paste:
+		in.PasteTo(e.Target, e.Text)
+		return
+	case EditMenu:
+		if k := cocoaCommandKeys[e.Text]; k != backend.KeyNone {
+			in.Key(k, false)
+		}
+		return
+	}
 	mods := backend.Mods(e.Shift, e.Control, e.Option, e.Command)
 	in.SetMods(mods)
 	if in.Pen != nil {
@@ -40,8 +59,6 @@ func Deliver(in *backend.Input, e Event, zoom, height float32) {
 		if e.Kind == Blur {
 			in.Blur()
 		}
-	case Paste:
-		in.PasteTo(e.Target, e.Text)
 	case Down, Up:
 		in.Button(e.X/zoom, e.Y/zoom, e.Kind == Down)
 	case RightDown, RightUp, MiddleDown, MiddleUp:

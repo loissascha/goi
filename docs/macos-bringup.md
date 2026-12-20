@@ -42,16 +42,16 @@ GOI_TEST_COCOA=1 GOI_TEST_METAL=1 CGO_ENABLED=0 go test -p 1 -run '^$' -bench 'B
 
 Apple M4, arm64, 2026-12-14, microseconds per operation:
 
-| Workload | 1080p | 2160p |
-|---|---:|---:|
-| Full software frame | 1106 | 4025 |
-| Incremental software frame, progress change | 82 | 97 |
-| Incremental software frame, unchanged | 73 | 74 |
-| Copy entire bitmap into AppKit storage | 131 | 737 |
-| Copy 256×64 pixels into AppKit storage | 1.44 | 1.51 |
-| Offscreen Metal clear and two small clipped draws, including completion wait | 446 | 494 |
+| Workload | 1080p | 2160p | Dec 20 retest, 1080p | Dec 20 retest, 2160p |
+|---|---:|---:|---:|---:|
+| Full software frame | 1106 | 4025 | 1492 | 5865 |
+| Incremental software frame, progress change | 82 | 97 | 96.6 | 106 |
+| Incremental software frame, unchanged | 73 | 74 | 74.4 | 74.4 |
+| Copy entire bitmap into AppKit storage | 131 | 737 | 154 | 950 |
+| Copy 256×64 pixels into AppKit storage | 1.44 | 1.51 | 1.71 | 1.72 |
+| Offscreen Metal clear and two small clipped draws, including completion wait | 446 | 494 | 411 | 549 |
 
-These are separate workloads. The copy excludes AppKit compositing; the Metal pass excludes display pacing and uses a smaller scene than the software frame. They do not measure end-to-end frame rates.
+These are separate workloads. The copy excludes AppKit compositing; the Metal pass excludes display pacing and uses a smaller scene than the software frame. They do not measure end-to-end frame rates. The [December 20 run](platform-parity.md#2026-12-20-regression-pass) used three 1× displays and overlapped a Swift clipboard probe. The two runs are not a controlled comparison of revisions.
 
 ## 2. Keep the menu bar alive without a window
 

@@ -9,6 +9,8 @@ import (
 	"os"
 	"testing"
 	"unsafe"
+
+	"github.com/loissascha/goi/internal/render"
 )
 
 func TestMetal(t *testing.T) {
@@ -41,6 +43,9 @@ func exerciseMetal(t *testing.T) (err error) {
 	t.Log(m.Name())
 	frame := metalFixture()
 	if err := checkMetalPixels(m, frame); err != nil {
+		return err
+	}
+	if err := checkMetalFiltering(m); err != nil {
 		return err
 	}
 	// Exercise slot reuse, a changed drawable size and atlas replacement.
@@ -84,20 +89,20 @@ func metalFixture() MetalFrame {
 		Batches:  []MetalBatch{{Clip: image.Rect(2, 1, 7, 5), Count: 6}, {Clip: image.Rect(0, 0, 10, 8), First: 6, Count: 6}}}
 }
 
-// Only this offscreen test reads back GPU pixels. Production drawables
-// remain framebuffer-only and are presented directly by Core Animation.
-func checkMetalPixels(m *Metal, f MetalFrame) error {
+// Only offscreen tests read back GPU pixels. Production drawables remain
+// framebuffer-only and are presented directly by Core Animation.
+func metalPixels(m *Metal, f MetalFrame) ([]byte, error) {
 	w, h := f.Size.X, f.Size.Y
 	desc := msg(class("MTLTextureDescriptor"), "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", bgra8, w, h, false)
 	msg(desc, "setUsage:", 4) // render target
 	tex := msg(m.device, "newTextureWithDescriptor:", desc)
 	if tex == 0 {
-		return fmt.Errorf("cannot allocate test target")
+		return nil, fmt.Errorf("cannot allocate test target")
 	}
 	defer msg(tex, "release")
 	cmd, err := m.encode(f, tex)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if msg(tex, "storageMode") == 1 { // managed on discrete GPUs
 		blit := msg(cmd, "blitCommandEncoder")
@@ -107,10 +112,19 @@ func checkMetalPixels(m *Metal, f MetalFrame) error {
 	msg(cmd, "commit")
 	msg(cmd, "waitUntilCompleted")
 	if e := msg(cmd, "error"); e != 0 {
-		return fmt.Errorf("Metal readback: %s", text(msg(e, "localizedDescription")))
+		return nil, fmt.Errorf("Metal readback: %s", text(msg(e, "localizedDescription")))
 	}
 	pix := make([]byte, w*h*4)
 	msg(tex, "getBytes:bytesPerRow:fromRegion:mipmapLevel:", &pix[0], w*4, metalRegion{W: uintptr(w), H: uintptr(h), D: 1}, 0)
+	return pix, nil
+}
+
+func checkMetalPixels(m *Metal, f MetalFrame) error {
+	pix, err := metalPixels(m, f)
+	if err != nil {
+		return err
+	}
+	w, h := f.Size.X, f.Size.Y
 	for y := range h {
 		for x := range w {
 			got := [4]byte(pix[4*(y*w+x):])
@@ -127,6 +141,42 @@ func checkMetalPixels(m *Metal, f MetalFrame) error {
 					return fmt.Errorf("pixel (%d,%d) BGRA %v want %v", x, y, got, want)
 				}
 			}
+		}
+	}
+	return nil
+}
+
+// Draw a magnified opaque red / transparent green pair over blue.
+// Neither the transparent RGB nor the white atlas gutter should bleed in.
+func checkMetalFiltering(m *Metal) error {
+	r := render.Frame{Atlas: image.NewRGBA(image.Rect(0, 0, 4, 4))}
+	for y := range 4 {
+		for x := range 4 {
+			r.Atlas.SetRGBA(x, y, color.RGBA{255, 255, 255, 255})
+		}
+	}
+	r.Atlas.SetRGBA(1, 1, color.RGBA{R: 255, A: 255})
+	r.Atlas.SetRGBA(2, 1, color.RGBA{G: 255})
+	for _, p := range []image.Point{{0, 0}, {1, 0}, {1, 1}, {0, 0}, {1, 1}, {0, 1}} {
+		r.Vertices = append(r.Vertices, render.Vertex{
+			Position: render.Point{X: float32(p.X * 4), Y: float32(p.Y * 2)},
+			Color:    render.FloatColor{R: 1, G: 1, B: 1, A: 1},
+			TexCoord: render.Point{X: float32(1+2*p.X) / render.AtlasSize, Y: float32(1+p.Y) / render.AtlasSize},
+		})
+	}
+	f := MetalFrame{Size: image.Pt(4, 2), Background: [3]float32{0, 0, 1}, Atlas: r.Atlas,
+		Vertices: r.VertexBytes(), Batches: []MetalBatch{
+			{Clip: image.Rect(0, 0, 4, 1), Count: 6, Linear: image.Rect(1, 1, 3, 2)},
+			{Clip: image.Rect(0, 1, 4, 2), Count: 6},
+		}}
+	pix, err := metalPixels(m, f)
+	if err != nil {
+		return err
+	}
+	for i, red := range []int{255, 191, 64, 0, 255, 255, 0, 0} {
+		got := [4]byte(pix[4*i:])
+		if dr, db := int(got[2])-red, int(got[0])-(255-red); dr < -1 || dr > 1 || db < -1 || db > 1 || got[1] != 0 || got[3] != 255 {
+			return fmt.Errorf("filter pixel (%d,%d) BGRA %v want [%d 0 %d 255]", i%4, i/4, got, 255-red, red)
 		}
 	}
 	return nil

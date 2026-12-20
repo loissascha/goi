@@ -3,9 +3,13 @@
 package cocoa
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,6 +20,9 @@ import (
 )
 
 func exerciseDesktop(w *Window, dir string) error {
+	if err := exerciseExchange(); err != nil {
+		return err
+	}
 	if err := exercisePaste(w); err != nil {
 		return err
 	}
@@ -34,11 +41,50 @@ func exerciseDesktop(w *Window, dir string) error {
 	}
 	for _, o := range []PanelOptions{
 		{Parent: w.Parent, Title: "Choose folders", Multiple: true, Directory: true},
-		{Parent: w.Parent, Title: "Save as", Save: true, Name: "Goi example.txt"},
+		{Parent: w.Parent, Title: "Save as", Save: true, Name: "Goi example.txt", InitialDirectory: dir, Extensions: []string{"txt", "md"}},
 	} {
 		if err := exercisePanel(w, o); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+func exerciseExchange() error {
+	board := msg(class("NSPasteboard"), "pasteboardWithUniqueName")
+	defer msg(board, "releaseGlobally")
+	img := image.NewNRGBA(image.Rect(0, 0, 2, 2))
+	img.SetNRGBA(1, 1, color.NRGBA{255, 40, 9, 128})
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		return err
+	}
+	ctx := context.Background()
+	for _, sample := range []struct {
+		mime string
+		data []byte
+	}{
+		{"text/plain;charset=utf-8", bytes.Repeat([]byte("λ 世界\n"), 150000)},
+		{"image/png", buf.Bytes()},
+		{"text/uri-list", []byte("file:///tmp/a%20b\r\nfile:///tmp/%CE%BB%23%25\r\n")},
+	} {
+		mime, data := sample.mime, sample.data
+		if _, err := exchange(ctx, board, mime, true, data, len(data)); err != nil {
+			return fmt.Errorf("publish %s: %w", mime, err)
+		}
+		if _, err := exchange(ctx, board, mime, false, nil, len(data)-1); err == nil {
+			return fmt.Errorf("%s exceeded read limit", mime)
+		}
+		got, err := exchange(ctx, board, mime, false, nil, len(data))
+		if err != nil || !bytes.Equal(got, data) {
+			return fmt.Errorf("%s read %d of %d bytes: %v", mime, len(got), len(data), err)
+		}
+	}
+	if paths := dropPaths(board); !slices.Equal(paths, []string{"/tmp/a b", "/tmp/λ#%"}) {
+		return fmt.Errorf("native file items: %q", paths)
+	}
+	if _, err := exchange(ctx, board, "image/png", false, nil, 1024); !errors.Is(err, ErrNoFormat) {
+		return fmt.Errorf("replaced PNG still available: %v", err)
 	}
 	return nil
 }
@@ -93,6 +139,28 @@ func exercisePanel(w *Window, o PanelOptions) error {
 			obj := activePanel.obj
 			checked = true
 			if o.Save {
+				dir, err := panelPath(msg(obj, "directoryURL"))
+				if err != nil {
+					return err
+				}
+				// AppKit can resolve /var to /private/var.
+				got, err := os.Stat(dir)
+				if err != nil {
+					return err
+				}
+				want, err := os.Stat(o.InitialDirectory)
+				if err != nil || !os.SameFile(got, want) {
+					return fmt.Errorf("save directory %q want %q: %v", dir, o.InitialDirectory, err)
+				}
+				types := msg(obj, "allowedFileTypes")
+				if int(msg(types, "count")) != len(o.Extensions) {
+					return errors.New("save filters missing")
+				}
+				for i, ext := range o.Extensions {
+					if text(msg(types, "objectAtIndex:", i)) != ext {
+						return fmt.Errorf("missing save filter %q", ext)
+					}
+				}
 				if text(msg(obj, "nameFieldStringValue")) != o.Name {
 					return errors.New("save suggestion lost")
 				}
