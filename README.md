@@ -1,6 +1,6 @@
 # Goi
 
-Goi is an immediate-mode GUI library for desktop and [browser](docs/web.md) Go applications. Keep state in ordinary Go variables and declare controls in a frame callback. The default backend needs no SDL installation.
+Goi is an immediate-mode GUI library for Go applications on desktop, in the [browser](docs/web.md) and on [Android](docs/android.md). Browser and Android support are experimental. Keep state in ordinary Go variables and declare controls in a frame callback. The default backend needs no SDL installation.
 
 **[Widgets and layout](docs/widgets/README.md)** · **[Application guide](docs/guide.md)** · [Shipping an app](docs/shipping.md) · [Desktop roadmap](docs/widget-roadmap.md#round-6--desktop-integration)
 
@@ -22,7 +22,13 @@ From this repository, run `go run ./cmd/goi-web -serve ./examples/showcase` and 
 
 ## Try Android
 
-The development checkout after v1.7.0 includes an experimental native Android backend. From the repository root, run `go run ./cmd/goi-android -id io.goi.tasks -name Tasks -o dist/android/tasks.apk ./examples/todo` with the [Android toolchain](docs/android.md#setup). See [install on a phone](docs/android.md#usb-phone), [run on an emulator](docs/android.md#emulator) and [release requirements](docs/android-release.md). The builder currently produces debug APKs only.
+Native Android support starts with [v1.8.0](docs/releases/v1.8.0.md). The builder produces signed **debug APKs** for testing. Set up the [Android toolchain](docs/android.md#setup), then [build your own app](docs/android.md#your-own-go-module) or try Tasks from this repository:
+
+```sh
+go run ./cmd/goi-android -id io.goi.tasks -name Tasks -o dist/android/tasks.apk ./examples/todo
+```
+
+See [install on a phone](docs/android.md#usb-phone), [run on an emulator](docs/android.md#emulator) and [production release requirements](docs/android-release.md).
 
 ## Hello, world
 

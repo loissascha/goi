@@ -7,6 +7,8 @@ The optional `github.com/loissascha/goi/storage` package stores bytes by key. It
 | `storage.Persistent(id)` | IndexedDB, shared by tabs on the same origin | Files under `os.UserConfigDir()/goi/storage` |
 | `storage.Session(id)` | `sessionStorage`, scoped to the current tab and origin, survives reload | Process memory |
 
+On [Android](android.md), the Goi Activity sets the configuration directory to the app's private files directory before `main`. Persistent data survives a normal update with the same application ID and signing key. Clearing app data or uninstalling removes it. Session data lasts only as long as the process.
+
 These APIs require Goi v1.7.0 or newer. A web app can also use `syscall/js` directly in a `_js.go` file to reach IndexedDB, `localStorage`, `sessionStorage` or `document.cookie`. Cookies travel with matching HTTP requests. For login sessions, have the server set a `Secure`, `HttpOnly` cookie with an appropriate `SameSite` policy. Browser scripts cannot read `HttpOnly` cookies.
 
 ## Save and restore

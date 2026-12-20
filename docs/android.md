@@ -2,7 +2,7 @@
 
 [Application guide](guide.md) · [Your own module](#your-own-go-module) · [USB phone](#usb-phone) · [Emulator](#emulator) · [Release checklist](android-release.md)
 
-The development checkout after v1.7.0 includes `goiandroid`, an experimental native backend. It runs one `goi.Run` window. A Java Activity forwards input and displays the software renderer's bitmap. The builder uses a temporary Go overlay to add the JNI entry point. You can keep your existing Go `main` and frame callback.
+[Goi v1.8.0](releases/v1.8.0.md) introduces `goiandroid`, an experimental native backend. It runs one `goi.Run` window. A Java Activity forwards input and displays the software renderer's bitmap. The builder uses a temporary Go overlay to add the JNI entry point. You can keep your existing Go `main` and frame callback.
 
 **Current output: signed debug APKs for testing.** See [Android releases](android-release.md) before planning distribution. If you already have `tasks.apk`, skip the build and use [ADB](#usb-phone) or [install directly](#install-without-adb).
 
@@ -48,16 +48,26 @@ Put flags before the main package (default `.`). The minimum Android version is 
 
 ## Your own Go module
 
-In an existing module that imports Goi, use the local checkout containing Android support. Replace the absolute path below. Keep this machine-specific replacement local.
+Run these commands from your application's module after [setup](#setup). If the module already uses a newer Goi version, skip `go get`. Check for a local `replace` directive or Go workspace override if `go list` shows a different source than expected.
 
 ```sh
-go mod edit -replace github.com/loissascha/goi=/absolute/path/to/goi
+go get github.com/loissascha/goi@v1.8.0
 go mod tidy
+go list -m github.com/loissascha/goi
 go run github.com/loissascha/goi/cmd/goi-android \
   -id com.example.notes.debug -name "Notes Dev" -o dist/android/notes.apk .
+adb -d install -r dist/android/notes.apk
+adb -d shell am start -W -n com.example.notes.debug/io.goi.GoiActivity
 ```
 
-Use `./cmd/notes` instead of `.` if that contains `main`. For the install commands below, substitute `dist/android/notes.apk` and `com.example.notes.debug`. Keep `io.goi.GoiActivity` after the slash. Leave `Options.Renderer` empty or set it to `software`. Use [portable storage](storage.md) for app-private files and save during use: Android may stop the process without calling close handlers.
+Use `./cmd/notes` instead of `.` if that contains `main`. Choose your own `-id` and use it before the slash in the launch command. Keep `io.goi.GoiActivity` after the slash. For an emulator, substitute `-e` for `-d`. The builder runs from the same Goi module version as your app. For development against a checkout, see [local replacements](starters.md#copy-into-your-own-module).
+
+### Porting an existing app
+
+- Start with a single-window app that works offline. Leave `Options.Renderer` empty or set it to `software`. Lay out controls using the available space: rotation and the keyboard can change it.
+- Embed bundled resources with `//go:embed`. Use [portable storage](storage.md) for app-private data and save during use: Android may stop the process without calling close handlers. Desktop paths and file chooser workflows need alternatives.
+- Check Linux-specific dependencies. Go also selects `_linux.go` files on Android. Use `//go:build linux && !android` for desktop-only code and `_android.go` for the alternative implementation.
+- The [generated manifest](../cmd/goi-android/AndroidManifest.xml) requests no permissions, including `android.permission.INTERNET`. Apps that call network services need a custom manifest and build pipeline. The builder has no permission flag. Native document pickers, audio output, GPU rendering and multiple windows are also unavailable in this version.
 
 ## USB phone
 
