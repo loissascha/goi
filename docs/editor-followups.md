@@ -6,7 +6,11 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 - [x] `goiandroid` software, Linux host, x86_64 Android 37.1 emulator: tap a checklist item and rotate; the check and progress survive. In `todo`, type with the soft keyboard and injected keys, submit, force-stop and relaunch; the task returns. See [Android setup](android.md). No Pici workaround removed.
 - [x] `goiandroid` software, Pixel 9 Pro XL, Android 17 (API 37), ARM64: user tested `io.goi.tasks` from `examples/todo`. Sizing and fonts looked normal, input felt responsive, scrolling, adding and clearing tasks worked, rotation worked and saved tasks returned after closing and reopening. No measured frame times or Pici workaround removal.
-- [ ] Check multi-touch, keyboard composition, background/resume and frame pacing on hardware. See [device checks](android.md#device-checks).
+- [x] Pixel 9 Pro XL, `goiandroid` software, `startertext` at `d7e8c1b`: user confirmed newlines, German characters, scrollbar, deletion, rotation and app switching. Enter showed a checkmark, emoji were invisible, holding a word did nothing and Back required refocusing elsewhere before reopening the keyboard.
+- [x] Android 37.1 x86_64 emulator, software, local changes after `d7e8c1b`: a prefilled `startertext` copy showed Return, highlighted München on hold, reopened the keyboard after Back with one tap and displayed 😍 from the keyboard in color. `TestTouchWordSelection` checks extending selection by dragging. No Pici workaround removed.
+- [x] Pixel 9 Pro XL, Android 17 ARM64, `goiandroid` software: the user retested `startertext` and confirmed that Back followed by a tap in the same field reopened the keyboard, the multiline keyboard showed Enter and long-press selection worked.
+- [ ] **Selection handles and edit menu.** In `startertext`, hold a word and lift the finger. The user confirmed that the highlight appears without draggable endpoints or a floating Cut/Copy menu. Add handles and clipboard actions, then verify both endpoints and copying text between apps.
+- [ ] Check multi-touch, keyboard composition, emoji (including compound sequences) and frame pacing on hardware. See [device checks](android.md#device-checks).
 
 ## Browser validation
 

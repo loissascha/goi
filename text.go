@@ -11,6 +11,7 @@ import (
 )
 
 type glyph struct {
+	color   *image.NRGBA
 	texture *Texture
 	bounds  image.Rectangle
 	advance fixed.Int26_6
@@ -142,6 +143,9 @@ func (c *textCache) resize(size float32) error {
 		c.face, err = c.stack.open(opts)
 	}
 	c.size = pixels
+	if err == nil && platformFont != nil {
+		c.face = platformFont(c.face, pixels)
+	}
 	c.glyphs = make(map[rune]glyph)
 	return err
 }
@@ -152,6 +156,11 @@ func (c *textCache) glyph(r *Renderer, ch rune) (glyph, error) {
 	}
 	b, mask, origin, adv, _ := c.face.Glyph(fixed.Point26_6{}, ch)
 	g := glyph{bounds: b, advance: adv}
+	if rgba, ok := mask.(*image.NRGBA); ok && rgba != nil {
+		g.color = rgba
+		c.glyphs[ch] = g
+		return g, nil
+	}
 	if !b.Empty() && mask != nil {
 		w, h := b.Dx(), b.Dy()
 		// Both backends copy the pixels during newGlyphTexture. Reuse the
@@ -250,7 +259,15 @@ func (c *textCache) drawSpans(r *Renderer, b, visible Rect, s string, col Color,
 		if len(spans) > 0 && spans[0].Start <= start+at {
 			ink = colorOr(spans[0].Text, col)
 		}
-		if g.texture != nil && dst.X+dst.W > b.X {
+		if g.color != nil && dst.X+dst.W > b.X {
+			texture, err := placeImage(r, g.color, nil, image.Rectangle{}, false)
+			if err != nil {
+				return err
+			}
+			if err := drawMask(r, texture, dst, Color{R: 255, G: 255, B: 255, A: ink.A}); err != nil {
+				return err
+			}
+		} else if g.texture != nil && dst.X+dst.W > b.X {
 			if err := drawMask(r, g.texture, dst, ink); err != nil {
 				return err
 			}
@@ -260,3 +277,6 @@ func (c *textCache) drawSpans(r *Renderer, b, visible Rect, s string, col Color,
 	}
 	return nil
 }
+
+// Installed by platforms with a system font fallback at package initialization.
+var platformFont func(font.Face, int) font.Face

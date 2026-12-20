@@ -22,13 +22,14 @@ type Window struct {
 	OnDemand bool
 	Interval time.Duration
 
-	requests chan request
-	done     chan struct{}
-	history  render.History
-	touch    backend.Touch
-	next     time.Time
-	height   float32
-	editing  bool
+	requests     chan request
+	done         chan struct{}
+	history      render.History
+	touch        backend.Touch
+	next         time.Time
+	height       float32
+	editorFlags  int
+	showKeyboard bool
 }
 
 type request struct {
@@ -93,21 +94,20 @@ func Run(w *Window) error {
 // Flags shared with GoiActivity. A zero result means to retain the bitmap
 // and wait for input, a resize or an explicit application wake.
 const (
-	again  = 1
-	editor = 2
+	again     = 1
+	editor    = 2
+	multiline = 4
+	showIME   = 8
 )
 
 func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, now time.Time) (int, bool, error) {
 	if w.Dispatch() {
 		return 0, true, nil
 	}
-	flags := 0
-	if w.editing {
-		flags |= editor
-	}
 	if !fresh && now.Before(w.next) {
-		return flags | again, false, nil
+		return w.editorFlags | again, false, nil
 	}
+	flags := 0
 	w.next = now.Add(w.Interval)
 	w.State(false, false, focused)
 	w.touch.Inertia(&w.Config, now)
@@ -138,13 +138,18 @@ func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, no
 	if !w.OnDemand || w.touch.Coasting {
 		flags |= again
 	}
-	w.editing = w.Input.Editing()
-	if w.editing {
-		flags |= editor
-	} else {
-		flags &^= editor
+	w.editorFlags = 0
+	if w.Input.Editing() {
+		w.editorFlags = editor
+		if w.Input.Multiline() {
+			w.editorFlags |= multiline
+		}
+		if w.showKeyboard {
+			flags |= showIME
+		}
 	}
-	return flags, false, nil
+	w.showKeyboard = false
+	return flags | w.editorFlags, false, nil
 }
 
 func (w *Window) event(kind, id int, x, y float32, text string) (bool, error) {
@@ -152,8 +157,9 @@ func (w *Window) event(kind, id int, x, y float32, text string) (bool, error) {
 	switch kind {
 	case 0, 1, 2, 3:
 		name := [...]string{"pointerdown", "pointerup", "pointermove", "pointercancel"}[kind]
-		w.touch.Handle(&w.Config, func() {}, name, id, x, y, time.Now())
+		w.touch.Handle(&w.Config, func() { w.showKeyboard = in.Editing() }, name, id, x, y, time.Now())
 	case 4:
+		w.showKeyboard = false
 		w.touch.Reset()
 		in.Blur()
 		w.State(false, false, false)
@@ -163,6 +169,10 @@ func (w *Window) event(kind, id int, x, y float32, text string) (bool, error) {
 		return true, nil
 	case 7:
 		in.Text(text)
+	case 9:
+		if w.touch.Hold(&w.Config) {
+			w.showKeyboard = true
+		}
 	case 8:
 		switch id {
 		case 67:

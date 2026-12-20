@@ -51,6 +51,7 @@ type target struct {
 	id          string
 	box         Rect
 	edit        bool
+	multiline   bool
 	slider      bool
 }
 
@@ -158,6 +159,10 @@ func (i *input) send(id string, a action) {
 }
 
 func (i *input) button(x, y float32, down bool) {
+	i.pointerButton(x, y, down, false)
+}
+
+func (i *input) pointerButton(x, y float32, down, word bool) {
 	i.x, i.y = x, y
 	if down {
 		i.keyboardFocus = false
@@ -228,6 +233,10 @@ func (i *input) button(x, y float32, down bool) {
 		i.startItemDrag(id, x, y)
 		i.transition(id, LeftButton, true)
 		count := i.textClicks.press(id, x, y, i.now(), i.mods.Shift())
+		if word {
+			count = 2
+			i.textClicks = clickSequence{}
+		}
 		i.send(id, action{drag: true, press: true, clicks: count, x: x, y: y})
 		return
 	}
@@ -356,6 +365,27 @@ func (s *windowState) backendInput() backend.Input {
 			return false
 		},
 		Editing: s.editing,
+		Multiline: func() bool {
+			for _, t := range s.targets {
+				if t.id == s.focus && t.multiline {
+					return true
+				}
+			}
+			return false
+		},
+		PressWord: func(x, y float32) bool {
+			if s.popup != nil {
+				return false
+			}
+			id := s.hit(x, y)
+			for _, t := range s.targets {
+				if t.id == id && t.edit && !t.numeric {
+					s.pointerButton(x, y, true, true)
+					return s.capture == id
+				}
+			}
+			return false
+		},
 		HandlesCloseKey: func() bool {
 			k := Shortcut{Key: 'W', Mods: ModShortcut}
 			return s.popup != nil || s.panel != nil || s.modalID != "" || s.bindings[keyPress{k, ""}] || s.bindings[keyPress{k, s.focus}]

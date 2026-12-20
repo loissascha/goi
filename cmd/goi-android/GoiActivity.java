@@ -4,12 +4,15 @@ import android.app.Activity;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Insets;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
@@ -20,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 public final class GoiActivity extends Activity {
     private static native void runApp(String files, String cache);
     private static native void waitRedraw();
+    private static native void initEmoji();
     private static native int draw(Bitmap bitmap, float density, boolean fresh, boolean focused);
     private static native void event(int kind, int id, float x, float y, byte[] text);
 
@@ -30,6 +34,7 @@ public final class GoiActivity extends Activity {
     private Surface surface;
     static {
         System.loadLibrary("goi");
+        initEmoji();
         Thread notifier = new Thread(() -> {
             for (;;) {
                 waitRedraw();
@@ -39,6 +44,27 @@ public final class GoiActivity extends Activity {
         }, "Goi redraw");
         notifier.setDaemon(true);
         notifier.start();
+    }
+
+    // Called on a glyph cache miss. Use Android's installed emoji font.
+    private static int[] emoji(int codePoint, int size) {
+        String s = new String(Character.toChars(codePoint));
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTextSize(size);
+        if (!paint.hasGlyph(s)) return null;
+        Rect bounds = new Rect();
+        paint.getTextBounds(s, 0, s.length(), bounds);
+        if (bounds.isEmpty()) return null;
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        canvas.translate(size / 2f, size / 2f);
+        float scale = (float)size / Math.max(bounds.width(), bounds.height());
+        canvas.scale(scale, scale);
+        canvas.drawText(s, -bounds.exactCenterX(), -bounds.exactCenterY(), paint);
+        int[] pixels = new int[size * size];
+        bitmap.getPixels(pixels, 0, size, 0, 0, size, size);
+        bitmap.recycle();
+        return pixels;
     }
 
     @Override public void onCreate(Bundle state) {
@@ -100,7 +126,11 @@ public final class GoiActivity extends Activity {
 
     private static final class Surface extends View {
         Bitmap bitmap;
-        boolean paused, editing;
+        boolean paused, editing, multiline;
+        final Runnable hold = () -> {
+            event(9, 0, 0, 0, null);
+            postInvalidateOnAnimation();
+        };
         Surface(Activity activity) {
             super(activity);
             setFocusableInTouchMode(true);
@@ -122,11 +152,14 @@ public final class GoiActivity extends Activity {
             canvas.drawBitmap(bitmap, 0, 0, null);
             if ((flags & 1) != 0) postInvalidateOnAnimation();
             boolean wantsEditor = (flags & 2) != 0;
-            if (wantsEditor != editing) {
+            boolean wantsLines = (flags & 4) != 0;
+            boolean restart = wantsEditor != editing || wantsLines != multiline;
+            if (restart || (flags & 8) != 0) {
                 editing = wantsEditor;
+                multiline = wantsLines;
                 post(() -> {
                     InputMethodManager ime = getContext().getSystemService(InputMethodManager.class);
-                    ime.restartInput(this);
+                    if (restart) ime.restartInput(this);
                     if (editing) ime.showSoftInput(this, 0);
                     else ime.hideSoftInputFromWindow(getWindowToken(), 0);
                 });
@@ -135,6 +168,8 @@ public final class GoiActivity extends Activity {
 
         @Override public boolean onTouchEvent(MotionEvent e) {
             int a = e.getActionMasked(), index = e.getActionIndex();
+            if (a != MotionEvent.ACTION_MOVE) removeCallbacks(hold);
+            if (a == MotionEvent.ACTION_DOWN) postDelayed(hold, ViewConfiguration.getLongPressTimeout());
             float d = getResources().getDisplayMetrics().density;
             if (a == MotionEvent.ACTION_POINTER_DOWN) a = MotionEvent.ACTION_DOWN;
             if (a == MotionEvent.ACTION_POINTER_UP) a = MotionEvent.ACTION_UP;
@@ -162,7 +197,9 @@ public final class GoiActivity extends Activity {
         @Override public InputConnection onCreateInputConnection(EditorInfo info) {
             if (!editing) return null;
             info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
-            info.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI | EditorInfo.IME_ACTION_DONE;
+            if (multiline) info.inputType |= InputType.TYPE_TEXT_FLAG_MULTI_LINE;
+            info.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI |
+                (multiline ? EditorInfo.IME_FLAG_NO_ENTER_ACTION | EditorInfo.IME_ACTION_NONE : EditorInfo.IME_ACTION_DONE);
             return new BaseInputConnection(this, false) {
                 @Override public boolean commitText(CharSequence value, int cursor) {
                     text(value);

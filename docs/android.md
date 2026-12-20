@@ -118,7 +118,9 @@ adb -d shell am start -W -n io.goi.textcounter/io.goi.GoiActivity
 
 Type `café` and `München` on separate lines. Look for duplicated or missing characters, try backspace and check the caret near the bottom of the field. Rotate with the keyboard open. Press Back to dismiss it, tap again, then go Home and return via Recents. Record the keyboard app and the first step that behaves unexpectedly. This example does not persist drafts across process death.
 
-Basic text input is available. Full IME composition, predictive Back, accessibility, clipboard integration, document pickers, Android audio and GPU rendering remain open. See [validation notes](editor-followups.md#android-prototype).
+Multiline fields request a Return key. After hiding the keyboard with Back, tap the same field once to reopen it. Hold a word until it highlights, then drag before lifting to extend the selection. Type to replace it. Native selection handles and the floating edit menu remain open.
+
+Try `😀🚀👍` using the keyboard's emoji panel. The Android fallback draws individual supported emoji in color (U+1F300–U+1FAFF). Complex sequences such as families and skin-tone combinations may display as separate symbols. Full IME composition, predictive Back, accessibility, clipboard integration, document pickers, Android audio and GPU rendering remain open. See [validation notes](editor-followups.md#android-prototype).
 
 ## Troubleshooting
 

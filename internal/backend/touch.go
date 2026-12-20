@@ -22,6 +22,16 @@ func (t *Touch) Reset() {
 
 func (t *Touch) Active() bool { return len(t.points) != 0 }
 
+// Hold is called by the platform long-press timer. Leave non-editor holds
+// alone so their context click can still be delivered on release.
+func (t *Touch) Hold(w *Config) bool {
+	if len(t.points) != 1 || t.multi || t.direct || t.scrolling || w.Input.PressWord == nil {
+		return false
+	}
+	t.direct = w.Input.PressWord(t.start.x/w.Scale, t.start.y/w.Scale)
+	return t.direct
+}
+
 func distance(a, b contact) float64 {
 	return math.Hypot(float64(a.x-b.x), float64(a.y-b.y))
 }

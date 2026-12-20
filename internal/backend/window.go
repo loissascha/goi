@@ -84,6 +84,8 @@ type Config struct {
 // The UI owns focus, capture and action queues across updates.
 type Input struct {
 	DirectTouch              func(x, y float32) bool // drag the control instead of scrolling
+	PressWord                func(x, y float32) bool // begin a word selection, continuing as a drag
+	Multiline                func() bool
 	RevealFocus              func(height float32)
 	Editing                  func() bool                          // focused text target, including before the next draw
 	Preedit                  func(text string, start, length int) // Character offsets, before commit.

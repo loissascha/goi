@@ -6,7 +6,37 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/loissascha/goi/internal/backend"
 )
+
+func TestTouchWordSelection(t *testing.T) {
+	text := "one été three"
+	var ed TextEditor
+	s, draw := widgetFrames(t, func(u *UI) { u.TextArea("edit", "", &text, 150, TextAreaOptions{Editor: &ed}) })
+	w := backend.Config{Input: s.backendInput(), Scale: 1}
+	var touch backend.Touch
+	x := 34 + s.cache.width("one é", 1)
+	now := time.Now()
+	touch.Handle(&w, func() {}, "pointerdown", 1, x, 36, now)
+	if !touch.Hold(&w) || !w.Input.Multiline() {
+		t.Fatal("hold did not focus multiline editor")
+	}
+	draw()
+	if got := ed.SelectedText(text); got != "été" {
+		t.Fatal(got)
+	}
+	x = 34 + s.cache.width("one été t", 1)
+	touch.Handle(&w, func() {}, "pointermove", 1, x, 36, now)
+	touch.Handle(&w, func() {}, "pointerup", 1, x, 36, now)
+	draw()
+	if got := ed.SelectedText(text); got != "été three" {
+		t.Fatal(got)
+	}
+	if touch.Hold(&w) {
+		t.Fatal("hold after release")
+	}
+}
 
 func TestSelectionUnits(t *testing.T) {
 	for _, tt := range []struct {

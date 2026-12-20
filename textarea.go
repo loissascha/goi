@@ -78,8 +78,10 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 	face := u.typeface()
 	before := *value
 	sel, moved := u.input.fieldSelection(id, before, o.Editor)
-	if o.Indent > 0 && !o.ReadOnly && !u.disabled && len(u.targets) > 0 && u.targets[len(u.targets)-1].id == id {
-		u.targets[len(u.targets)-1].indent = true
+	if !o.ReadOnly && !u.disabled && len(u.targets) > 0 && u.targets[len(u.targets)-1].id == id {
+		t := &u.targets[len(u.targets)-1]
+		t.indent = o.Indent > 0
+		t.multiline = true
 	}
 	h := positive(o.LineHeight, u.Theme.FontSize+8)
 	b.Y += 4
