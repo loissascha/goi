@@ -28,6 +28,9 @@ var manifest string
 //go:embed GoiActivity.java
 var activity []byte
 
+//go:embed GoiCamera.java
+var cameraJava []byte
+
 var abis = map[string][2]string{
 	"arm64-v8a": {"arm64", "aarch64"},
 	"x86_64":    {"amd64", "x86_64"},
@@ -40,6 +43,7 @@ func main() {
 	abi := flag.String("abi", "arm64-v8a,x86_64", "comma-separated Android ABIs")
 	internet := flag.Bool("internet", false, "request android.permission.INTERNET for network access")
 	microphone := flag.Bool("microphone", false, "enable runtime microphone permission requests")
+	camera := flag.Bool("camera", false, "enable runtime camera permission requests")
 	flag.Parse()
 	pkg := "."
 	if flag.NArg() == 1 {
@@ -47,7 +51,7 @@ func main() {
 	} else if flag.NArg() > 1 {
 		log.Fatal("usage: goi-android [options] [main-package]")
 	}
-	app := manifestOptions{ID: *id, Name: *name, Internet: *internet, Microphone: *microphone}
+	app := manifestOptions{ID: *id, Name: *name, Internet: *internet, Microphone: *microphone, Camera: *camera}
 	if err := build(pkg, app, *out, strings.Split(*abi, ",")); err != nil {
 		log.Fatal(err)
 	}
@@ -77,6 +81,7 @@ type manifestOptions struct {
 	ID, Name   string
 	Internet   bool
 	Microphone bool
+	Camera     bool
 }
 
 func (app manifestOptions) render() ([]byte, error) {
@@ -126,7 +131,16 @@ func build(pkg string, app manifestOptions, out string, targets []string) error 
 	if app.Microphone {
 		java = bytes.Replace(activity, []byte("MIC_ENABLED = false"), []byte("MIC_ENABLED = true"), 1)
 	}
-	for file, data := range map[string][]byte{"AndroidManifest.xml": xmlFile, "GoiActivity.java": java, "entry.go": entry} {
+	if app.Camera {
+		java = bytes.ReplaceAll(java, []byte("// CAMERA: "), nil)
+	}
+	files := map[string][]byte{"AndroidManifest.xml": xmlFile, "GoiActivity.java": java, "entry.go": entry}
+	sources := []string{path("GoiActivity.java")}
+	if app.Camera {
+		files["GoiCamera.java"] = cameraJava
+		sources = append(sources, path("GoiCamera.java"))
+	}
+	for file, data := range files {
 		if err = os.WriteFile(path(file), data, 0600); err != nil {
 			return err
 		}
@@ -174,7 +188,7 @@ func build(pkg string, app manifestOptions, out string, targets []string) error 
 		}
 		os.Remove(strings.TrimSuffix(lib, ".so") + ".h")
 	}
-	if err = run(nil, "javac", "--release", "8", "-cp", jar, "-d", path("classes"), path("GoiActivity.java")); err != nil {
+	if err = run(nil, "javac", append([]string{"--release", "8", "-cp", jar, "-d", path("classes")}, sources...)...); err != nil {
 		return err
 	}
 	classes, err := filepath.Glob(path("classes/io/goi/*.class"))

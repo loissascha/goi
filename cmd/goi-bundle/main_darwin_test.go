@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"debug/macho"
 	"image"
 	"image/png"
@@ -8,7 +9,28 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"text/template"
 )
+
+func TestMediaPermissions(t *testing.T) {
+	for _, camera := range []string{"", "Video & preview"} {
+		for _, mic := range []string{"", "Input level"} {
+			o := options{Camera: camera, Microphone: mic}
+			var b bytes.Buffer
+			if err := template.Must(template.New("plist").Parse(plist)).Execute(&b, o); err != nil {
+				t.Fatal(err)
+			}
+			keys := []byte(o.entitlements())
+			if bytes.Contains(b.Bytes(), []byte("NSCameraUsageDescription")) != (camera != "") ||
+				bytes.Contains(b.Bytes(), []byte("NSMicrophoneUsageDescription")) != (mic != "") ||
+				bytes.Contains(keys, []byte("device.camera")) != (camera != "") ||
+				bytes.Contains(keys, []byte("device.audio-input")) != (mic != "") ||
+				(camera != "" && !bytes.Contains(b.Bytes(), []byte("Video &amp; preview"))) {
+				t.Fatal(b.String(), string(keys))
+			}
+		}
+	}
+}
 
 // Launch a real bundled executable without opening a window. Verify that
 // Foundation recognizes the identity and the project built with Cocoa.

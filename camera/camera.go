@@ -49,8 +49,8 @@ func validSize(w, h int) bool {
 	return w > 0 && h > 0 && w <= 8192 && h <= 8192 && w*h <= 4096*4096
 }
 
-// Open requests capture. In browsers call from a user action; permission
-// failures arrive through Read. Always close a successfully opened stream.
+// Open requests capture. In browsers call from a user action. Permission and
+// setup errors may arrive through Read. Always close a successfully opened stream.
 func Open(o Options) (*Stream, error) {
 	if o.Width == 0 && o.Height == 0 {
 		o.Width, o.Height = 640, 480
@@ -66,8 +66,9 @@ func Open(o Options) (*Stream, error) {
 }
 
 // Read waits for the next frame and returns caller-owned, zero-origin pixels.
-// Pass nil to allocate, or pass a previous frame to reuse its storage. Do not
-// reuse a frame that is still being displayed. Cancellation ends this read only.
+// Pass nil to allocate, or transfer a previous frame back to the stream for
+// reuse. After passing it in, only use the returned frame. Never recycle a
+// frame still being displayed. Cancellation ends this read only.
 func (s *Stream) Read(ctx context.Context, reuse *image.NRGBA) (*image.NRGBA, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

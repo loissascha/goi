@@ -143,6 +143,7 @@ public final class GoiActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        // CAMERA: GoiCamera.permission(this, code, results);
         if (code == MIC_REQUEST) synchronized (GoiActivity.class) {
             denied = results.length == 0 || results[0] != android.content.pm.PackageManager.PERMISSION_GRANTED;
             requesting = false;
@@ -190,6 +191,7 @@ public final class GoiActivity extends Activity {
         super.onCreate(state);
         surface = new Surface(this);
         current = surface;
+        // CAMERA: GoiCamera.attach(this);
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
             getWindow().getDecorView().setOnApplyWindowInsetsListener((view, insets) -> {
@@ -221,11 +223,13 @@ public final class GoiActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         surface.paused = false;
+        // CAMERA: GoiCamera.resume(this);
         surface.invalidate();
     }
 
     @Override protected void onPause() {
         surface.paused = true;
+        // CAMERA: GoiCamera.pause(this);
         if (current == surface) microphone(3, 0, 0, 0, null);
         surface.dismissEditing();
         event(4, 0, 0, 0, null);
@@ -243,6 +247,7 @@ public final class GoiActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        // CAMERA: GoiCamera.detach(this);
         if (current == surface) {
             current = null;
             if (isFinishing()) event(6, 0, 0, 0, null);

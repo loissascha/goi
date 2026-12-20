@@ -165,7 +165,7 @@ func run() error {
 					if name == "" {
 						name = fmt.Sprintf("Camera %d", len(names)+1)
 					}
-					if goi.Backend != "goiweb" {
+					if len(d.ID) > 0 && len(d.ID) < 32 && goi.Backend != "goiweb" {
 						name += "  " + d.ID
 					}
 					names = append(names, name)
@@ -194,7 +194,7 @@ func run() error {
 			refresh()
 		}
 		if errors.Is(status, camera.ErrUnsupported) {
-			u.Label("Camera preview is available on Linux and the web.")
+			u.Label("This build does not support camera capture.")
 		} else if status != nil {
 			u.Label(status.Error())
 		}

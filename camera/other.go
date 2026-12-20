@@ -1,4 +1,4 @@
-//go:build !js && (!linux || android || (!amd64 && !arm64 && !386 && !arm && !riscv64))
+//go:build (!js && !windows && !darwin && !linux) || ios || (android && !cgo) || (linux && !android && !amd64 && !arm64 && !386 && !arm && !riscv64)
 
 package camera
 

@@ -12,6 +12,7 @@
     <key>CFBundleVersion</key><string>{{.Build}}</string>
     <key>NSHighResolutionCapable</key><true/>
     {{if .Microphone}}<key>NSMicrophoneUsageDescription</key><string>{{html .Microphone}}</string>{{end}}
+    {{if .Camera}}<key>NSCameraUsageDescription</key><string>{{html .Camera}}</string>{{end}}
     {{if .Icon}}<key>CFBundleIconFile</key><string>AppIcon.icns</string>{{end}}
 </dict>
 </plist>

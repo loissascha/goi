@@ -69,6 +69,7 @@ Use `./cmd/notes` instead of `.` if that contains `main`. Choose your own `-id` 
 - Embed bundled resources with `//go:embed`. Use [portable storage](storage.md) for app-private data and save during use: Android may stop the process without calling close handlers. Desktop paths and file chooser workflows need alternatives.
 - Check Linux-specific dependencies. Go also selects `_linux.go` files on Android. Use `//go:build linux && !android` for desktop-only code and `_android.go` for the alternative implementation.
 - Enable [Internet access](#internet-access) if the app calls a server. See [Android TODOs](android-todos.md) for missing platform services and remaining device checks.
+- Add `-camera` for [Camera2 preview](camera.md) or `-microphone` for [audio capture](sound.md#microphone-input). These flags are independent. The Activity requests permission when capture starts and releases devices on pause.
 
 ## Internet access
 

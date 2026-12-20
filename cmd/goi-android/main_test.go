@@ -15,6 +15,15 @@ func TestMicrophonePermission(t *testing.T) {
 	}
 }
 
+func TestCameraPermission(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		data, err := (manifestOptions{ID: "io.example.preview", Name: "Preview", Camera: enabled}).render()
+		if err != nil || bytes.Contains(data, []byte("android.permission.CAMERA")) != enabled || bytes.Contains(data, []byte("android.permission.RECORD_AUDIO")) {
+			t.Fatal(string(data), err)
+		}
+	}
+}
+
 func TestInternetPermission(t *testing.T) {
 	for _, internet := range []bool{false, true} {
 		app := manifestOptions{ID: "io.example.notes", Name: `Notes & "Lists"`, Internet: internet}

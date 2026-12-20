@@ -26,6 +26,8 @@ Choose **Open** from the status item. The Dock icon appears while the window exi
 
 The tool refuses to overwrite an existing app. For a second build use a new directory, for example `-out dist/build-2`, or move the old bundle aside first.
 
+For [webcam capture](camera.md), pass `-camera "Show a live preview."` before the package path. For [microphone capture](sound.md#microphone-input), use `-microphone "Display the input level."` Replace the examples with the reason your app needs each device. The bundler includes the corresponding usage descriptions and signing entitlements only for the options supplied.
+
 ## 2. Package your own project
 
 Install the tool from this checkout:
