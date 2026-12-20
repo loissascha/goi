@@ -56,6 +56,40 @@ func BenchmarkCocoaPixelUpload(b *testing.B) {
 	}
 }
 
+// Isolate CPU upload cost with no GPU readers. An empty update replaces
+// the whole texture, as on first use or while a prior frame is in flight.
+func BenchmarkMetalAtlasUpload(b *testing.B) {
+	if os.Getenv("GOI_TEST_METAL") != "1" {
+		b.Skip("set GOI_TEST_METAL=1")
+	}
+	for _, update := range []image.Rectangle{{}, image.Rect(33, 1046, 34, 1047), image.Rect(0, 1024, 480, 1344)} {
+		name := "full"
+		if !update.Empty() {
+			name = fmt.Sprintf("%dx%d", update.Dx(), update.Dy())
+		}
+		b.Run(name, func(b *testing.B) {
+			defer benchmarkSession(b)()
+			m, err := newMetal()
+			if err != nil {
+				b.Fatal(err)
+			}
+			defer m.Close()
+			src := image.NewRGBA(image.Rect(0, 0, 1024, 1536))
+			if err := m.uploadAtlas(src, image.Rectangle{}); err != nil {
+				b.Fatal(err)
+			}
+			for b.Loop() {
+				drain := pool()
+				err := m.uploadAtlas(src, update)
+				drain()
+				if err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}
+
 // Measure an offscreen clear and two clipped draws, including the wait for
 // completion. Display pacing, shader compilation and GPU readback are excluded.
 func BenchmarkMetalPass(b *testing.B) {
@@ -79,7 +113,7 @@ func BenchmarkMetalPass(b *testing.B) {
 				b.Fatal("cannot allocate render target")
 			}
 			defer msg(texture, "release")
-			if err := m.uploadAtlas(f.Atlas); err != nil {
+			if err := m.uploadAtlas(f.Atlas, image.Rectangle{}); err != nil {
 				b.Fatal(err)
 			}
 			f.Atlas = nil

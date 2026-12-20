@@ -17,6 +17,7 @@ func Present(gpu *cocoa.Metal, r *render.Frame, h *render.History, scale float64
 	frame := cocoa.MetalFrame{Size: r.Bounds.Size(), Background: [3]float32{c.R, c.G, c.B}, Vertices: r.VertexBytes(), Batches: r.Batches}
 	if r.AtlasDirty {
 		frame.Atlas = r.Atlas
+		frame.AtlasUpdate = r.AtlasUpdate
 	}
 	shown, err := gpu.Present(frame, scale)
 	if shown {

@@ -43,7 +43,7 @@ var loadMetal = sync.OnceValues(func() (func() id, error) {
 type Metal struct {
 	device, queue, pipeline, atlas, layer id
 	name                                  string
-	size                                  image.Point
+	size, atlasSize                       image.Point
 	scale                                 float64
 	slots                                 [3]metalSlot
 	next                                  int
@@ -57,11 +57,12 @@ type metalSlot struct {
 type MetalBatch = render.Batch
 
 type MetalFrame struct {
-	Size       image.Point
-	Background [3]float32
-	Vertices   []byte
-	Batches    []MetalBatch
-	Atlas      *image.RGBA // nil when unchanged
+	Size        image.Point
+	Background  [3]float32
+	Vertices    []byte
+	Batches     []MetalBatch
+	Atlas       *image.RGBA     // nil when unchanged
+	AtlasUpdate image.Rectangle // empty on full replacement
 }
 
 func (w *Window) NewMetal() (*Metal, error) {
@@ -177,7 +178,26 @@ type metalRegion struct{ X, Y, Z, W, H, D uintptr }
 type scissor struct{ X, Y, W, H uintptr }
 type clearColor struct{ R, G, B, A float64 }
 
-func (m *Metal) uploadAtlas(src *image.RGBA) error {
+// replaceRegion writes from the CPU, outside the queue's ordering guarantees.
+// Never stall a frame or overwrite pixels still sampled by an earlier draw.
+func (m *Metal) atlasIdle() bool {
+	const completed = 4 // MTLCommandBufferStatusCompleted
+	for _, s := range m.slots {
+		if s.command != 0 && msg(s.command, "status") != completed {
+			return false
+		}
+	}
+	return true
+}
+
+func (m *Metal) uploadAtlas(src *image.RGBA, dirty image.Rectangle) error {
+	if !dirty.Empty() && dirty.In(src.Rect) && m.atlasSize == src.Rect.Size() && m.atlasIdle() {
+		origin := dirty.Min.Sub(src.Rect.Min)
+		region := metalRegion{X: uintptr(origin.X), Y: uintptr(origin.Y), W: uintptr(dirty.Dx()), H: uintptr(dirty.Dy()), D: 1}
+		offset := src.PixOffset(dirty.Min.X, dirty.Min.Y)
+		msg(m.atlas, "replaceRegion:mipmapLevel:withBytes:bytesPerRow:", region, 0, &src.Pix[offset], src.Stride)
+		return nil
+	}
 	width, height := src.Rect.Dx(), src.Rect.Dy()
 	desc := msg(class("MTLTextureDescriptor"), "texture2DDescriptorWithPixelFormat:width:height:mipmapped:", rgba8, width, height, false)
 	msg(desc, "setUsage:", 1) // MTLTextureUsageShaderRead
@@ -188,7 +208,7 @@ func (m *Metal) uploadAtlas(src *image.RGBA) error {
 	region := metalRegion{W: uintptr(width), H: uintptr(height), D: 1}
 	msg(texture, "replaceRegion:mipmapLevel:withBytes:bytesPerRow:", region, 0, &src.Pix[0], src.Stride)
 	msg(m.atlas, "release")
-	m.atlas = texture
+	m.atlas, m.atlasSize = texture, src.Rect.Size()
 	return nil
 }
 
@@ -198,7 +218,7 @@ func (m *Metal) encode(f MetalFrame, texture id) (id, error) {
 		return 0, err
 	}
 	if f.Atlas != nil {
-		if err := m.uploadAtlas(f.Atlas); err != nil {
+		if err := m.uploadAtlas(f.Atlas, f.AtlasUpdate); err != nil {
 			return 0, err
 		}
 	}

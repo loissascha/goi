@@ -54,6 +54,10 @@ func exerciseMetal(t *testing.T) (err error) {
 		if i == 3 {
 			msg(w.obj, "setContentSize:", point{400, 200})
 			frame.Atlas = metalFixture().Atlas
+		} else if i > 3 {
+			frame.Atlas = metalFixture().Atlas
+			frame.Atlas.SetRGBA(1, 0, color.RGBA{G: 255, A: uint8(i * 40)})
+			frame.AtlasUpdate = image.Rect(1, 0, 2, 1)
 		}
 		_, err := w.frame(func(f Frame) (bool, error) {
 			frame.Size = image.Pt(int(f.Width*f.Scale), int(f.Height*f.Scale))
@@ -178,6 +182,32 @@ func checkMetalFiltering(m *Metal) error {
 		if dr, db := int(got[2])-red, int(got[0])-(255-red); dr < -1 || dr > 1 || db < -1 || db > 1 || got[1] != 0 || got[3] != 255 {
 			return fmt.Errorf("filter pixel (%d,%d) BGRA %v want [%d 0 %d 255]", i%4, i/4, got, 255-red, red)
 		}
+	}
+	// Only the right texel is dirty. Poison the left one on the CPU to
+	// catch an accidental full upload, then sample both through the GPU.
+	previous := m.atlas
+	f.Atlas.SetRGBA(1, 1, color.RGBA{})
+	f.Atlas.SetRGBA(2, 1, color.RGBA{G: 255, A: 255})
+	f.AtlasUpdate = image.Rect(2, 0, 3, 2) // second row exercises the source stride
+	pix, err = metalPixels(m, f)
+	if err != nil {
+		return err
+	}
+	left, right := [4]byte(pix[:4]), [4]byte(pix[12:16])
+	if m.atlas != previous || left != [4]byte{0, 0, 255, 255} || right != [4]byte{0, 255, 0, 255} {
+		return fmt.Errorf("partial atlas update: reused=%v left=%v right=%v", m.atlas == previous, left, right)
+	}
+	// A not-yet-committed buffer is deterministically incomplete, unlike
+	// a submitted frame which might finish before we inspect its status.
+	slot := &m.slots[1]
+	slot.command = msg(m.queue, "commandBuffer")
+	err = m.uploadAtlas(f.Atlas, f.AtlasUpdate)
+	slot.command = 0
+	if err != nil {
+		return err
+	}
+	if m.atlas == previous {
+		return fmt.Errorf("overwrote a busy atlas")
 	}
 	return nil
 }

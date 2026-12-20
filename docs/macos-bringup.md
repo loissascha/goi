@@ -32,13 +32,17 @@ MTL_DEBUG_LAYER=1 GOI_TEST_METAL=1 CGO_ENABLED=0 go test -count=1 -v ./internal/
 
 `Options.Renderer: "metal"` compiles [embedded shaders](../internal/backend/cocoa/goi.metal) with the system Metal framework. The [renderer](../internal/backend/cocoa/metal_darwin.go) copies Goi's packed vertices into three rotating buffers. Commands retain their atlas until completion. Each changed frame redraws every clipped batch into a new `CAMetalLayer` drawable. Identical frames skip drawable acquisition. Only the pixel test reads GPU data back to the CPU.
 
+For glyph additions and dynamic image edits, Metal uploads only the dirty rectangle when all earlier submissions have completed. A busy atlas, resize of the texture or full reset uses a new texture so CPU writes cannot race GPU reads. `TestMetal` checks partial updates by reading back both changed and untouched texels and verifies replacement with an incomplete command buffer.
+
 An explicit Metal request reports device and shader initialization errors. Omit the renderer or select `"software"` for CPU rendering. The software path does not create a Metal device. Neither path requires Xcode's offline shader compiler.
 
 ### Rendering benchmarks
 
 ```sh
-GOI_TEST_COCOA=1 GOI_TEST_METAL=1 CGO_ENABLED=0 go test -p 1 -run '^$' -bench 'Benchmark(CocoaPixelUpload|MetalPass|CocoaFrame|SoftwareFrame)$' -benchmem . ./internal/backend/cocoa
+GOI_TEST_COCOA=1 GOI_TEST_METAL=1 CGO_ENABLED=0 go test -p 1 -run '^$' -bench 'Benchmark(CocoaPixelUpload|MetalPass|MetalAtlasUpload|CocoaFrame|SoftwareFrame)$' -benchmem . ./internal/backend/cocoa
 ```
+
+`BenchmarkMetalAtlasUpload` on Apple M4, 2026-12-20: replacing a 1024×1536 atlas took 834 µs; updating 480×320 took 35.6 µs and 1×1 took 1.91 µs. This isolates CPU upload with no GPU readers. See [the Studio probe](editor-followups.md#cocoa-regression-pass) for a running window.
 
 Apple M4, arm64, 2026-12-14, microseconds per operation:
 
