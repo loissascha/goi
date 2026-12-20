@@ -6,32 +6,24 @@ import (
 	"syscall/js"
 	"time"
 	"unsafe"
+
+	"github.com/loissascha/goi/internal/webmedia"
 )
 
 func mediaDevices() (js.Value, error) {
-	n := js.Global().Get("navigator")
-	if n.Truthy() && n.Get("mediaDevices").Truthy() {
-		return n.Get("mediaDevices"), nil
+	md, err := webmedia.Devices()
+	if err != nil {
+		return md, errors.New("sound: microphone requires a secure browser context")
 	}
-	return js.Undefined(), errors.New("sound: microphone requires a secure browser context")
+	return md, nil
 }
 
 func awaitMedia(p js.Value) (js.Value, error) {
-	type result struct {
-		value js.Value
-		err   error
+	v, err := webmedia.Await(p)
+	if err != nil {
+		return v, fmt.Errorf("sound: media devices: %w", err)
 	}
-	done := make(chan result, 1)
-	ok := js.FuncOf(func(_ js.Value, args []js.Value) any { done <- result{value: args[0]}; return nil })
-	fail := js.FuncOf(func(_ js.Value, args []js.Value) any {
-		done <- result{err: fmt.Errorf("sound: media devices: %s", js.Global().Get("String").Invoke(args[0]).String())}
-		return nil
-	})
-	defer ok.Release()
-	defer fail.Release()
-	p.Call("then", ok, fail)
-	r := <-done
-	return r.value, r.err
+	return v, nil
 }
 
 func inputDevices() (devices []InputDevice, err error) {
@@ -61,13 +53,6 @@ type webInput struct {
 	watchdog                             *time.Timer
 }
 
-func stopTracks(stream js.Value) {
-	tracks := stream.Call("getTracks")
-	for i := 0; i < tracks.Length(); i++ {
-		tracks.Index(i).Call("stop")
-	}
-}
-
 func (w *webInput) close() {
 	if w.closed {
 		return
@@ -77,7 +62,7 @@ func (w *webInput) close() {
 		w.watchdog.Stop()
 	}
 	if w.stream.Truthy() {
-		stopTracks(w.stream)
+		webmedia.Stop(w.stream)
 	}
 	if w.ended.Value.Truthy() {
 		w.track.Call("removeEventListener", "ended", w.ended)
@@ -123,7 +108,7 @@ func (in *Input) openInput(o InputOptions) (stop func(), err error) {
 		stream, err := awaitMedia(p)
 		if w.closed {
 			if err == nil {
-				stopTracks(stream)
+				webmedia.Stop(stream)
 			}
 			return
 		}

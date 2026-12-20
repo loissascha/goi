@@ -6,6 +6,7 @@ const path = require("node:path");
 const os = require("node:os");
 const http = require("node:http");
 const microphone = process.argv.includes("--microphone");
+const webcam = process.argv.includes("--webcam");
 const {execFileSync} = require("node:child_process");
 
 async function check(dir, server) {
@@ -13,10 +14,10 @@ async function check(dir, server) {
   execFileSync("go", ["build", "-o", tool, "./cmd/goi-web"]);
   const browser = await chromium.launch({
     // Headless shell rejects getUserMedia even with a fake capture device.
-    channel: microphone && !process.env.CHROMIUM ? "chromium" : undefined,
+    channel: (microphone || webcam) && !process.env.CHROMIUM ? "chromium" : undefined,
     executablePath: process.env.CHROMIUM || undefined,
     args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--mute-audio",
-      ...(microphone ? ["--use-fake-device-for-media-stream"] : [])],
+      ...(microphone || webcam ? ["--use-fake-device-for-media-stream"] : [])],
   });
   try {
     const context = await browser.newContext({viewport: {width: 1280, height: 800},
@@ -56,6 +57,49 @@ async function check(dir, server) {
         console.error("Expected", text, "got", await page.locator("body").ariaSnapshot(), errors);
         throw e;
       }
+    }
+    if (webcam) {
+      await context.grantPermissions(["camera"]);
+      await run("webcam");
+      await page.evaluate(() => {
+        const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        navigator.mediaDevices.getUserMedia = async options => {
+          if (options.audio !== false) throw new Error("Unexpected audio request");
+          const stream = await get(options);
+          window.cameraTrack = stream.getVideoTracks()[0];
+          return stream;
+        };
+      });
+      for (let i = 0; i < 2; i++) {
+        await activate("Start preview");
+        await status("frames displayed");
+        await page.waitForFunction(() => /[1-9]\d+ frames displayed/.test(document.querySelector("#goi-controls").textContent));
+        // Exclude the frame counter: verify that the preview pixels change.
+        const preview = () => page.screenshot({clip: {x: 400, y: 200, width: 480, height: 420}});
+        const before = await preview();
+        await page.waitForFunction(() => /[3-9]\d+ frames displayed/.test(document.querySelector("#goi-controls").textContent));
+        assert(!before.equals(await preview()));
+        await activate("Stop preview");
+        await page.waitForFunction(() => cameraTrack.readyState === "ended");
+      }
+      await page.evaluate(() => {
+        const get = navigator.mediaDevices.getUserMedia;
+        navigator.mediaDevices.getUserMedia = options => new Promise(resolve => {
+          window.grant = () => resolve(get(options));
+        });
+      });
+      await activate("Start preview");
+      await status("Opening camera");
+      await activate("Stop preview");
+      await page.evaluate(() => { window.cameraTrack = null; window.grant(); });
+      await page.waitForFunction(() => window.cameraTrack?.readyState === "ended");
+      await page.evaluate(() => {
+        navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("Test denial", "NotAllowedError"));
+      });
+      await activate("Start preview");
+      await status("NotAllowedError");
+      assert.deepEqual(errors, []);
+      if (!microphone) return;
     }
     if (microphone) {
       await context.grantPermissions(["microphone"]);
