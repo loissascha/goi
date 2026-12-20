@@ -4,6 +4,10 @@
     {{- if .Internet}}
     <uses-permission android:name="android.permission.INTERNET"/>
     {{- end}}
+    {{- if .Microphone}}
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+    {{- end}}
     <application android:label="{{.Name}}" android:debuggable="true"
         android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name="io.goi.GoiActivity" android:exported="true"

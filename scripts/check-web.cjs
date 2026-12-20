@@ -5,14 +5,18 @@ const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 const http = require("node:http");
+const microphone = process.argv.includes("--microphone");
 const {execFileSync} = require("node:child_process");
 
 async function check(dir, server) {
   const tool = path.join(dir, "goi-web");
   execFileSync("go", ["build", "-o", tool, "./cmd/goi-web"]);
   const browser = await chromium.launch({
+    // Headless shell rejects getUserMedia even with a fake capture device.
+    channel: microphone && !process.env.CHROMIUM ? "chromium" : undefined,
     executablePath: process.env.CHROMIUM || undefined,
-    args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--mute-audio"],
+    args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--mute-audio",
+      ...(microphone ? ["--use-fake-device-for-media-stream"] : [])],
   });
   try {
     const context = await browser.newContext({viewport: {width: 1280, height: 800},
@@ -52,6 +56,43 @@ async function check(dir, server) {
         console.error("Expected", text, "got", await page.locator("body").ariaSnapshot(), errors);
         throw e;
       }
+    }
+    if (microphone) {
+      await context.grantPermissions(["microphone"]);
+      await run("microphone");
+      await page.evaluate(() => {
+        const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        navigator.mediaDevices.getUserMedia = async options => {
+          const stream = await get(options);
+          window.micTrack = stream.getAudioTracks()[0];
+          return stream;
+        };
+      });
+      for (let i = 0; i < 2; i++) {
+        await page.mouse.click(100, 175);
+        await status("Listening:");
+        await page.waitForFunction(() => /[1-9]\d+ frames captured/.test(document.querySelector("#goi-controls").textContent));
+        await activate("Stop listening");
+        await page.waitForFunction(() => micTrack.readyState === "ended");
+      }
+      await page.evaluate(() => {
+        const get = navigator.mediaDevices.getUserMedia;
+        navigator.mediaDevices.getUserMedia = options => new Promise(resolve => {
+          window.grant = () => resolve(get(options));
+        });
+      });
+      await activate("Start listening");
+      await status("Opening:");
+      await activate("Stop listening");
+      await page.evaluate(() => { window.micTrack = null; window.grant(); });
+      await page.waitForFunction(() => window.micTrack?.readyState === "ended");
+      await page.evaluate(() => {
+        navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("Test denial", "NotAllowedError"));
+      });
+      await activate("Start listening");
+      await status("NotAllowedError");
+      assert.deepEqual(errors, []);
+      return;
     }
     await run("showcase", "-pwa", "-name", "Goi test");
     assert.match(await page.locator('link[rel="icon"]').getAttribute("href"), /^data:image\/png;base64,/);
@@ -361,6 +402,7 @@ async function check(dir, server) {
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "goi-web-"));
 const server = http.createServer((req, res) => {
+  if (req.url === "/favicon.ico") return res.writeHead(204).end();
   const [, app, asset] = /^\/([a-z-]+)\/([\w.-]*)$/.exec(req.url.split("?")[0]) || [];
   const file = asset || "index.html";
   if (!app || !/^[\w-]+\.(html|js|wasm|webmanifest|png)$/.test(file) || !fs.existsSync(path.join(dir, app, file))) {

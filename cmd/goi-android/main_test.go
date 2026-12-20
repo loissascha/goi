@@ -1,9 +1,19 @@
 package main
 
 import (
+	"bytes"
 	"encoding/xml"
 	"testing"
 )
+
+func TestMicrophonePermission(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		data, err := (manifestOptions{ID: "io.example.meter", Name: "Meter", Microphone: enabled}).render()
+		if err != nil || bytes.Contains(data, []byte("android.permission.RECORD_AUDIO")) != enabled || bytes.Contains(data, []byte("android.permission.INTERNET")) {
+			t.Fatal(string(data), err)
+		}
+	}
+}
 
 func TestInternetPermission(t *testing.T) {
 	for _, internet := range []bool{false, true} {

@@ -1,4 +1,4 @@
-# Sound playback
+# Sound playback and capture
 
 [Application guide](guide.md) · [Widgets and layout](widgets/README.md)
 
@@ -37,6 +37,44 @@ func run() error {
 For a [tray app](tray.md), keep the clip outside the window callback and call `Play` from a timer goroutine. Playback needs a running process but no open window or frame updates. A Go timer won't wake a sleeping computer.
 
 Use uncompressed **8- or 16-bit PCM WAV** files with one or two channels. macOS uses Audio Queue Services, Windows uses WinMM, and Linux connects to PulseAudio or PipeWire's PulseAudio-compatible server. No external player or C compiler is required. To check the local audio device with muted playback, run `GOI_TEST_SOUND=1 CGO_ENABLED=0 go test -count=1 ./sound`.
+
+## Microphone input
+
+In [the meter example](../examples/microphone/main.go), select a source and click **Start listening**. It displays the level and frame counts without saving or playing audio. Stop with **Stop listening** or Escape. Refresh devices while stopped to pick up a newly attached microphone.
+
+| Platform | Run or build | Capture and permissions |
+|---|---|---|
+| Linux | `go run ./examples/microphone` | PulseAudio or PipeWire Pulse. A source with `Monitor` set captures playback. |
+| Windows | `go run ./examples/microphone` | WinMM. Allow desktop apps to access the microphone in Windows privacy settings. |
+| macOS | `go run ./cmd/goi-bundle -name Meter -id io.goi.meter -microphone "Show the live input level." ./examples/microphone` | Open `dist/Meter.app`. The [bundler](macos-packaging.md) adds `NSMicrophoneUsageDescription` and the audio-input entitlement. Include both when packaging independently. |
+| Browser | `go run ./cmd/goi-web -serve ./examples/microphone` | Open on localhost or HTTPS. Call `NewInput` from a user action. The browser may hide IDs and labels until access is granted. Refresh after stopping. |
+| Android | `go run ./cmd/goi-android -microphone -id io.goi.meter -name Meter -o dist/meter.apk ./examples/microphone` | [Install the APK](android.md). The optional flag declares `RECORD_AUDIO` and enables the JNI bridge. The Activity asks for access at capture time. One `AudioRecord` at a time; Android treats a selected device as a routing preference. Pausing releases capture; start again on return. |
+
+Call `sound.InputDevices()` on a worker to list sources without starting capture. Pass a returned `ID` as `DeviceID`, or leave it empty for the system default. Refresh IDs after device changes. Desktop adapters are independent of the window backend. Android requires the Goi Activity and cgo. On unsupported targets, including Android without cgo, enumeration and valid capture requests return `sound.ErrInputUnsupported`.
+
+```go
+// From the Start button:
+func start(ctx context.Context, consume func([]int16), done chan<- error) error {
+    in, err := sound.NewInput(sound.InputOptions{SampleRate: 48000, Channels: 1})
+    if err != nil { return err }
+    go func() { done <- listen(ctx, in, consume) }()
+    return nil
+}
+
+func listen(ctx context.Context, in *sound.Input, consume func([]int16)) error {
+    defer in.Close()
+    buf := make([]int16, 480)
+    for {
+        n, err := in.Read(ctx, buf)
+        if err != nil { return err }
+        consume(buf[:n]) // copy to retain beyond the next read
+    }
+}
+```
+
+Use a buffered `done` channel and check both setup and read errors. Browser and Android permission requests can still be pending when `NewInput` returns. `Read` can return a partial buffer and counts **frames**; for interleaved stereo use `buf[:2*n]`. Canceling a read leaves capture running until `Close`. Closing discards buffered data and unblocks a pending read. To change devices, close and reopen.
+
+The queue defaults to 50 ms, configurable with `QueueFrames` up to ten seconds. When full, it drops the oldest frames. Check `DroppedFrames()` for gaps introduced by this queue. Device and browser buffering add latency. Browser capture currently uses Web Audio's deprecated `ScriptProcessorNode` with 1,024-frame blocks; main-thread stalls can interrupt delivery. See [validation and remaining hardware checks](audio-followups.md).
 
 ## Web Audio
 

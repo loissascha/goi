@@ -22,6 +22,7 @@ import (
 var plist string
 
 type options struct {
+	Microphone                     string
 	Name, ID, Version, Build, Icon string
 	arch, sign, out                string
 }
@@ -37,6 +38,7 @@ func main() {
 	flag.StringVar(&o.Version, "version", "1.0.0", "release version (major.minor.patch)")
 	flag.StringVar(&o.Build, "build", "1", "positive integer build number")
 	flag.StringVar(&o.Icon, "icon", "", "square PNG or ICNS file")
+	flag.StringVar(&o.Microphone, "microphone", "", "microphone usage description (enables audio input)")
 	flag.StringVar(&o.arch, "arch", runtime.GOARCH, "arm64, amd64 or universal")
 	flag.StringVar(&o.sign, "sign", "-", "Developer ID Application identity or - for local ad hoc signing")
 	flag.StringVar(&o.out, "out", "dist", "parent directory for Name.app")
@@ -60,6 +62,8 @@ func main() {
 func (o options) validate() error {
 	match := func(pattern, s string) bool { return regexp.MustCompile(pattern).MatchString(s) }
 	switch {
+	case o.Microphone != "" && strings.TrimSpace(o.Microphone) == "":
+		return fmt.Errorf("provide a microphone usage description")
 	case strings.TrimSpace(o.Name) == "" || !utf8.ValidString(o.Name) || strings.ContainsAny(o.Name, "/:") || strings.IndexFunc(o.Name, unicode.IsControl) >= 0 || strings.HasPrefix(o.Name, "."):
 		return fmt.Errorf("invalid application name %q", o.Name)
 	case !match(`^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$`, o.ID):
@@ -130,6 +134,14 @@ func (o options) bundle(pkg string) (string, error) {
 		return "", err
 	}
 	args := []string{"--force", "--sign", o.sign}
+	if o.Microphone != "" {
+		path := filepath.Join(stage, "audio.plist")
+		const entitlement = `<plist version="1.0"><dict><key>com.apple.security.device.audio-input</key><true/></dict></plist>`
+		if err := os.WriteFile(path, []byte(entitlement), 0600); err != nil {
+			return "", err
+		}
+		args = append(args, "--entitlements", path)
+	}
 	if o.sign != "-" {
 		args = append(args, "--options", "runtime", "--timestamp")
 	}

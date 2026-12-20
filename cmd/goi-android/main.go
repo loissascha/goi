@@ -39,6 +39,7 @@ func main() {
 	out := flag.String("o", "dist/android/app.apk", "output debug APK")
 	abi := flag.String("abi", "arm64-v8a,x86_64", "comma-separated Android ABIs")
 	internet := flag.Bool("internet", false, "request android.permission.INTERNET for network access")
+	microphone := flag.Bool("microphone", false, "enable runtime microphone permission requests")
 	flag.Parse()
 	pkg := "."
 	if flag.NArg() == 1 {
@@ -46,7 +47,7 @@ func main() {
 	} else if flag.NArg() > 1 {
 		log.Fatal("usage: goi-android [options] [main-package]")
 	}
-	app := manifestOptions{ID: *id, Name: *name, Internet: *internet}
+	app := manifestOptions{ID: *id, Name: *name, Internet: *internet, Microphone: *microphone}
 	if err := build(pkg, app, *out, strings.Split(*abi, ",")); err != nil {
 		log.Fatal(err)
 	}
@@ -73,8 +74,9 @@ func latest(dir, tool string) (string, error) {
 }
 
 type manifestOptions struct {
-	ID, Name string
-	Internet bool
+	ID, Name   string
+	Internet   bool
+	Microphone bool
 }
 
 func (app manifestOptions) render() ([]byte, error) {
@@ -120,7 +122,11 @@ func build(pkg string, app manifestOptions, out string, targets []string) error 
 	}
 	defer os.RemoveAll(tmp)
 	path := func(s string) string { return filepath.Join(tmp, s) }
-	for file, data := range map[string][]byte{"AndroidManifest.xml": xmlFile, "GoiActivity.java": activity, "entry.go": entry} {
+	java := activity
+	if app.Microphone {
+		java = bytes.Replace(activity, []byte("MIC_ENABLED = false"), []byte("MIC_ENABLED = true"), 1)
+	}
+	for file, data := range map[string][]byte{"AndroidManifest.xml": xmlFile, "GoiActivity.java": java, "entry.go": entry} {
 		if err = os.WriteFile(path(file), data, 0600); err != nil {
 			return err
 		}

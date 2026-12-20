@@ -98,6 +98,7 @@ For a new project, [copy a starter into a fresh Go module](docs/starters.md). Th
 | `go run ./examples/window` | [Control a window](examples/window/main.go) and try custom title bars on Win32, Cocoa, Wayland or X11. |
 | `go run ./examples/sound` | [Play an embedded chime](examples/sound/main.go), adjust its volume or loop it. |
 | `go run ./examples/stream` | [Generate stereo PCM](examples/stream/main.go) on a worker and adjust pitch and gain during playback. |
+| `go run ./examples/microphone` | [Select an audio input and watch its level](docs/sound.md#microphone-input). Includes web, Android and macOS permission instructions. |
 | `go run ./examples/envelope` | [Drag curve handles](examples/envelope/main.go), edit decimal parameters, undo changes and export JSON. |
 
 To try a different renderer, run `go run ./examples/canvas -renderer software -frames 4`. It prints the backend and renderer, then exits. See [backend selection](docs/backends.md) and [tray startup modes](docs/tray.md#try-both-startup-modes) for more options.

@@ -12,6 +12,12 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
+import android.media.AudioDeviceInfo;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
+import java.nio.ByteBuffer;
 import android.text.InputType;
 import android.view.ActionMode;
 import android.view.Menu;
@@ -28,10 +34,12 @@ import android.view.inputmethod.InputMethodManager;
 import java.nio.charset.StandardCharsets;
 
 public final class GoiActivity extends Activity {
+    private static final boolean MIC_ENABLED = false;
     private static native void runApp(String files, String cache);
     private static native void waitRedraw();
     private static native void initEmoji();
     private static native void initClipboard();
+    private static native void initMicrophone();
     private static native int draw(Bitmap bitmap, float density, boolean fresh, boolean focused, int[] handles);
     private static native void event(int kind, int id, float x, float y, byte[] text);
 
@@ -44,6 +52,8 @@ public final class GoiActivity extends Activity {
         System.loadLibrary("goi");
         initEmoji();
         initClipboard();
+        // The sound package is optional, even in apps declaring RECORD_AUDIO.
+        if (MIC_ENABLED) try { initMicrophone(); } catch (UnsatisfiedLinkError unused) {}
         Thread notifier = new Thread(() -> {
             for (;;) {
                 waitRedraw();
@@ -53,6 +63,90 @@ public final class GoiActivity extends Activity {
         }, "Goi redraw");
         notifier.setDaemon(true);
         notifier.start();
+    }
+
+    private static final int MIC_REQUEST = 4207;
+    private static final String MIC = android.Manifest.permission.RECORD_AUDIO;
+    private static AudioRecord recorder;
+    private static boolean requesting, denied;
+    private static AudioDeviceInfo[] inputs(Surface view) {
+        return view.getContext().getSystemService(AudioManager.class)
+            .getDevices(AudioManager.GET_DEVICES_INPUTS);
+    }
+
+    private static String inputName(AudioDeviceInfo d) {
+        String kind;
+        switch (d.getType()) {
+            case AudioDeviceInfo.TYPE_BUILTIN_MIC: kind = "Built-in mic"; break;
+            case AudioDeviceInfo.TYPE_WIRED_HEADSET: kind = "Wired headset"; break;
+            case AudioDeviceInfo.TYPE_BLUETOOTH_SCO: kind = "Bluetooth"; break;
+            case AudioDeviceInfo.TYPE_USB_DEVICE:
+            case AudioDeviceInfo.TYPE_USB_HEADSET: kind = "USB"; break;
+            default: kind = "Input"; break;
+        }
+        return kind + " #" + d.getId() + " · " + d.getProductName();
+    }
+
+    // Called from Go workers. The direct buffer is valid only for this call.
+    // Operations: 0 list, 1 open, 2 read, 3 release. There is one active input.
+    private static synchronized int microphone(int op, int id, int rate, int channels, ByteBuffer buffer) {
+        if (op == 3) {
+            if (recorder != null) recorder.release();
+            recorder = null;
+            return 0;
+        }
+        Surface view = current;
+        if (view == null) return -1;
+        if (op == 0) {
+            org.json.JSONArray list = new org.json.JSONArray();
+            for (AudioDeviceInfo d : inputs(view)) {
+                if (d.getType() == AudioDeviceInfo.TYPE_TELEPHONY) continue;
+                list.put(new org.json.JSONArray().put(Integer.toString(d.getId())).put(inputName(d)));
+            }
+            byte[] data = list.toString().getBytes(StandardCharsets.UTF_8);
+            buffer.put(data);
+            return data.length;
+        }
+        if (op == 2) {
+            if (recorder == null) return -100;
+            return recorder.read(buffer, buffer.capacity(), AudioRecord.READ_NON_BLOCKING);
+        }
+        if (requesting) return 1;
+        if (denied) { denied = false; return -2; }
+        if (view.paused) return 2;
+        Activity activity = (Activity)view.getContext();
+        if (activity.checkSelfPermission(MIC) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requesting = true;
+            if (!view.post(() -> {
+                synchronized (GoiActivity.class) {
+                    if (current != view || view.paused) { requesting = false; denied = true; return; }
+                    activity.requestPermissions(new String[]{MIC}, MIC_REQUEST);
+                }
+            })) { requesting = false; return -1; }
+            return 1;
+        }
+        int mask = channels == 1 ? AudioFormat.CHANNEL_IN_MONO : AudioFormat.CHANNEL_IN_STEREO;
+        int encoding = AudioFormat.ENCODING_PCM_16BIT;
+        int min = AudioRecord.getMinBufferSize(rate, mask, encoding);
+        if (min <= 0) return -3;
+        recorder = new AudioRecord(MediaRecorder.AudioSource.MIC, rate, mask, encoding,
+            Math.max(min, (rate / 10) * channels * 2));
+        if (recorder.getState() != AudioRecord.STATE_INITIALIZED) return -3;
+        if (id != 0) {
+            AudioDeviceInfo selected = null;
+            for (AudioDeviceInfo d : inputs(view)) if (d.getId() == id) selected = d;
+            if (selected == null || !recorder.setPreferredDevice(selected)) return -4;
+        }
+        recorder.startRecording();
+        return recorder.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING ? 0 : -3;
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == MIC_REQUEST) synchronized (GoiActivity.class) {
+            denied = results.length == 0 || results[0] != android.content.pm.PackageManager.PERMISSION_GRANTED;
+            requesting = false;
+        }
     }
 
     // Called from Go, including workers. Only read actual text on request;
@@ -132,6 +226,7 @@ public final class GoiActivity extends Activity {
 
     @Override protected void onPause() {
         surface.paused = true;
+        if (current == surface) microphone(3, 0, 0, 0, null);
         surface.dismissEditing();
         event(4, 0, 0, 0, null);
         super.onPause();
@@ -167,7 +262,8 @@ public final class GoiActivity extends Activity {
         int dragging, menuFlags;
         float offsetX, offsetY;
         Bitmap bitmap;
-        boolean paused, editing, multiline, password;
+        volatile boolean paused;
+        boolean editing, multiline, password;
         final Runnable hold = () -> {
             held = true;
             event(9, 0, 0, 0, null);

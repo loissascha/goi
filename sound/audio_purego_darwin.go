@@ -10,6 +10,7 @@ func bindAudio() error {
 		return err
 	}
 	for name, dst := range map[string]any{
+		"AudioQueueNewInput": &createInput, "AudioQueueSetProperty": &setQueueProperty,
 		"AudioQueueNewOutput": &create, "AudioQueueAllocateBuffer": &allocate,
 		"AudioQueueEnqueueBuffer": &enqueue, "AudioQueueStart": &start, "AudioQueueDispose": &dispose,
 	} {
@@ -19,6 +20,23 @@ func bindAudio() error {
 		}
 		purego.RegisterFunc(dst, addr)
 	}
+	for path, symbols := range map[string]map[string]any{
+		coreAudio:      {"AudioObjectGetPropertyDataSize": &propertySize, "AudioObjectGetPropertyData": &propertyData},
+		coreFoundation: {"CFStringGetCString": &stringBytes, "CFRelease": &releaseString},
+	} {
+		handle, err := purego.Dlopen(path, purego.RTLD_LAZY|purego.RTLD_LOCAL)
+		if err != nil {
+			return err
+		}
+		for name, dst := range symbols {
+			addr, err := purego.Dlsym(handle, name)
+			if err != nil {
+				return err
+			}
+			purego.RegisterFunc(dst, addr)
+		}
+	}
+	inputCallback = purego.NewCallback(captured)
 	callback = purego.NewCallback(returned)
 	return nil
 }

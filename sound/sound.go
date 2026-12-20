@@ -1,5 +1,5 @@
-// Package sound plays WAV clips, generated samples and continuous PCM streams.
-// Playback is independent of Goi windows and needs no frame callbacks.
+// Package sound plays WAV clips and PCM streams and captures PCM input.
+// Audio is independent of Goi windows and needs no frame callbacks.
 package sound
 
 import (
