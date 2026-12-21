@@ -82,6 +82,9 @@ func (c *playerUI) draw(u *goi.UI, p *video.Player) {
 		p.Seek(s.Position + 10*time.Second)
 	}
 	if !now.Before(c.hideAt) {
+		if full {
+			window.HideCursor()
+		}
 		c.focusPlay = true
 		return
 	}

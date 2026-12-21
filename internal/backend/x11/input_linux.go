@@ -84,12 +84,12 @@ func (k *keyboard) key(e x.KeyPressEvent) ui.Event {
 }
 
 func (c *client) loadCursors() {
+	c.cursors = make(map[ui.Cursor]x.Cursor)
 	font, err := x.NewFontId(c.conn)
 	if err != nil || x.OpenFontChecked(c.conn, font, 6, "cursor").Check() != nil {
 		return
 	}
 	defer x.CloseFont(c.conn, font)
-	c.cursors = make(map[ui.Cursor]x.Cursor)
 	for shape, glyph := range map[ui.Cursor]uint16{ui.Pointer: 60, ui.Text: 152, ui.ResizeHorizontal: 108, 27: 116, 28: 136, 29: 134, 8: 34, 16: 60, 17: 58, 13: 52, 15: 88, 6: 150} {
 		id, err := x.NewCursorId(c.conn)
 		if err == nil {
@@ -99,8 +99,31 @@ func (c *client) loadCursors() {
 	}
 }
 
+// A transparent window cursor keeps the pointer visible over other apps.
+func (c *client) blankCursor() x.Cursor {
+	p, err := x.NewPixmapId(c.conn)
+	if err != nil || x.CreatePixmapChecked(c.conn, 1, p, x.Drawable(c.win), 1, 1).Check() != nil {
+		return 0
+	}
+	defer x.FreePixmap(c.conn, p)
+	gc, err := x.NewGcontextId(c.conn)
+	if err != nil || x.CreateGCChecked(c.conn, gc, x.Drawable(p), x.GcForeground, []uint32{0}).Check() != nil {
+		return 0
+	}
+	defer x.FreeGC(c.conn, gc)
+	x.PolyFillRectangle(c.conn, x.Drawable(p), gc, []x.Rectangle{{Width: 1, Height: 1}})
+	id, err := x.NewCursorId(c.conn)
+	if err != nil || x.CreateCursorChecked(c.conn, id, p, p, 0, 0, 0, 0, 0, 0, 0, 0).Check() != nil {
+		return 0
+	}
+	return id
+}
+
 func (c *client) setCursor(shape ui.Cursor) {
 	if shape != c.cursor {
+		if shape == ui.Hidden && c.cursors[shape] == 0 {
+			c.cursors[shape] = c.blankCursor()
+		}
 		c.cursor = shape
 		x.ChangeWindowAttributes(c.conn, c.win, x.CwCursor, []uint32{uint32(c.cursors[shape])})
 	}

@@ -4,6 +4,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Video overlays
 
+- [x] 2026-12-21, Linux `b1da121` plus cursor changes. `examples/video` → Expand player → Play → F, leave the pointer still for three seconds. On Wayland software the controls hid but the pointer stayed visible. The example now calls `Window.HideCursor()` while the fullscreen controls are hidden. The user confirmed hide and reveal on Wayland GLES and XWayland software and GLES. `TestHiddenCursor` covers Wayland requests and Xvfb cursor reuse. No Pici workaround removed.
+
 - [x] 2026-12-21, Linux after `475e896`, native X11 on Xvfb, Wayland and XWayland on virtual KWin. [Muted window and pixel checks](video.md#linux-checks) covered an embedded clip under a button, a German SRT selection, changing view height, reattachment and 1.25× UI scale on software and GLES. KWin also confirmed fullscreen and restoration. `TestLinuxFrames` checked FFmpeg stills and thumbnails. Physical mixed-DPI and clipboard interoperability remain open. No Pici workaround removed.
 
 - [x] 2026-12-21, Win32 amd64 after `5dbb623`. User verified `go run ./examples/video -renderer d3d11` with subtitles, controls, expand, resize and fullscreen. `TestD3D11` checked overlay pixels on the default VM adapter and forced WARP. `TestWindowsFrames` checked full-size and thumbnail timestamps against the embedded flash fixture, including its 166.7 ms initial offset. No Pici workaround removed. Native clipboard interoperability remains the highest outstanding desktop priority.

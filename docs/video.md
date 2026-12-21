@@ -18,6 +18,8 @@ GStreamer schedules the picture and sound together. A worker supplies the latest
 
 X11 unmapping and Wayland `xdg_toplevel` suspension release the decoder by default. Returning prepares the picture paused. On Wayland, a compositor can suspend a fully covered window and older compositors may never signal suspension. Focus loss alone leaves playback unchanged. Set `p.SetBackgroundPlayback(true)` to keep the playback clock and soundtrack active during suspension. Removing the view or closing the window still releases the player.
 
+The demo hides the pointer with the fullscreen controls after three seconds of inactivity. Custom players can call `u.Window().HideCursor()` each frame while the controls are hidden. Omit the call to restore the pointer. Wayland requires the cursor-shape protocol for restoration. If the picture plays silently, check the desktop mixer's per-application mute as well as the player volume.
+
 When a session bus is available the player registers an MPRIS session. It exposes a generic “Video” title, position, duration, volume and rate. Desktop clients can play, pause, toggle, stop, skip or set the position. The source path and URL stay out of MPRIS metadata. If the shell forwards media keys to the focused window, Goi also handles Play/Pause, Pause, Stop and ten-second rewind or forward steps directly.
 
 ### Linux checks

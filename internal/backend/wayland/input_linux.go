@@ -36,7 +36,11 @@ const (
 
 func (c *client) setCursor(shape Cursor) {
 	if c.cursor != 0 && c.inside && shape != c.shape {
-		c.send(c.cursor, 1, c.enterSerial, uint32(shape))
+		if shape == linuxui.Hidden {
+			c.send(c.pointer, 0, c.enterSerial, 0, 0, 0) // wl_pointer.set_cursor(NULL)
+		} else {
+			c.send(c.cursor, 1, c.enterSerial, uint32(shape))
+		}
 		c.shape = shape
 	}
 }

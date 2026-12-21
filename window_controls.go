@@ -23,9 +23,10 @@ type windowDriver = backend.Driver
 func (s *windowState) backendConfig(o Options) backend.Config {
 	s.allowClose = o.OnCloseRequest
 	return backend.Config{
-		Cursor:     func() uint8 { return uint8(s.cursor()) },
-		AllowClose: s.requestClose,
-		Title:      o.Title, Renderer: o.Renderer, Icon: o.Icon, Width: o.Width, Height: o.Height,
+		CursorHidden: func() bool { return s.hideCursor },
+		Cursor:       func() uint8 { return uint8(s.cursor()) },
+		AllowClose:   s.requestClose,
+		Title:        o.Title, Renderer: o.Renderer, Icon: o.Icon, Width: o.Width, Height: o.Height,
 		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
 		FixedSize: o.FixedSize, Maximized: o.Maximized, Fullscreen: o.Fullscreen, Scale: o.Scale,
 		Input: s.backendInput(),
@@ -65,6 +66,15 @@ type Window struct{ frame *frameState }
 
 // Window returns the same window for every region of the current UI.
 func (u *UI) Window() Window { return Window{u.frameState} }
+
+// HideCursor requests an invisible pointer over the content for this frame.
+// Call it again each frame while idle. Pointer input continues normally.
+// Supported on native X11 and Wayland with the cursor-shape protocol.
+func (w Window) HideCursor() {
+	if s := w.current(); s != nil {
+		s.hideCursor = true
+	}
+}
 
 // DragFiles offers absolute local paths for copying after a four-point drag.
 // Call after declaring the source widget every frame. True means the backend

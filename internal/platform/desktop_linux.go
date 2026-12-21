@@ -103,7 +103,12 @@ func Run(o *Window) error {
 		opts.SetWake, opts.Dispatch = o.App.SetWake, o.Dispatch
 	}
 	var driver backend.Driver
-	cursor := func() linuxui.Cursor { return linuxCursor(o.Cursor()) }
+	cursor := func() linuxui.Cursor {
+		if o.CursorHidden != nil && o.CursorHidden() {
+			return linuxui.Hidden
+		}
+		return linuxCursor(o.Cursor())
+	}
 	err = runLinux(opts, func(f linuxui.Frame) (*image.RGBA, bool, error) {
 		if driver.Title == nil {
 			driver = backend.Driver{Backend: f.Backend, Title: f.Window.SetTitle, Minimize: f.Window.Minimize, Maximize: f.Window.Maximize, Restore: f.Window.Restore, Fullscreen: f.Window.SetFullscreen}

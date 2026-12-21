@@ -23,14 +23,20 @@ func TestFrameWindowLifetime(t *testing.T) {
 	s.driver.Title = func(title string) error { calls++; return nil }
 	u := UI{frameState: &frameState{window: s}}
 	w := u.Window()
+	w.HideCursor()
+	if !s.backendConfig(Options{}).CursorHidden() {
+		t.Fatal("live window ignored cursor request")
+	}
+	s.hideCursor = false
 	w.SetTitle("Second")
 	w.SetTitle("Second")
 	if w.State().Title != "Second" {
 		t.Fatal("title not updated")
 	}
 	u.ended = true
+	w.HideCursor()
 	w.SetTitle("Stale")
-	if calls != 1 || s.window.Title != "Second" {
+	if calls != 1 || s.window.Title != "Second" || s.hideCursor {
 		t.Fatal("stale handle changed the window")
 	}
 }

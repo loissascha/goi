@@ -103,6 +103,7 @@ type Event struct {
 type Cursor uint32
 
 const (
+	Hidden           Cursor = ^Cursor(0) // private sentinel, never sent as a shape
 	Default          Cursor = 1
 	Pointer          Cursor = 4
 	Text             Cursor = 9

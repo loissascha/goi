@@ -65,6 +65,7 @@ type Driver struct {
 
 // Config carries shared window options and the UI callbacks for one window.
 type Config struct {
+	CursorHidden                     func() bool
 	Cursor                           func() uint8
 	Title, Renderer                  string
 	Icon                             image.Image

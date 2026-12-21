@@ -125,6 +125,30 @@ func TestX11Presentation(t *testing.T) {
 	}
 }
 
+func TestHiddenCursor(t *testing.T) {
+	xvfb(t, true)
+	err := Run(ui.Options{Width: 100, Height: 100}, func(f ui.Frame) (*image.RGBA, bool, error) {
+		c := f.Window.(*client)
+		f.SetCursor(ui.Hidden)
+		id := c.cursors[ui.Hidden]
+		if id == 0 || c.cursor != ui.Hidden {
+			t.Fatal("no invisible cursor")
+		}
+		f.SetCursor(ui.Default)
+		if c.cursor != ui.Default {
+			t.Fatal("pointer not restored")
+		}
+		f.SetCursor(ui.Hidden)
+		if c.cursors[ui.Hidden] != id {
+			t.Fatal("blank cursor not reused")
+		}
+		return nil, true, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestHiddenWake(t *testing.T) {
 	xvfb(t, true)
 	var wake func()

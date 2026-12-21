@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"testing"
 
+	"github.com/loissascha/goi/internal/backend/linuxui"
 	"golang.org/x/sys/unix"
 )
 
@@ -23,6 +24,27 @@ func pair(t *testing.T) (*client, *wire) {
 	t.Cleanup(c.close)
 	t.Cleanup(server.close)
 	return c, server
+}
+
+func TestHiddenCursor(t *testing.T) {
+	c, server := pair(t)
+	c.enterSerial, c.inside = 123, true
+	c.setCursor(linuxui.Hidden) // No shape protocol: leave the pointer restorable.
+	c.cursor = 8
+	c.setCursor(linuxui.Hidden)
+	c.setCursor(linuxui.Hidden)
+	c.setCursor(Default)
+	id, op, m, err := server.receive()
+	if err != nil || id != c.pointer || op != 0 || !bytes.Equal(m, words(123, 0, 0, 0)) {
+		t.Fatal(id, op, m, err)
+	}
+	id, op, m, err = server.receive()
+	if err != nil || id != c.cursor || op != 1 || !bytes.Equal(m, words(123, uint32(Default))) {
+		t.Fatal(id, op, m, err)
+	}
+	if _, _, _, err := server.receive(); err != unix.EAGAIN {
+		t.Fatal("unexpected extra cursor request", err)
+	}
 }
 
 func TestSharedPixels(t *testing.T) {

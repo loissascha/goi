@@ -6,7 +6,7 @@ Snapshot: 2026-12-21. Linux and Windows have initial playback with hardware chec
 
 | Target | Video and track selection | Background and system controls | Next check |
 |---|---|---|---|
-| Linux Wayland and X11 | GStreamer; software and GLES tested muted. FFmpeg local stills. | Optional background playback, MPRIS | Check physical displays, compositor suspension, media keys and audible sync. |
+| Linux Wayland and X11 | GStreamer; live software and GLES on Wayland and XWayland. FFmpeg local stills. | Both minimize policies passed. Physical Play/Pause worked on Wayland. | Standalone Xorg, mixed DPI, prolonged playback and audio route changes. |
 | Windows Win32 | amd64 Media Foundation; software and D3D11 visuals passed, track selection and decoded tones checked | Opt-in minimized playback passed by clock; Windows system controls tested from another process | Verify audible sync, hardware decode, mixed DPI, WinMM and capture devices. |
 | macOS Cocoa | AVFoundation; software and Metal. Embedded audio switching heard on Metal. | Hiding or minimizing releases the video player. No system transport integration. | Check both renderers with track changes, sleep, multiple displays and audio route changes. |
 | Web | HTML video; Safari audible. Chromium muted on WebGL 2 and Canvas 2D. Audio choices depend on `audioTracks`. | Hidden tabs release video. No Goi Media Session API integration. | Test Firefox, mobile browsers and audible Chromium. Respect browser gesture and suspension policies. |
@@ -18,10 +18,13 @@ Unsupported video builds return `video.ErrUnsupported`. Native desktop WAV/PCM o
 
 ## Linux and Windows ports
 
-- [x] **Linux automated checks:** after `475e896`, openSUSE Tumbleweed 20261215 amd64. [Reproduction commands](video.md#linux-checks). Muted `TestLinuxVideoWindow` used a private KWin virtual Wayland output, XWayland and Xvfb, software and GLES at 1.25× UI scale. Wayland and XWayland also confirmed fullscreen and restore. All three reattached the paused view. `TestVideoComposition` verified clipped picture, black bars, translucent overlay and incremental damage on software and AMD radeonsi GLES. `TestLinuxSession` used a private D-Bus client. `TestLinuxVideoHTTP` checked an encoded query, range request, seek and sanitized HTTP 401 error. `TestLinuxFrames` checked flash pixels, actual timestamps, cancellation and EOF. Physical displays, real Localstream and audible checks remain open.
+- [x] **Linux desktop, 2026-12-21:** `b1da121` plus the fullscreen cursor change, openSUSE Tumbleweed amd64, `CGO_ENABLED=0`. On `goiwayland` software the user confirmed audible flash sync after unmuting the app in PipeWire, both audio switches, paused subtitle seeks including the gap and German text, fullscreen controls and both minimize policies. With GLES the user verified cursor hide/reveal, physical Play/Pause while another app had focus, Localstream mid-movie seek and dialogue sync, return to Test clip, 0.5× and 2× and replay.
+- [x] **XWayland, same desktop:** `goix11` software passed resizing, captions, fullscreen pointer hiding and default paused return. GLES passed opt-in background playback, resume, fullscreen, seeking and moving between displays. Display scale differences were not established.
+
+- [x] **Linux automated checks:** after `475e896`, openSUSE Tumbleweed 20261215 amd64. [Reproduction commands](video.md#linux-checks). Muted `TestLinuxVideoWindow` used a private KWin virtual Wayland output, XWayland and Xvfb, software and GLES at 1.25× UI scale. Wayland and XWayland also confirmed fullscreen and restore. All three reattached the paused view. `TestVideoComposition` verified clipped picture, black bars, translucent overlay and incremental damage on software and AMD radeonsi GLES. `TestLinuxSession` used a private D-Bus client. `TestLinuxVideoHTTP` checked an encoded query, range request, seek and sanitized HTTP 401 error. `TestLinuxFrames` checked flash pixels, actual timestamps, cancellation and EOF.
 - [x] **Linux output and retry:** [private PipeWire loopback](audio-followups.md#next-validation) verified the selected tones after switching both ways, half gain and mute. The HTTP test also checked truncation followed by a successful seek after reopening the same URL.
 
-- [ ] **Wayland:** verify native presentation, clipping and overlay stacking under a compositor. Test fractional scale, resize and fullscreen.
+- [ ] **Wayland:** repeat with physical fractional-scale and mixed-DPI transitions. The automated 1.25× check uses application scaling.
 - [ ] **X11:** check the same behavior on a native X11 session, including stacking, focus and window teardown. Record XWayland separately.
 - [x] **Win32 VM:** after `3dbd661`, Windows 10 Pro 19045 amd64, Microsoft Basic Display Adapter, `goiwin32` software. User confirmed smooth embedded playback, interactive inline/expanded overlays, subtitles and fullscreen. Localstream movie: early mid-movie seek, pause/resume, minimize/restore paused by default and advancing with background enabled, then return to the clip. [Test details](win32.md#video).
 - [x] **Win32 HTTP:** local server checked the encoded query and observed a byte-range request. A separate HTTP 401 test reported a player error without exposing the source URL or token.
@@ -62,7 +65,7 @@ Build `examples/sound` and `examples/video` with `-background-playback`; add `-t
 
 These are follow-ups to the playback baseline. Decide release scope explicitly before treating them as blockers.
 
-- [ ] **System integration:** evaluate macOS Now Playing/remote commands and browser Media Session. Test physical media keys on Linux and Windows. Add picture-in-picture separately from soundtrack-only playback.
+- [ ] **System integration:** evaluate macOS Now Playing/remote commands and browser Media Session. Test physical media keys on Windows and additional Linux shells. Add picture-in-picture separately from soundtrack-only playback.
 - [ ] **Streaming:** verify Localstream episodes, real subtitle URLs and multi-language responses when available. Test reconnect, token refresh and watch-history restoration in the application. Evaluate HLS/adaptive streaming after direct HTTP playback.
 - [ ] **Tracks and captions:** embedded subtitle discovery, styling and cue placement, language preferences and accessibility tracks. Separate external audio synchronization from embedded track switching.
 - [ ] **Sources:** Android document picker/content URIs, browser file selection and large assets without staging an entire copy.

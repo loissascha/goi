@@ -47,6 +47,7 @@ type Options struct {
 }
 
 type windowState struct {
+	hideCursor   bool
 	reader       *screenReader
 	layoutScroll float32
 	spareTargets []target
@@ -247,6 +248,7 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 		defer s.app.group.callbacks.Unlock()
 	}
 	t := s.theme
+	s.hideCursor = false
 	s.layoutScroll = s.scroll
 	s.textCaret = Rect{}
 	s.handles = backend.TextHandles{}
