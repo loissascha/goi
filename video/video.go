@@ -143,11 +143,15 @@ func (p *Player) setPlaying(play bool) {
 	if p.id == 0 {
 		return
 	}
+	p.setPlayingLocked(play)
+	p.wake.RequestRedraw()
+}
+
+func (p *Player) setPlayingLocked(play bool) {
 	if play && p.state.Ended {
 		p.seekTo(0)
 	}
 	p.play = play
-	p.wake.RequestRedraw()
 }
 
 // Seek requests the nearest playable position. It is not frame accurate.

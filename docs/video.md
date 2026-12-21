@@ -36,6 +36,14 @@ adb shell am start -n io.goi.tvvideo/io.goi.GoiActivity
 
 The [example](../examples/video/main.go) starts paused. Select Play, compare the beep with the flashing white square, pause, skip five seconds, then try the slider with Left/Right. Replay after completion. Home releases the decoder and stops audio. Returning to the same process prepares the clip paused at the saved position. Persist watch history separately for process death.
 
+### Android media controls
+
+The prepared foreground player automatically registers an Android `MediaSession` named `GoiVideo`. This works with inline and custom controls. Dedicated Play, Pause and Play/Pause operate independently of widget focus. Rewind and Fast Forward skip 10 seconds per key-down, including repeats, without starting paused playback. A session controller can also seek to an absolute position. Media commands count toward `UI.InputActivity()` so the example reveals its controls.
+
+The session publishes duration and playback state (position, speed and available actions), never the source URL. Playback requests audio focus and pauses on focus loss or an Android headphones-disconnected notification. Resume explicitly with Play. Pausing releases audio focus but keeps the foreground session available. Leaving the Activity releases both; returning to the same process restores the position paused.
+
+To check on a connected device, open the player, confirm `GoiVideo` is the current media button session with `adb shell dumpsys media_session`, then try `adb shell media dispatch play`, `adb shell media dispatch pause`, `adb shell input keyevent KEYCODE_MEDIA_FAST_FORWARD` and `adb shell media dispatch rewind`. Check the physical remote separately with the controls hidden.
+
 ## Add a player
 
 ```go
@@ -52,7 +60,7 @@ return goi.Run(goi.Options{Title: "Player", OnDemand: true}, func(u *goi.UI) {
 
 Open once outside layout. `Open` accepts a native file path or a direct HTTP(S) URL. For embedded data use `video.OpenReader(bytes.NewReader(clip))`; this copies the clip to a temporary file or browser Blob released by `Close`. Preparation begins when the view is visible. Check `p.State().Err` for asynchronous errors. `Play`, `Pause` and `Seek(time.Duration)` work with custom controls. State includes position, duration, readiness, playback, buffering and completion. Progress updates wake on-demand windows during playback.
 
-Video views scale the picture to fit. Removing the view or scrolling it fully out of sight interrupts playback. This prototype does not provide frame extraction, frame-accurate seeking, media sessions or background playback.
+Video views scale the picture to fit. Removing the view or scrolling it fully out of sight interrupts playback. This prototype does not provide frame extraction, frame-accurate seeking or background playback.
 
 ## Custom overlays
 

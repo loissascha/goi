@@ -24,7 +24,7 @@ func (p *Player) present(u *goi.UI, r *goi.Renderer, b goi.Rect) {
 		Play: p.play, Seek: int32(p.seek.Milliseconds()), Serial: p.serial,
 		Subtitles: p.activeTrack(),
 		Volume:    p.volume, Speed: p.speed,
-	}, p.report)
+	}, p.report, p.transport)
 }
 
 func (p *Player) report(flags, position, duration, code int) {

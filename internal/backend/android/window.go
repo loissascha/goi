@@ -36,6 +36,7 @@ type Window struct {
 	showKeyboard bool
 	video        Video
 	reportVideo  func(int, int, int, int)
+	controlVideo func(int, int)
 }
 
 // Video describes the single native texture for the current Android frame.
@@ -49,9 +50,9 @@ type Video struct {
 }
 
 // PresentVideo is called from the window's layout goroutine.
-func PresentVideo(v Video, report func(int, int, int, int)) {
+func PresentVideo(v Video, report func(int, int, int, int), control func(int, int)) {
 	if w := active.Load(); w != nil && !v.Clip.Empty() {
-		w.video, w.reportVideo = v, report
+		w.video, w.reportVideo, w.controlVideo = v, report, control
 	}
 }
 
@@ -149,7 +150,7 @@ func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, no
 	}
 	w.height = h
 	previous, oldReport := w.video, w.reportVideo
-	w.video, w.reportVideo = Video{}, nil
+	w.video, w.reportVideo, w.controlVideo = Video{}, nil, nil
 	closed, err := w.Draw(width, height, float32(width)/scale, h, scale)
 	if closed || err != nil {
 		return 0, closed, err

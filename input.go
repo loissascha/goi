@@ -383,7 +383,8 @@ func (s *windowState) backendInput() backend.Input {
 			return false
 		},
 		DPad: s.dpad, Back: s.back,
-		Editing: func() bool { return !s.remoteFocus && s.editing() },
+		MediaActivity: func() { s.activity++ },
+		Editing:       func() bool { return !s.remoteFocus && s.editing() },
 		EditorText: func() backend.EditorText {
 			if s.focus == "" || s.focus != s.editor || s.popup != nil || s.remoteFocus {
 				return backend.EditorText{}

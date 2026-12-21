@@ -76,6 +76,17 @@ func Java_io_goi_GoiVideo_subtitle(env *C.JNIEnv, cls C.jclass, id, position C.j
 	return C.videoData(env, delay, &ms, 1, unsafe.Pointer(unsafe.StringData(text)), C.jint(len(text)))
 }
 
+//export Java_io_goi_GoiVideo_transport
+func Java_io_goi_GoiVideo_transport(env *C.JNIEnv, cls C.jclass, id, action, position C.jint) {
+	dispatch(func(w *Window) (bool, error) {
+		if w.video.ID == int32(id) && w.controlVideo != nil {
+			w.Input.MediaActivity()
+			w.controlVideo(int(action), int(position))
+		}
+		return false, nil
+	})
+}
+
 //export Java_io_goi_GoiVideo_status
 func Java_io_goi_GoiVideo_status(env *C.JNIEnv, cls C.jclass, id, flags, position, duration, code C.jint) {
 	dispatch(func(w *Window) (bool, error) {

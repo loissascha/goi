@@ -268,6 +268,14 @@ public final class GoiActivity extends Activity {
         super.onPause();
     }
 
+    @Override public boolean dispatchKeyEvent(KeyEvent key) {
+        // Consume foreground media keys before Android forwards unhandled
+        // keys to a session. Leave D-pad, system volume and text alone.
+        if (surface != null && !surface.paused && surface.video != null &&
+                surface.video.mediaKey(key)) return true;
+        return super.dispatchKeyEvent(key);
+    }
+
     @Override public void onBackPressed() {
         if (surface.menu != null) {
             surface.dismissEditing();

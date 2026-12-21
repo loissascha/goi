@@ -127,7 +127,8 @@ type Input struct {
 	WantPen                  func() bool
 	Tab                      func(reverse bool, height float32)
 	DPad                     func(Key, float32) // KeyNone enables initial remote focus
-	Back                     func() bool        // true if an overlay or editor handled Back
+	MediaActivity            func()
+	Back                     func() bool // true if an overlay or editor handled Back
 	Key                      func(Key, bool)
 	Text                     func(string)
 	DeleteSurrounding        func(before, after int, codePoints bool)

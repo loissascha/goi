@@ -35,7 +35,8 @@ The optional [goi/video](video.md) package provides a reusable view and replacea
 - [x] **[External subtitles](video.md#subtitles).** WebVTT and SRT, track switching, Off, multiline Unicode and media-clock timing on macOS, Web and Fire TV.
 - [x] **[Player overlays](video.md#custom-overlays).** Application-defined Goi controls over inline and expanded video, including pointer and Fire TV remote input. Leave room for captions when placing controls.
 - [ ] **Localstream.** Check episodes, expired credentials, interrupted connections, progress restoration and actual server subtitle URLs. Keep tokens out of diagnostics. Direct playback comes before HLS.
-- [ ] **Remote and lifecycle.** Test Select, Play/Pause, held Left/Right for seeking, Back from fullscreen, replay, A/V sync after seeking, Home, sleep, audio focus and output changes on the 32-bit Stick and Pixel. Stop playback on pause by default.
+- [x] **[Android media controls](video.md#android-media-controls).** Fire TV Stick: physical Play/Pause, Fast Forward and Rewind, system dispatch, audio focus acquisition/release, Home and paused position restoration.
+- [ ] **Remote and lifecycle.** Test held keys, controller absolute seek, Back from fullscreen, sleep, competing audio and output changes. Repeat playback, replay and seek sync on Pixel. Stop playback on pause by default.
 - [x] **macOS.** [Cocoa](platform-parity.md#cocoa-progress) passed embedded MP4 playback with software rendering and an authenticated Localstream movie with Metal.
 - [x] **Web.** [Safari and Chromium](editor-followups.md#browser-validation) passed embedded playback and source switching. Safari also passed audible Localstream playback and seeking.
 - [ ] **Portability.** Run the same fixture and controls on Linux and Windows. Check file access and URL restrictions per platform. Compare native playback with a portable decoder where library formats require it.
@@ -55,7 +56,7 @@ Keep the default: Home or screen lock stops playback and releases the microphone
 - [x] [Remote navigation](editor-followups.md#android-prototype): completed the checklist and returned to the launcher with D-pad, Select and Back. Headless checks cover scroll reveal and dialog focus restoration.
 - [x] Fire TV Stick AFTSSS, API 28, 1080p, `armeabi-v7a`: physical remote checklist, held slider adjustments, keyboard preview, deletion and return to navigation passed. See [editor checks](editor-followups.md#android-prototype) and [audio checks](audio-followups.md#next-validation).
 - [x] Fire TV Stick AFTSSS at 1080p: [Remote Check and Images](android.md#remote-regression-check) passed 40-row scrolling, column navigation, popup cancellation, filtering, dialog focus restoration, image fitting and background changes.
-- [ ] Check media buttons, additional TV keyboards and 4K hardware. Verify readable text, focus contrast, safe margins and smooth scrolling from across a room.
+- [ ] Check additional TV remotes, keyboards and 4K hardware. Verify readable text, focus contrast, safe margins and smooth scrolling from across a room.
 - [ ] Test Home, sleep, audio focus interruptions and HDMI/Bluetooth output changes. Handle missing touch, camera and microphone gracefully.
 - [ ] Repeat on additional TV hardware. Record remote model, Android version, resolution and audio route.
 

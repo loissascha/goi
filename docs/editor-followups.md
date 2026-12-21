@@ -4,6 +4,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Video overlays
 
+- [x] 2026-12-21, `goiandroid` after `ad6e670`, Fire TV Stick AFTSSS API 28. With a Localstream movie in the [expanded player](video.md#android-media-controls), user verified physical Play/Pause, Fast Forward and Rewind with controls hidden and visible. ADB fast-forward moved a paused session from 1921 to 11921 ms; system rewind returned to 1921 ms. Home released the session and returning restored paused at 6641 ms. No Pici workaround removed.
+
 - [x] 2026-12-21, `goiandroid` after `2c49853`, Fire TV Stick AFTSSS with a widescreen Localstream movie. The expanded player exposed gray bars outside the fitted texture and its volume slider captured horizontal navigation. The Android root now paints black (sampled RGB 0,0,0 above and below); the example opens a focused slider on Select. User verified both fixes, including Back and focus restoration. No Pici workaround removed.
 
 - [x] 2026-12-21, after `ca951d6`. [Expand player](video.md#custom-overlays): user verified fullscreen, seeking and timed controls on Cocoa Metal, shortcuts and fullscreen in Safari, and D-pad navigation after idle on Fire TV. Chromium WebGL 2 and Canvas 2D checked automatic hide/reveal, popups and seeking. A canvas requesting a waker from deferred `Panel` painting reported an expired layout handle; covered by `TestPanelPaintAndLayout`. No Pici workaround removed.

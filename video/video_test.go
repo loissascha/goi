@@ -9,6 +9,39 @@ import (
 	"time"
 )
 
+func TestTransportBetweenDecoderReports(t *testing.T) {
+	p := newPlayer("test", nil)
+	p.state = State{Ready: true, Position: 15 * time.Second, Duration: 30 * time.Second}
+	p.transport(mediaToggle, 0)
+	p.transport(mediaToggle, 0)
+	if p.play {
+		t.Fatal("two toggles should cancel before a draw")
+	}
+	p.transport(mediaSkip, 10000)
+	p.transport(mediaSkip, 10000)
+	if p.seek != 30*time.Second || p.play {
+		t.Fatal("paused skips must accumulate and clamp", p.seek)
+	}
+	p.transport(mediaSeek, 3500)
+	p.transport(mediaPlay, 0)
+	p.transport(mediaSkip, -10000)
+	if !p.play || p.seek != 0 {
+		t.Fatal("rewind should preserve playback and clamp at zero")
+	}
+	p.transport(mediaPause, 0)
+	p.state.Ended = true
+	p.state.Position = p.state.Duration
+	p.transport(mediaPlay, 0)
+	if !p.play || p.state.Ended || p.state.Position != 0 {
+		t.Fatal("expected replay")
+	}
+	p.Close()
+	p.transport(mediaSeek, 5000)
+	if p.state.Position != 0 {
+		t.Fatal("closed player accepted session command")
+	}
+}
+
 func TestSource(t *testing.T) {
 	const stream = "https://example.org/api/movies/stream?id=7&token=sample%2Btoken"
 	if got, err := resolve(stream); err != nil || got != stream {
