@@ -14,12 +14,12 @@ import (
 // Keep decoded frames in the browser compositor. The fixed overlay tracks
 // the canvas, leaving pointer input to Goi except for a gesture retry.
 type videoSurface struct {
-	host, media, retry js.Value
-	listener           js.Func
-	owner, serial      int32
-	visible, playing   bool
-	interrupted        bool
-	detach             func()
+	host, media, retry, caption js.Value
+	listener                    js.Func
+	owner, serial               int32
+	visible, playing            bool
+	interrupted                 bool
+	detach                      func()
 }
 
 var videoEvents = []string{"loadedmetadata", "loadeddata", "durationchange", "timeupdate", "playing",
@@ -67,7 +67,11 @@ func (w *Window) attachVideo(c backend.Video) {
 	v.retry.Set("textContent", "Click to play")
 	v.retry.Set("hidden", true)
 	v.retry.Get("style").Set("cssText", "position:relative;pointer-events:auto;font:inherit;padding:0.6em 1em")
-	v.host.Call("append", v.media, v.retry)
+	v.caption = doc.Call("createElement", "div")
+	v.caption.Set("className", "goi-subtitles")
+	v.caption.Get("style").Set("cssText", "position:absolute;max-width:90%;white-space:pre-line;overflow-wrap:anywhere;text-align:center;line-height:1.25;color:white;background:rgba(0,0,0,.78);padding:.1em .35em;border-radius:.2em")
+	v.caption.Set("hidden", true)
+	v.host.Call("append", v.media, v.caption, v.retry)
 	doc.Get("body").Call("appendChild", v.host)
 	v.listener = js.FuncOf(func(_ js.Value, args []js.Value) any {
 		switch args[0].Get("type").String() {
@@ -117,6 +121,7 @@ func (w *Window) PresentVideo(c backend.Video) backend.VideoState {
 	m := v.media
 	s := backend.VideoState{EventDriven: true}
 	if err := m.Get("error"); err.Truthy() {
+		v.caption.Set("hidden", true)
 		s.Err = fmt.Errorf("video: browser playback error %d", err.Get("code").Int())
 		v.retry.Set("hidden", true)
 		return s
@@ -147,6 +152,22 @@ func (w *Window) PresentVideo(c backend.Video) backend.VideoState {
 	}
 	if s.Ended {
 		v.playing = false
+	}
+	text, next := c.Subtitles.At(s.Position)
+	s.NextSubtitle = next
+	hide := text == "" || !s.Ready || s.Ended
+	v.caption.Set("hidden", hide)
+	if !hide {
+		if v.caption.Get("textContent").String() != text {
+			v.caption.Set("textContent", text)
+		}
+		h := px(b.Dy())
+		if width := m.Get("videoWidth").Float(); width > 0 {
+			h = min(h, px(b.Dx())*m.Get("videoHeight").Float()/width)
+		}
+		style := v.caption.Get("style")
+		style.Set("fontSize", fmt.Sprintf("%.2fpx", max(14, h*.052)))
+		style.Set("bottom", fmt.Sprintf("%.2fpx", (px(b.Dy())-h)/2+h*.06))
 	}
 	return s
 }

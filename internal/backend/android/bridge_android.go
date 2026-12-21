@@ -9,8 +9,8 @@ package android
 static void setHandles(JNIEnv *env, jintArray dst, jint *values) {
     (*env)->SetIntArrayRegion(env, dst, 0, 7, values);
 }
-static jbyteArray videoSource(JNIEnv *env, jintArray dst, jint *values, void *src, jint n) {
-    (*env)->SetIntArrayRegion(env, dst, 0, 12, values);
+static jbyteArray videoData(JNIEnv *env, jintArray dst, jint *values, jint count, void *src, jint n) {
+    (*env)->SetIntArrayRegion(env, dst, 0, count, values);
     jbyteArray data = (*env)->NewByteArray(env, n);
     if (data && n) (*env)->SetByteArrayRegion(env, data, 0, n, src);
     return data;
@@ -49,13 +49,30 @@ func Java_io_goi_GoiVideo_command(env *C.JNIEnv, cls C.jclass, dst C.jintArray) 
 		v = w.video
 		return false, nil
 	})
-	values := [12]C.jint{C.jint(v.ID), 0, C.jint(v.Seek), C.jint(v.Serial),
+	values := [13]C.jint{C.jint(v.ID), 0, C.jint(v.Seek), C.jint(v.Serial),
 		C.jint(v.Box.Min.X), C.jint(v.Box.Min.Y), C.jint(v.Box.Max.X), C.jint(v.Box.Max.Y),
 		C.jint(v.Clip.Min.X), C.jint(v.Clip.Min.Y), C.jint(v.Clip.Max.X), C.jint(v.Clip.Max.Y)}
 	if v.Play {
 		values[1] = 1
 	}
-	return C.videoSource(env, dst, &values[0], unsafe.Pointer(unsafe.StringData(v.Source)), C.jint(len(v.Source)))
+	if v.Subtitles != nil {
+		values[12] = 1
+	}
+	return C.videoData(env, dst, &values[0], C.jint(len(values)), unsafe.Pointer(unsafe.StringData(v.Source)), C.jint(len(v.Source)))
+}
+
+//export Java_io_goi_GoiVideo_subtitle
+func Java_io_goi_GoiVideo_subtitle(env *C.JNIEnv, cls C.jclass, id, position C.jint, delay C.jintArray) C.jbyteArray {
+	var text string
+	var next time.Duration
+	dispatch(func(w *Window) (bool, error) {
+		if w.video.ID == int32(id) {
+			text, next = w.video.Subtitles.At(time.Duration(position) * time.Millisecond)
+		}
+		return false, nil
+	})
+	ms := C.jint(min(250, next.Milliseconds()))
+	return C.videoData(env, delay, &ms, 1, unsafe.Pointer(unsafe.StringData(text)), C.jint(len(text)))
 }
 
 //export Java_io_goi_GoiVideo_status

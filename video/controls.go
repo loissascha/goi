@@ -27,7 +27,35 @@ func Controls(u *goi.UI, id string, p *Player) {
 		if s.Buffering {
 			state = "Buffering"
 		}
-		u.Label(fmt.Sprintf("%s   %.1f / %.1f s", state, s.Position.Seconds(), s.Duration.Seconds()))
+		status := fmt.Sprintf("%s   %.1f / %.1f s", state, s.Position.Seconds(), s.Duration.Seconds())
+		if tracks := p.Subtitles(); len(tracks) > 0 {
+			// A cycling button keeps the selector outside the native picture,
+			// including on TVs where a popup would overlap the video.
+			label, next := "Off", 0
+			for i, t := range tracks {
+				if t.ID == s.SubtitleID {
+					label, next = t.Label, i+1
+					break
+				}
+			}
+			if s.SubtitleLoading {
+				label += "…"
+			}
+			if s.SubtitleErr != nil {
+				status = s.SubtitleErr.Error()
+			}
+			info := u.Columns(2)
+			info[0].Label(status)
+			if info[1].Button("subtitles", "Subtitles: "+label) {
+				id := ""
+				if next < len(tracks) {
+					id = tracks[next].ID
+				}
+				p.SelectSubtitle(id)
+			}
+		} else {
+			u.Label(status)
+		}
 		row := u.Columns(3)
 		if row[0].Button("play", label) {
 			if s.Playing {

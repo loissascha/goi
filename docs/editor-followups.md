@@ -2,6 +2,10 @@
 
 Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5b` (v1.1.1 plus one commit). See [application guide](guide.md) for available APIs. Check off work only with evidence. Pici is a separate application; its tests and workaround removals have **not** been verified here.
 
+## Video subtitles
+
+- [x] 2026-12-21, after `b8e5d44`, [video demo](video.md#subtitles). User confirmed Off → English WebVTT → Deutsch SRT, multiline text, Unicode, seek and resize using Cocoa Metal on macOS. Fire TV Stick AFTSSS, API 28, `goiandroid` passed remote switching, readability, timed changes, seeking and Off. Safari on macOS passed the 5 s change, 10–12 s gap and language switching. Chromium `node scripts/check-web.cjs --video` passed WebGL 2 and Canvas 2D, including an HTTP WebVTT track, literal text and source replacement. No Pici workaround removed.
+
 ## Cocoa video
 
 - [x] 2026-12-21, macOS 27.0.1, `goicocoa` after `377087f`. [Video demo](video.md#macos): the extensionless embedded clip failed with AVFoundation error -11828; the direct MP4 had audio but the bitmap obscured the picture. Staging now recognizes MP4/QuickTime file type boxes and the clipping layer sits above the image view's backing layer. User verified embedded playback and resizing on software, Localstream seeking and fullscreen on Metal. [Native test](platform-parity.md#cocoa-progress) passed. No Pici workaround removed.

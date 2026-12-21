@@ -52,7 +52,37 @@ return goi.Run(goi.Options{Title: "Player", OnDemand: true}, func(u *goi.UI) {
 
 Open once outside layout. `Open` accepts a native file path or a direct HTTP(S) URL. For embedded data use `video.OpenReader(bytes.NewReader(clip))`; this copies the clip to a temporary file or browser Blob released by `Close`. Preparation begins when the view is visible. Check `p.State().Err` for asynchronous errors. `Play`, `Pause` and `Seek(time.Duration)` work with custom controls. State includes position, duration, readiness, playback, buffering and completion. Progress updates wake on-demand windows during playback.
 
-Video views scale the picture to fit and sit **above** Goi's drawing surface. Keep controls and popups outside the picture. Removing the view or scrolling it fully out of sight interrupts playback. This prototype does not provide frame extraction, frame-accurate seeking, subtitles, media sessions or background playback.
+Video views scale the picture to fit and sit **above** Goi's drawing surface. Keep controls and popups outside the picture. Removing the view or scrolling it fully out of sight interrupts playback. This prototype does not provide frame extraction, frame-accurate seeking, media sessions or background playback.
+
+## Subtitles
+
+Register tracks once after opening the player. `video.Controls` automatically adds a button that cycles through the tracks in registration order and back to Off. Subtitles start off unless you select a track.
+
+```go
+if err := p.AddSubtitle(video.Subtitle{
+    ID: "en", Label: "English", Language: "en",
+    Source: "https://media.example.org/movie.en.vtt",
+}); err != nil {
+    return err
+}
+if err := p.AddSubtitle(video.Subtitle{
+    ID: "de", Label: "Deutsch", Language: "de",
+    Data: germanSRT, // []byte, for example from go:embed
+}); err != nil {
+    return err
+}
+if err := p.SelectSubtitle("de"); err != nil {
+    return err
+}
+```
+
+Use `p.SelectSubtitle("")` to turn captions off. For custom controls, `p.Subtitles()` lists IDs, labels and languages without source URLs or file contents. `p.State()` reports `SubtitleID`, `SubtitleLoading` and `SubtitleErr`. A failed track does not stop video playback. Select it again to retry.
+
+- Provide exactly one of `Data` or `Source`. `Data` is parsed immediately. File paths (native only) and absolute HTTP(S) URLs load asynchronously on first selection. Switching tracks or closing the player cancels pending downloads. Successfully parsed tracks stay cached for the player's lifetime.
+- Text must be UTF-8 WebVTT or SubRip (SRT), at most 8 MiB per track. HTTP requests have a 20-second timeout. Browsers require CORS permission to fetch cross-origin subtitle text, even when the video itself plays. For authenticated requests with custom headers, fetch the bytes in your application and pass `Data`.
+- Captions follow the media position, including after pauses and seeks. Overlapping cues and line breaks are supported. Text is displayed as plain text; styling, custom cue positioning, and extraction from video containers are outside this first version.
+
+Try the embedded [English WebVTT](../examples/video/english.vtt) and [German SRT](../examples/video/german.srt) with the test clip. Check 0, 5 and 15 seconds and the gap from 10 to 12 seconds. On macOS try `go run ./examples/video -subtitle ./examples/video/german.srt ./examples/video/check.mp4`. In the browser, paste a subtitle URL into the same masked field after opening a video and choose **Add subtitles**.
 
 ## Network test
 

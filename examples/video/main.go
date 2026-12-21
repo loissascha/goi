@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -19,6 +20,29 @@ import (
 
 //go:embed check.mp4
 var clip []byte
+
+//go:embed english.vtt
+var english []byte
+
+//go:embed german.srt
+var german []byte
+
+func testClip() (*video.Player, error) {
+	p, err := video.OpenReader(bytes.NewReader(clip))
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range []video.Subtitle{
+		{ID: "en", Language: "en", Label: "English", Data: english},
+		{ID: "de", Language: "de", Label: "Deutsch", Data: german},
+	} {
+		if err := p.AddSubtitle(s); err != nil {
+			p.Close()
+			return nil, err
+		}
+	}
+	return p, nil
+}
 
 func open() (*video.Player, error) {
 	if flag.Arg(0) == "-" {
@@ -35,11 +59,11 @@ func open() (*video.Player, error) {
 		return video.Open(flag.Arg(0))
 	}
 	if runtime.GOOS != "android" {
-		return video.OpenReader(bytes.NewReader(clip))
+		return testClip()
 	}
 	data, err := os.ReadFile(filepath.Join(os.Getenv("HOME"), "video-source.txt"))
 	if os.IsNotExist(err) {
-		return video.OpenReader(bytes.NewReader(clip))
+		return testClip()
 	}
 	if err != nil {
 		return nil, err
@@ -49,6 +73,7 @@ func open() (*video.Player, error) {
 
 func main() {
 	renderer := flag.String("renderer", "", "graphics API")
+	sub := flag.String("subtitle", "", "sidecar SRT or WebVTT path or URL")
 	flag.Parse()
 	p, err := open()
 	if err != nil {
@@ -56,18 +81,42 @@ func main() {
 		return
 	}
 	defer func() { p.Close() }()
+	if *sub != "" {
+		if err := p.AddSubtitle(video.Subtitle{ID: "external", Label: "External", Source: *sub}); err != nil {
+			log.Print(err)
+			return
+		}
+		if err := p.SelectSubtitle("external"); err != nil {
+			log.Print(err)
+			return
+		}
+	}
 	var stream, message string
 	err = goi.Run(goi.Options{Title: "Video", Width: 900, Height: 640, Renderer: *renderer, OnDemand: true}, func(u *goi.UI) {
 		if runtime.GOOS == "js" {
 			row := u.Columns(3)
-			row[0].TextField("url", "Paste HTTP(S) video URL", &stream, goi.TextFieldOptions{Password: true})
-			load := row[1].Button("load", "Open stream")
+			row[0].TextField("url", "Video or subtitle URL", &stream, goi.TextFieldOptions{Password: true})
+			actions := row[1].Columns(2)
+			load := actions[0].Button("load", "Open stream")
+			add := actions[1].Button("add", "Add subtitles")
 			reset := row[2].Button("reset", "Test clip")
+			if add {
+				id := fmt.Sprintf("Track %d", len(p.Subtitles())+1)
+				err := p.AddSubtitle(video.Subtitle{ID: id, Source: strings.TrimSpace(stream)})
+				if err == nil {
+					err = p.SelectSubtitle(id)
+				}
+				message, stream = "", ""
+				if err != nil {
+					message = err.Error()
+				}
+				u.RequestRedraw()
+			}
 			if load || reset {
 				var next *video.Player
 				var err error
 				if reset {
-					next, err = video.OpenReader(bytes.NewReader(clip))
+					next, err = testClip()
 				} else {
 					next, err = video.Open(strings.TrimSpace(stream))
 				}

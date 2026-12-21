@@ -23,6 +23,7 @@ func (p *Player) present(u *goi.UI, r *goi.Renderer, b goi.Rect) {
 	s := r.PresentVideo(backend.Video{
 		ID: p.id, Source: p.source, Box: box, Clip: clip,
 		Play: p.play, Seek: p.seek, Serial: p.serial, Detach: p.detach,
+		Subtitles: p.activeTrack(),
 	})
 	p.state = State{Position: s.Position, Duration: s.Duration, Ready: s.Ready,
 		Playing: s.Playing, Buffering: s.Buffering, Ended: s.Ended, Err: s.Err}
@@ -31,6 +32,9 @@ func (p *Player) present(u *goi.UI, r *goi.Renderer, b goi.Rect) {
 	} else if !s.EventDriven && (!s.Ready || p.play || s.Seeking) {
 		// Native layers present independently. Only refresh the transport UI.
 		u.RequestRedrawAfter(150 * time.Millisecond)
+	}
+	if s.Playing && !s.Buffering && s.NextSubtitle > 0 {
+		u.RequestRedrawAfter(max(time.Millisecond, s.NextSubtitle))
 	}
 }
 

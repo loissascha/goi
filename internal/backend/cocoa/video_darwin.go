@@ -5,6 +5,7 @@ package cocoa
 import (
 	"errors"
 	"fmt"
+	"math"
 	"path/filepath"
 	"sync"
 	"time"
@@ -47,6 +48,10 @@ type videoSurface struct {
 	height, scale           float64
 	top                     int
 	lastClip, lastBox       rect
+	caption                 id
+	captionText             string
+	captionBounds           rect
+	captionScale            float64
 }
 
 func (w *Window) BeginVideoFrame(f Frame, top int) {
@@ -68,6 +73,8 @@ func (v *videoSurface) close() {
 	msg(v.layer, "setPlayer:", 0)
 	msg(v.mask, "removeFromSuperlayer")
 	msg(v.layer, "release")
+	msg(v.caption, "release")
+	v.caption, v.captionText = 0, ""
 	msg(v.mask, "release")
 	msg(v.player, "release")
 	v.detach()
@@ -135,6 +142,68 @@ func (w *Window) PresentVideo(c Video) VideoState {
 	}
 	v.visible = true
 	v.layout(c)
+	s := v.update(c)
+	text, next := c.Subtitles.At(s.Position)
+	if !s.Ready || s.Ended {
+		text = ""
+	}
+	v.showCaption(text)
+	s.NextSubtitle = next
+	return s
+}
+
+func (v *videoSurface) showCaption(value string) {
+	if value == "" && v.captionText == "" {
+		return
+	}
+	// Fit the text to the picture, not the letterbox or the cropped viewport.
+	picture := v.lastBox
+	size := objc.Send[point](msg(v.player, "currentItem"), sel("presentationSize"))
+	if size.X > 0 && size.Y > 0 {
+		fit := min(picture.W/size.X, picture.H/size.Y)
+		picture.X += (picture.W - size.X*fit) / 2
+		picture.Y += (picture.H - size.Y*fit) / 2
+		picture.W, picture.H = size.X*fit, size.Y*fit
+	}
+	if v.captionText == value && v.captionBounds == picture && v.captionScale == v.scale {
+		return
+	}
+	v.captionText, v.captionBounds, v.captionScale = value, picture, v.scale
+	tx := class("CATransaction")
+	msg(tx, "begin")
+	defer msg(tx, "commit")
+	msg(tx, "setDisableActions:", true)
+	if value == "" {
+		msg(v.caption, "setHidden:", true)
+		return
+	}
+	if v.caption == 0 {
+		v.caption = msg(class("CATextLayer"), "new")
+		msg(v.caption, "setAlignmentMode:", str("center"))
+		msg(v.caption, "setWrapped:", true)
+		msg(v.caption, "setForegroundColor:", msg(msg(class("NSColor"), "whiteColor"), "CGColor"))
+		bg := msg(class("NSColor"), "colorWithWhite:alpha:", float64(0), .78)
+		msg(v.caption, "setBackgroundColor:", msg(bg, "CGColor"))
+		msg(v.caption, "setCornerRadius:", float64(4))
+		msg(v.mask, "addSublayer:", v.caption)
+	}
+	fontSize := max(14, picture.H*.052)
+	font := msg(class("NSFont"), "systemFontOfSize:", fontSize)
+	attrs := msg(class("NSDictionary"), "dictionaryWithObject:forKey:", font, str("NSFont"))
+	content := str(value)
+	limit := point{picture.W * .90, picture.H}
+	bounds := objc.Send[rect](content, sel("boundingRectWithSize:options:attributes:"), limit, 1, attrs)
+	width := min(limit.X, math.Ceil(bounds.W+fontSize))
+	height := min(limit.Y, math.Ceil(bounds.H+fontSize*.25))
+	msg(v.caption, "setHidden:", false)
+	msg(v.caption, "setContentsScale:", v.scale)
+	msg(v.caption, "setFont:", font)
+	msg(v.caption, "setFontSize:", fontSize)
+	msg(v.caption, "setString:", content)
+	msg(v.caption, "setFrame:", rect{picture.X + (picture.W-width)/2, picture.Y + picture.H*.06, width, height})
+}
+
+func (v *videoSurface) update(c Video) VideoState {
 	item := msg(v.player, "currentItem")
 	if msg(item, "status") == 2 || msg(v.player, "status") == 2 {
 		e := msg(item, "error")

@@ -7,6 +7,9 @@ import android.os.Build;
 import android.view.Surface;
 import android.view.TextureView;
 import android.widget.FrameLayout;
+import android.widget.TextView;
+import android.view.Gravity;
+import android.view.View;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -15,10 +18,14 @@ import java.nio.charset.StandardCharsets;
 // only control changes and occasional progress reports cross JNI.
 final class GoiVideo implements TextureView.SurfaceTextureListener {
     private static native byte[] command(int[] out);
+    private static native byte[] subtitle(int id, int position, int[] delay);
     private static native void status(int id, int flags, int position, int duration, int error);
     private final FrameLayout root;
     private final Rect box = new Rect(), clip = new Rect();
     private TextureView view;
+    private TextView caption;
+    private boolean subtitles;
+    private final int[] delay = new int[1];
     private MediaPlayer player;
     private int id, serial, target, requested, duration, width, height;
     private boolean ready, play, buffering, ended;
@@ -27,7 +34,7 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
     GoiVideo(FrameLayout root) { this.root = root; }
 
     void update() {
-        int[] c = new int[12];
+        int[] c = new int[13];
         byte[] path = command(c);
         if (id != c[0]) close(false);
         if (c[0] == 0) return;
@@ -37,13 +44,22 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
         requested = c[3];
         box.set(c[4], c[5], c[6], c[7]);
         clip.set(c[8], c[9], c[10], c[11]);
+        subtitles = c[12] != 0;
         if (view == null) {
             source = new String(path, StandardCharsets.UTF_8);
             view = new TextureView(root.getContext());
             view.setFocusable(false);
             view.setSurfaceTextureListener(this);
+            caption = new TextView(root.getContext());
+            caption.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            caption.setTextColor(0xffffffff);
+            caption.setShadowLayer(5, 1, 2, 0xff000000);
+            caption.setVisibility(View.INVISIBLE);
             root.post(() -> {
-                if (view != null && view.getParent() == null) root.addView(view);
+                if (view != null && view.getParent() == null) {
+                    root.addView(view);
+                    root.addView(caption);
+                }
             });
         }
         fit();
@@ -64,6 +80,11 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
         visible.offset(-lp.leftMargin, -lp.topMargin);
         view.setClipBounds(visible);
         view.setLayoutParams(lp);
+        caption.setLayoutParams(new FrameLayout.LayoutParams(lp));
+        caption.setClipBounds(visible);
+        caption.setPadding(w / 20, 0, w / 20, Math.round(h * .06f));
+        caption.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+            Math.max(14 * root.getResources().getDisplayMetrics().density, h * .052f));
     }
 
     @Override public void onSurfaceTextureAvailable(SurfaceTexture texture, int w, int h) {
@@ -140,8 +161,16 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
         root.removeCallbacks(tick);
         if (!ready) return;
         int flags = 1 | (play ? 2 : 0) | (buffering ? 4 : 0) | (ended ? 8 : 0);
-        status(id, flags, Math.max(0, player.getCurrentPosition()), duration, 0);
-        if (play) root.postDelayed(tick, 250);
+        int position = Math.max(0, player.getCurrentPosition());
+        status(id, flags, position, duration, 0);
+        delay[0] = 0;
+        String text = subtitles && !ended
+            ? new String(subtitle(id, position, delay), StandardCharsets.UTF_8) : "";
+        if (!text.contentEquals(caption.getText())) {
+            caption.setText(text);
+            caption.setVisibility(text.isEmpty() ? View.INVISIBLE : View.VISIBLE);
+        }
+        if (play) root.postDelayed(tick, delay[0] > 0 ? delay[0] : 250);
     }
 
     private void fail(int error) {
@@ -151,6 +180,10 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
 
     private void release() {
         root.removeCallbacks(tick);
+        if (caption != null) {
+            caption.setText("");
+            caption.setVisibility(View.INVISIBLE);
+        }
         if (player != null) player.release();
         player = null;
         ready = buffering = ended = false;
@@ -164,8 +197,13 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
         release();
         if (view != null) {
             TextureView old = view;
+            TextView oldCaption = caption;
             old.setSurfaceTextureListener(null);
-            root.post(() -> root.removeView(old));
+            root.post(() -> {
+                root.removeView(oldCaption);
+                root.removeView(old);
+            });
+            caption = null;
             view = null;
         }
         id = 0;

@@ -21,6 +21,9 @@ var ErrUnsupported = errors.New("video: no playback backend on this platform")
 
 // State is the most recent report from the decoder. Duration may be unknown.
 type State struct {
+	SubtitleID                       string
+	SubtitleLoading                  bool
+	SubtitleErr                      error
 	Position, Duration               time.Duration
 	Ready, Playing, Buffering, Ended bool
 	Err                              error
@@ -28,15 +31,19 @@ type State struct {
 
 // Player starts paused. Keep it across frames and Close it when finished.
 type Player struct {
-	mu      sync.Mutex
-	id      int32
-	source  string
-	cleanup func() error
-	state   State
-	play    bool
-	seek    time.Duration
-	serial  int32
-	wake    goi.Waker
+	mu           sync.Mutex
+	id           int32
+	source       string
+	cleanup      func() error
+	state        State
+	play         bool
+	seek         time.Duration
+	serial       int32
+	wake         goi.Waker
+	tracks       []*subtitleTrack
+	selected     *subtitleTrack
+	stopSubtitle func()
+	subtitleErr  error
 }
 
 var nextID atomic.Int32
@@ -91,7 +98,11 @@ func OpenReader(r io.Reader) (*Player, error) {
 func (p *Player) State() State {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.state
+	s := p.state
+	if p.selected != nil {
+		s.SubtitleID, s.SubtitleLoading, s.SubtitleErr = p.selected.info.ID, p.stopSubtitle != nil, p.subtitleErr
+	}
+	return s
 }
 
 func (p *Player) Play()  { p.setPlaying(true) }
@@ -139,6 +150,8 @@ func (p *Player) Close() error {
 		return nil
 	}
 	p.id = 0
+	p.cancelSubtitle()
+	p.tracks, p.selected = nil, nil
 	p.state = State{Err: os.ErrClosed}
 	p.wake.RequestRedraw()
 	if p.cleanup != nil {

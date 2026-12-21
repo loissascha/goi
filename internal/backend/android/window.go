@@ -14,6 +14,7 @@ import (
 	"github.com/loissascha/goi/internal/backend"
 	"github.com/loissascha/goi/internal/render"
 	"github.com/loissascha/goi/internal/render/software"
+	"github.com/loissascha/goi/internal/subtitle"
 )
 
 type Window struct {
@@ -43,6 +44,7 @@ type Video struct {
 	Source           string
 	Play             bool
 	Box, Clip        image.Rectangle
+	Subtitles        *subtitle.Track
 }
 
 // PresentVideo is called from the window's layout goroutine.

@@ -70,6 +70,17 @@ async function check(dir, server) {
         });
         await loaded();
         assert(await media.evaluate(v => v.paused && v.src.startsWith("blob:")));
+        const captions = page.locator(".goi-subtitles");
+        const cycle = () => page.mouse.click(1000, 666);
+        const cue = text => page.waitForFunction(t => {
+          const el = document.querySelector(".goi-subtitles");
+          return t ? !el.hidden && el.textContent.includes(t) : el.hidden;
+        }, text);
+        await cue("");
+        await cycle();
+        await cue("One flash per second\nListen for the beep.");
+        await cycle();
+        await cue("Ein Blitz pro Sekunde");
         const play = () => page.mouse.click(180, 715);
         await play();
         await page.waitForFunction(() => document.querySelector("video").currentTime > 0.3);
@@ -78,8 +89,12 @@ async function check(dir, server) {
         const at = await media.evaluate(v => v.currentTime);
         await page.mouse.click(1020, 715);
         await page.waitForFunction(t => Math.abs(document.querySelector("video").currentTime - t) < 0.1, at + 5);
+        await cue("Fünf Sekunden");
         await page.mouse.click(640, 760);
         await page.waitForFunction(() => document.querySelector("video").currentTime === 15);
+        await cue("Grüße aus Österreich!");
+        await cycle();
+        await cue("");
         await page.setViewportSize({width: 840, height: 600});
         await page.waitForFunction(() => document.querySelector("video").clientWidth === 800);
         await page.setViewportSize({width: 1280, height: 800});
@@ -92,8 +107,15 @@ async function check(dir, server) {
         await page.waitForFunction(() => !oldVideo.isConnected && !oldVideo.hasAttribute("src"));
         await loaded();
         assert(await media.evaluate(v => v.src.startsWith("http:")));
+        await page.mouse.click(100, 40);
+        await page.keyboard.insertText(`http://127.0.0.1:${server.address().port}/sample.vtt`);
+        await frames();
+        await page.mouse.click(740, 40);
+        await cue("Remote <b> & café");
+        assert.equal(await captions.locator("b").count(), 0);
         await play();
         await page.waitForFunction(() => !document.querySelector("video").paused);
+        await cue("Second cue");
         await page.mouse.click(1040, 40);
         await page.waitForFunction(() => document.querySelector("video")?.src.startsWith("blob:"));
         await loaded();
@@ -491,6 +513,10 @@ async function check(dir, server) {
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "goi-web-"));
 const server = http.createServer((req, res) => {
   if (req.url === "/favicon.ico") return res.writeHead(204).end();
+  if (video && req.url === "/sample.vtt") {
+    res.setHeader("Content-Type", "text/vtt");
+    return res.end("WEBVTT\n\n00:00.000 --> 00:01.000\nRemote &lt;b&gt; &amp; café\n\n00:01.000 --> 00:04.000\nSecond cue\n");
+  }
   if (video && req.url === "/clip.mp4?id=7&token=sample%2Btoken") {
     res.setHeader("Content-Type", "video/mp4");
     return res.end(fs.readFileSync("examples/video/check.mp4"));

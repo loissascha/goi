@@ -1,0 +1,17 @@
+1
+00:00:00,000 --> 00:00:05,000
+Ein Blitz pro Sekunde
+Achte auf den Ton.
+
+2
+00:00:05,000 --> 00:00:10,000
+Fünf Sekunden — jetzt pausieren.
+
+3
+00:00:12,000 --> 00:00:20,000
+Die Mitte des Videos
+Grüße aus Österreich!
+
+4
+00:00:20,000 --> 00:00:29,000
+Fast geschafft…

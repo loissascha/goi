@@ -21,6 +21,7 @@ func (p *Player) present(u *goi.UI, r *goi.Renderer, b goi.Rect) {
 	android.PresentVideo(android.Video{
 		ID: p.id, Source: p.source, Box: box, Clip: box.Intersect(r.ClipPixels()),
 		Play: p.play, Seek: int32(p.seek.Milliseconds()), Serial: p.serial,
+		Subtitles: p.activeTrack(),
 	}, p.report)
 }
 

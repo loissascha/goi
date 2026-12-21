@@ -114,7 +114,7 @@ To compare renderers with one build, run `go run ./cmd/goi-web -serve ./examples
 
 ## Checks
 
-For [browser video](video.md#web), run `node scripts/check-web.cjs --video` with Playwright and a Chromium build supporting H.264/AAC. It checks muted playback, pause, skip, slider, resizing and HTTP source changes with WebGL 2 and Canvas 2D.
+For [browser video](video.md#web), run `node scripts/check-web.cjs --video` with Playwright and a Chromium build supporting H.264/AAC. It checks muted playback, pause, skip, slider, resizing, HTTP source changes and [subtitle switching](video.md#subtitles) with WebGL 2 and Canvas 2D.
 
 With Node installed, run the Go tests under WebAssembly:
 
