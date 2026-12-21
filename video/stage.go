@@ -30,5 +30,5 @@ func stage(r io.Reader) (*Player, error) {
 		return nil, err
 	}
 	path := f.Name()
-	return &Player{id: nextID.Add(1), source: path, cleanup: func() error { return os.Remove(path) }}, nil
+	return newPlayer(path, func() error { return os.Remove(path) }), nil
 }

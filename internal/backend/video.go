@@ -9,13 +9,14 @@ import (
 
 // Video is one layout submission in content pixels, excluding the title bar.
 type Video struct {
-	ID, Serial int32
-	Source     string
-	Box, Clip  image.Rectangle
-	Play       bool
-	Seek       time.Duration
-	Detach     func()
-	Subtitles  *subtitle.Track
+	Volume, Speed float32
+	ID, Serial    int32
+	Source        string
+	Box, Clip     image.Rectangle
+	Play          bool
+	Seek          time.Duration
+	Detach        func()
+	Subtitles     *subtitle.Track
 }
 
 type VideoState struct {

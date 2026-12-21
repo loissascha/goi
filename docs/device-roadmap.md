@@ -30,7 +30,8 @@ The optional [goi/video](video.md) package provides a reusable view and replacea
 
 - [x] **Fire TV prototype.** `MediaPlayer` and `TextureView`, embedded H.264/AAC MP4 staged to a private file, preview, Play, Pause, seek, replay, Home and paused return. Verified a remote HTTP range seek using an ADB tunnel and test credentials.
 - [x] **Localstream movie over LAN HTTP.** [Fire TV results](editor-followups.md#android-prototype): authenticated MP4 playback, mid-movie seek and pause.
-- [ ] **Presentation and sources.** Verify scrolling clips and native fullscreen transitions with overlays. Check HTTPS, decoder failures and document picker sources.
+- [x] **[Expanded player](video.md#custom-overlays).** Timed controls, seek bar, volume, speed, subtitle menus and keyboard shortcuts. Fullscreen tested on macOS and Safari; remote navigation tested on Fire TV.
+- [ ] **Presentation and sources.** Verify scrolling clips and Android phone fullscreen transitions with overlays. Check HTTPS, decoder failures and document picker sources.
 - [x] **[External subtitles](video.md#subtitles).** WebVTT and SRT, track switching, Off, multiline Unicode and media-clock timing on macOS, Web and Fire TV.
 - [x] **[Player overlays](video.md#custom-overlays).** Application-defined Goi controls over inline and expanded video, including pointer and Fire TV remote input. Leave room for captions when placing controls.
 - [ ] **Localstream.** Check episodes, expired credentials, interrupted connections, progress restoration and actual server subtitle URLs. Keep tokens out of diagnostics. Direct playback comes before HLS.

@@ -25,6 +25,7 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
     private TextureView view;
     private TextView caption;
     private boolean subtitles;
+    private float volume, speed, appliedSpeed = 1;
     private final int[] delay = new int[1];
     private MediaPlayer player;
     private int id, serial, target, requested, duration, width, height;
@@ -34,7 +35,7 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
     GoiVideo(FrameLayout root) { this.root = root; }
 
     void update() {
-        int[] c = new int[13];
+        int[] c = new int[15];
         byte[] path = command(c);
         if (id != c[0]) close(false);
         if (c[0] == 0) return;
@@ -45,6 +46,8 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
         box.set(c[4], c[5], c[6], c[7]);
         clip.set(c[8], c[9], c[10], c[11]);
         subtitles = c[12] != 0;
+        volume = c[13] / 1000f;
+        speed = c[14] / 1000f;
         if (view == null) {
             source = new String(path, StandardCharsets.UTF_8);
             view = new TextureView(root.getContext());
@@ -149,6 +152,16 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
                 if (Build.VERSION.SDK_INT >= 26) player.seekTo(target, MediaPlayer.SEEK_CLOSEST);
                 else player.seekTo(target);
             }
+            player.setVolume(volume, volume);
+            // A nonzero PlaybackParams speed can start the decoder.
+            if (play && speed != appliedSpeed) {
+                try {
+                    player.setPlaybackParams(player.getPlaybackParams().setSpeed(speed));
+                    appliedSpeed = speed;
+                } catch (IllegalArgumentException unsupported) {
+                    // Some device decoders only support normal playback.
+                }
+            }
             if (play && !player.isPlaying()) player.start();
             if (!play && player.isPlaying()) player.pause();
             report();
@@ -171,7 +184,7 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
             caption.setText(text);
             caption.setVisibility(text.isEmpty() ? View.INVISIBLE : View.VISIBLE);
         }
-        if (play) root.postDelayed(tick, delay[0] > 0 ? delay[0] : 250);
+        if (play) root.postDelayed(tick, delay[0] > 0 ? Math.max(1, Math.round(delay[0] / appliedSpeed)) : 250);
     }
 
     private void fail(int error) {
@@ -187,6 +200,7 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
         }
         if (player != null) player.release();
         player = null;
+        appliedSpeed = 1;
         ready = buffering = ended = false;
         serial = duration = width = height = 0;
     }

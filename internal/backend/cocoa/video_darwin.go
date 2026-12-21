@@ -41,6 +41,7 @@ var loadVideo = sync.OnceValue(func() error {
 // All AVFoundation objects live on the AppKit thread. A separate masking
 // layer clips scrolling content without rescaling the player's full bounds.
 type videoSurface struct {
+	speed, volume           float32
 	player, mask, layer     id
 	owner, serial           int32
 	playing, ended, visible bool
@@ -102,6 +103,7 @@ func (w *Window) attachVideo(c Video) error {
 		return errors.New("video: could not create AVPlayer")
 	}
 	v.owner, v.detach = c.ID, c.Detach
+	v.speed, v.volume = 1, 1
 	v.mask = msg(class("CALayer"), "new")
 	msg(v.mask, "setMasksToBounds:", true)
 	// Both the AppKit bitmap and the Metal drawable expose the video through
@@ -223,10 +225,15 @@ func (v *videoSurface) update(c Video) VideoState {
 		msg(v.player, "seekToTime:", at)
 		s.Seeking = true
 	}
-	if v.playing != c.Play {
+	if v.volume != c.Volume {
+		msg(v.player, "setVolume:", c.Volume)
+		v.volume = c.Volume
+	}
+	if v.playing != c.Play || c.Play && v.speed != c.Speed {
 		v.playing = c.Play
 		if c.Play {
-			msg(v.player, "play")
+			v.speed = c.Speed
+			msg(v.player, "setRate:", c.Speed)
 		} else {
 			msg(v.player, "pause")
 		}

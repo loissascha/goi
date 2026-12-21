@@ -22,8 +22,8 @@ func stage(r io.Reader) (*Player, error) {
 	}
 	blob := g.Get("Blob").New([]any{buffer}, map[string]any{"type": mime})
 	url := g.Get("URL").Call("createObjectURL", blob).String()
-	return &Player{id: nextID.Add(1), source: url, cleanup: func() error {
+	return newPlayer(url, func() error {
 		g.Get("URL").Call("revokeObjectURL", url)
 		return nil
-	}}, nil
+	}), nil
 }

@@ -75,6 +75,7 @@ type action struct {
 }
 
 type input struct {
+	activity                 uint64
 	clock                    *time.Time // fixed per headless window; nil uses the desktop clock
 	keyboardFocus            bool
 	remoteFocus              bool // browse controls without opening the soft keyboard
@@ -128,6 +129,10 @@ type input struct {
 	copyText                      func(string) bool
 }
 
+// InputActivity changes with primary pointer movement or clicks, keyboard
+// transitions and remote navigation. Compare across frames for idle timers.
+func (u *UI) InputActivity() uint64 { return u.input.activity }
+
 func (i *input) hit(x, y float32) string {
 	for n := len(i.targets) - 1; n >= 0; n-- {
 		t := i.targets[n]
@@ -170,6 +175,7 @@ func (i *input) button(x, y float32, down bool) {
 }
 
 func (i *input) pointerButton(x, y float32, down, word bool) {
+	i.activity++
 	i.x, i.y = x, y
 	if down {
 		i.keyboardFocus, i.remoteFocus = false, false
@@ -269,6 +275,9 @@ func (i *input) pointerButton(x, y float32, down, word bool) {
 }
 
 func (i *input) motion(x, y float32) {
+	if x != i.x || y != i.y {
+		i.activity++
+	}
 	if i.capture != "" && !i.textClicks.near(x, y) {
 		i.textClicks = clickSequence{}
 	}

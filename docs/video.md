@@ -74,7 +74,19 @@ video.Overlay(u, p, func(o *goi.UI) {
 
 The callback runs during layout. Use `AvailableHeight`, `Space`, `Columns`, `Panel`, custom canvases or `video.Controls` as usual. Widgets share the window's input, focus and ID namespace. The native decoder and subtitles sit behind the widgets, so leave space near the bottom for captions. Hiding controls is application state: keep the video in layout and skip the widgets. Request a redraw if an action changes a part of the layout already drawn.
 
-Try **Expand** in the [demo](../examples/video/main.go), seek while paused, hide and show controls, then **Restore**. Expand uses the available content area; the operating system's fullscreen mode is separate.
+Choose **Expand player** in the [demo](../examples/video/main.go) to try the [custom player](../examples/video/player.go). **Fullscreen** toggles the window's fullscreen mode; **Restore** returns to the inline layout without reopening the video. The controls hide after three seconds of uninterrupted playback. Move the pointer, tap or press a remote direction to bring them back. `u.InputActivity()` lets an on-demand layout distinguish input from playback updates.
+
+| Key | Action |
+|---|---|
+| K | Play or pause |
+| J / L | Skip back / forward 10 seconds |
+| M | Mute or restore the previous volume |
+| F | Toggle fullscreen |
+| Escape | Exit fullscreen or restore the inline player |
+
+Use the **CC** and speed menus, the volume slider and the bottom timeline with elapsed and total time. On TV navigate with the D-pad and Select. Use Left/Right on sliders and Up/Down to leave them.
+
+`p.SetVolume(0.5)` sets player gain independently of the system volume. `p.SetSpeed(1.5)` requests 1.5× playback without starting a paused player. Both default to 1. `State.Volume` and `State.Speed` report the requested values, clamped to 0–1 and 0.5–2 respectively. Device and browser restrictions can limit the actual gain or supported rates.
 
 The underlying `u.Stack(height, layers...)` also works without video. Each callback starts at the same origin and is clipped to the row and its parent viewport. Layers paint in order and reserve the row only once. Use a non-interactive background behind controls.
 

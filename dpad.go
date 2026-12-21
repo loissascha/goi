@@ -3,6 +3,7 @@ package goi
 // Remote navigation uses the active layer's last layout, just like Tab.
 // Focus on a text field is separate from entering it with Select.
 func (s *windowState) dpad(k key, height float32) {
+	s.activity++
 	s.keyboardFocus, s.remoteFocus = true, true
 	s.textClicks = clickSequence{}
 	s.tabResume = ""

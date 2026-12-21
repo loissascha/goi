@@ -36,7 +36,7 @@ func exerciseVideo() error {
 	defer w.Close()
 	defer pool()()
 	detached := false
-	c := Video{ID: 1, Source: path, Detach: func() { detached = true }}
+	c := Video{ID: 1, Source: path, Speed: 1.5, Volume: .5, Detach: func() { detached = true }}
 	var s VideoState
 	deadline := time.Now().Add(8 * time.Second)
 	for time.Now().Before(deadline) {
@@ -69,6 +69,9 @@ func exerciseVideo() error {
 		}
 		if s.Position > 5500*time.Millisecond {
 			v := &w.video
+			if objc.Send[float32](v.player, sel("rate")) != 1.5 || objc.Send[float32](v.player, sel("volume")) != .5 {
+				return fmt.Errorf("playback rate or volume not applied")
+			}
 			if !flag(v.layer, "isReadyForDisplay") {
 				continue
 			}

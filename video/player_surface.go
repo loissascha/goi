@@ -25,6 +25,7 @@ func (p *Player) present(u *goi.UI, r *goi.Renderer, b goi.Rect) {
 		ID: p.id, Source: p.source, Box: box, Clip: clip,
 		Play: p.play, Seek: p.seek, Serial: p.serial, Detach: p.detach,
 		Subtitles: p.activeTrack(),
+		Volume:    p.volume, Speed: p.speed,
 	})
 	p.state = State{Position: s.Position, Duration: s.Duration, Ready: s.Ready,
 		Playing: s.Playing, Buffering: s.Buffering, Ended: s.Ended, Err: s.Err}
@@ -35,7 +36,7 @@ func (p *Player) present(u *goi.UI, r *goi.Renderer, b goi.Rect) {
 		u.RequestRedrawAfter(150 * time.Millisecond)
 	}
 	if s.Playing && !s.Buffering && s.NextSubtitle > 0 {
-		u.RequestRedrawAfter(max(time.Millisecond, s.NextSubtitle))
+		u.RequestRedrawAfter(max(time.Millisecond, time.Duration(float64(s.NextSubtitle)/float64(p.speed))))
 	}
 }
 

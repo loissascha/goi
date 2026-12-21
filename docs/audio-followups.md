@@ -26,6 +26,8 @@ Manual [meter](sound.md#microphone-input) passes as of 2026-12-21: Linux, macOS,
 
 ## Next validation
 
+- [x] 2026-12-21, after `ca951d6`. [Expanded player](video.md#custom-overlays): user checked speed and gain on Cocoa Metal and Fire TV Stick, mute and volume in Safari. Muted Cocoa checked AVPlayer properties; muted Chromium checked browser properties. Phone, audio route changes and long-session sync at different rates remain open. No Soundi workaround removed.
+
 - [x] **Browser video**, 2026-12-21, `goiweb` after `e24fe7d`. Safari on macOS: user confirmed [test clip](video.md#web) beep/flash sync with one Play click, paused return from another tab, and audible Localstream movie playback. Chromium WebGL 2 and Canvas 2D automation was muted. Audible Chromium, Firefox and mobile browser checks remain open. No Soundi workaround removed.
 
 - [x] **Cocoa video**, 2026-12-21, macOS 27.0.1, AVFoundation after `377087f`. User confirmed [embedded clip](video.md#macos) beep/flash sync and paused return from minimization on software, plus synchronized Localstream movie audio and seeking on Metal. Route changes and sustained playback remain unchecked. No Soundi workaround removed.

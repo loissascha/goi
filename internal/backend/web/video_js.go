@@ -123,6 +123,12 @@ func (w *Window) PresentVideo(c backend.Video) backend.VideoState {
 		px(clip.Min.Y-b.Min.Y), px(b.Max.X-clip.Max.X), px(b.Max.Y-clip.Max.Y), px(clip.Min.X-b.Min.X)))
 
 	m := v.media
+	if m.Get("volume").Float() != float64(c.Volume) {
+		m.Set("volume", c.Volume)
+	}
+	if m.Get("playbackRate").Float() != float64(c.Speed) {
+		m.Set("playbackRate", c.Speed)
+	}
 	s := backend.VideoState{EventDriven: true}
 	if err := m.Get("error"); err.Truthy() {
 		v.caption.Set("hidden", true)

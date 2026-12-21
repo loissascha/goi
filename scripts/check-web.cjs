@@ -101,7 +101,7 @@ async function check(dir, server) {
         await frames();
         await media.evaluate(v => { window.oldVideo = v; });
         await page.mouse.click(545, 92); // Expand
-        await page.waitForFunction(() => oldVideo.getBoundingClientRect().top === 20);
+        await page.waitForFunction(() => oldVideo.getBoundingClientRect().top === 0);
         assert(await media.evaluate(v => v === oldVideo && v.currentTime === 15));
         // The middle reveals the native video; the panel above it is translucent.
         const alpha = y => page.evaluate(y => {
@@ -112,18 +112,39 @@ async function check(dir, server) {
           gl.readPixels(640, c.height - y - 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
           return pixel[3];
         }, y);
-        assert.equal(await alpha(400), 0);
-        assert.equal(await alpha(45), 160);
-        await page.mouse.click(1020, 155); // +5 s on the picture
-        await page.waitForFunction(() => oldVideo.currentTime === 20);
-        await page.mouse.click(730, 45); // Hide
+        assert.equal(await alpha(290), 0);
+        assert.equal(await alpha(409), 255);
+        await page.mouse.click(770, 410); // +10 s
+        await page.waitForFunction(() => oldVideo.currentTime === 25);
+        await page.keyboard.press("j");
+        await page.waitForFunction(() => oldVideo.currentTime === 15);
+        await page.mouse.click(770, 25); // speed
         await frames();
-        assert.equal(await alpha(155), 0);
-        await page.mouse.click(640, 38); // Show
+        await page.mouse.click(770, 216);
+        await page.waitForFunction(() => oldVideo.playbackRate === 1.5 && oldVideo.paused);
+        await page.keyboard.press("m");
+        await page.waitForFunction(() => oldVideo.volume === 0);
+        await page.mouse.click(170, 25);
+        await page.waitForFunction(() => oldVideo.volume === 1);
+        await page.mouse.click(980, 25);
         await frames();
-        await page.mouse.click(545, 45); // Restore
+        await page.mouse.click(980, 106);
+        await cue("Hello, world!");
+        await page.mouse.click(640, 410);
+        await page.waitForFunction(() => !oldVideo.paused);
+        await page.waitForFunction(() => oldVideo.currentTime > 20);
+        assert.equal(await alpha(409), 0);
+        await page.mouse.move(440, 350);
+        await frames();
+        assert.equal(await alpha(409), 255);
+        await page.keyboard.press("k");
+        await page.waitForFunction(() => oldVideo.paused);
+        await page.mouse.click(640, 780);
+        await page.waitForFunction(() => oldVideo.currentTime === 15);
+        await page.mouse.click(65, 27); // Restore
+        await frames();
         await page.waitForFunction(() => oldVideo.getBoundingClientRect().top === 66);
-        assert(await media.evaluate(v => v === oldVideo && v.currentTime === 20));
+        assert(await media.evaluate(v => v === oldVideo && v.currentTime === 15));
         await page.mouse.click(100, 40);
         await page.keyboard.insertText(`http://127.0.0.1:${server.address().port}/clip.mp4?id=7&token=sample%2Btoken`);
         await frames();

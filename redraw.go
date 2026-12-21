@@ -42,7 +42,8 @@ func (w Waker) RequestRedraw() {
 }
 
 func (u *UI) Waker() Waker {
-	if u.valid() && u.window != nil {
+	// A Panel may defer a canvas until its layout handle has expired.
+	if u.canDraw() && u.window != nil {
 		return Waker{u.window.redraw}
 	}
 	return Waker{}

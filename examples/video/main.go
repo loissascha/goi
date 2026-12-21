@@ -92,9 +92,9 @@ func main() {
 		}
 	}
 	var stream, message string
-	var immersive, hidden bool
-	err = goi.Run(goi.Options{Title: "Video", Width: 900, Height: 640, Renderer: *renderer, OnDemand: true}, func(u *goi.UI) {
-		if runtime.GOOS == "js" && !immersive {
+	var cinema playerUI
+	inline := func(u *goi.UI) {
+		if runtime.GOOS == "js" {
 			row := u.Columns(3)
 			row[0].TextField("url", "Video or subtitle URL", &stream, goi.TextFieldOptions{Password: true})
 			actions := row[1].Columns(2)
@@ -134,45 +134,25 @@ func main() {
 				u.Label(message)
 			}
 		}
-		expanded := immersive
-		bar := func(o *goi.UI) {
-			o.Center(360, func(row *goi.UI) {
-				if hidden {
-					if row.Button("reveal", "Show controls") {
-						hidden = false
-						o.RequestRedraw()
-					}
-					return
+		video.OverlayHeight(u, p, max(48, u.AvailableHeight()-20-3*(u.Theme.Height+u.Theme.Gap)), func(o *goi.UI) {
+			o.Center(240, func(row *goi.UI) {
+				if row.Button("expand", "Expand player") {
+					cinema = playerUI{expanded: true, focusPlay: true}
+					o.RequestRedraw()
 				}
-				row.Panel(goi.PanelStyle{Background: goi.Solid(goi.Color{A: 160}), Padding: 8, Radius: 10}, func(panel *goi.UI) {
-					cols := panel.Columns(2)
-					mode := "Expand"
-					if expanded {
-						mode = "Restore"
-					}
-					if cols[0].Button("expand", mode) {
-						immersive = !expanded
-						o.RequestRedraw()
-					}
-					if cols[1].Button("hide", "Hide controls") {
-						hidden = true
-						o.RequestRedraw()
-					}
-				})
 			})
-			if expanded && !hidden {
-				o.Panel(goi.PanelStyle{Background: goi.Solid(goi.Color{A: 180}), Padding: 8}, func(panel *goi.UI) {
-					video.Controls(panel, "transport", p)
-				})
-			}
-		}
-		if expanded {
-			video.Overlay(u, p, bar)
+		})
+		video.Controls(u, "transport", p)
+	}
+	theme := goi.Dark()
+	theme.Padding = 0
+	theme.Background = goi.Color{A: 255}
+	err = goi.Run(goi.Options{Title: "Video", Width: 900, Height: 640, Theme: &theme, Renderer: *renderer, OnDemand: true}, func(u *goi.UI) {
+		if cinema.expanded {
+			video.Overlay(u, p, func(o *goi.UI) { cinema.draw(o, p) })
 		} else {
-			video.OverlayHeight(u, p, max(48, u.AvailableHeight()-3*(u.Theme.Height+u.Theme.Gap)), bar)
-			if !hidden {
-				video.Controls(u, "transport", p)
-			}
+			u.Space(20)
+			u.Center(u.AvailableWidth()-40, inline)
 		}
 	})
 	if err != nil {

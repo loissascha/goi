@@ -5,6 +5,7 @@ package video
 import (
 	"errors"
 	"io"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -21,6 +22,7 @@ var ErrUnsupported = errors.New("video: no playback backend on this platform")
 
 // State is the most recent report from the decoder. Duration may be unknown.
 type State struct {
+	Volume, Speed                    float32 // requested gain (0–1) and playback rate (0.5–2)
 	SubtitleID                       string
 	SubtitleLoading                  bool
 	SubtitleErr                      error
@@ -31,22 +33,27 @@ type State struct {
 
 // Player starts paused. Keep it across frames and Close it when finished.
 type Player struct {
-	mu           sync.Mutex
-	id           int32
-	source       string
-	cleanup      func() error
-	state        State
-	play         bool
-	seek         time.Duration
-	serial       int32
-	wake         goi.Waker
-	tracks       []*subtitleTrack
-	selected     *subtitleTrack
-	stopSubtitle func()
-	subtitleErr  error
+	volume, speed float32
+	mu            sync.Mutex
+	id            int32
+	source        string
+	cleanup       func() error
+	state         State
+	play          bool
+	seek          time.Duration
+	serial        int32
+	wake          goi.Waker
+	tracks        []*subtitleTrack
+	selected      *subtitleTrack
+	stopSubtitle  func()
+	subtitleErr   error
 }
 
 var nextID atomic.Int32
+
+func newPlayer(source string, cleanup func() error) *Player {
+	return &Player{id: nextID.Add(1), source: source, cleanup: cleanup, volume: 1, speed: 1}
+}
 
 // Open accepts a native file path or an HTTP(S) URL. Preparation is asynchronous
 // and begins when the player is displayed. Inspect State for decoder errors.
@@ -58,7 +65,7 @@ func Open(source string) (*Player, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Player{id: nextID.Add(1), source: path}, nil
+	return newPlayer(path, nil), nil
 }
 
 func resolve(source string) (string, error) {
@@ -99,6 +106,7 @@ func (p *Player) State() State {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	s := p.state
+	s.Volume, s.Speed = p.volume, p.speed
 	if p.selected != nil {
 		s.SubtitleID, s.SubtitleLoading, s.SubtitleErr = p.selected.info.ID, p.stopSubtitle != nil, p.subtitleErr
 	}
@@ -107,6 +115,27 @@ func (p *Player) State() State {
 
 func (p *Player) Play()  { p.setPlaying(true) }
 func (p *Player) Pause() { p.setPlaying(false) }
+
+// SetVolume changes this player's gain, clamped to 0 (silent) through 1.
+func (p *Player) SetVolume(volume float32) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.id != 0 && !math.IsNaN(float64(volume)) {
+		p.volume = min(1, max(0, volume))
+		p.wake.RequestRedraw()
+	}
+}
+
+// SetSpeed changes playback rate without starting a paused player.
+// The requested rate is clamped to 0.5–2 times normal speed.
+func (p *Player) SetSpeed(speed float32) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.id != 0 && !math.IsNaN(float64(speed)) {
+		p.speed = min(2, max(.5, speed))
+		p.wake.RequestRedraw()
+	}
+}
 
 func (p *Player) setPlaying(play bool) {
 	p.mu.Lock()

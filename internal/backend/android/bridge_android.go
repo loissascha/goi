@@ -49,7 +49,7 @@ func Java_io_goi_GoiVideo_command(env *C.JNIEnv, cls C.jclass, dst C.jintArray) 
 		v = w.video
 		return false, nil
 	})
-	values := [13]C.jint{C.jint(v.ID), 0, C.jint(v.Seek), C.jint(v.Serial),
+	values := [15]C.jint{C.jint(v.ID), 0, C.jint(v.Seek), C.jint(v.Serial),
 		C.jint(v.Box.Min.X), C.jint(v.Box.Min.Y), C.jint(v.Box.Max.X), C.jint(v.Box.Max.Y),
 		C.jint(v.Clip.Min.X), C.jint(v.Clip.Min.Y), C.jint(v.Clip.Max.X), C.jint(v.Clip.Max.Y)}
 	if v.Play {
@@ -58,6 +58,7 @@ func Java_io_goi_GoiVideo_command(env *C.JNIEnv, cls C.jclass, dst C.jintArray) 
 	if v.Subtitles != nil {
 		values[12] = 1
 	}
+	values[13], values[14] = C.jint(v.Volume*1000+.5), C.jint(v.Speed*1000+.5)
 	return C.videoData(env, dst, &values[0], C.jint(len(values)), unsafe.Pointer(unsafe.StringData(v.Source)), C.jint(len(v.Source)))
 }
 

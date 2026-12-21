@@ -41,6 +41,7 @@ func (i *keyboardState) resetKeyboard() {
 }
 
 func (s *windowState) keyState(code uint32, key rune, down, repeat bool) {
+	s.activity++
 	prev, held := s.held[code]
 	s.repeatActivation = down && (held || repeat)
 	if !down {

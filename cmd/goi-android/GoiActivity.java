@@ -287,6 +287,7 @@ public final class GoiActivity extends Activity {
     private static final class Surface extends View {
         final ClipboardManager clipboard;
         volatile boolean foreground;
+        boolean immersive;
         // Go supplies flags and two (x, top, height) triples in view pixels.
         static final int RANGE = 1, HAS_TEXT = 2, PASSWORD = 4, READ_ONLY = 8;
         final int[] handles = new int[7];
@@ -464,6 +465,12 @@ public final class GoiActivity extends Activity {
             if (fresh) bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             int flags = GoiActivity.draw(bitmap, getResources().getDisplayMetrics().density, fresh, hasWindowFocus(), handles);
             if (flags < 0) throw new IllegalStateException("Goi: invalid bitmap");
+            if (immersive != ((flags & 64) != 0)) {
+                immersive = !immersive;
+                post(() -> setSystemUiVisibility(immersive ?
+                    SYSTEM_UI_FLAG_IMMERSIVE_STICKY | SYSTEM_UI_FLAG_FULLSCREEN |
+                    SYSTEM_UI_FLAG_HIDE_NAVIGATION : SYSTEM_UI_FLAG_VISIBLE));
+            }
             if ((flags & 32) != 0) {
                 if (video == null) video = new GoiVideo((android.widget.FrameLayout)getParent());
                 video.update();

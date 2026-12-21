@@ -85,6 +85,10 @@ func TestPanelPaintAndLayout(t *testing.T) {
 			cols[0].Panel(PanelStyle{Padding: 4}, func(inner *UI) {
 				inner.Canvas(64, func(_ *Renderer, b Rect) error {
 					calls++
+					// Deferred video canvases need a waker after layout ends.
+					if inner.Waker() != u.Waker() {
+						t.Error("deferred canvas lost its window waker")
+					}
 					return inner.DrawPaint(RadialGradient(Color{R: 255, A: 255}, Color{B: 255, A: 255}), b)
 				})
 			})

@@ -40,6 +40,7 @@ type Window struct {
 
 // Video describes the single native texture for the current Android frame.
 type Video struct {
+	Volume, Speed    float32
 	ID, Seek, Serial int32
 	Source           string
 	Play             bool
@@ -97,7 +98,10 @@ func Run(w *Window) error {
 	}
 	defer func() { active.Store(nil); close(w.done) }()
 	noop := func() error { return nil }
-	w.Open(backend.Driver{Title: func(string) error { return nil }, Minimize: noop, Maximize: noop, Restore: noop, Fullscreen: func(bool) error { return nil }}, func(text string) bool { return desktop.WriteText(context.Background(), text) == nil })
+	w.Open(backend.Driver{Title: func(string) error { return nil }, Minimize: noop, Maximize: noop, Restore: noop, Fullscreen: func(enabled bool) error {
+		w.Fullscreen = enabled
+		return nil
+	}}, func(text string) bool { return desktop.WriteText(context.Background(), text) == nil })
 	wake()
 	for {
 		select {
@@ -122,6 +126,7 @@ const (
 	showIME      = 8
 	textChanged  = 16
 	videoChanged = 32
+	immersive    = 64
 )
 
 func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, now time.Time) (int, bool, error) {
@@ -133,7 +138,7 @@ func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, no
 	}
 	flags := 0
 	w.next = now.Add(w.Interval)
-	w.State(false, false, focused)
+	w.State(false, w.Fullscreen, focused)
 	w.touch.Inertia(&w.Config, now)
 	scale := density * w.Scale
 	width, height := dst.Rect.Dx(), dst.Rect.Dy()
@@ -180,6 +185,9 @@ func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, no
 			flags |= showIME
 		}
 	}
+	if w.Fullscreen {
+		w.editorFlags |= immersive
+	}
 	w.showKeyboard = false
 	if text := w.Input.EditorText(); text != w.preview {
 		w.preview = text
@@ -198,9 +206,13 @@ func (w *Window) event(kind, id int, x, y float32, text string) (bool, error) {
 		w.showKeyboard = false
 		w.touch.Reset()
 		in.Blur()
-		w.State(false, false, false)
+		w.State(false, w.Fullscreen, false)
 	case 5:
 		if in.Back() {
+			return false, nil
+		}
+		if w.Fullscreen {
+			w.Fullscreen = false
 			return false, nil
 		}
 		return w.AllowClose(), nil
