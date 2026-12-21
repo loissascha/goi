@@ -12,6 +12,16 @@ For browsers, publish one static build. For desktop, build one package for each 
 | [Linux](#linux) | `.tar.gz` with the executable, launcher and icon | A Linux shell with `tar` |
 | [macOS](#macos) | ZIP containing a signed `.app` | macOS with Apple Command Line Tools |
 
+## Media dependencies
+
+If your app uses [video](video.md), [microphone input](sound.md#microphone-input) or a [camera](camera.md), test the packaged app on a clean target with the formats and devices you support. Check permission denial and missing codecs. Keep the rest of the app usable if a device or decoder is unavailable.
+
+- **Linux:** declare GStreamer 1.x, its base and good plugins, audio output and the required codecs for video playback. For `FrameAt`, also provide `ffprobe` and `ffmpeg` on `PATH`. See the [runtime checklist](video.md#linux).
+- **Windows:** target Win32 amd64 for video and frame extraction. Check Media Foundation availability on Windows N. The optional [Direct3D 11 renderer](win32.md#direct3d-11) uses the system shader compiler.
+- **macOS:** pass `-camera` or `-microphone` with a clear usage description to [goi-bundle](macos-packaging.md) for each device you access.
+- **Android:** select the [builder flags](android.md#build-a-debug-apk) for network access, capture and background playback individually. Review the [production distribution requirements](android-release.md).
+- **Web:** serve capture apps over HTTPS or loopback. Test playback from a user gesture and check codec and audio track support in the browsers you ship for.
+
 ## Browser
 
 From your [web-enabled application module](web.md#build-your-app), choose a standard build or an installable build with offline support:

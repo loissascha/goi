@@ -52,7 +52,10 @@ The first build creates a debug signing key in `goi/android/debug.keystore` unde
 | `-name` | `Goi` | Launcher label. Quote names containing spaces. |
 | `-o` | `dist/android/app.apk` | Output APK path. |
 | `-abi` | `arm64-v8a,x86_64` | Comma-separated architectures. Add `armeabi-v7a` for 32-bit ARM devices, or select a single ABI to shorten rebuilds. |
-| `-internet` | `false` | Add `android.permission.INTERNET` to the APK. Requires the [updated builder](#internet-access) after v1.8.0. |
+| `-internet` | `false` | Enable [Internet access](#internet-access) for the application. |
+| `-microphone` | `false` | Allow runtime permission requests for [microphone input](sound.md#microphone-input). |
+| `-camera` | `false` | Allow runtime permission requests for [camera capture](camera.md). |
+| `-background-playback` | `false` | Package the foreground service for [background audio](sound.md#background-playback) and [video soundtracks](video.md#background-playback). |
 | `-http-host` | unset | With `-internet`, opt one development hostname or IPv4 address into Android's cleartext policy for [native video playback](video.md). No scheme, port or wildcard. |
 | `-tv` | `false` | Also list the app in the [Android TV launcher](#android-tv-and-remote-navigation) with a generated debug banner. |
 
@@ -63,7 +66,7 @@ Put flags before the main package (default `.`). The minimum Android version is 
 Run these commands from your application's module after [setup](#setup). If the module already uses a newer Goi version, skip `go get`. Check for a local `replace` directive or Go workspace override if `go list` shows a different source than expected.
 
 ```sh
-go get github.com/loissascha/goi@v1.8.0
+go get github.com/loissascha/goi@latest
 go mod tidy
 go list -m github.com/loissascha/goi
 go run github.com/loissascha/goi/cmd/goi-android \
@@ -86,19 +89,12 @@ Use `./cmd/notes` instead of `.` if that contains `main`. Choose your own `-id` 
 
 ## Internet access
 
-The builder shipped with v1.8.0 omits `android.permission.INTERNET`. The development builder adds it when you pass `-internet` before the package path. Android grants this normal permission at installation without a runtime prompt. It applies to the whole app, including dependencies. Omit the flag for offline apps.
+Starting with [v1.9.0](releases/v1.9.0.md), pass `-internet` before the package path to add `android.permission.INTERNET`. Android grants this normal permission at installation without a runtime prompt. It applies to the whole app, including dependencies. Omit the flag for offline apps.
 
-You can keep your application on Goi v1.8.0. Build the updated tool once from the Goi checkout:
-
-```sh
-go build -o dist/android/goi-android ./cmd/goi-android
-export GOI_ANDROID="$PWD/dist/android/goi-android"
-```
-
-In the **same shell**, change to your application's module, then build and reinstall. Use the same ID and signing key to update an existing app.
+From your application module, build and reinstall. Use the same ID and signing key to update an existing app.
 
 ```sh
-"$GOI_ANDROID" -internet -id com.example.notes.debug -name "Notes Dev" \
+go run github.com/loissascha/goi/cmd/goi-android -internet -id com.example.notes.debug -name "Notes Dev" \
   -o dist/android/notes.apk .
 adb -d install -r dist/android/notes.apk
 adb -d shell am start -W -n com.example.notes.debug/io.goi.GoiActivity
@@ -117,7 +113,7 @@ adb -d install -r dist/android/netcheck.apk
 adb -d shell am start -W -n io.goi.netcheck/io.goi.GoiActivity
 ```
 
-Expect `HTTPS: 200 OK` on a working connection. If you see `no such host`, check connectivity and run `adb -d shell dumpsys package io.goi.netcheck | grep INTERNET` to verify `granted=true`. If the builder rejects the flag, check `"$GOI_ANDROID" -h` and rebuild the tool from the updated checkout.
+Expect `HTTPS: 200 OK` on a working connection. If you see `no such host`, check connectivity and run `adb -d shell dumpsys package io.goi.netcheck | grep INTERNET` to verify `granted=true`. If the builder rejects the flag, check the module version. Apps pinned to v1.8.0 can build the newer tool from a Goi checkout with `go build -o dist/android/goi-android ./cmd/goi-android` and run that executable from the application module for Internet access.
 
 ## USB phone
 

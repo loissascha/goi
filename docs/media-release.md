@@ -1,6 +1,6 @@
 # Media release checklist
 
-Snapshot: 2026-12-21. Linux and Windows have initial playback with hardware checks open. Run the same [acceptance checks](#acceptance-checks) on each port. Record the revision, OS, backend, renderer, hardware, source and observed result. A cross-build, muted test or simulated device is not an audible hardware pass.
+Snapshot: 2026-12-21 for [v1.9.0](releases/v1.9.0.md). Linux passed live playback on Wayland and XWayland. Windows playback was tested in a VM without audio hardware. Run the same [acceptance checks](#acceptance-checks) on each port. Record the revision, OS, backend, renderer, hardware, source and observed result. A cross-build, muted test or simulated device is not an audible hardware pass.
 
 ## What works today
 
@@ -56,18 +56,23 @@ Build `examples/sound` and `examples/video` with `-background-playback`; add `-t
 
 ## Before tagging
 
-- [ ] Run `go test ./...`, `go test -tags gogpu ./...`, `go test -tags sdl3 ./...`, `go test -race ./sound ./video` and `sh scripts/check-backends.sh` where supported. On Linux also run `CGO_ENABLED=0 go test -tags <tags> ./...` separately for `goiwayland`, `goix11` and `goiwayland,goix11`. Keep native sound tests opt-in and muted.
-- [ ] Repeat the [Cocoa regression](platform-parity.md#cocoa-progress) and [Web checks](web.md#checks) with `--video` and `--audio-tracks`. Record manual audible tests separately.
-- [ ] Update the coverage table, [device roadmap](device-roadmap.md) and release notes with verified combinations and remaining limitations. Review [shipping](shipping.md) and [Android distribution](android-release.md) separately from library readiness.
-- [ ] For desktop work, the first open editor priority is [native clipboard interoperability](editor-followups.md#next-priorities), especially cross-application image exchange, large transfers and shutdown. Use a disposable clipboard for live tests.
+Checks for `8258994` (v1.9.0 code), Linux amd64, Go 1.27.5:
+
+- [x] `go test ./...`, `go test -tags gogpu ./...`, `go test -tags sdl3 ./...`, `go test -race ./sound ./video`, `go vet ./...` and `sh scripts/check-backends.sh` passed. The full suite also passed with `CGO_ENABLED=0` separately for `goiwayland`, `goix11` and `goiwayland,goix11`. Keep native sound tests opt-in and muted.
+- [x] `go mod verify`, `go mod tidy -diff` and `sh scripts/check-packaging.sh` passed. Windows amd64 and macOS arm64 test packages cross-compiled with cgo disabled.
+- [x] WebAssembly package tests passed under Node. The [extended browser suite](web.md#checks) and both video checks (`--video` and `--audio-tracks`) passed with Playwright 1.61.1 and Chromium 149.0.7827.55. Video ran muted on WebGL 2 and Canvas 2D. An older Chromium 147 build lost its WebGL context when its GPU process crashed.
+- [ ] Repeat the [Cocoa regression](platform-parity.md#cocoa-progress) on a logged-in Mac. Earlier live playback checks are recorded there.
+- [x] Reviewed the coverage table, [device roadmap](device-roadmap.md), [release notes](releases/v1.9.0.md), [shipping requirements](shipping.md#media-dependencies) and [Android distribution](android-release.md). Android production packaging remains separate from the library release.
 
 ## Feature backlog
 
 These are follow-ups to the playback baseline. Decide release scope explicitly before treating them as blockers.
 
+- [ ] **Desktop:** the first open editor priority is [native clipboard interoperability](editor-followups.md#next-priorities), especially cross-application image exchange, large transfers and shutdown. Use a disposable clipboard for live tests.
+
 - [ ] **System integration:** evaluate macOS Now Playing/remote commands and browser Media Session. Test physical media keys on Windows and additional Linux shells. Add picture-in-picture separately from soundtrack-only playback.
 - [ ] **Streaming:** verify Localstream episodes, real subtitle URLs and multi-language responses when available. Test reconnect, token refresh and watch-history restoration in the application. Evaluate HLS/adaptive streaming after direct HTTP playback.
 - [ ] **Tracks and captions:** embedded subtitle discovery, styling and cue placement, language preferences and accessibility tracks. Separate external audio synchronization from embedded track switching.
 - [ ] **Sources:** Android document picker/content URIs, browser file selection and large assets without staging an entire copy.
-- [ ] **Editor:** extend Windows local [frame extraction](video.md#frame-extraction) and thumbnails to other platforms. Test rapid scrubbing and add frame stepping.
+- [ ] **Editor:** extend local [frame extraction](video.md#frame-extraction) and thumbnails beyond Linux and Win32 amd64. Test rapid scrubbing and add frame stepping.
 - [ ] **Recording:** independent Android background microphone opt-in, permission revocation and explicit Stop. See [device roadmap](device-roadmap.md#optional-background-audio) for lifecycle requirements.

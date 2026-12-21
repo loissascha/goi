@@ -14,10 +14,10 @@ Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Try the text field, tabs 
 
 ## Build your app
 
-Use Go 1.27.4 or newer. Starting from an empty directory? Run `go mod init example.com/hello` and save the [Hello, world example](../README.md#hello-world) as `main.go`. In your application module, install Goi v1.8.0 as shown below, or keep your current version if it is newer. You can also [use a local checkout](starters.md#copy-into-your-own-module).
+Use Go 1.27.4 or newer. Starting from an empty directory? Run `go mod init example.com/hello` and save the [Hello, world example](../README.md#hello-world) as `main.go`. Install the latest release in your application module. For [video and capture](releases/v1.9.0.md), use v1.9.0 or newer, or [use a local checkout](starters.md#copy-into-your-own-module).
 
 ```sh
-go get github.com/loissascha/goi@v1.8.0
+go get github.com/loissascha/goi@latest
 ```
 
 Run the preview from the directory containing your `main` package. The tool builds for `GOOS=js GOARCH=wasm` and copies the matching Go runtime. Leave your shell's `GOOS` and `GOARCH` at their host defaults when running the tool.

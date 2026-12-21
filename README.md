@@ -4,7 +4,7 @@ Goi is an immediate-mode GUI library for Go applications on desktop, in the [bro
 
 **[Widgets and layout](docs/widgets/README.md)** · **[Application guide](docs/guide.md)** · [Shipping an app](docs/shipping.md) · [Desktop roadmap](docs/widget-roadmap.md#round-6--desktop-integration)
 
-[Media release checklist](docs/media-release.md) · [Video playback](docs/video.md) · [Sound and capture](docs/sound.md) · [Device coverage](docs/device-roadmap.md)
+**[What's new in v1.9.0](docs/releases/v1.9.0.md)** · [Video playback](docs/video.md) · [Sound and microphone](docs/sound.md) · [Camera](docs/camera.md) · [Device coverage](docs/device-roadmap.md) · [Media release checklist](docs/media-release.md)
 
 ## Installation
 

@@ -41,6 +41,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Exchange files and clipboard content | [UTF-8, PNG and file references](desktop.md#clipboard), [picker starting folders and RecentPaths](desktop.md#folders-and-recent-paths), [exchange example](../examples/exchange/main.go) |
 | Keep running after a window closes | [Tray icons, menus and app lifetime](tray.md) |
 | Play audio | [WAV clips](sound.md), [generated PCM, position and fades](sound.md#generated-clips), [continuous streaming](sound.md#persistent-output) |
+| Play video | [Player setup](video.md), [interactive overlays](video.md#custom-overlays), [subtitles](video.md#subtitles), [audio tracks](video.md#embedded-audio-tracks), [thumbnails](video.md#frame-extraction) |
 | Capture media | [Microphone input](sound.md#microphone-input), [webcam frames and live preview](camera.md) |
 | Draw custom content | [Custom graphics](graphics.md), [Canvas](widgets/canvas.md), [InteractiveCanvas](widgets/interactive-canvas.md) |
 | Pan, zoom and paint | [Mouse buttons, wheel capture, stylus pressure and motion samples](widgets/interactive-canvas.md#navigation-and-painting) |

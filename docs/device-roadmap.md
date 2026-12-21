@@ -30,6 +30,8 @@ For each pass record revision, OS, backend, device or emulator, permissions, rep
 
 The optional [goi/video](video.md) package provides a reusable view and replaceable controls. The player owns decoding, audio sync and playback state. The application owns credentials, watch history and resume policy.
 
+- [x] **Linux editor preview.** [FrameAt](video.md#frame-extraction) uses `ffprobe` and `ffmpeg` for local and staged clips on Wayland and X11. The shared fixture checks cover flash pixels, timestamps, cancellation and end of file.
+
 - [x] **Fire TV prototype.** `MediaPlayer` and `TextureView`, embedded H.264/AAC MP4 staged to a private file, preview, Play, Pause, seek, replay, Home and paused return. Verified a remote HTTP range seek using an ADB tunnel and test credentials.
 - [x] **Localstream movie over LAN HTTP.** [Fire TV results](editor-followups.md#android-prototype): authenticated MP4 playback, mid-movie seek and pause.
 - [x] **[Expanded player](video.md#custom-overlays).** Timed controls, seek bar, volume, speed, subtitle menus and keyboard shortcuts. Fullscreen tested on macOS and Safari; remote navigation tested on Fire TV.
