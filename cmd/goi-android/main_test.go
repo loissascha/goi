@@ -15,6 +15,21 @@ func TestMicrophonePermission(t *testing.T) {
 	}
 }
 
+func TestTVLauncher(t *testing.T) {
+	for _, tv := range []bool{false, true} {
+		data, err := (manifestOptions{ID: "io.example.tasks", Name: "Tasks", TV: tv}).render()
+		if err != nil || !bytes.Contains(data, []byte("android.intent.category.LAUNCHER")) {
+			t.Fatal(string(data), err)
+		}
+		for _, marker := range []string{"LEANBACK_LAUNCHER", `android:banner="@drawable/goi_banner"`,
+			`android.software.leanback" android:required="false"`, `android.hardware.touchscreen" android:required="false"`} {
+			if bytes.Contains(data, []byte(marker)) != tv {
+				t.Fatal(marker, string(data))
+			}
+		}
+	}
+}
+
 func TestCameraPermission(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
 		data, err := (manifestOptions{ID: "io.example.preview", Name: "Preview", Camera: enabled}).render()

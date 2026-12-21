@@ -118,6 +118,8 @@ type Input struct {
 	WantSamples              func() bool
 	WantPen                  func() bool
 	Tab                      func(reverse bool, height float32)
+	DPad                     func(Key, float32) // KeyNone enables initial remote focus
+	Back                     func() bool        // true if an overlay or editor handled Back
 	Key                      func(Key, bool)
 	Text                     func(string)
 	Paste                    func(func() (string, error))

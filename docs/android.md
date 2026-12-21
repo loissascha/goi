@@ -51,8 +51,9 @@ The first build creates a debug signing key in `goi/android/debug.keystore` unde
 | `-id` | `io.goi.demo` | Android application ID. Use a distinct ID per app. This controls installation and private data independently of `goi.Options.AppID`. |
 | `-name` | `Goi` | Launcher label. Quote names containing spaces. |
 | `-o` | `dist/android/app.apk` | Output APK path. |
-| `-abi` | `arm64-v8a,x86_64` | Both architectures in one APK. Choose `arm64-v8a` for most modern phones or `x86_64` for an Intel/AMD emulator to shorten rebuilds. |
+| `-abi` | `arm64-v8a,x86_64` | Comma-separated architectures. Add `armeabi-v7a` for 32-bit ARM devices, or select a single ABI to shorten rebuilds. |
 | `-internet` | `false` | Add `android.permission.INTERNET` to the APK. Requires the [updated builder](#internet-access) after v1.8.0. |
+| `-tv` | `false` | Also list the app in the [Android TV launcher](#android-tv-and-remote-navigation) with a generated debug banner. |
 
 Put flags before the main package (default `.`). The minimum Android version is 7.0 (API 24); the APK targets API 35. A plain `go build` does not package an Activity, manifest or signed APK.
 
@@ -154,6 +155,38 @@ adb -e shell am start -W -n io.goi.tasks/io.goi.GoiActivity
 ```
 
 Use `-s emulator-5554` with the actual serial if more than one emulator or TCP device is connected. To stop the selected emulator, run `adb -e emu kill`. If the keyboard stays hidden, enable the virtual keyboard while a physical keyboard is connected in Android's keyboard settings.
+
+## Android TV and remote navigation
+
+The experimental `-tv` option keeps the phone launcher entry, adds `LEANBACK_LAUNCHER` and generates a 320×180 debug banner from `-name`. Leanback and touchscreen hardware are both optional. Apps must provide a complete remote-only workflow themselves. See [TV readiness](device-roadmap.md#android-tv-readiness).
+
+Some Android TV and Fire OS devices support only 32-bit apps even on a 64-bit CPU. Check `adb shell getprop ro.product.cpu.abilist` for supported app architectures and `adb shell getprop ro.build.version.sdk` for the API level (minimum 24). For a single APK covering both ARM variants and x86_64, add `-abi armeabi-v7a,arm64-v8a,x86_64` before the package path. The `armeabi-v7a` target has been cross-built, not yet tested on hardware.
+
+On Apple silicon, install an Android TV ARM64 image and create a 1080p virtual device. For Intel/AMD hosts use an available x86_64 image instead.
+
+```sh
+sdkmanager 'system-images;android-36;android-tv;arm64-v8a'
+avdmanager create avd -n Goi_TV_36 -d tv_1080p -k 'system-images;android-36;android-tv;arm64-v8a'
+emulator @Goi_TV_36
+```
+
+In another terminal with the [same environment](#setup), install the checklist. Use `adb -s SERIAL` instead of `adb -e` if multiple emulators are running.
+
+```sh
+go run ./cmd/goi-android -tv -id io.goi.tvcheck -name "TV Checklist" \
+  -o dist/android/tvcheck.apk ./examples/starterchecklist
+adb -e install -r dist/android/tvcheck.apk
+```
+
+From the TV home screen open **Apps → TV Checklist**. Expect a focus outline on **Start over**. Press Down and Select four times to complete all four items. Back returns to the launcher. To send a pair of keys from the host:
+
+```sh
+adb -e shell input dpad keyevent DPAD_DOWN DPAD_CENTER
+```
+
+- On TV, use `ui.Focus` for a specific initial control or let Goi select the first enabled tab stop. On phones, the first D-pad direction establishes focus if none exists.
+- Directions move spatially, skip disabled controls and reveal scrolled targets. A slider uses its own axis for adjustments. Popups handle their own arrow keys. Holding Select does not repeat activation.
+- Moving over a text field does not summon the keyboard. Select enters editing. Back dismisses the keyboard or active overlay before a normal close request. Try `examples/stream`: move down to Frequency, open and dismiss the keyboard, then move down to Gain.
 
 ## Device checks
 

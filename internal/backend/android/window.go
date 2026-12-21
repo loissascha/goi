@@ -166,6 +166,9 @@ func (w *Window) event(kind, id int, x, y float32, text string) (bool, error) {
 		in.Blur()
 		w.State(false, false, false)
 	case 5:
+		if in.Back() {
+			return false, nil
+		}
 		return w.AllowClose(), nil
 	case 6:
 		return true, nil
@@ -187,6 +190,17 @@ func (w *Window) event(kind, id int, x, y float32, text string) (bool, error) {
 			in.Paste(func() (string, error) { return desktop.ReadText(context.Background()) })
 		case 4:
 			in.Key(backend.KeySelectAll, false)
+		}
+	case 12: // D-pad, separate from editor and hardware keyboard keys.
+		switch id {
+		case 0:
+			in.DPad(backend.KeyNone, w.height)
+		case 19, 20, 21, 22:
+			keys := [...]backend.Key{backend.KeyUp, backend.KeyDown, backend.KeyLeft, backend.KeyRight}
+			in.DPad(keys[id-19], w.height)
+		case 23:
+			in.DPad(backend.KeyEnter, w.height)
+			w.showKeyboard = in.Editing() && w.editorFlags&editor != 0
 		}
 	case 8:
 		switch id {

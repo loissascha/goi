@@ -35,18 +35,20 @@ var audioJava []byte
 var cameraJava []byte
 
 var abis = map[string][2]string{
-	"arm64-v8a": {"arm64", "aarch64"},
-	"x86_64":    {"amd64", "x86_64"},
+	"arm64-v8a":   {"arm64", "aarch64-linux-android"},
+	"armeabi-v7a": {"arm", "armv7a-linux-androideabi"},
+	"x86_64":      {"amd64", "x86_64-linux-android"},
 }
 
 func main() {
 	id := flag.String("id", "io.goi.demo", "Android application ID")
 	name := flag.String("name", "Goi", "launcher label")
 	out := flag.String("o", "dist/android/app.apk", "output debug APK")
-	abi := flag.String("abi", "arm64-v8a,x86_64", "comma-separated Android ABIs")
+	abi := flag.String("abi", "arm64-v8a,x86_64", "comma-separated Android ABIs: arm64-v8a, armeabi-v7a, x86_64")
 	internet := flag.Bool("internet", false, "request android.permission.INTERNET for network access")
 	microphone := flag.Bool("microphone", false, "enable runtime microphone permission requests")
 	camera := flag.Bool("camera", false, "enable runtime camera permission requests")
+	tv := flag.Bool("tv", false, "also expose the app in the Android TV launcher with a debug banner")
 	flag.Parse()
 	pkg := "."
 	if flag.NArg() == 1 {
@@ -54,7 +56,7 @@ func main() {
 	} else if flag.NArg() > 1 {
 		log.Fatal("usage: goi-android [options] [main-package]")
 	}
-	app := manifestOptions{ID: *id, Name: *name, Internet: *internet, Microphone: *microphone, Camera: *camera}
+	app := manifestOptions{ID: *id, Name: *name, Internet: *internet, Microphone: *microphone, Camera: *camera, TV: *tv}
 	if err := build(pkg, app, *out, strings.Split(*abi, ",")); err != nil {
 		log.Fatal(err)
 	}
@@ -85,6 +87,7 @@ type manifestOptions struct {
 	Internet   bool
 	Microphone bool
 	Camera     bool
+	TV         bool
 }
 
 func (app manifestOptions) render() ([]byte, error) {
@@ -154,7 +157,7 @@ func build(pkg string, app manifestOptions, out string, targets []string) error 
 		if !ok {
 			return fmt.Errorf("unsupported ABI: %q", abi)
 		}
-		rel := filepath.Join("toolchains", "llvm", "prebuilt", runtime.GOOS+"-x86_64", "bin", target[1]+"-linux-android24-clang")
+		rel := filepath.Join("toolchains", "llvm", "prebuilt", runtime.GOOS+"-x86_64", "bin", target[1]+"24-clang")
 		cc := filepath.Join(os.Getenv("ANDROID_NDK_HOME"), rel)
 		if os.Getenv("ANDROID_NDK_HOME") == "" {
 			cc, err = latest(filepath.Join(sdk, "ndk"), rel)
@@ -163,6 +166,9 @@ func build(pkg string, app manifestOptions, out string, targets []string) error 
 			}
 		}
 		env := append(os.Environ(), "GOOS=android", "GOARCH="+target[0], "CGO_ENABLED=1", "CC="+cc)
+		if target[0] == "arm" {
+			env = append(env, "GOARM=7")
+		}
 		list := exec.Command("go", "list", "-f", `{{if eq .Name "main"}}{{.Dir}}{{end}}`, "--", pkg)
 		list.Env = env
 		list.Stderr = os.Stderr
@@ -202,7 +208,17 @@ func build(pkg string, app manifestOptions, out string, targets []string) error 
 	if err = run(nil, filepath.Join(tools, "d8"), append([]string{"--lib", jar, "--min-api", "24", "--output", tmp}, classes...)...); err != nil {
 		return err
 	}
-	if err = run(nil, aapt, "link", "-I", jar, "--manifest", path("AndroidManifest.xml"), "-o", path("base.apk")); err != nil {
+	link := []string{"link", "-I", jar, "--manifest", path("AndroidManifest.xml"), "-o", path("base.apk")}
+	if app.TV {
+		if err = tvBanner(path("res/drawable-xhdpi"), app.Name); err != nil {
+			return err
+		}
+		if err = run(nil, aapt, "compile", "--dir", path("res"), "-o", path("res.zip")); err != nil {
+			return err
+		}
+		link = append(link, path("res.zip"))
+	}
+	if err = run(nil, aapt, link...); err != nil {
 		return err
 	}
 	if err = run(nil, "jar", "uf", path("base.apk"), "-C", tmp, "classes.dex", "-C", tmp, "lib"); err != nil {

@@ -3,6 +3,7 @@ package io.goi;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.res.Configuration;
 import android.content.res.TypedArray;
 import android.graphics.drawable.Drawable;
 import android.graphics.Bitmap;
@@ -20,6 +21,7 @@ import android.media.MediaRecorder;
 import java.nio.ByteBuffer;
 import android.text.InputType;
 import android.view.ActionMode;
+import android.view.InputDevice;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.KeyEvent;
@@ -283,6 +285,8 @@ public final class GoiActivity extends Activity {
         Bitmap bitmap;
         volatile boolean paused;
         boolean editing, multiline, password;
+        final boolean television;
+        boolean remoteEditor;
         final Runnable hold = () -> {
             held = true;
             event(9, 0, 0, 0, null);
@@ -290,6 +294,8 @@ public final class GoiActivity extends Activity {
         };
         Surface(Activity activity) {
             super(activity);
+            television = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK)
+                == Configuration.UI_MODE_TYPE_TELEVISION;
             clipboard = activity.getSystemService(ClipboardManager.class);
             TypedArray a = activity.obtainStyledAttributes(new int[]{
                 android.R.attr.textSelectHandleLeft, android.R.attr.textSelectHandleRight,
@@ -427,8 +433,11 @@ public final class GoiActivity extends Activity {
             super.onWindowFocusChanged(focused);
             foreground = focused;
             if (!focused) {
+                remoteEditor = false;
                 dismissEditing();
                 event(4, 0, 0, 0, null);
+            } else if (television) {
+                event(12, 0, 0, 0, null);
             }
             invalidate();
         }
@@ -474,6 +483,7 @@ public final class GoiActivity extends Activity {
             float d = getResources().getDisplayMetrics().density;
             if (dragHandle(e,d)) return true;
             if (a == MotionEvent.ACTION_DOWN) {
+                remoteEditor = false;
                 dismissEditing();
                 touching = true;
             }
@@ -498,6 +508,24 @@ public final class GoiActivity extends Activity {
         }
         @Override public boolean onKeyDown(int code, KeyEvent key) {
             if (code == KeyEvent.KEYCODE_BACK || key.isSystem()) return super.onKeyDown(code, key);
+            boolean remote = television || key.isFromSource(InputDevice.SOURCE_DPAD)
+                || key.isFromSource(InputDevice.SOURCE_GAMEPAD);
+            boolean select = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_BUTTON_A
+                || (remote && code == KeyEvent.KEYCODE_ENTER);
+            if (select && key.getRepeatCount() != 0) return true;
+            boolean direction = remote && code >= KeyEvent.KEYCODE_DPAD_UP && code <= KeyEvent.KEYCODE_DPAD_RIGHT;
+            // The IME can consume Back without dispatching it to the Activity.
+            // Once it hides, the next remote arrow should navigate, not edit.
+            boolean browse = !editing || remoteEditor && Build.VERSION.SDK_INT >= 30
+                && getRootWindowInsets() != null && !getRootWindowInsets().isVisible(WindowInsets.Type.ime());
+            if (browse && (select || direction)) {
+                dismissEditing();
+                remoteEditor = select;
+                event(12, select ? KeyEvent.KEYCODE_DPAD_CENTER : code, 0, 0, null);
+                postInvalidateOnAnimation();
+                return true;
+            }
+            if (select && editing) code = KeyEvent.KEYCODE_ENTER;
             if (key.isCtrlPressed() && (editing || (handles[0]&READ_ONLY)!=0)) {
                 switch (code) {
                     case KeyEvent.KEYCODE_X: return command(1);

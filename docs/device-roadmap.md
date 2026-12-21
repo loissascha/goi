@@ -4,7 +4,7 @@ Start with reliable Android phone and tablet support, then bring the same APIs t
 
 ## Current coverage
 
-**Live** means a real device was reported working for at least one configuration. **Sim** means a virtual device or synthetic source. **Built** means a build only. **API** means implemented with hardware checks open. **Gap** means missing. Web results are browser-specific. Android TV is a separate, unverified target.
+**Live** means a real device was reported working for at least one configuration. **Sim** means a virtual device or synthetic source. **Built** means a build only. **API** means implemented with hardware checks open. **Gap** means missing. Web results are browser-specific. Android TV emulator results are tracked separately below.
 
 | Capability | Linux | Windows | macOS | Web | Android |
 |---|---|---|---|---|---|
@@ -33,8 +33,9 @@ Keep the default: Home or screen lock stops playback and releases the microphone
 
 ## Android TV readiness
 
-- [ ] Add an opt-in TV launcher entry, banner and Leanback feature declaration. Make touch optional. Install and launch from the TV home screen.
-- [ ] Complete an entire task with D-pad, Select and Back alone. Show initial focus, scroll focused items into view, restore focus after dialogs and avoid keyboard traps. Test held keys and media buttons.
+- [x] [Opt-in TV launcher](android.md#android-tv-and-remote-navigation): `-tv` adds a debug banner and Leanback category and makes touch optional. Android TV API 36 ARM64 emulator: installed and opened TV Checklist from Apps at 1080p.
+- [x] [Remote navigation](editor-followups.md#android-prototype): completed the checklist and returned to the launcher with D-pad, Select and Back. Headless checks cover scroll reveal and dialog focus restoration.
+- [ ] Check physical remotes, held directions, media buttons, complex controls, long lists and keyboard traps on hardware.
 - [ ] Check readable text, focus contrast, safe margins and smooth scrolling at 1080p and 4K from across a room.
 - [ ] Test Home, sleep, audio focus interruptions and HDMI/Bluetooth output changes. Handle missing touch, camera and microphone gracefully.
 - [ ] Repeat on a TV emulator and physical hardware. Record remote model, Android version, resolution and audio route.

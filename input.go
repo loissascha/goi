@@ -76,6 +76,7 @@ type action struct {
 type input struct {
 	clock                    *time.Time // fixed per headless window; nil uses the desktop clock
 	keyboardFocus            bool
+	remoteFocus              bool // browse controls without opening the soft keyboard
 	tabResume                string
 	textClicks               clickSequence
 	textDrag                 textDrag
@@ -169,7 +170,7 @@ func (i *input) button(x, y float32, down bool) {
 func (i *input) pointerButton(x, y float32, down, word bool) {
 	i.x, i.y = x, y
 	if down {
-		i.keyboardFocus = false
+		i.keyboardFocus, i.remoteFocus = false, false
 		i.tabResume = ""
 	}
 	if m := i.popup; m != nil {
@@ -315,6 +316,7 @@ func (i *input) cancelDrag() {
 }
 
 func (i *input) tab(reverse bool) {
+	i.remoteFocus = false
 	i.textClicks = clickSequence{}
 	i.popup = nil
 	i.keyboardFocus = true
@@ -369,7 +371,8 @@ func (s *windowState) backendInput() backend.Input {
 			}
 			return false
 		},
-		Editing: s.editing,
+		DPad: s.dpad, Back: s.back,
+		Editing: func() bool { return !s.remoteFocus && s.editing() },
 		TextHandles: func() backend.TextHandles {
 			if s.focus == "" || s.focus != s.editor || s.popup != nil {
 				return backend.TextHandles{}
@@ -416,7 +419,7 @@ func (s *windowState) backendInput() backend.Input {
 		Motion:      s.motion, ContextClick: s.contextClick, Button: s.button,
 		CancelDrag: s.cancelDrag, Blur: func() {
 			s.tabResume = ""
-			s.keyboardFocus = false
+			s.keyboardFocus, s.remoteFocus = false, false
 			s.clearComposition()
 			s.focus = ""
 			s.cancelDrag()

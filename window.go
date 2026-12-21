@@ -313,6 +313,10 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 		s.seenIDs = nil
 	}
 	s.targets = u.targets
+	if s.remoteFocus && !u.seen[s.focus] {
+		s.focus = nextTabStop(s.targets, "", false)
+		u.focusRequest = s.focus
+	}
 	u.drawFocusRing()
 	if u.inspector != nil {
 		u.drawInspector()
