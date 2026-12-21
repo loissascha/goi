@@ -7,6 +7,7 @@ const os = require("node:os");
 const http = require("node:http");
 const microphone = process.argv.includes("--microphone");
 const webcam = process.argv.includes("--webcam");
+const video = process.argv.includes("--video");
 const {execFileSync} = require("node:child_process");
 
 async function check(dir, server) {
@@ -57,6 +58,49 @@ async function check(dir, server) {
         console.error("Expected", text, "got", await page.locator("body").ariaSnapshot(), errors);
         throw e;
       }
+    }
+    if (video) {
+      for (const renderer of ["webgl2", "software"]) {
+        await run("video", "-renderer", renderer);
+        assert.equal(await page.locator("#goi").getAttribute("data-active-renderer"), renderer);
+        const media = page.locator("video");
+        const loaded = () => page.waitForFunction(() => {
+          const v = document.querySelector("video");
+          return v?.readyState >= 2 && v.duration === 30 && v.videoWidth === 640;
+        });
+        await loaded();
+        assert(await media.evaluate(v => v.paused && v.src.startsWith("blob:")));
+        const play = () => page.mouse.click(180, 715);
+        await play();
+        await page.waitForFunction(() => document.querySelector("video").currentTime > 0.3);
+        await play();
+        await page.waitForFunction(() => document.querySelector("video").paused);
+        const at = await media.evaluate(v => v.currentTime);
+        await page.mouse.click(1020, 715);
+        await page.waitForFunction(t => Math.abs(document.querySelector("video").currentTime - t) < 0.1, at + 5);
+        await page.mouse.click(640, 760);
+        await page.waitForFunction(() => document.querySelector("video").currentTime === 15);
+        await page.setViewportSize({width: 840, height: 600});
+        await page.waitForFunction(() => document.querySelector("video").clientWidth === 800);
+        await page.setViewportSize({width: 1280, height: 800});
+        await frames();
+        await media.evaluate(v => { window.oldVideo = v; });
+        await page.mouse.click(100, 40);
+        await page.keyboard.insertText(`http://127.0.0.1:${server.address().port}/clip.mp4?id=7&token=sample%2Btoken`);
+        await frames();
+        await page.mouse.click(550, 40);
+        await page.waitForFunction(() => !oldVideo.isConnected && !oldVideo.hasAttribute("src"));
+        await loaded();
+        assert(await media.evaluate(v => v.src.startsWith("http:")));
+        await play();
+        await page.waitForFunction(() => !document.querySelector("video").paused);
+        await page.mouse.click(1040, 40);
+        await page.waitForFunction(() => document.querySelector("video")?.src.startsWith("blob:"));
+        await loaded();
+        assert.equal(await media.count(), 1);
+        assert.deepEqual(errors, []);
+      }
+      return;
     }
     if (webcam) {
       await context.grantPermissions(["camera"]);
@@ -447,6 +491,10 @@ async function check(dir, server) {
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "goi-web-"));
 const server = http.createServer((req, res) => {
   if (req.url === "/favicon.ico") return res.writeHead(204).end();
+  if (video && req.url === "/clip.mp4?id=7&token=sample%2Btoken") {
+    res.setHeader("Content-Type", "video/mp4");
+    return res.end(fs.readFileSync("examples/video/check.mp4"));
+  }
   const [, app, asset] = /^\/([a-z-]+)\/([\w.-]*)$/.exec(req.url.split("?")[0]) || [];
   const file = asset || "index.html";
   if (!app || !/^[\w-]+\.(html|js|wasm|webmanifest|png)$/.test(file) || !fs.existsSync(path.join(dir, app, file))) {

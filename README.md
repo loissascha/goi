@@ -100,7 +100,7 @@ For a new project, [copy a starter into a fresh Go module](docs/starters.md). Th
 | `go run ./examples/stream` | [Generate stereo PCM](examples/stream/main.go) on a worker and adjust pitch and gain during playback. |
 | `go run ./examples/microphone` | [Select an audio input and watch its level](docs/sound.md#microphone-input). Includes web, Android and macOS permission instructions. |
 | `go run ./examples/webcam` | [Preview a webcam](docs/camera.md) on Linux or Windows. See the guide for macOS, Android and browser launch instructions. |
-| `go run ./examples/video` | [Play an embedded clip, local file or stream](docs/video.md) on macOS. For Android use `go run ./cmd/goi-android -tv ./examples/video`; add `-abi armeabi-v7a` for a 32-bit Fire TV Stick. |
+| `go run ./examples/video` | [Play an embedded clip, local file or stream](docs/video.md) on macOS. For Web use `go run ./cmd/goi-web -serve ./examples/video`. For Android use `go run ./cmd/goi-android -tv ./examples/video`; add `-abi armeabi-v7a` for a 32-bit Fire TV Stick. |
 | `go run ./examples/envelope` | [Drag curve handles](examples/envelope/main.go), edit decimal parameters, undo changes and export JSON. |
 
 To try a different renderer, run `go run ./examples/canvas -renderer software -frames 4`. It prints the backend and renderer, then exits. See [backend selection](docs/backends.md) and [tray startup modes](docs/tray.md#try-both-startup-modes) for more options.

@@ -5,30 +5,17 @@ package cocoa
 import (
 	"errors"
 	"fmt"
-	"image"
 	"path/filepath"
 	"sync"
 	"time"
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
+	"github.com/loissascha/goi/internal/backend"
 )
 
-// Video is one layout submission in content pixels, excluding the title bar.
-type Video struct {
-	ID, Serial int32
-	Source     string
-	Box, Clip  image.Rectangle
-	Play       bool
-	Seek       time.Duration
-	Detach     func()
-}
-
-type VideoState struct {
-	Position, Duration                        time.Duration
-	Ready, Playing, Buffering, Ended, Seeking bool
-	Err                                       error
-}
+type Video = backend.Video
+type VideoState = backend.VideoState
 
 // CoreMedia CMTime. Indefinite and invalid durations are unknown to the UI.
 type mediaTime struct {

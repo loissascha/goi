@@ -3,6 +3,7 @@ package video
 import (
 	"errors"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -27,6 +28,15 @@ func TestStagedClipLifetime(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer p.Close()
+	if runtime.GOOS == "js" {
+		if !strings.HasPrefix(p.source, "blob:") {
+			t.Fatal("expected browser object URL")
+		}
+		if err := p.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
 	path, err := resolve(p.source)
 	if err != nil {
 		t.Fatal(err)

@@ -11,7 +11,7 @@ Start with reliable Android phone and tablet support, then bring the same APIs t
 | [Clips and PCM streams](sound.md) | API | API | API (muted tests) | Live (browser unspecified) | Live (Pixel 9 Pro XL, Android 17) |
 | [Microphone](audio-followups.md) | Live | Built | Live (Cocoa) | Live (Safari), Sim (Chromium) | Live (Pixel 9 Pro XL) |
 | [Webcam](camera.md) | Live | Built | Live (Cocoa) | Live (Safari), Sim (Chromium) | Live (Pixel 9 Pro XL, front and rear) |
-| [Video playback](video.md) | Gap | Gap | Live (Cocoa software and Metal) | Gap | Live (Fire TV Stick AFTSSS) |
+| [Video playback](video.md) | Gap | Gap | Live (Cocoa software and Metal) | Live (Safari), muted (Chromium) | Live (Fire TV Stick AFTSSS) |
 | [Pen and tablet](widgets/interactive-canvas.md) | API (X11/Wayland) | API | API | Verify | Verify |
 | [Display transitions](platform-parity.md) | Verify mixed DPI | Verify mixed DPI | Live (same scale) | Verify density changes | Live (phone rotation) |
 
@@ -34,7 +34,8 @@ The optional [goi/video](video.md) package provides a reusable view and replacea
 - [ ] **Localstream.** Reproduce `/api/movies/stream` and `/api/episodes/stream` with a test server requiring `id` and `token` query parameters. Check byte-range requests and `206` responses when seeking beyond the buffer, expired credentials and interrupted connections. Keep tokens out of diagnostics. Expose position, duration, buffering, completion and errors so the frontend can save and restore progress. Add selectable subtitles. Direct playback comes before HLS.
 - [ ] **Remote and lifecycle.** Test Select, Play/Pause, held Left/Right for seeking, Back from fullscreen, replay, A/V sync after seeking, Home, sleep, audio focus and output changes on the 32-bit Stick and Pixel. Stop playback on pause by default.
 - [x] **macOS.** [Cocoa](platform-parity.md#cocoa-progress) passed embedded MP4 playback with software rendering and an authenticated Localstream movie with Metal.
-- [ ] **Portability.** Run the same fixture and controls on Linux, Windows and Web. Check file access and URL restrictions per platform. Compare native playback with a portable decoder where library formats require it.
+- [x] **Web.** [Safari and Chromium](editor-followups.md#browser-validation) passed embedded playback and source switching. Safari also passed audible Localstream playback and seeking.
+- [ ] **Portability.** Run the same fixture and controls on Linux and Windows. Check file access and URL restrictions per platform. Compare native playback with a portable decoder where library formats require it.
 - [ ] **Editor preview.** Share source descriptions and timestamps with playback. Separately test frame extraction at a requested time, reporting the actual presentation timestamp, frame stepping, thumbnail generation and canceling stale scrub requests. A playback seek alone does not guarantee frame accuracy.
 
 ## Optional background audio

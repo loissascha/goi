@@ -33,6 +33,7 @@ type Window struct {
 	events                      chan struct{}
 	cleanup                     []func()
 	composing                   bool
+	video                       videoSurface
 }
 
 func (w *Window) invalidate() {
@@ -109,6 +110,13 @@ func (w *Window) Run(display *render.Frame, draw func(int, int, float32) (bool, 
 	w.Open(backend.Driver{Title: title, Minimize: noop, Maximize: noop, Restore: noop,
 		Fullscreen: w.setFullscreen}, w.copyText)
 	w.bindInput(doc)
+	defer w.video.close()
+	w.listen(doc, "visibilitychange", func(js.Value) {
+		if doc.Get("hidden").Bool() {
+			w.video.close()
+		}
+	})
+	w.listen(g, "pagehide", func(js.Value) { w.video.close() })
 	w.touch.Base = w.Scale
 	if media := g.Get("matchMedia"); media.Truthy() {
 		w.touch.Reduced = g.Call("matchMedia", "(prefers-reduced-motion: reduce)").Get("matches").Bool()
@@ -177,7 +185,11 @@ func (w *Window) Run(display *render.Frame, draw func(int, int, float32) (bool, 
 			}
 			w.logicalHeight = h
 			w.touch.Inertia(&w.Config, now)
+			w.video.visible = false
 			closed, err := draw(int(width), int(height), scale)
+			if !w.video.visible {
+				w.video.close()
+			}
 			if closed || err != nil {
 				return err
 			}
@@ -192,6 +204,8 @@ func (w *Window) Run(display *render.Frame, draw func(int, int, float32) (bool, 
 			}
 			w.updateCursor()
 			w.syncEditor(doc, rect)
+		} else {
+			w.video.close()
 		}
 		if w.OnDemand && !w.touch.Coasting || width == 0 || height == 0 || lost {
 			select {

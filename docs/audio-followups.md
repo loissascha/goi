@@ -26,6 +26,8 @@ Manual [meter](sound.md#microphone-input) passes as of 2026-12-21: Linux, macOS,
 
 ## Next validation
 
+- [x] **Browser video**, 2026-12-21, `goiweb` after `e24fe7d`. Safari on macOS: user confirmed [test clip](video.md#web) beep/flash sync with one Play click, paused return from another tab, and audible Localstream movie playback. Chromium WebGL 2 and Canvas 2D automation was muted. Audible Chromium, Firefox and mobile browser checks remain open. No Soundi workaround removed.
+
 - [x] **Cocoa video**, 2026-12-21, macOS 27.0.1, AVFoundation after `377087f`. User confirmed [embedded clip](video.md#macos) beep/flash sync and paused return from minimization on software, plus synchronized Localstream movie audio and seeking on Metal. Route changes and sustained playback remain unchecked. No Soundi workaround removed.
 
 - [x] **Video A/V sync**, 2026-12-21, `goiandroid`, Fire TV Stick AFTSSS API 28, Android `MediaPlayer` (separate from AudioTrack). [Embedded test pattern](video.md): user confirmed audible beeps aligned with flashes, playback after seeking, replay and immediate silence on Home. Output route and numerical sync offset not measured. Check competing audio, route changes and Pixel playback next. No Soundi workaround removed.

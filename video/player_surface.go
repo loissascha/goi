@@ -1,4 +1,4 @@
-//go:build !ios && !sdl3 && !gogpu
+//go:build (js || (darwin && !ios)) && !sdl3 && !gogpu
 
 package video
 
@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/loissascha/goi"
-	"github.com/loissascha/goi/internal/backend/cocoa"
+	"github.com/loissascha/goi/internal/backend"
 )
 
 const supported = true
@@ -20,16 +20,16 @@ func (p *Player) present(u *goi.UI, r *goi.Renderer, b goi.Rect) {
 	if clip.Empty() {
 		return
 	}
-	s := r.PresentVideo(cocoa.Video{
+	s := r.PresentVideo(backend.Video{
 		ID: p.id, Source: p.source, Box: box, Clip: clip,
 		Play: p.play, Seek: p.seek, Serial: p.serial, Detach: p.detach,
 	})
 	p.state = State{Position: s.Position, Duration: s.Duration, Ready: s.Ready,
 		Playing: s.Playing, Buffering: s.Buffering, Ended: s.Ended, Err: s.Err}
-	if s.Err != nil || s.Ended {
+	if s.Err != nil || s.Ended || s.Interrupted {
 		p.play = false
-	} else if !s.Ready || p.play || s.Seeking {
-		// AVPlayerLayer presents independently. Only refresh the transport UI.
+	} else if !s.EventDriven && (!s.Ready || p.play || s.Seeking) {
+		// Native layers present independently. Only refresh the transport UI.
 		u.RequestRedrawAfter(150 * time.Millisecond)
 	}
 }

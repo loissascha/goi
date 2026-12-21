@@ -1,4 +1,4 @@
-//go:build (android || (darwin && !ios)) && !gogpu && !sdl3
+//go:build (js || android || (darwin && !ios)) && !gogpu && !sdl3
 
 package goi
 

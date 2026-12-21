@@ -1,14 +1,14 @@
-// Package video provides foreground playback on Android and macOS (Cocoa).
+// Package video provides foreground playback on Android, macOS (Cocoa) and Web.
 // Only one view can be visible at a time in each window.
 package video
 
 import (
-	"bufio"
 	"errors"
 	"io"
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -28,19 +28,20 @@ type State struct {
 
 // Player starts paused. Keep it across frames and Close it when finished.
 type Player struct {
-	mu                sync.Mutex
-	id                int32
-	source, temporary string
-	state             State
-	play              bool
-	seek              time.Duration
-	serial            int32
-	wake              goi.Waker
+	mu      sync.Mutex
+	id      int32
+	source  string
+	cleanup func() error
+	state   State
+	play    bool
+	seek    time.Duration
+	serial  int32
+	wake    goi.Waker
 }
 
 var nextID atomic.Int32
 
-// Open accepts a local path or an HTTP(S) URL. Preparation is asynchronous
+// Open accepts a native file path or an HTTP(S) URL. Preparation is asynchronous
 // and begins when the player is displayed. Inspect State for decoder errors.
 func Open(source string) (*Player, error) {
 	if !supported {
@@ -61,6 +62,9 @@ func resolve(source string) (string, error) {
 		}
 		return source, nil
 	}
+	if runtime.GOOS == "js" {
+		return "", errors.New("video: use an HTTP(S) URL or OpenReader in a browser")
+	}
 	path, err := filepath.Abs(source)
 	if err != nil {
 		return "", err
@@ -76,35 +80,12 @@ func resolve(source string) (string, error) {
 }
 
 // OpenReader copies a finite clip (e.g. from embed.FS) to a seekable
-// temporary file before returning. Use Open for network streams.
+// temporary file or browser Blob before returning. Use Open for network streams.
 func OpenReader(r io.Reader) (*Player, error) {
 	if !supported {
 		return nil, ErrUnsupported
 	}
 	return stage(r)
-}
-
-func stage(r io.Reader) (*Player, error) {
-	// AVFoundation uses the file extension when choosing a demuxer.
-	reader := bufio.NewReader(r)
-	pattern := "goi-video-*"
-	if header, _ := reader.Peek(12); len(header) == 12 && string(header[4:8]) == "ftyp" {
-		pattern += ".mp4"
-		if string(header[8:12]) == "qt  " {
-			pattern = "goi-video-*.mov"
-		}
-	}
-	f, err := os.CreateTemp("", pattern)
-	if err != nil {
-		return nil, err
-	}
-	_, err = io.Copy(f, reader)
-	err = errors.Join(err, f.Close())
-	if err != nil {
-		os.Remove(f.Name())
-		return nil, err
-	}
-	return &Player{id: nextID.Add(1), source: f.Name(), temporary: f.Name()}, nil
 }
 
 func (p *Player) State() State {
@@ -160,8 +141,8 @@ func (p *Player) Close() error {
 	p.id = 0
 	p.state = State{Err: os.ErrClosed}
 	p.wake.RequestRedraw()
-	if p.temporary != "" {
-		return os.Remove(p.temporary)
+	if p.cleanup != nil {
+		return p.cleanup()
 	}
 	return nil
 }

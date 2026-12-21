@@ -55,8 +55,35 @@ func main() {
 		log.Print(err)
 		return
 	}
-	defer p.Close()
+	defer func() { p.Close() }()
+	var stream, message string
 	err = goi.Run(goi.Options{Title: "Video", Width: 900, Height: 640, Renderer: *renderer, OnDemand: true}, func(u *goi.UI) {
+		if runtime.GOOS == "js" {
+			row := u.Columns(3)
+			row[0].TextField("url", "Paste HTTP(S) video URL", &stream, goi.TextFieldOptions{Password: true})
+			load := row[1].Button("load", "Open stream")
+			reset := row[2].Button("reset", "Test clip")
+			if load || reset {
+				var next *video.Player
+				var err error
+				if reset {
+					next, err = video.OpenReader(bytes.NewReader(clip))
+				} else {
+					next, err = video.Open(strings.TrimSpace(stream))
+				}
+				stream, message = "", ""
+				if err != nil {
+					message = err.Error()
+				} else {
+					p.Close()
+					p = next
+				}
+				u.RequestRedraw()
+			}
+			if message != "" {
+				u.Label(message)
+			}
+		}
 		video.View(u, p, max(48, u.AvailableHeight()-3*(u.Theme.Height+u.Theme.Gap)))
 		video.Controls(u, "transport", p)
 	})

@@ -1,0 +1,152 @@
+//go:build !sdl3 && !gogpu
+
+package web
+
+import (
+	"fmt"
+	"math"
+	"syscall/js"
+	"time"
+
+	"github.com/loissascha/goi/internal/backend"
+)
+
+// Keep decoded frames in the browser compositor. The fixed overlay tracks
+// the canvas, leaving pointer input to Goi except for a gesture retry.
+type videoSurface struct {
+	host, media, retry js.Value
+	listener           js.Func
+	owner, serial      int32
+	visible, playing   bool
+	interrupted        bool
+	detach             func()
+}
+
+var videoEvents = []string{"loadedmetadata", "loadeddata", "durationchange", "timeupdate", "playing",
+	"pause", "ended", "waiting", "seeked", "error", "goiplayblocked"}
+
+func (v *videoSurface) close() {
+	if v.owner == 0 {
+		return
+	}
+	for _, name := range videoEvents {
+		v.media.Call("removeEventListener", name, v.listener)
+	}
+	v.retry.Call("removeEventListener", "click", v.listener)
+	js.Global().Call("removeEventListener", "scroll", v.listener, true)
+	v.listener.Release()
+	v.media.Call("pause")
+	v.media.Call("removeAttribute", "src")
+	v.media.Call("load")
+	v.host.Call("remove")
+	v.detach()
+	*v = videoSurface{}
+}
+
+func (v *videoSurface) start() {
+	v.retry.Set("hidden", true)
+	// Keep the promise handler entirely in JS: a pending play can reject
+	// after the view (and its Go callback) has already been released.
+	failed := js.Global().Get("Event").New("goiplayblocked")
+	handler := v.media.Get("dispatchEvent").Call("bind", v.media, failed)
+	v.media.Call("play").Call("catch", handler)
+}
+
+func (w *Window) attachVideo(c backend.Video) {
+	g := js.Global()
+	doc := g.Get("document")
+	v := &w.video
+	v.owner, v.detach = c.ID, c.Detach
+	v.host = doc.Call("createElement", "div")
+	v.host.Get("style").Set("cssText", "position:fixed;pointer-events:none;display:grid;place-items:center;overflow:hidden")
+	v.media = doc.Call("createElement", "video")
+	v.media.Set("playsInline", true)
+	v.media.Set("preload", "auto")
+	v.media.Get("style").Set("cssText", "position:absolute;inset:0;width:100%;height:100%;object-fit:contain")
+	v.retry = doc.Call("createElement", "button")
+	v.retry.Set("textContent", "Click to play")
+	v.retry.Set("hidden", true)
+	v.retry.Get("style").Set("cssText", "position:relative;pointer-events:auto;font:inherit;padding:0.6em 1em")
+	v.host.Call("append", v.media, v.retry)
+	doc.Get("body").Call("appendChild", v.host)
+	v.listener = js.FuncOf(func(_ js.Value, args []js.Value) any {
+		switch args[0].Get("type").String() {
+		case "pause":
+			// A browser media key can pause independently of Goi controls.
+			v.interrupted = v.playing && v.media.Get("paused").Bool() && !v.media.Get("ended").Bool()
+		case "goiplayblocked":
+			// Some browsers require play() directly in the gesture rather
+			// than in Goi's next animation frame.
+			if v.playing && v.media.Get("paused").Bool() && !v.media.Get("error").Truthy() {
+				v.retry.Set("hidden", false)
+			}
+		case "click":
+			v.start()
+			w.focus()
+		}
+		w.invalidate()
+		return nil
+	})
+	for _, name := range videoEvents {
+		v.media.Call("addEventListener", name, v.listener)
+	}
+	v.retry.Call("addEventListener", "click", v.listener)
+	g.Call("addEventListener", "scroll", v.listener, true)
+	v.media.Set("src", c.Source)
+}
+
+func (w *Window) PresentVideo(c backend.Video) backend.VideoState {
+	v := &w.video
+	if v.owner != c.ID {
+		v.close()
+		w.attachVideo(c)
+	}
+	v.visible = true
+	rect := w.canvas.Call("getBoundingClientRect")
+	dpr := js.Global().Get("devicePixelRatio").Float()
+	px := func(n int) float64 { return float64(n) / dpr }
+	b, clip := c.Box, c.Clip
+	style := v.host.Get("style")
+	style.Set("left", fmt.Sprintf("%.3fpx", rect.Get("left").Float()+px(b.Min.X)))
+	style.Set("top", fmt.Sprintf("%.3fpx", rect.Get("top").Float()+px(b.Min.Y)))
+	style.Set("width", fmt.Sprintf("%.3fpx", px(b.Dx())))
+	style.Set("height", fmt.Sprintf("%.3fpx", px(b.Dy())))
+	style.Set("clipPath", fmt.Sprintf("inset(%.3fpx %.3fpx %.3fpx %.3fpx)",
+		px(clip.Min.Y-b.Min.Y), px(b.Max.X-clip.Max.X), px(b.Max.Y-clip.Max.Y), px(clip.Min.X-b.Min.X)))
+
+	m := v.media
+	s := backend.VideoState{EventDriven: true}
+	if err := m.Get("error"); err.Truthy() {
+		s.Err = fmt.Errorf("video: browser playback error %d", err.Get("code").Int())
+		v.retry.Set("hidden", true)
+		return s
+	}
+	s.Ready = m.Get("readyState").Int() >= 1
+	if s.Ready && v.serial != c.Serial {
+		v.serial = c.Serial
+		m.Set("currentTime", c.Seek.Seconds())
+	}
+	if v.interrupted {
+		v.interrupted, v.playing, s.Interrupted = false, false, true
+	} else if v.playing != c.Play {
+		v.playing = c.Play
+		if c.Play {
+			v.start()
+		} else {
+			v.retry.Set("hidden", true)
+			m.Call("pause")
+		}
+	}
+	s.Ended = m.Get("ended").Bool()
+	s.Playing = !m.Get("paused").Bool() && !s.Ended
+	s.Buffering = s.Playing && m.Get("readyState").Int() < 3
+	s.Seeking = m.Get("seeking").Bool()
+	s.Position = time.Duration(m.Get("currentTime").Float() * float64(time.Second))
+	if d := m.Get("duration").Float(); d > 0 && !math.IsInf(d, 1) {
+		s.Duration = time.Duration(d * float64(time.Second))
+	}
+	if s.Ended {
+		v.playing = false
+	}
+	return s
+}

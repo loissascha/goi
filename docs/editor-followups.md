@@ -30,6 +30,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Browser validation
 
+- [x] **Web video**, 2026-12-21, `goiweb` after `e24fe7d`. [Video demo](video.md#web): user confirmed one-click playback, seeking, resize and paused return after switching tabs in Safari on macOS. A separate local preview preloaded an authenticated Localstream movie; playback, seeking halfway and returning to Test clip passed. Muted Chromium `node scripts/check-web.cjs --video` passed with WebGL 2 and Canvas 2D, including opening a loopback URL via the masked field. No Pici workaround removed.
+
 - [x] After v1.6.0 the user reported that the web examples worked in manual testing, including the TODO, inspector and file browser demos. Browser and device details were not recorded.
 - [x] `goiweb` after v1.6.0 (`e9b8ea2`), Linux: [Chromium checks](web.md#checks) launched all 28 repository examples. `todo` restored submitted tasks and the current tab's draft, kept the draft out of an independent tab and continued with storage blocked. `files` accepted a selected folder. Firefox also restored tasks and drafts. No external Pici port or workaround removal was verified.
 - [x] Studio on `goiweb`: hover the divider and its gutters, drag it, then edit a gradient stop and the color wheel and pan while zoomed in. `scripts/check-web.cjs` checks the resize cursor during hover and drag in software and WebGL 2. Headless Chromium at 1440×900, 32 synthetic moves per interaction: median software animation callback times fell from 20.7 to 5.9 ms (stop), 25.5 to 8.8 ms (wheel), and 6.0 to 2.5 ms (pan). At 2× density, initial and open-picker screenshots matched the previous software build. No Pici workaround removed.
