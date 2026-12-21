@@ -20,6 +20,7 @@ func (p *Player) present(u *goi.UI, r *goi.Renderer, b goi.Rect) {
 	if clip.Empty() {
 		return
 	}
+	r.ClearVideo(clip)
 	s := r.PresentVideo(backend.Video{
 		ID: p.id, Source: p.source, Box: box, Clip: clip,
 		Play: p.play, Seek: p.seek, Serial: p.serial, Detach: p.detach,

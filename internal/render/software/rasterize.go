@@ -29,6 +29,10 @@ func rasterizeRegion(r *render.Frame, region image.Rectangle) {
 		if clip.Empty() {
 			continue
 		}
+		if b.Clear {
+			draw.Draw(r.Pixels, clip, image.Transparent, image.Point{}, draw.Src)
+			continue
+		}
 		for i, end := b.First, b.First+b.Count; i < end; i += 3 {
 			v := r.Vertices[i:end]
 			if len(v) >= 6 && softwareQuad(r, clip, v[:6]) {
@@ -92,13 +96,14 @@ func triangle(r *render.Frame, clip image.Rectangle, a, b, c render.Vertex) {
 			}
 			alpha := float32(sample.A) / 255 * interp(a.Color.A, b.Color.A, c.Color.A)
 			o := r.Pixels.PixOffset(x, y)
-			pix := r.Pixels.Pix[o : o+3]
+			pix := r.Pixels.Pix[o : o+4]
 			mix := func(old, channel uint8, i, j, k float32) uint8 {
 				return uint8(min(255, max(0, float32(old)*(1-alpha)+float32(channel)*alpha*interp(i, j, k)+0.5)))
 			}
 			pix[0] = mix(pix[0], sample.R, a.Color.R, b.Color.R, c.Color.R)
 			pix[1] = mix(pix[1], sample.G, a.Color.G, b.Color.G, c.Color.G)
 			pix[2] = mix(pix[2], sample.B, a.Color.B, b.Color.B, c.Color.B)
+			pix[3] = overAlpha(pix[3], alpha)
 		}
 	}
 }

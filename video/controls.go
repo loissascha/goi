@@ -29,8 +29,7 @@ func Controls(u *goi.UI, id string, p *Player) {
 		}
 		status := fmt.Sprintf("%s   %.1f / %.1f s", state, s.Position.Seconds(), s.Duration.Seconds())
 		if tracks := p.Subtitles(); len(tracks) > 0 {
-			// A cycling button keeps the selector outside the native picture,
-			// including on TVs where a popup would overlap the video.
+			// A single cycling button also works with a TV remote.
 			label, next := "Off", 0
 			for i, t := range tracks {
 				if t.ID == s.SubtitleID {

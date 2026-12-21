@@ -2,6 +2,10 @@
 
 Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5b` (v1.1.1 plus one commit). See [application guide](guide.md) for available APIs. Check off work only with evidence. Pici is a separate application; its tests and workaround removals have **not** been verified here.
 
+## Video overlays
+
+- [x] 2026-12-21, after `344ea2e`. Native video used to obscure Goi widgets. In the [video demo](video.md#custom-overlays), try Expand, Play, Hide controls, Show controls and Restore. User verified Metal and software on Cocoa, Safari and remote operation on Fire TV Stick AFTSSS. Muted Chromium `node scripts/check-web.cjs --video` checked WebGL 2 and Canvas 2D transparency, paused seeking and restoration without replacing the video. The paused demo needed explicit redraws when toggling controls. No Pici workaround removed.
+
 ## Video subtitles
 
 - [x] 2026-12-21, after `b8e5d44`, [video demo](video.md#subtitles). User confirmed Off → English WebVTT → Deutsch SRT, multiline text, Unicode, seek and resize using Cocoa Metal on macOS. Fire TV Stick AFTSSS, API 28, `goiandroid` passed remote switching, readability, timed changes, seeking and Off. Safari on macOS passed the 5 s change, 10–12 s gap and language switching. Chromium `node scripts/check-web.cjs --video` passed WebGL 2 and Canvas 2D, including an HTTP WebVTT track, literal text and source replacement. No Pici workaround removed.

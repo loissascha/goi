@@ -100,6 +100,30 @@ async function check(dir, server) {
         await page.setViewportSize({width: 1280, height: 800});
         await frames();
         await media.evaluate(v => { window.oldVideo = v; });
+        await page.mouse.click(545, 92); // Expand
+        await page.waitForFunction(() => oldVideo.getBoundingClientRect().top === 20);
+        assert(await media.evaluate(v => v === oldVideo && v.currentTime === 15));
+        // The middle reveals the native video; the panel above it is translucent.
+        const alpha = y => page.evaluate(y => {
+          const c = document.querySelector("#goi");
+          const ctx = c.getContext("2d");
+          if (ctx) return ctx.getImageData(640, y, 1, 1).data[3];
+          const gl = c.getContext("webgl2"), pixel = new Uint8Array(4);
+          gl.readPixels(640, c.height - y - 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+          return pixel[3];
+        }, y);
+        assert.equal(await alpha(400), 0);
+        assert.equal(await alpha(45), 160);
+        await page.mouse.click(1020, 155); // +5 s on the picture
+        await page.waitForFunction(() => oldVideo.currentTime === 20);
+        await page.mouse.click(730, 45); // Hide
+        await frames();
+        assert.equal(await alpha(155), 0);
+        await page.mouse.click(640, 38); // Show
+        await frames();
+        await page.mouse.click(545, 45); // Restore
+        await page.waitForFunction(() => oldVideo.getBoundingClientRect().top === 66);
+        assert(await media.evaluate(v => v === oldVideo && v.currentTime === 20));
         await page.mouse.click(100, 40);
         await page.keyboard.insertText(`http://127.0.0.1:${server.address().port}/clip.mp4?id=7&token=sample%2Btoken`);
         await frames();

@@ -57,8 +57,9 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
             caption.setVisibility(View.INVISIBLE);
             root.post(() -> {
                 if (view != null && view.getParent() == null) {
-                    root.addView(view);
-                    root.addView(caption);
+                    // Goi's transparent bitmap and input view stay on top.
+                    root.addView(view, 0);
+                    root.addView(caption, 1);
                 }
             });
         }

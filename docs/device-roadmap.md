@@ -30,9 +30,9 @@ The optional [goi/video](video.md) package provides a reusable view and replacea
 
 - [x] **Fire TV prototype.** `MediaPlayer` and `TextureView`, embedded H.264/AAC MP4 staged to a private file, preview, Play, Pause, seek, replay, Home and paused return. Verified a remote HTTP range seek using an ADB tunnel and test credentials.
 - [x] **Localstream movie over LAN HTTP.** [Fire TV results](editor-followups.md#android-prototype): authenticated MP4 playback, mid-movie seek and pause.
-- [ ] **Presentation and sources.** Verify scrolling clips, support overlays and fullscreen transitions. Check HTTPS, decoder failures and document picker sources.
+- [ ] **Presentation and sources.** Verify scrolling clips and native fullscreen transitions with overlays. Check HTTPS, decoder failures and document picker sources.
 - [x] **[External subtitles](video.md#subtitles).** WebVTT and SRT, track switching, Off, multiline Unicode and media-clock timing on macOS, Web and Fire TV.
-- [ ] **Player overlays.** Design an API for application-defined controls over fullscreen or inline video, including pointer input, remote focus and subtitle placement.
+- [x] **[Player overlays](video.md#custom-overlays).** Application-defined Goi controls over inline and expanded video, including pointer and Fire TV remote input. Leave room for captions when placing controls.
 - [ ] **Localstream.** Check episodes, expired credentials, interrupted connections, progress restoration and actual server subtitle URLs. Keep tokens out of diagnostics. Direct playback comes before HLS.
 - [ ] **Remote and lifecycle.** Test Select, Play/Pause, held Left/Right for seeking, Back from fullscreen, replay, A/V sync after seeking, Home, sleep, audio focus and output changes on the 32-bit Stick and Pixel. Stop playback on pause by default.
 - [x] **macOS.** [Cocoa](platform-parity.md#cocoa-progress) passed embedded MP4 playback with software rendering and an authenticated Localstream movie with Metal.

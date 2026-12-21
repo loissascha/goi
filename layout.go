@@ -145,6 +145,25 @@ func (u *UI) child(x, y, w, bottom float32, view *viewport) UI {
 		frameState: u.frameState, input: u.input, disabled: u.disabled, scope: u.scope, view: view}
 }
 
+// Stack reserves one row and lays out each layer from its top left, in paint
+// order. Layers share input and IDs. Drawing and hit testing are clipped to
+// the row. Use non-interactive backgrounds behind interactive widgets.
+func (u *UI) Stack(height float32, layers ...func(*UI)) {
+	if !u.valid() || height <= 0 {
+		return
+	}
+	b := u.next(height)
+	view := &viewport{parent: u.view, box: b, clip: u.visible(b)}
+	for _, layout := range layers {
+		if layout != nil {
+			body := u.child(b.X, b.Y, b.W, b.Y+b.H, view)
+			layout(&body)
+			body.finishColumns()
+			body.finished = true
+		}
+	}
+}
+
 // Columns starts n equal-width stacks separated by Theme.Gap. The next widget
 // or layout group on u resumes below the tallest stack and ends all n handles.
 // A count of zero returns no columns.

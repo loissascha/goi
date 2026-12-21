@@ -114,8 +114,23 @@ func (r *Encoder) Geometry(n int, indices []int32, textured bool, vertexAt func(
 	return nil
 }
 
+// ClearVideo records a distinct transparent quad in paint order. Its geometry
+// also accounts for the old and new holes in incremental damage tracking.
+func (r *Encoder) ClearVideo(box image.Rectangle) {
+	b := box.Intersect(r.Clip)
+	if b.Empty() {
+		return
+	}
+	a := Vertex{Position: Point{float32(b.Min.X), float32(b.Min.Y)}}
+	c := Vertex{Position: Point{float32(b.Max.X), float32(b.Max.Y)}}
+	right, left := a, c
+	right.Position.X, left.Position.X = c.Position.X, a.Position.X
+	r.Frame.Batches = append(r.Frame.Batches, Batch{Clear: true, Clip: b, First: len(r.Frame.Vertices), Count: 6})
+	r.Frame.Vertices = append(r.Frame.Vertices, a, right, c, a, c, left)
+}
+
 func (r *Encoder) batch(n int) {
-	if l := len(r.Frame.Batches); l > 0 && r.Frame.Batches[l-1].Clip == r.Clip && r.Frame.Batches[l-1].Linear == r.linear {
+	if l := len(r.Frame.Batches); l > 0 && !r.Frame.Batches[l-1].Clear && r.Frame.Batches[l-1].Clip == r.Clip && r.Frame.Batches[l-1].Linear == r.linear {
 		r.Frame.Batches[l-1].Count += n
 	} else {
 		r.Frame.Batches = append(r.Frame.Batches, Batch{Clip: r.Clip, Linear: r.linear, First: len(r.Frame.Vertices) - n, Count: n})

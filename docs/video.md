@@ -21,7 +21,7 @@ CGO_ENABLED=0 go run ./examples/video -renderer metal ./examples/video/check.mp4
 
 The first command stages an embedded MP4. Pass a path or direct HTTP(S) URL after the flags to override it. For authenticated URLs, copy the URL to the clipboard and run `pbpaste | go run ./examples/video -renderer metal -` to read one line from stdin instead of putting credentials in command-line arguments.
 
-The default Cocoa renderer and Metal both display an `AVPlayerLayer` above the Goi surface. AVFoundation loads on first use. Minimizing or hiding the window releases the player; restoring it prepares the clip paused at the last reported position. Use the green window button to test native fullscreen. See [Cocoa validation](platform-parity.md#cocoa-progress).
+The default Cocoa renderer and Metal both display an `AVPlayerLayer` beneath the Goi surface. AVFoundation loads on first use. Minimizing or hiding the window releases the player; restoring it prepares the clip paused at the last reported position. Use the green window button to test native fullscreen. See [Cocoa validation](platform-parity.md#cocoa-progress).
 
 ## Android
 
@@ -52,7 +52,31 @@ return goi.Run(goi.Options{Title: "Player", OnDemand: true}, func(u *goi.UI) {
 
 Open once outside layout. `Open` accepts a native file path or a direct HTTP(S) URL. For embedded data use `video.OpenReader(bytes.NewReader(clip))`; this copies the clip to a temporary file or browser Blob released by `Close`. Preparation begins when the view is visible. Check `p.State().Err` for asynchronous errors. `Play`, `Pause` and `Seek(time.Duration)` work with custom controls. State includes position, duration, readiness, playback, buffering and completion. Progress updates wake on-demand windows during playback.
 
-Video views scale the picture to fit and sit **above** Goi's drawing surface. Keep controls and popups outside the picture. Removing the view or scrolling it fully out of sight interrupts playback. This prototype does not provide frame extraction, frame-accurate seeking, media sessions or background playback.
+Video views scale the picture to fit. Removing the view or scrolling it fully out of sight interrupts playback. This prototype does not provide frame extraction, frame-accurate seeking, media sessions or background playback.
+
+## Custom overlays
+
+Use `video.Overlay` instead of `video.View` to fill the remaining layout region and draw normal Goi widgets over the picture. Use `video.OverlayHeight(u, p, 240, layout)` for a fixed-height row. Keep the same player when changing layouts.
+
+```go
+video.Overlay(u, p, func(o *goi.UI) {
+    o.Center(180, func(row *goi.UI) {
+        if p.State().Playing {
+            if row.Button("toggle", "Pause") {
+                p.Pause()
+            }
+        } else if row.Button("toggle", "Play") {
+            p.Play()
+        }
+    })
+})
+```
+
+The callback runs during layout. Use `AvailableHeight`, `Space`, `Columns`, `Panel`, custom canvases or `video.Controls` as usual. Widgets share the window's input, focus and ID namespace. The native decoder and subtitles sit behind the widgets, so leave space near the bottom for captions. Hiding controls is application state: keep the video in layout and skip the widgets. Request a redraw if an action changes a part of the layout already drawn.
+
+Try **Expand** in the [demo](../examples/video/main.go), seek while paused, hide and show controls, then **Restore**. Expand uses the available content area; the operating system's fullscreen mode is separate.
+
+The underlying `u.Stack(height, layers...)` also works without video. Each callback starts at the same origin and is clipped to the row and its parent viewport. Layers paint in order and reserve the row only once. Use a non-interactive background behind controls.
 
 ## Subtitles
 

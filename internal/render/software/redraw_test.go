@@ -11,6 +11,36 @@ import (
 	"github.com/loissascha/goi/internal/render"
 )
 
+func TestVideoUnderlayDamage(t *testing.T) {
+	var r render.Encoder
+	var history render.History
+	r.ResetAtlas()
+	for _, x := range []int{1, 4, 0} {
+		r.Begin(8, 4, 1)
+		r.SetDrawColor(0, 0, 255, 255)
+		r.RenderFillRect(&render.Rect{W: 8, H: 4})
+		if x != 0 {
+			r.Clip = image.Rect(x, 1, x+3, 3)
+			r.ClearVideo(r.Frame.Bounds)
+			r.SetDrawColor(255, 0, 0, 128)
+			r.RenderFillRect(&render.Rect{X: float32(x), Y: 1, W: 1, H: 2})
+		}
+		Redraw(&r.Frame, &history)
+		for i := range 8 {
+			want := color.RGBA{B: 255, A: 255}
+			if x != 0 && i >= x && i < x+3 {
+				want = color.RGBA{}
+				if i == x {
+					want = color.RGBA{R: 128, A: 128}
+				}
+			}
+			if got := r.Frame.Pixels.RGBAAt(i, 1); got != want {
+				t.Fatalf("video x=%d pixel %d: %v, want %v", x, i, got, want)
+			}
+		}
+	}
+}
+
 func TestReplacedImageDamageAndRepeatedRows(t *testing.T) {
 	var r render.Encoder
 	var history render.History

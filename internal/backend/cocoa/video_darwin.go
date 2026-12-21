@@ -104,9 +104,10 @@ func (w *Window) attachVideo(c Video) error {
 	v.owner, v.detach = c.ID, c.Detach
 	v.mask = msg(class("CALayer"), "new")
 	msg(v.mask, "setMasksToBounds:", true)
-	// NSImageView inserts its own backing layer after the first setImage:.
-	// Keep the native video above it even when the backing image changes.
-	msg(v.mask, "setZPosition:", float64(1))
+	// Both the AppKit bitmap and the Metal drawable expose the video through
+	// a transparent rectangle. Keep captions below application widgets too.
+	msg(v.mask, "setZPosition:", float64(-1))
+	msg(v.mask, "setBackgroundColor:", msg(msg(class("NSColor"), "blackColor"), "CGColor"))
 	v.layer = msg(msg(class("AVPlayerLayer"), "playerLayerWithPlayer:", v.player), "retain")
 	msg(v.mask, "addSublayer:", v.layer)
 	msg(w.view, "setWantsLayer:", true)

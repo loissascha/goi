@@ -161,7 +161,7 @@ func (p *Player) Close() error {
 }
 
 // View reserves a row and fits the video inside it, preserving aspect ratio.
-// Place controls outside the native surface. Removing it pauses playback.
+// Removing it pauses playback.
 func View(u *goi.UI, p *Player, height float32) {
 	u.Canvas(height, func(r *goi.Renderer, b goi.Rect) error {
 		p.mu.Lock()
@@ -172,4 +172,15 @@ func View(u *goi.UI, p *Player, height float32) {
 		}
 		return nil
 	})
+}
+
+// Overlay fills the remaining region with the video and lays out ordinary
+// Goi widgets over it. Use OverlayHeight for an inline player.
+func Overlay(u *goi.UI, p *Player, layout func(*goi.UI)) {
+	OverlayHeight(u, p, u.AvailableHeight(), layout)
+}
+
+// OverlayHeight is like Overlay but reserves a fixed height.
+func OverlayHeight(u *goi.UI, p *Player, height float32, layout func(*goi.UI)) {
+	u.Stack(height, func(layer *goi.UI) { View(layer, p, height) }, layout)
 }

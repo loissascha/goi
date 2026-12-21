@@ -78,8 +78,8 @@ func exerciseVideo() error {
 			layers := msg(msg(w.view, "layer"), "sublayers")
 			for i := 0; i < int(msg(layers, "count")); i++ {
 				sibling := msg(layers, "objectAtIndex:", i)
-				if sibling != v.mask && objc.Send[float64](sibling, sel("zPosition")) >= objc.Send[float64](v.mask, sel("zPosition")) {
-					return fmt.Errorf("video obscured by backing layer")
+				if sibling != v.mask && objc.Send[float64](sibling, sel("zPosition")) <= objc.Send[float64](v.mask, sel("zPosition")) {
+					return fmt.Errorf("video obscures Goi overlay")
 				}
 			}
 			w.BeginVideoFrame(Frame{}, 0)

@@ -6,6 +6,7 @@ package web
 import (
 	"fmt"
 	"image"
+	"image/draw"
 	"math"
 	"syscall/js"
 	"time"
@@ -28,6 +29,7 @@ type Window struct {
 	touch               backend.Touch
 
 	canvas, editor, ctx, pixels js.Value
+	straight                    *image.NRGBA
 	width, height               int
 	logicalHeight               float32
 	events                      chan struct{}
@@ -82,7 +84,7 @@ func (w *Window) Run(display *render.Frame, draw func(int, int, float32) (bool, 
 	var history render.History
 	var lost, restore bool
 	if w.Renderer == "webgl2" {
-		w.ctx = w.canvas.Call("getContext", "webgl2", map[string]any{"alpha": false, "antialias": false, "preserveDrawingBuffer": true})
+		w.ctx = w.canvas.Call("getContext", "webgl2", map[string]any{"alpha": true, "antialias": false, "preserveDrawingBuffer": true})
 		if w.ctx.Truthy() {
 			display.LinearImages = true
 			defer gpu.Close()
@@ -238,6 +240,16 @@ func (w *Window) present(img *image.RGBA, damage image.Rectangle) {
 	// Copy a contiguous band in one crossing, then paint only the dirty box.
 	data := w.pixels.Get("data")
 	start, end := damage.Min.Y*img.Stride, damage.Max.Y*img.Stride
-	js.CopyBytesToJS(data.Call("subarray", start, end), img.Pix[start:end])
+	pix := img.Pix
+	if w.video.visible {
+		// ImageData expects straight alpha; retain premultiplied pixels for
+		// incremental software rendering.
+		if w.straight == nil || w.straight.Rect != img.Rect {
+			w.straight = image.NewNRGBA(img.Rect)
+		}
+		draw.Draw(w.straight, damage, img, damage.Min, draw.Src)
+		pix = w.straight.Pix
+	}
+	js.CopyBytesToJS(data.Call("subarray", start, end), pix[start:end])
 	w.ctx.Call("putImageData", w.pixels, 0, 0, damage.Min.X, damage.Min.Y, damage.Dx(), damage.Dy())
 }

@@ -92,8 +92,9 @@ func main() {
 		}
 	}
 	var stream, message string
+	var immersive, hidden bool
 	err = goi.Run(goi.Options{Title: "Video", Width: 900, Height: 640, Renderer: *renderer, OnDemand: true}, func(u *goi.UI) {
-		if runtime.GOOS == "js" {
+		if runtime.GOOS == "js" && !immersive {
 			row := u.Columns(3)
 			row[0].TextField("url", "Video or subtitle URL", &stream, goi.TextFieldOptions{Password: true})
 			actions := row[1].Columns(2)
@@ -133,8 +134,46 @@ func main() {
 				u.Label(message)
 			}
 		}
-		video.View(u, p, max(48, u.AvailableHeight()-3*(u.Theme.Height+u.Theme.Gap)))
-		video.Controls(u, "transport", p)
+		expanded := immersive
+		bar := func(o *goi.UI) {
+			o.Center(360, func(row *goi.UI) {
+				if hidden {
+					if row.Button("reveal", "Show controls") {
+						hidden = false
+						o.RequestRedraw()
+					}
+					return
+				}
+				row.Panel(goi.PanelStyle{Background: goi.Solid(goi.Color{A: 160}), Padding: 8, Radius: 10}, func(panel *goi.UI) {
+					cols := panel.Columns(2)
+					mode := "Expand"
+					if expanded {
+						mode = "Restore"
+					}
+					if cols[0].Button("expand", mode) {
+						immersive = !expanded
+						o.RequestRedraw()
+					}
+					if cols[1].Button("hide", "Hide controls") {
+						hidden = true
+						o.RequestRedraw()
+					}
+				})
+			})
+			if expanded && !hidden {
+				o.Panel(goi.PanelStyle{Background: goi.Solid(goi.Color{A: 180}), Padding: 8}, func(panel *goi.UI) {
+					video.Controls(panel, "transport", p)
+				})
+			}
+		}
+		if expanded {
+			video.Overlay(u, p, bar)
+		} else {
+			video.OverlayHeight(u, p, max(48, u.AvailableHeight()-3*(u.Theme.Height+u.Theme.Gap)), bar)
+			if !hidden {
+				video.Controls(u, "transport", p)
+			}
+		}
 	})
 	if err != nil {
 		log.Print(err)

@@ -18,6 +18,7 @@ func (p *Player) present(u *goi.UI, r *goi.Renderer, b goi.Rect) {
 	scale := u.Scale()
 	px := func(v float32) int { return int(math.Round(float64(v * scale))) }
 	box := image.Rect(px(b.X), px(b.Y), px(b.X+b.W), px(b.Y+b.H))
+	r.ClearVideo(box)
 	android.PresentVideo(android.Video{
 		ID: p.id, Source: p.source, Box: box, Clip: box.Intersect(r.ClipPixels()),
 		Play: p.play, Seek: int32(p.seek.Milliseconds()), Serial: p.serial,

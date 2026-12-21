@@ -41,6 +41,7 @@ var loadMetal = sync.OnceValues(func() (func() id, error) {
 // a distinct vertex buffer until completion. Metal command buffers retain
 // their textures, so a new atlas can replace one still used by the GPU.
 type Metal struct {
+	clearPipeline                         id
 	device, queue, pipeline, atlas, layer id
 	name                                  string
 	size, atlasSize                       image.Point
@@ -78,7 +79,7 @@ func (w *Window) NewMetal() (*Metal, error) {
 	}
 	msg(m.layer, "setDevice:", m.device)
 	msg(m.layer, "setPixelFormat:", bgra8)
-	msg(m.layer, "setOpaque:", true)
+	msg(m.layer, "setOpaque:", false)
 	msg(m.layer, "setFramebufferOnly:", true)
 	msg(m.layer, "setDisplaySyncEnabled:", true)
 	msg(w.view, "setWantsLayer:", true)
@@ -131,14 +132,19 @@ func (m *Metal) compile() error {
 	attachment := msg(msg(desc, "colorAttachments"), "objectAtIndexedSubscript:", 0)
 	msg(attachment, "setPixelFormat:", bgra8)
 	msg(attachment, "setBlendingEnabled:", true)
-	// Straight-alpha RGB, preserving the opaque destination alpha.
+	// Source-over into a premultiplied drawable, including over video.
 	msg(attachment, "setSourceRGBBlendFactor:", 4)      // sourceAlpha
 	msg(attachment, "setDestinationRGBBlendFactor:", 5) // oneMinusSourceAlpha
-	msg(attachment, "setSourceAlphaBlendFactor:", 0)
-	msg(attachment, "setDestinationAlphaBlendFactor:", 1)
+	msg(attachment, "setSourceAlphaBlendFactor:", 1)
+	msg(attachment, "setDestinationAlphaBlendFactor:", 5)
 	m.pipeline = msg(m.device, "newRenderPipelineStateWithDescriptor:error:", desc, &failure)
 	if m.pipeline == 0 {
 		return fmt.Errorf("goicocoa: create Metal pipeline: %s", text(msg(failure, "localizedDescription")))
+	}
+	msg(attachment, "setBlendingEnabled:", false)
+	m.clearPipeline = msg(m.device, "newRenderPipelineStateWithDescriptor:error:", desc, &failure)
+	if m.clearPipeline == 0 {
+		return fmt.Errorf("goicocoa: create Metal clear pipeline: %s", text(msg(failure, "localizedDescription")))
 	}
 	return nil
 }
@@ -168,7 +174,7 @@ func (m *Metal) Close() error {
 		msg(s.vertices, "release")
 	}
 	msg(m.layer, "removeFromSuperlayer")
-	for _, o := range []id{m.layer, m.atlas, m.pipeline, m.queue, m.device} {
+	for _, o := range []id{m.layer, m.atlas, m.pipeline, m.clearPipeline, m.queue, m.device} {
 		msg(o, "release")
 	}
 	return err
@@ -274,7 +280,13 @@ func (m *Metal) encode(f MetalFrame, texture id) (id, error) {
 				previous, bound = p, true
 			}
 			msg(enc, "setScissorRect:", scissor{uintptr(r.Min.X), uintptr(r.Min.Y), uintptr(r.Dx()), uintptr(r.Dy())})
+			if b.Clear {
+				msg(enc, "setRenderPipelineState:", m.clearPipeline)
+			}
 			msg(enc, "drawPrimitives:vertexStart:vertexCount:", 3, b.First, b.Count) // triangles
+			if b.Clear {
+				msg(enc, "setRenderPipelineState:", m.pipeline)
+			}
 		}
 	}
 	msg(enc, "endEncoding")

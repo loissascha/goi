@@ -120,6 +120,7 @@ func imageRows(r *render.Frame, dst image.Rectangle, a, c render.Vertex) {
 					// A repeated translucent row may have a different backdrop.
 					lastOpaque = -1
 					alpha := int(pixel[3])
+					row[3] = uint8(alpha + (int(row[3])*(255-alpha)+127)/255)
 					for i := range 3 {
 						row[i] = uint8((int(pixel[i])*alpha + int(row[i])*(255-alpha) + 127) / 255)
 					}
@@ -132,12 +133,20 @@ func imageRows(r *render.Frame, dst image.Rectangle, a, c render.Vertex) {
 
 type spanColor render.FloatColor
 
+func overAlpha(dst uint8, alpha float32) uint8 {
+	if dst == 255 {
+		return 255
+	}
+	return uint8(min(255, float32(dst)+float32(255-dst)*alpha+.5))
+}
+
 func (c spanColor) blend(p []byte, alpha float32) {
 	inv := 1 - alpha
 	a := 255 * alpha
 	p[0] = uint8(min(255, max(0, float32(p[0])*inv+a*c.R+.5)))
 	p[1] = uint8(min(255, max(0, float32(p[1])*inv+a*c.G+.5)))
 	p[2] = uint8(min(255, max(0, float32(p[2])*inv+a*c.B+.5)))
+	p[3] = overAlpha(p[3], alpha)
 }
 
 func (c spanColor) fill(dst *image.RGBA, y, x0, x1 int) {

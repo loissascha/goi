@@ -11,7 +11,7 @@ import (
 	"github.com/loissascha/goi/internal/backend"
 )
 
-// Keep decoded frames in the browser compositor. The fixed overlay tracks
+// Keep decoded frames in the browser compositor. The fixed underlay tracks
 // the canvas, leaving pointer input to Goi except for a gesture retry.
 type videoSurface struct {
 	host, media, retry, caption js.Value
@@ -39,6 +39,7 @@ func (v *videoSurface) close() {
 	v.media.Call("removeAttribute", "src")
 	v.media.Call("load")
 	v.host.Call("remove")
+	v.retry.Call("remove")
 	v.detach()
 	*v = videoSurface{}
 }
@@ -58,7 +59,7 @@ func (w *Window) attachVideo(c backend.Video) {
 	v := &w.video
 	v.owner, v.detach = c.ID, c.Detach
 	v.host = doc.Call("createElement", "div")
-	v.host.Get("style").Set("cssText", "position:fixed;pointer-events:none;display:grid;place-items:center;overflow:hidden")
+	v.host.Get("style").Set("cssText", "position:fixed;z-index:-1;background:black;pointer-events:none;display:grid;place-items:center;overflow:hidden")
 	v.media = doc.Call("createElement", "video")
 	v.media.Set("playsInline", true)
 	v.media.Set("preload", "auto")
@@ -66,13 +67,13 @@ func (w *Window) attachVideo(c backend.Video) {
 	v.retry = doc.Call("createElement", "button")
 	v.retry.Set("textContent", "Click to play")
 	v.retry.Set("hidden", true)
-	v.retry.Get("style").Set("cssText", "position:relative;pointer-events:auto;font:inherit;padding:0.6em 1em")
+	v.retry.Get("style").Set("cssText", "position:fixed;transform:translate(-50%,-50%);pointer-events:auto;font:inherit;padding:0.6em 1em")
 	v.caption = doc.Call("createElement", "div")
 	v.caption.Set("className", "goi-subtitles")
 	v.caption.Get("style").Set("cssText", "position:absolute;max-width:90%;white-space:pre-line;overflow-wrap:anywhere;text-align:center;line-height:1.25;color:white;background:rgba(0,0,0,.78);padding:.1em .35em;border-radius:.2em")
 	v.caption.Set("hidden", true)
-	v.host.Call("append", v.media, v.caption, v.retry)
-	doc.Get("body").Call("appendChild", v.host)
+	v.host.Call("append", v.media, v.caption)
+	doc.Get("body").Call("append", v.host, v.retry)
 	v.listener = js.FuncOf(func(_ js.Value, args []js.Value) any {
 		switch args[0].Get("type").String() {
 		case "pause":
@@ -110,6 +111,9 @@ func (w *Window) PresentVideo(c backend.Video) backend.VideoState {
 	dpr := js.Global().Get("devicePixelRatio").Float()
 	px := func(n int) float64 { return float64(n) / dpr }
 	b, clip := c.Box, c.Clip
+	retry := v.retry.Get("style")
+	retry.Set("left", fmt.Sprintf("%.3fpx", rect.Get("left").Float()+px(clip.Min.X+clip.Max.X)/2))
+	retry.Set("top", fmt.Sprintf("%.3fpx", rect.Get("top").Float()+px(clip.Min.Y+clip.Max.Y)/2))
 	style := v.host.Get("style")
 	style.Set("left", fmt.Sprintf("%.3fpx", rect.Get("left").Float()+px(b.Min.X)))
 	style.Set("top", fmt.Sprintf("%.3fpx", rect.Get("top").Float()+px(b.Min.Y)))

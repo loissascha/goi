@@ -64,7 +64,7 @@ func (d *Device) Init(gl js.Value) error {
 	d.maxTexture = gl.Call("getParameter", 0x0d33).Int()
 	gl.Call("enable", 0x0c11) // scissor
 	gl.Call("enable", 0x0be2) // blending
-	gl.Call("blendFuncSeparate", 0x302, 0x303, 0, 1)
+	gl.Call("blendFuncSeparate", 0x302, 0x303, 1, 0x303)
 	return nil
 }
 
@@ -120,6 +120,12 @@ func (d *Device) Draw(f *render.Frame) error {
 	for _, b := range f.Batches {
 		r := b.Clip.Intersect(damage)
 		if r.Empty() {
+			continue
+		}
+		if b.Clear {
+			clip(r)
+			g.Call("clearColor", 0, 0, 0, 0)
+			g.Call("clear", 0x4000)
 			continue
 		}
 		if filter != b.Linear {

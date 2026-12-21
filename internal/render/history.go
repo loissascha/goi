@@ -70,7 +70,7 @@ func (h *History) SurfaceDamage(r *Frame) image.Rectangle {
 				}
 			}
 		}
-		if before.Clip == after.Clip && before.Linear == after.Linear {
+		if before.Clear == after.Clear && before.Clip == after.Clip && before.Linear == after.Linear {
 			for len(old) > 0 && len(cur) > 0 && [3]Vertex(old) == [3]Vertex(cur) {
 				old, cur = old[3:], cur[3:]
 			}

@@ -17,6 +17,7 @@ type Vertex struct {
 }
 
 type Batch struct {
+	Clear        bool // replace the clip with transparent black for native video
 	Clip         image.Rectangle
 	Linear       image.Rectangle // bilinear sampling bounds in atlas pixels; empty selects nearest
 	First, Count int

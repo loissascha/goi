@@ -11,6 +11,24 @@ func layoutRoot(width float32) *UI {
 	}}
 }
 
+func TestStackInsideViewport(t *testing.T) {
+	u := layoutRoot(200)
+	u.view = &viewport{clip: Rect{Y: 10, W: 150, H: 100}}
+	u.Stack(50, func(layer *UI) {
+		layer.Columns(2)[1].next(120)
+	}, func(layer *UI) {
+		if layer.AvailableHeight() != 50 {
+			t.Fatal(layer.AvailableHeight())
+		}
+		if got := layer.visible(layer.next(90)); got != (Rect{Y: 10, W: 150, H: 40}) {
+			t.Fatal(got)
+		}
+	})
+	if got := u.next(20).Y; got != 50+u.Theme.Gap {
+		t.Fatal(got)
+	}
+}
+
 func TestMirroredSplit(t *testing.T) {
 	u := layoutRoot(416)
 	u.x = 20
