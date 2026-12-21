@@ -38,10 +38,12 @@ Run blocking operations on a worker. In a browser call `Open` from a user action
 | Browser | `getUserMedia`, `requestVideoFrameCallback` and 2D canvas readback. | Safari 27.0.1 on MacBook passed live preview. Chromium simulated camera: changing preview pixels, stop, reopen, late grant and rejection. |
 | Windows | Media Foundation asynchronous source reader with RGB32 conversion. | Cross-built; synthetic COM callback and pixel conversion tested under Wine. Windows hardware outstanding. |
 | macOS | AVFoundation video output with Core Video BGRA buffers. | Signed purego bundle passed on MacBook. goffi cross-built only. |
-| Android | Camera2 with `YUV_420_888`, using the Goi Activity and cgo. | Both APK ABIs built. Android 17 x86_64 emulator: simulated front and rear previews, denial, retry, pause and restart. Physical phone outstanding. |
+| Android | Camera2 with `YUV_420_888`, using the Goi Activity and cgo. | Both APK ABIs built. Front and rear previews passed on a Pixel 9 Pro XL and an Android 17 x86_64 emulator. |
 | Other targets, including Android without cgo | `camera.ErrUnsupported` | No capture adapter. |
 
 **MacBook manual pass**, `f31dc50`, macOS 27.0.1, 2026-12-21. The user ran the preview above in an ad hoc signed Cocoa bundle and Safari 27.0.1 on localhost. Both prompted for access, showed upright live motion with normal colors, restarted at a second resolution setting and released the camera on stop and close. Safari resumed after a five-second tab switch and restarted after refreshing cameras. Requested settings included 640×480 and 1280×720; negotiated sizes and fps were not recorded.
+
+**Pixel 9 Pro XL manual pass**, checkout after `7c60145`, Android 17 ARM64, 2026-12-21. User ran `examples/webcam` with `-camera`, denied once, retried and granted access. Rear and front previews showed live motion, normal colors and correct orientation at different resolution settings. Preview stayed upright and live through landscape and portrait rotation. Stop, Home and screen lock released the camera; manual restart worked after both interruptions. Negotiated sizes and fps were not recorded.
 
 Run `go test -race ./camera` without hardware. For the [Playwright checks](web.md#checks), use `node scripts/check-web.cjs --webcam` with full Chromium and its simulated camera. Add `--microphone` to check both inputs separately.
 

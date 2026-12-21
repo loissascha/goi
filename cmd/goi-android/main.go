@@ -28,6 +28,9 @@ var manifest string
 //go:embed GoiActivity.java
 var activity []byte
 
+//go:embed GoiAudio.java
+var audioJava []byte
+
 //go:embed GoiCamera.java
 var cameraJava []byte
 
@@ -135,7 +138,8 @@ func build(pkg string, app manifestOptions, out string, targets []string) error 
 		java = bytes.ReplaceAll(java, []byte("// CAMERA: "), nil)
 	}
 	files := map[string][]byte{"AndroidManifest.xml": xmlFile, "GoiActivity.java": java, "entry.go": entry}
-	sources := []string{path("GoiActivity.java")}
+	files["GoiAudio.java"] = audioJava
+	sources := []string{path("GoiActivity.java"), path("GoiAudio.java")}
 	if app.Camera {
 		files["GoiCamera.java"] = cameraJava
 		sources = append(sources, path("GoiCamera.java"))

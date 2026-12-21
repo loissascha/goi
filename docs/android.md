@@ -26,6 +26,15 @@ adb version
 
 The builder also accepts `ANDROID_SDK_ROOT` if `ANDROID_HOME` is unset. Set `ANDROID_NDK_HOME` to a specific NDK directory to override automatic selection. The builder calls the JDK, Go and SDK tools directly; Gradle and `gomobile` are unnecessary.
 
+On **Apple silicon**, use an ARM64 emulator image (tested with `system-images;android-35;default;arm64-v8a`) and `-abi arm64-v8a` for single-architecture builds. With Homebrew `openjdk@21` and the standard macOS SDK location:
+
+```sh
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+export JAVA_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+emulator -accel-check
+```
+
 ## Build a debug APK
 
 From the Goi repository root:
@@ -70,6 +79,7 @@ Use `./cmd/notes` instead of `.` if that contains `main`. Choose your own `-id` 
 - Check Linux-specific dependencies. Go also selects `_linux.go` files on Android. Use `//go:build linux && !android` for desktop-only code and `_android.go` for the alternative implementation.
 - Enable [Internet access](#internet-access) if the app calls a server. See [Android TODOs](android-todos.md) for missing platform services and remaining device checks.
 - Add `-camera` for [Camera2 preview](camera.md) or `-microphone` for [audio capture](sound.md#microphone-input). These flags are independent. The Activity requests permission when capture starts and releases devices on pause.
+- [Audio playback](sound.md#android-playback) needs no permission or flag. Handle interrupted playback and offer a restart after returning to the app.
 
 ## Internet access
 

@@ -38,6 +38,23 @@ For a [tray app](tray.md), keep the clip outside the window callback and call `P
 
 Use uncompressed **8- or 16-bit PCM WAV** files with one or two channels. macOS uses Audio Queue Services, Windows uses WinMM, and Linux connects to PulseAudio or PipeWire's PulseAudio-compatible server. No external player or C compiler is required. To check the local audio device with muted playback, run `GOI_TEST_SOUND=1 CGO_ENABLED=0 go test -count=1 ./sound`.
 
+## Android playback
+
+Build with the [Android toolchain](android.md#setup). The optional `goi/sound` package uses the Goi Activity and cgo. Playback needs no manifest permission or builder flag.
+
+```sh
+go run ./cmd/goi-android -id io.goi.chime -name Chime -o dist/android/chime.apk ./examples/sound
+go run ./cmd/goi-android -id io.goi.stream -name Stream -o dist/android/stream.apk ./examples/stream
+adb -e install -r dist/android/chime.apk
+adb -e shell am start -W -n io.goi.chime/io.goi.GoiActivity
+```
+
+Use `-d` for a USB phone. Substitute `stream` for `chime` in the ADB commands for a continuous stereo tone. Start at low volume. **Mute** changes gain; the stream stays open until closed or interrupted.
+
+Each playing clip or stream has its own `AudioTrack` on the system media route. They share audio focus. Check `Play` or `NewStream` for setup errors, including focus denial. Activity pause, reported focus loss or Android's headphones-disconnected (`AUDIO_BECOMING_NOISY`) event releases active tracks. Check `Sound.Err()` or `Stream.Done()` and `Stream.Err()`. When the user wants to resume, call `Play` again or close the interrupted stream and create a new one. Playback does not restart automatically.
+
+For a silent emulator check, build `./cmd/goi-android/testdata/audiocheck` with `-id io.goi.audiocheck`. Tap **Check muted playback** and expect **PASS: short clips and stereo stream**. See [hardware checks](audio-followups.md).
+
 ## Microphone input
 
 In [the meter example](../examples/microphone/main.go), select a source and click **Start listening**. It displays the level and frame counts without saving or playing audio. Stop with **Stop listening** or Escape. Refresh devices while stopped to pick up a newly attached microphone.

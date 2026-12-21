@@ -1,0 +1,61 @@
+# Device roadmap
+
+Start with reliable Android phone and tablet support, then bring the same APIs to Android TV. Keep device packages optional: importing Goi should not open hardware, trigger a permission prompt or require a media driver.
+
+## Current coverage
+
+**Live** means a real device was reported working for at least one configuration. **Sim** means a virtual device or synthetic source. **Built** means a build only. **API** means implemented with hardware checks open. **Gap** means missing. Web results are browser-specific. Android TV is a separate, unverified target.
+
+| Capability | Linux | Windows | macOS | Web | Android |
+|---|---|---|---|---|---|
+| [Clips and PCM streams](sound.md) | API | API | API (muted tests) | Live (browser unspecified) | Live (Pixel 9 Pro XL, Android 17) |
+| [Microphone](audio-followups.md) | Live | Built | Live (Cocoa) | Live (Safari), Sim (Chromium) | Live (Pixel 9 Pro XL) |
+| [Webcam](camera.md) | Live | Built | Live (Cocoa) | Live (Safari), Sim (Chromium) | Live (Pixel 9 Pro XL, front and rear) |
+| [Pen and tablet](widgets/interactive-canvas.md) | API (X11/Wayland) | API | API | Verify | Verify |
+| [Display transitions](platform-parity.md) | Verify mixed DPI | Verify mixed DPI | Live (same scale) | Verify density changes | Live (phone rotation) |
+
+For each pass record revision, OS, backend, device or emulator, permissions, reproducer, observed result and remaining hardware work in the linked checklist. A successful build or muted playback does not establish audible quality.
+
+## Android first
+
+1. **Playback.** Pixel 9 Pro XL passed [Bluetooth headphone playback](audio-followups.md#next-validation). Check speakers, wired outputs, competing media and route changes.
+2. **Capture.** Pixel 9 Pro XL passed [microphone](audio-followups.md#microphone-validation) and [camera](camera.md#platform-coverage-and-checks) checks including denial, retry, Home, lock and restart. Test external inputs and devices without a camera or microphone.
+3. **Input and lifecycle.** Test physical keyboards, directional focus, Back, IME composition, TalkBack, multi-touch and restored state after process death. Verify split screen and large layouts.
+4. **Platform services and delivery.** Follow the [Android backlog](android-todos.md) for documents, sharing, networking, GPU fallback, release packaging and CI.
+
+### Optional background audio
+
+Keep the default: Home or screen lock stops playback and releases the microphone. These proposed modes are independent. Enable each explicitly at packaging time and for a user-started session.
+
+- [ ] **Playback for music apps.** Use a `mediaPlayback` foreground service and media session. Continue clips and streams without UI frames. Provide notification, lock-screen and headset controls. Test focus loss, headphone disconnect, Activity recreation and explicit stop.
+- [ ] **Microphone for recording apps.** Start a `microphone` foreground service while the app is visible and microphone access is granted. Continue capture through Home and lock with an ongoing notification and Stop action. Release immediately on stop or permission loss. Never restart capture automatically after process death.
+- [ ] Verify each mode separately on hardware, including notification controls with the screen locked. Check that ordinary builds request no extra permissions and still stop on pause.
+
+## Android TV readiness
+
+- [ ] Add an opt-in TV launcher entry, banner and Leanback feature declaration. Make touch optional. Install and launch from the TV home screen.
+- [ ] Complete an entire task with D-pad, Select and Back alone. Show initial focus, scroll focused items into view, restore focus after dialogs and avoid keyboard traps. Test held keys and media buttons.
+- [ ] Check readable text, focus contrast, safe margins and smooth scrolling at 1080p and 4K from across a room.
+- [ ] Test Home, sleep, audio focus interruptions and HDMI/Bluetooth output changes. Handle missing touch, camera and microphone gracefully.
+- [ ] Repeat on a TV emulator and physical hardware. Record remote model, Android version, resolution and audio route.
+
+## Other open hardware checks
+
+- [Input and displays](editor-followups.md): pen pressure, tilt, eraser and mouse handoff; mixed-DPI displays and disconnect; clipboard ownership after exit. [Wayland](wayland.md) still lacks touch.
+- [Audio](audio-followups.md): Windows devices, browser AudioWorklet capture under load, USB device changes, sleep, dropouts and measured latency.
+- [Camera](camera.md): Windows hardware, real Firefox and Chromium inputs, negotiated resolutions, unplug and restart.
+
+## Candidate optional packages
+
+These are proposals, not available imports. Before choosing an API, document platform availability, permission prompts, cancellation, disconnect behavior and a device-free test strategy.
+
+| Candidate | First useful demonstration |
+|---|---|
+| `goi/gamepad` | Enumerate controllers, display buttons and axes, handle reconnect and optional rumble. Keep ordinary TV remote navigation independent. |
+| `goi/midi` | List ports, receive notes and send note-off on shutdown. |
+| `goi/bluetooth` | Discover a Bluetooth LE peripheral and subscribe to a characteristic. |
+| `goi/serial` | Select a port, exchange data and cancel a pending read on unplug. |
+| `goi/sensors` | Display accelerometer, gyroscope and orientation samples; suspend on pause. |
+| `goi/screen` | Preview a user-selected window or display and handle revoked access. |
+| `goi/location` | Request a foreground position and handle approximate access or denial. |
+| `goi/print` | Preview a page and submit or cancel a native print job. |

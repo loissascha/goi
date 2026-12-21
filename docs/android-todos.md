@@ -1,6 +1,6 @@
 # Android support TODOs
 
-[Development guide](android.md) · [Device checks](android.md#device-checks) · [Distribution checklist](android-release.md)
+[Development guide](android.md) · [Device checks](android.md#device-checks) · [Device and TV roadmap](device-roadmap.md) · [Distribution checklist](android-release.md)
 
 **Baseline: v1.8.0.** The experimental `goiandroid` backend supports a single software-rendered window, touch input, basic text editing, plain-text clipboard, app-private storage and signed debug APKs for ARM64 and x86_64. The priorities below reflect what to check when porting existing applications.
 
@@ -15,7 +15,10 @@
 ## Rendering and audio
 
 - [ ] **GPU rendering.** Evaluate OpenGL ES with software fallback. Compare scrolling, large images, text clarity, frame pacing, memory and battery use on physical devices. Test surface recreation and graphics context loss.
-- [ ] **Audio output.** Implement Android playback in optional `goi/sound`. Cover clips, streaming, audio focus, interrupted playback and output-device changes. Measure latency and listen for glitches on hardware; keep [device-free and muted tests](audio-followups.md) separate.
+- [x] **Audio output.** Optional `goi/sound` uses [AudioTrack](sound.md#android-playback) for clips and streams. Android 15 ARM64 emulator: muted playback, overlapping clips, Home and restart passed. [Pixel 9 Pro XL, Android 17](audio-followups.md#next-validation): Bluetooth headphone playback, looping, gain, streaming, Home, screen lock and restart passed.
+- [x] **Phone capture.** Pixel 9 Pro XL, Android 17: [microphone](audio-followups.md#microphone-validation) and [front and rear cameras](camera.md#platform-coverage-and-checks) passed permission retry, release and restart checks.
+- [ ] **[Optional background audio](device-roadmap.md#optional-background-audio).** Add separate opt-ins for playback and microphone capture through Home and lock. Preserve stop-on-pause by default.
+- [ ] **Audio hardware.** Check competing apps, wired/Bluetooth disconnects and route changes. Measure latency and listen for glitches on hardware; keep [device-free and muted tests](audio-followups.md) separate.
 - [ ] **Larger screens.** Test split-screen resizing, tablets, foldables, cutouts, stylus and multi-touch. Evaluate multiple activities for applications that currently use desktop tool windows.
 
 ## Shipping and automation

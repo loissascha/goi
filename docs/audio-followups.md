@@ -4,7 +4,7 @@ Soundi reported against v1.1.1 (`4768e1c`), Linux/X11. Work started from `f27710
 
 ## Microphone validation
 
-Manual [meter](sound.md#microphone-input) passes as of 2026-12-21: Linux, macOS and Safari on macOS. The Linux microphone model and audio server were not recorded.
+Manual [meter](sound.md#microphone-input) passes as of 2026-12-21: Linux, macOS, Safari on macOS and Android. The Linux microphone model and audio server were not recorded.
 
 | Platform | Manual microphone test | Other evidence |
 |---|---|---|
@@ -12,18 +12,23 @@ Manual [meter](sound.md#microphone-input) passes as of 2026-12-21: Linux, macOS 
 | Windows | Outstanding | WinMM cross-build only |
 | macOS | Passed (MacBook, Audio Queue/purego) | goffi cross-built |
 | Browser | Passed (Safari 27.0.1 on macOS) | Chromium with a simulated microphone |
-| Android | Outstanding | Android 17 emulator with host audio disabled |
+| Android | Passed (Pixel 9 Pro XL, Android 17) | Android 17 emulator with host audio disabled |
 
 ### Capture checks and follow-ups
 
 - [x] **Capture, development checkout based on `0330230`.** Linux host, `goiweb`: `node scripts/check-web.cjs --microphone` uses full Chromium with a fake device. Verified 48 kHz mono frames, stop, track release, reopen, late grant after closing and simulated rejection. The regular browser suite passed separately. Headless shell rejects `getUserMedia`. `goiandroid`: `go run ./cmd/goi-android -microphone -id io.goi.mictest -name Meter -o /tmp/opencode/goi-mic.apk ./examples/microphone` built both ABIs. Android 17 x86_64 emulator with host audio disabled: denied access, retried, granted, saw 33,024 frames with zero Go queue drops, backgrounded and restarted capture. No physical input or application workaround verified.
 - [x] **MacBook microphone**, `f31dc50`, macOS 27.0.1, 2026-12-21. User ran `examples/microphone` in an ad hoc signed `goicocoa` Meter bundle (Audio Queue/purego) and `goiweb` on localhost in Safari 27.0.1. Both prompted, responded to speech at 48 kHz mono, showed rising frame counts with zero reported drops, restarted after stop and released on close. Safari also responded after a five-second tab switch and restarted after refreshing devices. No application workaround removed.
-- [ ] **Native and browser capture hardware.** Test WinMM, macOS goffi, Android, Firefox and Chromium with real inputs. Check denial and retry, device changes, stereo, sleep and prolonged tab suspension. Measure latency and dropouts under load. Browser capture still needs an AudioWorklet path for long main-thread stalls.
+- [x] **Pixel 9 Pro XL microphone**, 2026-12-21, checkout after `7c60145`, Android 17 ARM64, `goiandroid`/AudioRecord. User ran `examples/microphone` with `-microphone`, denied once, retried and granted access. The 48 kHz mono meter followed speech with zero reported drops. Stop, Home and screen lock released capture. Both interruptions required a manual restart, which worked. Actual input route not confirmed. No application workaround removed.
+- [ ] **Native and browser capture hardware.** Test WinMM, macOS goffi, Firefox and Chromium with real inputs. Check denial and retry, device changes, stereo, sleep and prolonged tab suspension. Measure latency and dropouts under load. Browser capture still needs an AudioWorklet path for long main-thread stalls.
 
 - [x] **Linux capture software path.** Development checkout based on `0330230`, private PipeWire Pulse server with a null sink and its monitor, no hardware. `GOI_TEST_INPUT=goitest.monitor go test -race -count=1 -run '^TestInputDevice$' ./sound` exercised enumeration, 48 kHz mono and stereo reads, close and reopen. A separate no-cgo check set the virtual monitor as default and received the injected signed stereo pair (1200, -1300). Device-free tests cover queue overflow, wraparound, cancellation and shutdown. No application workaround removed.
 - [ ] **Additional Linux coverage.** Run `go run ./examples/microphone` with built-in and USB microphones on PipeWire Pulse and PulseAudio. Check source selection, mute, denial, unplug, refresh, restart, release on window close, latency and dropped frames under load. `GOI_TEST_INPUT` opts into capture from a named source without playback or file output. Keep it unset for normal tests.
 
 ## Next validation
+
+- [x] **Android playback**, 2026-12-21, checkout after `7c60145`, `goiandroid`/AudioTrack. macOS arm64 host, Android 15 API 35 ARM64 emulator with `-no-audio`. [Muted check](sound.md#android-playback) passed: two one-frame mono plays during a 48 kHz stereo stream. `examples/sound` looped and released focus after disabling Repeat. `examples/stream` showed 287,898 frames with zero short requests, released focus on Home, reported interruption on return and reached 453,832 frames with zero short requests after tapping Play again. Verified focus requests and releases with `adb -e shell dumpsys audio`. Both examples built for arm64-v8a and x86_64 without permissions. The microphone demo also captured 1,377,024 simulated frames with zero drops. No application workaround removed.
+- [x] **Bluetooth headphones**, 2026-12-21, checkout after `7c60145`, Pixel 9 Pro XL, Android 17 ARM64, `goiandroid`/AudioTrack. User tested `examples/sound`: clean ending, regular repeats, smooth volume changes, completion after disabling Repeat and immediate Stop. In `examples/stream`, frequency and gain changes, Mute and Play sounded clean with zero reported short requests. Home and screen lock both silenced playback; returning stayed silent until Play successfully restarted it. No application workaround removed.
+- [ ] **Android hardware.** Check competing media, calls, wired and Bluetooth route changes and unplug. Measure latency and repeat on TV with HDMI.
 
 - [x] The user reported that the post-v1.6.0 web examples worked in manual testing, including the chime and stream demos. Device and browser details were not recorded. Soundi integration and measured audio timing remain open.
 - [x] **Browser submission.** Linux, `goiweb` + Web Audio, development checkout based on v1.6.0 (`e9b8ea2`). Run [the browser suite](web.md#checks). Muted Chromium scheduled the full 22,050-frame chime, repeated it, stopped the context and submitted nonzero stereo buffers. Headless Firefox also reported clip completion and stream progress. `go test -race ./sound` checks the queue and channel conversion without a device. Soundi was not run and no workaround was removed.

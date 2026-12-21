@@ -40,6 +40,7 @@ public final class GoiActivity extends Activity {
     private static native void initEmoji();
     private static native void initClipboard();
     private static native void initMicrophone();
+    private static native void initPlayback();
     private static native int draw(Bitmap bitmap, float density, boolean fresh, boolean focused, int[] handles);
     private static native void event(int kind, int id, float x, float y, byte[] text);
 
@@ -53,6 +54,7 @@ public final class GoiActivity extends Activity {
         initEmoji();
         initClipboard();
         // The sound package is optional, even in apps declaring RECORD_AUDIO.
+        try { initPlayback(); } catch (UnsatisfiedLinkError unused) {}
         if (MIC_ENABLED) try { initMicrophone(); } catch (UnsatisfiedLinkError unused) {}
         Thread notifier = new Thread(() -> {
             for (;;) {
@@ -63,6 +65,17 @@ public final class GoiActivity extends Activity {
         }, "Goi redraw");
         notifier.setDaemon(true);
         notifier.start();
+    }
+
+    private static int playback(int op, int id, int rate, int channels, ByteBuffer buffer) {
+        Surface view = current;
+        if (op == 0) {
+            synchronized (GoiAudio.class) {
+                if (view == null || view != current || view.paused) return -100;
+                return GoiAudio.open(view.getContext().getApplicationContext(), rate, channels);
+            }
+        }
+        return GoiAudio.update(op, id, rate, buffer);
     }
 
     private static final int MIC_REQUEST = 4207;
@@ -231,6 +244,7 @@ public final class GoiActivity extends Activity {
         surface.paused = true;
         // CAMERA: GoiCamera.pause(this);
         if (current == surface) microphone(3, 0, 0, 0, null);
+        if (current == surface) GoiAudio.interrupt();
         surface.dismissEditing();
         event(4, 0, 0, 0, null);
         super.onPause();
