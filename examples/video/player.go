@@ -9,6 +9,7 @@ import (
 )
 
 type playerUI struct {
+	volumeOpen                           bool
 	expanded, focusPlay, captions, rates bool
 	activity                             uint64
 	hideAt                               time.Time
@@ -26,7 +27,7 @@ func clock(t time.Duration) string {
 func (c *playerUI) draw(u *goi.UI, p *video.Player) {
 	s := p.State()
 	now := u.Now()
-	if c.activity != u.InputActivity() || !s.Playing || s.Buffering || c.captions || c.rates || s.SubtitleErr != nil || c.hideAt.IsZero() {
+	if c.activity != u.InputActivity() || !s.Playing || s.Buffering || c.captions || c.rates || c.volumeOpen || s.SubtitleErr != nil || c.hideAt.IsZero() {
 		c.activity = u.InputActivity()
 		c.hideAt = now.Add(3 * time.Second)
 	}
@@ -116,7 +117,7 @@ func (c *playerUI) draw(u *goi.UI, p *video.Player) {
 			window.SetFullscreen(!full)
 		}
 		if narrow {
-			// Give the volume slider a full row on phone-sized screens.
+			// Give the audio controls a full row on phone-sized screens.
 			row := panel.Columns(2)
 			rate, sub = row[0], row[1]
 		} else if compact {
@@ -161,10 +162,24 @@ func (c *playerUI) draw(u *goi.UI, p *video.Player) {
 		if vol[0].Button("mute", label) {
 			mute()
 		}
-		v := s.Volume
-		if vol[1].Slider("volume", &v, 0, 1, goi.SliderOptions{Step: .05}) {
-			p.SetVolume(v)
+		// Keep Left/Right for toolbar navigation until the user chooses
+		// Volume. The timeline already has its own row.
+		level := fmt.Sprintf("%.0f%%", s.Volume*100)
+		if vol[1].AvailableWidth() >= 128 {
+			level = "Volume: " + level
 		}
+		if vol[1].Button("volume", level) {
+			c.volumeOpen = true
+		}
+		vol[1].Popover("volume", &c.volumeOpen, func(pop *goi.UI) {
+			v := s.Volume
+			if pop.Slider("gain", &v, 0, 1, goi.SliderOptions{Step: .05}) {
+				p.SetVolume(v)
+			}
+			if pop.Button("done", fmt.Sprintf("Done  ·  %.0f%%", v*100)) {
+				c.volumeOpen = false
+			}
+		}, goi.PopoverOptions{Width: 320, Height: 2*h + g + 20})
 	})
 	if s.Err != nil {
 		u.Label(s.Err.Error())
@@ -213,7 +228,7 @@ func (c *playerUI) draw(u *goi.UI, p *video.Player) {
 		}
 		row[2].Label(clock(s.Duration), goi.LabelStyle{Align: goi.AlignRight})
 	})
-	if u.State("seek").Pressed || u.State("volume").Pressed {
+	if u.State("seek").Pressed {
 		c.hideAt = now.Add(3 * time.Second)
 	}
 }

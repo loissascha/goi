@@ -84,7 +84,7 @@ Choose **Expand player** in the [demo](../examples/video/main.go) to try the [cu
 | F | Toggle fullscreen |
 | Escape | Exit fullscreen or restore the inline player |
 
-Use the **CC** and speed menus, the volume slider and the bottom timeline with elapsed and total time. On TV navigate with the D-pad and Select. Use Left/Right on sliders and Up/Down to leave them.
+On TV, use Left/Right to move across the toolbar without changing volume. Press Select on **Volume** to open the slider, then Left/Right to adjust in 5% steps. Back or **Done** returns focus to Volume and keeps the new level. The timeline has its own row, so Left/Right seeks immediately there. Use Up to leave it.
 
 `p.SetVolume(0.5)` sets player gain independently of the system volume. `p.SetSpeed(1.5)` requests 1.5× playback without starting a paused player. Both default to 1. `State.Volume` and `State.Speed` report the requested values, clamped to 0–1 and 0.5–2 respectively. Device and browser restrictions can limit the actual gain or supported rates.
 

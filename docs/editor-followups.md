@@ -4,6 +4,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Video overlays
 
+- [x] 2026-12-21, `goiandroid` after `2c49853`, Fire TV Stick AFTSSS with a widescreen Localstream movie. The expanded player exposed gray bars outside the fitted texture and its volume slider captured horizontal navigation. The Android root now paints black (sampled RGB 0,0,0 above and below); the example opens a focused slider on Select. User verified both fixes, including Back and focus restoration. No Pici workaround removed.
+
 - [x] 2026-12-21, after `ca951d6`. [Expand player](video.md#custom-overlays): user verified fullscreen, seeking and timed controls on Cocoa Metal, shortcuts and fullscreen in Safari, and D-pad navigation after idle on Fire TV. Chromium WebGL 2 and Canvas 2D checked automatic hide/reveal, popups and seeking. A canvas requesting a waker from deferred `Panel` painting reported an expired layout handle; covered by `TestPanelPaintAndLayout`. No Pici workaround removed.
 
 - [x] 2026-12-21, after `344ea2e`. Native video used to obscure Goi widgets. In the [video demo](video.md#custom-overlays), try Expand, Play, Hide controls, Show controls and Restore. User verified Metal and software on Cocoa, Safari and remote operation on Fire TV Stick AFTSSS. Muted Chromium `node scripts/check-web.cjs --video` checked WebGL 2 and Canvas 2D transparency, paused seeking and restoration without replacing the video. The paused demo needed explicit redraws when toggling controls. No Pici workaround removed.

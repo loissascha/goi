@@ -126,6 +126,15 @@ async function check(dir, server) {
         await page.waitForFunction(() => oldVideo.volume === 0);
         await page.mouse.click(170, 25);
         await page.waitForFunction(() => oldVideo.volume === 1);
+        await page.mouse.click(410, 25); // Volume opens with the slider focused.
+        await frames();
+        await page.keyboard.press("ArrowLeft");
+        await page.waitForFunction(() => Math.abs(oldVideo.volume - 0.95) < 0.001);
+        await page.keyboard.press("Escape");
+        await frames();
+        await page.keyboard.press("ArrowRight");
+        await frames();
+        assert(await media.evaluate(v => Math.abs(v.volume - 0.95) < 0.001));
         await page.mouse.click(980, 25);
         await frames();
         await page.mouse.click(980, 106);

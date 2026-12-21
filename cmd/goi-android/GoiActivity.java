@@ -223,6 +223,9 @@ public final class GoiActivity extends Activity {
             });
         }
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        // The transparent video cutout can be larger than the fitted TextureView.
+        // Letterbox and pillarbox bars must not inherit the Activity theme.
+        root.setBackgroundColor(0xff000000);
         root.addView(surface);
         setContentView(root);
         surface.requestFocus();
