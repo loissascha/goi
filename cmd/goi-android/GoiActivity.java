@@ -20,6 +20,8 @@ import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import java.nio.ByteBuffer;
 import android.text.InputType;
+import android.text.Editable;
+import android.text.Selection;
 import android.view.ActionMode;
 import android.view.InputDevice;
 import android.view.Menu;
@@ -31,6 +33,8 @@ import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.ExtractedText;
+import android.view.inputmethod.ExtractedTextRequest;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
 import java.nio.charset.StandardCharsets;
@@ -45,6 +49,8 @@ public final class GoiActivity extends Activity {
     private static native void initPlayback();
     private static native int draw(Bitmap bitmap, float density, boolean fresh, boolean focused, int[] handles);
     private static native void event(int kind, int id, float x, float y, byte[] text);
+    private static native void deleteSurrounding(int before, int after, boolean codePoints);
+    private static native String editorText(int[] selection);
 
     // One Go application per process. A recreated Activity can reattach
     // without restarting main or retaining a reference to the old View.
@@ -287,6 +293,7 @@ public final class GoiActivity extends Activity {
         boolean editing, multiline, password;
         final boolean television;
         boolean remoteEditor;
+        EditorConnection connection;
         final Runnable hold = () -> {
             held = true;
             event(9, 0, 0, 0, null);
@@ -465,6 +472,8 @@ public final class GoiActivity extends Activity {
             boolean wantsLines = (flags & 4) != 0;
             boolean wantsPassword = (handles[0] & PASSWORD) != 0;
             boolean restart = wantsEditor != editing || wantsLines != multiline || wantsPassword != password;
+            if (restart) connection = null;
+            else if ((flags & 16) != 0 && connection != null) connection.refresh();
             if (restart || (flags & 8) != 0) {
                 editing = wantsEditor;
                 multiline = wantsLines;
@@ -501,6 +510,20 @@ public final class GoiActivity extends Activity {
         }
 
         @Override public boolean onCheckIsTextEditor() { return editing; }
+        private void leaveEditor(boolean submit) {
+            if (submit) event(8, KeyEvent.KEYCODE_ENTER, 0, 0, null);
+            remoteEditor = false;
+            event(12, 0, 0, 0, null);
+            getContext().getSystemService(InputMethodManager.class).hideSoftInputFromWindow(getWindowToken(), 0);
+            postInvalidateOnAnimation();
+        }
+        @Override public boolean onKeyPreIme(int code, KeyEvent key) {
+            if (code == KeyEvent.KEYCODE_BACK && remoteEditor && editing) {
+                if (key.getAction() == KeyEvent.ACTION_UP && !key.isCanceled()) leaveEditor(false);
+                return true;
+            }
+            return super.onKeyPreIme(code, key);
+        }
         private void text(CharSequence text) {
             dismissEditing();
             event(7, 0, 0, 0, text.toString().getBytes(StandardCharsets.UTF_8));
@@ -516,13 +539,18 @@ public final class GoiActivity extends Activity {
             boolean direction = remote && code >= KeyEvent.KEYCODE_DPAD_UP && code <= KeyEvent.KEYCODE_DPAD_RIGHT;
             // The IME can consume Back without dispatching it to the Activity.
             // Once it hides, the next remote arrow should navigate, not edit.
-            boolean browse = !editing || remoteEditor && Build.VERSION.SDK_INT >= 30
-                && getRootWindowInsets() != null && !getRootWindowInsets().isVisible(WindowInsets.Type.ime());
+            // Older TV keyboards consume their own navigation while visible.
+            boolean browse = !editing || remoteEditor && (Build.VERSION.SDK_INT < 30
+                ? direction : getRootWindowInsets() != null && !getRootWindowInsets().isVisible(WindowInsets.Type.ime()));
             if (browse && (select || direction)) {
                 dismissEditing();
                 remoteEditor = select;
                 event(12, select ? KeyEvent.KEYCODE_DPAD_CENTER : code, 0, 0, null);
                 postInvalidateOnAnimation();
+                return true;
+            }
+            if (select && editing && remoteEditor && !multiline) {
+                leaveEditor(true);
                 return true;
             }
             if (select && editing) code = KeyEvent.KEYCODE_ENTER;
@@ -546,34 +574,89 @@ public final class GoiActivity extends Activity {
             info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
             if (password) info.inputType |= InputType.TYPE_TEXT_VARIATION_PASSWORD;
             if (multiline) info.inputType |= InputType.TYPE_TEXT_FLAG_MULTI_LINE;
-            info.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI |
+            boolean preview = television && !password && !multiline;
+            info.imeOptions = (preview ? 0 : EditorInfo.IME_FLAG_NO_EXTRACT_UI) |
                 (multiline ? EditorInfo.IME_FLAG_NO_ENTER_ACTION | EditorInfo.IME_ACTION_NONE : EditorInfo.IME_ACTION_DONE);
-            return new BaseInputConnection(this, false) {
-                @Override public boolean performContextMenuAction(int id) {
-                    if (id == android.R.id.cut) return command(1);
-                    if (id == android.R.id.copy) return command(2);
-                    if (id == android.R.id.paste) return command(3);
-                    if (id == android.R.id.selectAll) return command(4);
-                    return false;
-                }
-                @Override public boolean commitText(CharSequence value, int cursor) {
-                    text(value);
+            connection = new EditorConnection(preview);
+            if (preview) {
+                connection.refresh();
+                info.initialSelStart = Selection.getSelectionStart(connection.getEditable());
+                info.initialSelEnd = Selection.getSelectionEnd(connection.getEditable());
+            }
+            return connection;
+        }
+
+        private final class EditorConnection extends BaseInputConnection {
+            final boolean preview;
+            int monitor = -1;
+            EditorConnection(boolean preview) {
+                super(Surface.this, false);
+                this.preview = preview;
+            }
+            // Go owns edits. Mirror the accepted value, including any numeric
+            // validation, for IMEs which query the text before sending Delete.
+            void refresh() {
+                if (!preview) return;
+                int[] pos = new int[2];
+                String value = editorText(pos);
+                Editable buffer = getEditable();
+                buffer.replace(0, buffer.length(), value);
+                Selection.setSelection(buffer, pos[0], pos[1]);
+                InputMethodManager ime = getContext().getSystemService(InputMethodManager.class);
+                ime.updateSelection(Surface.this, pos[0], pos[1], -1, -1);
+                if (monitor >= 0) ime.updateExtractedText(Surface.this, monitor, extract());
+            }
+            private ExtractedText extract() {
+                Editable buffer = getEditable();
+                ExtractedText out = new ExtractedText();
+                out.text = buffer.toString();
+                out.selectionStart = Selection.getSelectionStart(buffer);
+                out.selectionEnd = Selection.getSelectionEnd(buffer);
+                out.partialStartOffset = -1;
+                out.flags = ExtractedText.FLAG_SINGLE_LINE;
+                return out;
+            }
+            @Override public ExtractedText getExtractedText(ExtractedTextRequest request, int flags) {
+                if (!preview || connection != this) return null;
+                if ((flags & GET_EXTRACTED_TEXT_MONITOR) != 0) monitor = request.token;
+                return extract();
+            }
+            @Override public boolean performContextMenuAction(int id) {
+                if (id == android.R.id.cut) return command(1);
+                if (id == android.R.id.copy) return command(2);
+                if (id == android.R.id.paste) return command(3);
+                if (id == android.R.id.selectAll) return command(4);
+                return false;
+            }
+            @Override public boolean commitText(CharSequence value, int cursor) {
+                text(value);
+                return true;
+            }
+            @Override public boolean deleteSurroundingText(int before, int after) {
+                return remove(before, after, false);
+            }
+            @Override public boolean deleteSurroundingTextInCodePoints(int before, int after) {
+                return remove(before, after, true);
+            }
+            private boolean remove(int before, int after, boolean codePoints) {
+                if (before < 0 || after < 0 || !editing) return false;
+                if (before == 0 && after == 0) return true;
+                dismissEditing();
+                // Clear-all can request Integer.MAX_VALUE characters on each side.
+                deleteSurrounding(before, after, codePoints);
+                postInvalidateOnAnimation();
+                return true;
+            }
+            @Override public boolean performEditorAction(int action) {
+                dismissEditing();
+                if (remoteEditor && !multiline) {
+                    leaveEditor(true);
                     return true;
                 }
-                @Override public boolean deleteSurroundingText(int before, int after) {
-                    dismissEditing();
-                    for (int i = 0; i < before; i++) event(8, KeyEvent.KEYCODE_DEL, 0, 0, null);
-                    for (int i = 0; i < after; i++) event(8, KeyEvent.KEYCODE_FORWARD_DEL, 0, 0, null);
-                    postInvalidateOnAnimation();
-                    return true;
-                }
-                @Override public boolean performEditorAction(int action) {
-                    dismissEditing();
-                    event(8, KeyEvent.KEYCODE_ENTER, 0, 0, null);
-                    postInvalidateOnAnimation();
-                    return true;
-                }
-            };
+                event(8, KeyEvent.KEYCODE_ENTER, 0, 0, null);
+                postInvalidateOnAnimation();
+                return true;
+            }
         }
     }
 }

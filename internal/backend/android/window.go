@@ -31,6 +31,7 @@ type Window struct {
 	next         time.Time
 	height       float32
 	editorFlags  int
+	preview      backend.EditorText
 	showKeyboard bool
 }
 
@@ -96,10 +97,11 @@ func Run(w *Window) error {
 // Flags shared with GoiActivity. A zero result means to retain the bitmap
 // and wait for input, a resize or an explicit application wake.
 const (
-	again     = 1
-	editor    = 2
-	multiline = 4
-	showIME   = 8
+	again       = 1
+	editor      = 2
+	multiline   = 4
+	showIME     = 8
+	textChanged = 16
 )
 
 func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, now time.Time) (int, bool, error) {
@@ -151,6 +153,10 @@ func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, no
 		}
 	}
 	w.showKeyboard = false
+	if text := w.Input.EditorText(); text != w.preview {
+		w.preview = text
+		flags |= textChanged
+	}
 	return flags | w.editorFlags, false, nil
 }
 

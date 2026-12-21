@@ -87,10 +87,18 @@ type TextHandles struct {
 	Selected, HasText, Password, ReadOnly bool
 }
 
+// EditorText is a bounded, non-password single-line IME preview.
+// Anchor and Cursor are UTF-8 byte offsets.
+type EditorText struct {
+	Text           string
+	Anchor, Cursor int
+}
+
 // Input delivers logical coordinates and editing commands synchronously.
 // The UI owns focus, capture and action queues across updates.
 type Input struct {
 	TextHandles              func() TextHandles
+	EditorText               func() EditorText
 	MoveHandle               func(which int, x, y float32)
 	DirectTouch              func(x, y float32) bool // drag the control instead of scrolling
 	PressWord                func(x, y float32) bool // begin a word selection, continuing as a drag
@@ -122,6 +130,7 @@ type Input struct {
 	Back                     func() bool        // true if an overlay or editor handled Back
 	Key                      func(Key, bool)
 	Text                     func(string)
+	DeleteSurrounding        func(before, after int, codePoints bool)
 	Paste                    func(func() (string, error))
 	PasteTo                  func(target, text string)
 }

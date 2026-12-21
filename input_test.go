@@ -2,6 +2,23 @@ package goi
 
 import "testing"
 
+func TestSurroundingDelete(t *testing.T) {
+	for _, tt := range []struct {
+		codePoints bool
+		want       string
+	}{
+		{false, "A界B"}, // a surrogate pair on each side
+		{true, "界"},
+	} {
+		text := "A🙂界🎵B"
+		s := selection{anchor: len("A🙂界"), cursor: len("A🙂")}
+		s.apply(&text, action{deletion: &surroundingDelete{2, 2, tt.codePoints}}, nil)
+		if text != tt.want || text[s.cursor:s.anchor] != "界" {
+			t.Fatal(text, s)
+		}
+	}
+}
+
 func TestSelectionEditing(t *testing.T) {
 	text := "a界☀b"
 	s := selection{anchor: len(text), cursor: len(text)}

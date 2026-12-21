@@ -7,6 +7,42 @@ import (
 	"testing"
 )
 
+func TestFireTVEditor(t *testing.T) {
+	text := "220"
+	password := false
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.TextField("hz", "", &text, TextFieldOptions{Password: password})
+	})
+	in := s.backendInput()
+	s.wantHandles = true
+	in.DPad(keyDown, 300)
+	in.DPad(keyEnter, 300)
+	draw()
+	if p := in.EditorText(); p.Text != "220" || p.Cursor != 3 {
+		t.Fatal(p)
+	}
+	// Fire TV's Entfernen requests Integer.MAX_VALUE units in both directions.
+	in.Key(keyLeft, false)
+	in.DeleteSurrounding(1<<31-1, 1<<31-1, false)
+	if len(s.actions["hz"]) != 2 {
+		t.Fatal("expected one arrow and one delete")
+	}
+	draw()
+	if text != "" || in.EditorText().Text != "" {
+		t.Fatal(text)
+	}
+	s.send("hz", action{undo: true})
+	draw()
+	if text != "220" || in.EditorText().Cursor != 2 {
+		t.Fatal(text, in.EditorText())
+	}
+	password = true
+	draw()
+	if in.EditorText().Text != "" {
+		t.Fatal("password exposed to keyboard preview")
+	}
+}
+
 func TestDPadSpatialFocus(t *testing.T) {
 	var checked bool
 	s, draw := widgetFrames(t, func(u *UI) {

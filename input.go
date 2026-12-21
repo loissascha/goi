@@ -57,6 +57,7 @@ type target struct {
 }
 
 type action struct {
+	deletion                           *surroundingDelete
 	handle                             int   // -1 start, 1 end, 2 insertion
 	clicks                             uint8 // press count for text selection
 	indent                             bool
@@ -85,6 +86,7 @@ type input struct {
 	preeditID                string
 	textCaret                Rect
 	handles                  backend.TextHandles
+	imePreview               backend.EditorText
 	wantHandles              bool
 	grids                    map[string]*gridInteraction
 	dateDrafts               map[string]dateDraft
@@ -373,6 +375,12 @@ func (s *windowState) backendInput() backend.Input {
 		},
 		DPad: s.dpad, Back: s.back,
 		Editing: func() bool { return !s.remoteFocus && s.editing() },
+		EditorText: func() backend.EditorText {
+			if s.focus == "" || s.focus != s.editor || s.popup != nil || s.remoteFocus {
+				return backend.EditorText{}
+			}
+			return s.imePreview
+		},
 		TextHandles: func() backend.TextHandles {
 			if s.focus == "" || s.focus != s.editor || s.popup != nil {
 				return backend.TextHandles{}
@@ -446,7 +454,15 @@ func (s *windowState) backendInput() backend.Input {
 		Preedit:   s.setPreedit,
 		TextCaret: func() (float32, float32, float32, float32) { b := s.textCaret; return b.X, b.Y, b.W, b.H },
 		Text:      func(text string) { s.clearComposition(); s.send(s.focus, action{text: text}) },
-		Paste:     s.paste,
+		DeleteSurrounding: func(before, after int, codePoints bool) {
+			if before < 0 || after < 0 || before == 0 && after == 0 || !s.editing() {
+				return
+			}
+			s.clearComposition()
+			s.textClicks = clickSequence{}
+			s.send(s.focus, action{deletion: &surroundingDelete{before, after, codePoints}})
+		},
+		Paste: s.paste,
 		PasteTo: func(target, text string) {
 			if s.focus == target && s.editing() {
 				s.send(s.focus, action{text: text, paste: true})

@@ -250,6 +250,7 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	s.layoutScroll = s.scroll
 	s.textCaret = Rect{}
 	s.handles = backend.TextHandles{}
+	s.imePreview = backend.EditorText{}
 	if err = s.cache.resize(t.FontSize * scale); err != nil {
 		return
 	}

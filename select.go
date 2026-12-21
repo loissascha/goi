@@ -42,6 +42,9 @@ func (u *UI) popupSelect(id, label string, labels []string, selected *int, open 
 		events := m.events[:0]
 		for _, e := range m.events {
 			switch {
+			case e.deletion != nil:
+				end := len(m.query)
+				e.deletion.apply(&m.query, &selection{anchor: end, cursor: end})
 			case e.text != "":
 				m.query += e.text
 			case e.key == keyBackspace:

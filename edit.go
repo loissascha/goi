@@ -50,7 +50,43 @@ func (s *selection) apply(value *string, e action, copyText func(string) bool) {
 	s.edit(value, e, copyText, false)
 }
 
+// Android IMEs count UTF-16 units or code points, excluding the selection.
+// Bound the work by the actual string, even for an oversized clear request.
+type surroundingDelete struct {
+	before, after int
+	codePoints    bool
+}
+
+func (d surroundingDelete) apply(value *string, s *selection) {
+	text := *value
+	lo, hi := min(s.anchor, s.cursor), max(s.anchor, s.cursor)
+	left, right := lo, hi
+	for left > 0 && d.before > 0 {
+		r, n := utf8.DecodeLastRuneInString(text[:left])
+		left -= n
+		d.before--
+		if !d.codePoints && r > 0xffff {
+			d.before--
+		}
+	}
+	for right < len(text) && d.after > 0 {
+		r, n := utf8.DecodeRuneInString(text[right:])
+		right += n
+		d.after--
+		if !d.codePoints && r > 0xffff {
+			d.after--
+		}
+	}
+	*value = text[:left] + text[lo:hi] + text[right:]
+	s.anchor -= lo - left
+	s.cursor -= lo - left
+}
+
 func (s *selection) edit(value *string, e action, copyText func(string) bool, multiline bool) {
+	if e.deletion != nil {
+		e.deletion.apply(value, s)
+		return
+	}
 	text := *value
 	lo, hi := min(s.anchor, s.cursor), max(s.anchor, s.cursor)
 	_, prev := utf8.DecodeLastRuneInString(text[:s.cursor])

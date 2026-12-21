@@ -160,7 +160,7 @@ Use `-s emulator-5554` with the actual serial if more than one emulator or TCP d
 
 The experimental `-tv` option keeps the phone launcher entry, adds `LEANBACK_LAUNCHER` and generates a 320×180 debug banner from `-name`. Leanback and touchscreen hardware are both optional. Apps must provide a complete remote-only workflow themselves. See [TV readiness](device-roadmap.md#android-tv-readiness).
 
-Some Android TV and Fire OS devices support only 32-bit apps even on a 64-bit CPU. Check `adb shell getprop ro.product.cpu.abilist` for supported app architectures and `adb shell getprop ro.build.version.sdk` for the API level (minimum 24). For a single APK covering both ARM variants and x86_64, add `-abi armeabi-v7a,arm64-v8a,x86_64` before the package path. The `armeabi-v7a` target has been cross-built, not yet tested on hardware.
+Some Android TV and Fire OS devices support only 32-bit apps even on a 64-bit CPU. Check `adb shell getprop ro.product.cpu.abilist` for supported app architectures and `adb shell getprop ro.build.version.sdk` for the API level (minimum 24). For a single APK covering both ARM variants and x86_64, add `-abi armeabi-v7a,arm64-v8a,x86_64` before the package path. A Fire TV Stick (AFTSSS, API 28) selected `armeabi-v7a` from this APK and passed the physical remote checklist.
 
 On Apple silicon, install an Android TV ARM64 image and create a 1080p virtual device. For Intel/AMD hosts use an available x86_64 image instead.
 
@@ -187,6 +187,7 @@ adb -e shell input dpad keyevent DPAD_DOWN DPAD_CENTER
 - On TV, use `ui.Focus` for a specific initial control or let Goi select the first enabled tab stop. On phones, the first D-pad direction establishes focus if none exists.
 - Directions move spatially, skip disabled controls and reveal scrolled targets. A slider uses its own axis for adjustments. Popups handle their own arrow keys. Holding Select does not repeat activation.
 - Moving over a text field does not summon the keyboard. Select enters editing. Back dismisses the keyboard or active overlay before a normal close request. Try `examples/stream`: move down to Frequency, open and dismiss the keyboard, then move down to Gain.
+- On TV the keyboard can preview ordinary single-line fields up to 16 KiB of UTF-8. Passwords and multiline text are excluded. [Fire TV keyboard checks](editor-followups.md#android-prototype) cover single delete, clear, submit and Back.
 
 ## Device checks
 

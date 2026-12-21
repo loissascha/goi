@@ -9,6 +9,11 @@ package android
 static void setHandles(JNIEnv *env, jintArray dst, jint *values) {
     (*env)->SetIntArrayRegion(env, dst, 0, 7, values);
 }
+static jstring previewText(JNIEnv *env, jintArray selection, jint anchor, jint cursor, jchar *text, jsize length) {
+    jint positions[] = {anchor, cursor};
+    (*env)->SetIntArrayRegion(env, selection, 0, 2, positions);
+    return (*env)->NewString(env, text, length);
+}
 static int textLength(JNIEnv *env, jbyteArray str) {
     return (*env)->GetArrayLength(env, str);
 }
@@ -22,7 +27,10 @@ import (
 	"image"
 	"math"
 	"time"
+	"unicode/utf16"
 	"unsafe"
+
+	"github.com/loissascha/goi/internal/backend"
 )
 
 //export Java_io_goi_GoiActivity_waitRedraw
@@ -40,6 +48,35 @@ func Java_io_goi_GoiActivity_event(env *C.JNIEnv, cls C.jclass, kind, id C.jint,
 		}
 	}
 	dispatch(func(w *Window) (bool, error) { return w.event(int(kind), int(id), float32(x), float32(y), text) })
+}
+
+//export Java_io_goi_GoiActivity_deleteSurrounding
+func Java_io_goi_GoiActivity_deleteSurrounding(env *C.JNIEnv, cls C.jclass, before, after C.jint, codePoints C.jboolean) {
+	dispatch(func(w *Window) (bool, error) {
+		w.Input.DeleteSurrounding(int(before), int(after), codePoints != 0)
+		return false, nil
+	})
+}
+
+//export Java_io_goi_GoiActivity_editorText
+func Java_io_goi_GoiActivity_editorText(env *C.JNIEnv, cls C.jclass, selection C.jintArray) C.jstring {
+	var p backend.EditorText
+	dispatch(func(w *Window) (bool, error) {
+		p = w.preview
+		return false, nil
+	})
+	units := make([]uint16, 0, len(p.Text)+1)
+	var anchor, cursor C.jint
+	for i, r := range p.Text {
+		units = utf16.AppendRune(units, r)
+		if i < p.Anchor {
+			anchor = C.jint(len(units))
+		}
+		if i < p.Cursor {
+			cursor = C.jint(len(units))
+		}
+	}
+	return C.previewText(env, selection, anchor, cursor, (*C.jchar)(unsafe.Pointer(unsafe.SliceData(units))), C.jsize(len(units)))
 }
 
 //export Java_io_goi_GoiActivity_draw
