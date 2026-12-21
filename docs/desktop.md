@@ -4,7 +4,7 @@
 
 Run `go run ./examples/showcase` on Windows, macOS or Linux and choose **Desktop**. The [showcase code](../examples/showcase/desktop.go) includes worker lifetime, cancellation, tray removal and error reporting.
 
-For code shared with the browser, use [`desktop.OpenDocuments`, `desktop.SaveDocument` and `goi.Options.OnDropDocuments`](web.md#files-and-browser-services). Read a selected file on a worker with `doc.ReadAll(ctx, limit)` and use `doc.DisplayName()` for its label. Browser saves request a download. The path-based examples below need native filesystem access.
+Use `desktop.OpenDocuments` and `desktop.SaveDocument` across desktop, [browser](web.md#files-and-browser-services) and [Android](android.md#open-save-and-share-documents). Read a selected file on a worker with `doc.ReadAll(ctx, limit)` and use `doc.DisplayName()` for its label. Browser saves request a download. Android uses the system picker and also supports `desktop.ShareDocument`. The path-based examples below need native filesystem access.
 
 | API | Availability |
 |---|---|

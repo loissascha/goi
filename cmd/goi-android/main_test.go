@@ -6,6 +6,28 @@ import (
 	"testing"
 )
 
+func TestDocumentProvider(t *testing.T) {
+	data, err := (manifestOptions{ID: "io.example.paint"}).render()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Provider struct {
+			Name        string `xml:"name,attr"`
+			Authorities string `xml:"authorities,attr"`
+			Exported    string `xml:"exported,attr"`
+			Grants      string `xml:"grantUriPermissions,attr"`
+		} `xml:"application>provider"`
+	}
+	if err := xml.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	p := doc.Provider
+	if p.Name != "io.goi.GoiDocuments" || p.Authorities != "io.example.paint.goi.share" || p.Exported != "false" || p.Grants != "true" || bytes.Contains(data, []byte("uses-permission")) {
+		t.Fatal(string(data))
+	}
+}
+
 func TestPlaybackOptIn(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
 		data, err := (manifestOptions{ID: "io.example.music", BackgroundPlayback: enabled}).render()

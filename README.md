@@ -4,7 +4,9 @@ Goi is an immediate-mode GUI library for Go applications on desktop, in the [bro
 
 **[Widgets and layout](docs/widgets/README.md)** · **[Application guide](docs/guide.md)** · [Shipping an app](docs/shipping.md) · [Desktop roadmap](docs/widget-roadmap.md#round-6--desktop-integration)
 
-**[What's new in v1.9.0](docs/releases/v1.9.0.md)** · [Video playback](docs/video.md) · [Sound and microphone](docs/sound.md) · [Camera](docs/camera.md) · [Device coverage](docs/device-roadmap.md) · [Media release checklist](docs/media-release.md)
+**[v1.9.1: Android files and sharing](docs/releases/v1.9.1.md)** · [v1.9.0: Media and Android TV](docs/releases/v1.9.0.md)
+
+[Video playback](docs/video.md) · [Sound and microphone](docs/sound.md) · [Camera](docs/camera.md) · [Device coverage](docs/device-roadmap.md) · [Media release checklist](docs/media-release.md)
 
 ## Installation
 
@@ -78,6 +80,7 @@ For a new project, [copy a starter into a fresh Go module](docs/starters.md). Th
 | `go run ./examples/startertext` | [Count words and Unicode characters](examples/startertext/main.go), then run `go test ./examples/startertext` to check the screenshot. |
 | `go run ./examples/todo` | [Add and complete tasks](examples/todo/main.go). Try [persistent tasks and session drafts](docs/storage.md) on desktop or web. |
 | `go run ./examples/files [directory]` | [Browse folders](examples/files/main.go), sort the Details view, and drag selections into temporary bookmarks. |
+| `go run ./examples/documents` | Open and save a text draft. On [Android](docs/android.md#open-save-and-share-documents), build with `go run ./cmd/goi-android -id io.goi.documents ./examples/documents` to try Files and the Sharesheet. |
 | `go run ./examples/forms` | [Schedule tasks](examples/forms/main.go) with autocomplete, date filters, editable cells and a column chooser. |
 | `go run ./examples/exchange` | [Drag files into another app](docs/desktop.md#drag-files-out), choose folders, [exchange text, PNGs and file references](docs/desktop.md#clipboard) and try [on-demand rendering](docs/editor.md#on-demand-rendering). Copy replaces the system clipboard. |
 | `go run ./examples/studio -smooth` | [Edit a landscape and caption](examples/studio/main.go) with a gradient, font picker, text search and a zoomable [image viewer](docs/widgets/image-viewer.md). Try [GPU filtering](docs/widgets/images.md#bilinear-filtering) with `-renderer gles` on Linux or `-renderer metal` on macOS. |

@@ -55,6 +55,19 @@ public final class GoiActivity extends Activity {
     // One Go application per process. A recreated Activity can reattach
     // without restarting main or retaining a reference to the old View.
     private static volatile Surface current;
+    static GoiActivity documentActivity(boolean allowPaused) {
+        Surface view = current;
+        return view == null || (!allowPaused && view.paused) ? null : (GoiActivity)view.getContext();
+    }
+
+    private static byte[] documents(byte[] request) throws Exception {
+        return GoiDocuments.request(request);
+    }
+
+    @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
+        super.onActivityResult(request, result, data);
+        GoiDocuments.result(request, result, data);
+    }
     private static boolean running;
     private Surface surface;
     static {
@@ -287,6 +300,7 @@ public final class GoiActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (isFinishing() && current == surface) GoiDocuments.cancelPending();
         // CAMERA: GoiCamera.detach(this);
         if (current == surface) {
             current = null;

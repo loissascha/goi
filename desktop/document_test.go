@@ -42,3 +42,24 @@ func TestLocalDocument(t *testing.T) {
 		t.Fatal("accepted path")
 	}
 }
+
+func TestShareDocument(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := ShareDocument(ctx, "export.png", nil); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"", ".", "..", "../art", "folder/art", `folder\art`, "a\x00b", "\xff"} {
+		if err := ShareDocument(t.Context(), name, nil); !errors.Is(err, errDocumentName) {
+			t.Fatalf("share %q: %v", name, err)
+		}
+		if err := SaveDocument(t.Context(), FileDialog{}, name, nil); !errors.Is(err, errDocumentName) {
+			t.Fatalf("save %q: %v", name, err)
+		}
+	}
+	if shareDocument == nil {
+		if err := ShareDocument(t.Context(), "Grüße.png", nil); !errors.Is(err, ErrUnsupported) {
+			t.Fatal(err)
+		}
+	}
+}

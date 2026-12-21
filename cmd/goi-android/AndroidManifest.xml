@@ -34,6 +34,8 @@
         <service android:name="io.goi.GoiPlayback" android:exported="false"
             android:foregroundServiceType="mediaPlayback" android:stopWithTask="true"/>
         {{- end}}
+        <provider android:name="io.goi.GoiDocuments" android:authorities="{{.ID}}.goi.share"
+            android:exported="false" android:grantUriPermissions="true"/>
         <activity android:name="io.goi.GoiActivity" android:exported="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|density|uiMode"
             android:windowSoftInputMode="adjustResize">

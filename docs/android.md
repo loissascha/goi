@@ -80,12 +80,53 @@ Use `./cmd/notes` instead of `.` if that contains `main`. Choose your own `-id` 
 ### Porting an existing app
 
 - Start with a single-window app. Leave `Options.Renderer` empty or set it to `software`. Lay out controls using the available space: rotation and the keyboard can change it.
-- Embed bundled resources with `//go:embed`. Use [portable storage](storage.md) for app-private data and save during use: Android may stop the process without calling close handlers. Desktop paths and file chooser workflows need alternatives.
+- Embed bundled resources with `//go:embed`. Use [portable storage](storage.md) for app-private data and save during use: Android may stop the process without calling close handlers. Use [Open, Save as and Share](#open-save-and-share-documents) for user files.
 - Check Linux-specific dependencies. Go also selects `_linux.go` files on Android. Use `//go:build linux && !android` for desktop-only code and `_android.go` for the alternative implementation.
 - Enable [Internet access](#internet-access) if the app calls a server. See [Android TODOs](android-todos.md) for missing platform services and remaining device checks.
 - Add `-camera` for [Camera2 preview](camera.md) or `-microphone` for [audio capture](sound.md#microphone-input). These flags are independent. The Activity requests permission when capture starts and releases devices on pause.
 - Add `-background-playback` for [clips and PCM streams](sound.md#background-playback) or [video soundtracks](video.md#background-playback). This declares a private `mediaPlayback` service, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` and `WAKE_LOCK`. Only an opted-in session starts it.
 - [Audio playback](sound.md#android-playback) needs no permission or flag. Handle interrupted playback and offer a restart after returning to the app.
+
+## Open, save and share documents
+
+Use [Goi v1.9.1](releases/v1.9.1.md) or newer and rebuild the APK with the matching `goi-android` builder. From your application module, `go run github.com/loissascha/goi/cmd/goi-android` uses the builder from your selected Goi version. No storage flag, broad filesystem permission or Internet permission is needed for the picker. Android's Storage Access Framework lets the user choose a destination such as Downloads or an installed document provider. Keep automatic recovery copies in [private storage](storage.md).
+
+Try the [draft example](../examples/documents/main.go) from this repository:
+
+```sh
+go run ./cmd/goi-android -id io.goi.documents -name Documents \
+  -o dist/android/documents.apk ./examples/documents
+adb -d install -r dist/android/documents.apk
+adb -d shell am start -n io.goi.documents/io.goi.GoiActivity
+```
+
+Tap **Save as**, choose Downloads, then find the file in Files. Edit the draft and tap **Open** to reload it. **Share** offers a snapshot of the current draft even if it has never been saved.
+
+For an image editor, run each action on a worker and send its result back to the UI with a channel and `u.Waker()`. Import `github.com/loissascha/goi/desktop`. For example:
+
+```go
+func openImage(ctx context.Context) ([]byte, error) {
+    docs, err := desktop.OpenDocuments(ctx, desktop.FileDialog{
+        Filters: []desktop.FileFilter{{Name: "Images", Extensions: []string{"png", "jpg", "jpeg"}}},
+    })
+    if err != nil {
+        return nil, err
+    }
+    return docs[0].ReadAll(ctx, 32<<20) // example encoded-file limit: 32 MiB
+}
+
+func exportPNG(ctx context.Context, data []byte, share bool) error {
+    if share {
+        return desktop.ShareDocument(ctx, "drawing.png", data)
+    }
+    return desktop.SaveDocument(ctx, desktop.FileDialog{}, "drawing.png", data)
+}
+```
+
+- **Open** uses `ACTION_OPEN_DOCUMENT`. Set `Multiple: true` for several files. Android returns `content://` references, so use `Document.Stat` and `ReadAll` instead of `os.Open`, `desktop.OpenFiles` or reconstructing a path. Metadata is a snapshot; size may be `-1`. Treat names and data as untrusted. Check image dimensions before decoding. Extension filters are MIME hints; unknown custom extensions leave all files selectable.
+- **Save as** uses `ACTION_CREATE_DOCUMENT`. The provider controls naming and may add a suffix for duplicates. Keep the data unchanged until the call returns. A failed transfer can leave a partial file. This API does not remember a writable URI for later overwrites or retain access across restarts.
+- **Share** uses `ACTION_SEND` with a read-only URI grant for a copy in the app cache. The receiving app can keep its own copy. Success means the Sharesheet opened. Android can evict cached copies; Goi cleans up copies older than a day on the next share. Other platforms return `desktop.ErrUnsupported`.
+- Start one picker at a time from a foreground app. Back returns `desktop.ErrCanceled`; canceling the context dismisses a pending picker. A provider query or open already in progress may take time to finish. Folder selection returns `desktop.ErrUnsupported`; Android controls the picker title and starting location.
 
 ## Internet access
 
@@ -224,7 +265,7 @@ Type `café` and `München` on separate lines. Look for duplicated or missing ch
 
 Multiline fields request a Return key. After hiding the keyboard with Back, tap the same field once to reopen it.
 
-Try `😀🚀👍` using the keyboard's emoji panel. The Android fallback draws individual supported emoji in color (U+1F300–U+1FAFF). Complex sequences such as families and skin-tone combinations may display as separate symbols. Full IME composition, predictive Back, accessibility, document pickers, Android audio and GPU rendering remain open. See [validation notes](editor-followups.md#android-prototype).
+Try `😀🚀👍` using the keyboard's emoji panel. The Android fallback draws individual supported emoji in color (U+1F300–U+1FAFF). Complex sequences such as families and skin-tone combinations may display as separate symbols. Full IME composition, predictive Back, accessibility and GPU rendering remain open. See [validation notes](editor-followups.md#android-prototype).
 
 ## Text selection and clipboard
 

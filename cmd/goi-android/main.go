@@ -28,6 +28,9 @@ var manifest string
 //go:embed GoiActivity.java
 var activity []byte
 
+//go:embed GoiDocuments.java
+var documentsJava []byte
+
 //go:embed GoiAudio.java
 var audioJava []byte
 
@@ -157,7 +160,8 @@ func build(pkg string, app manifestOptions, out string, targets []string) error 
 	files["GoiAudio.java"] = audioJava
 	files["GoiVideo.java"] = videoJava
 	files["GoiPlayback.java"] = playbackJava
-	sources := []string{path("GoiActivity.java"), path("GoiAudio.java"), path("GoiVideo.java"), path("GoiPlayback.java")}
+	files["GoiDocuments.java"] = documentsJava
+	sources := []string{path("GoiActivity.java"), path("GoiDocuments.java"), path("GoiAudio.java"), path("GoiVideo.java"), path("GoiPlayback.java")}
 	if app.Camera {
 		files["GoiCamera.java"] = cameraJava
 		sources = append(sources, path("GoiCamera.java"))

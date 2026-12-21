@@ -8,17 +8,20 @@ package desktop
 
 static JavaVM *vm;
 static jclass activity;
-static jmethodID exchange;
+static jmethodID exchange, documents;
 static void initClipboard(JNIEnv *env, jclass cls) {
     (*env)->GetJavaVM(env, &vm);
     activity = (*env)->NewGlobalRef(env, cls);
     exchange = (*env)->GetStaticMethodID(env, cls, "clipboard", "([B)[B");
+    documents = (*env)->GetStaticMethodID(env, cls, "documents", "([B)[B");
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env); // older builder
 }
 
 // A worker may run on a different thread from the Activity. Attach for
 // this call only and never share a JNIEnv or a local reference across calls.
-static int exchangeText(void *src, int len, void **out, int limit) {
-    if (!vm || !exchange) return -1;
+static int exchangeData(int doc, void *src, int len, void **out, int limit) {
+    jmethodID method = doc ? documents : exchange;
+    if (!vm || !method) return -1;
     JNIEnv *env;
     int status = (*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6);
     if (status == JNI_EDETACHED) {
@@ -32,7 +35,7 @@ static int exchangeText(void *src, int len, void **out, int limit) {
         if (len) (*env)->SetByteArrayRegion(env, input, 0, len, src);
         if ((*env)->ExceptionCheck(env)) goto done;
     }
-    data = (*env)->CallStaticObjectMethod(env, activity, exchange, input);
+    data = (*env)->CallStaticObjectMethod(env, activity, method, input);
     if ((*env)->ExceptionCheck(env)) goto done;
     if (!data) {
         if (len < 0) result = -2;
@@ -79,8 +82,16 @@ func androidClipboard(_ context.Context, mime string, write bool, data []byte) (
 	if write {
 		size = C.int(len(data))
 	}
+	return androidExchange(0, data, size, clipboardLimit)
+}
+
+func documentExchange(data []byte) ([]byte, error) {
+	return androidExchange(1, data, C.int(len(data)), 1<<20)
+}
+
+func androidExchange(doc C.int, data []byte, size, limit C.int) ([]byte, error) {
 	var out unsafe.Pointer
-	n := C.exchangeText(unsafe.Pointer(unsafe.SliceData(data)), size, &out, clipboardLimit)
+	n := C.exchangeData(doc, unsafe.Pointer(unsafe.SliceData(data)), size, &out, limit)
 	defer C.free(out)
 	if n == -2 {
 		return nil, ErrClipboardFormat
