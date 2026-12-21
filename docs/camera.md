@@ -1,5 +1,7 @@
 # Webcam capture
 
+On Win32 the reader refreshes RGB32 geometry when Media Foundation reports a format change and crops to the visible aperture. With `GOI_TEST_WIN32=1`, `go test -count=1 ./camera` exercised the asynchronous callback on a local MP4, including orientation and a 640×360 picture in 640×368 storage. The Windows 10 VM had no webcam. Device negotiation, permission denial and unplug still need hardware checks.
+
 The optional `github.com/loissascha/goi/camera` package returns video frames as `*image.NRGBA`. It works independently of Goi windows and audio. The [example](../examples/webcam/main.go) displays a local preview without opening a microphone, recording or transmitting frames.
 
 ## Try the preview

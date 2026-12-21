@@ -27,6 +27,7 @@ var (
 // both children. Media Foundation owns all video frames and presentation.
 type layer struct {
 	engine
+	transportSession
 	player                                   *Player
 	id                                       int32
 	mask, video                              uintptr
@@ -37,12 +38,12 @@ type layer struct {
 }
 
 func (l *layer) Clip() image.Rectangle { return l.clip }
-func (l *layer) Hidden() bool {
+func (l *layer) Hidden() (bool, bool) {
 	p := l.player
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.id == 0 || !p.background || l.err != nil {
-		return false
+		return false, false
 	}
 	s := l.update(backend.Video{Play: p.play, Volume: p.volume, Speed: p.speed, Serial: p.serial, Seek: p.seek, AudioID: p.audioID})
 	p.audio = s.Audio
@@ -50,9 +51,11 @@ func (l *layer) Hidden() bool {
 	if s.Err != nil || s.Ended {
 		p.play = false
 	}
-	return true
+	l.publish(s, p.speed)
+	return true, s.Err == nil && (p.play || !s.Ready || s.Seeking)
 }
 func (l *layer) Close() {
+	l.transportSession.close()
 	if l.target != nil {
 		l.target.call(3, 0)
 		l.device.call(3)
@@ -78,16 +81,20 @@ func newChild(parent uintptr) (uintptr, error) {
 	return h, nil
 }
 
-func (l *layer) attach(hwnd uintptr, c backend.Video) (err error) {
+func (l *layer) attach(hwnd uintptr, c backend.Video, direct bool) (err error) {
+	l.transportSession.init(hwnd)
 	if l.mask, err = newChild(hwnd); err != nil {
 		return
 	}
 	if l.video, err = newChild(l.mask); err != nil {
 		return
 	}
-	if err = l.open(l.video, c.Source); err != nil {
+	if err = l.engine.create(l.video, c.Source); err != nil {
 		return
 	}
+	if direct {
+		return nil
+	} // the renderer already owns the topmost target
 	var d3d *object
 	// D3D_DRIVER_TYPE_HARDWARE followed by WARP on basic display drivers.
 	for _, driver := range []uintptr{1, 5} {
@@ -212,13 +219,31 @@ func presentSurface(p *Player, u *goi.UI, r *goi.Renderer, c backend.Video) back
 		return backend.VideoState{Err: fmt.Errorf("video: requires a live Win32 window")}
 	}
 	l, _ := w.Video.(*layer)
+	if l != nil && l.id != c.ID && l.err == nil && l.media != nil {
+		// Reuse the playback HWND and composition resources across a
+		// playlist. Give the replacement its own system command queue.
+		l.media.call(33)
+		l.transportSession.close()
+		l.player.detach()
+		l.transportSession = transportSession{}
+		l.transportSession.init(w.Handle())
+		l.id, l.player = c.ID, p
+		l.err = l.setSource(c.Source)
+	}
 	if l == nil || l.id != c.ID {
 		w.CloseVideo()
 		l = &layer{player: p, id: c.ID}
-		l.err = l.attach(w.Handle(), c)
+		// Avoid repeatedly tearing down the Media Foundation work queues
+		// on every source change. Decoders still close on each detach.
+		if w.ReleaseMedia == nil {
+			w.ReleaseMedia, l.err = startMedia()
+		}
+		if l.err == nil {
+			l.err = l.attach(w.Handle(), c, w.Direct)
+		}
 	}
 	w.ShowVideo(l)
-	if l.err == nil {
+	if l.err == nil && l.timeout == nil {
 		top := image.Pt(0, w.Top())
 		l.err = l.layout(c.Box.Add(top), c.Clip.Add(top))
 	}
@@ -226,6 +251,7 @@ func presentSurface(p *Player, u *goi.UI, r *goi.Renderer, c backend.Video) back
 		return backend.VideoState{Err: l.err}
 	}
 	s := l.update(c)
+	l.publish(s, c.Speed)
 	if s.Ready && !s.Ended {
 		text, next := c.Subtitles.At(s.Position)
 		s.NextSubtitle = next

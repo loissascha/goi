@@ -99,6 +99,30 @@ func TestMediaEngine(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Run("file", func(t *testing.T) { exerciseEngine(t, path) })
+	t.Run("HTTPS", func(t *testing.T) {
+		if os.Getenv("GOI_TEST_HTTPS") != "1" {
+			t.Skip("requires internet access to MDN's CC0 sample")
+		}
+		w := testWindow(t)
+		var e engine
+		defer e.close()
+		if err := e.open(w.Handle(), "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"); err != nil {
+			t.Fatal(err)
+		}
+		deadline := time.Now().Add(20 * time.Second)
+		for time.Now().Before(deadline) {
+			s := e.update(backend.Video{Speed: 1, Play: true, Seek: time.Second, Serial: 1})
+			if s.Err != nil {
+				t.Fatal(s.Err)
+			}
+			if s.Playing && s.Position > 1500*time.Millisecond {
+				t.Log(s.Position, s.Duration)
+				return
+			}
+			time.Sleep(25 * time.Millisecond)
+		}
+		t.Fatal("HTTPS playback timed out")
+	})
 	t.Run("unauthorized", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusUnauthorized)

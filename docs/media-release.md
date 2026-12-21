@@ -7,7 +7,7 @@ Snapshot: 2026-12-21. Linux still needs a video backend. Windows has initial amd
 | Target | Video and track selection | Background and system controls | Next check |
 |---|---|---|---|
 | Linux Wayland and X11 | Missing | No Goi media session | Implement and test each window backend; check sound on real outputs. |
-| Windows Win32 | amd64 Media Foundation; embedded and Localstream visuals passed, track selection and decoded tones checked | Opt-in minimized playback passed by clock; no system controls | Verify audible sync, hardware decode, mixed DPI, WinMM and capture devices. |
+| Windows Win32 | amd64 Media Foundation; software and D3D11 visuals passed, track selection and decoded tones checked | Opt-in minimized playback passed by clock; Windows system controls tested from another process | Verify audible sync, hardware decode, mixed DPI, WinMM and capture devices. |
 | macOS Cocoa | AVFoundation; software and Metal. Embedded audio switching heard on Metal. | Hiding or minimizing releases the video player. No system transport integration. | Check both renderers with track changes, sleep, multiple displays and audio route changes. |
 | Web | HTML video; Safari audible. Chromium muted on WebGL 2 and Canvas 2D. Audio choices depend on `audioTracks`. | Hidden tabs release video. No Goi Media Session API integration. | Test Firefox, mobile browsers and audible Chromium. Respect browser gesture and suspension policies. |
 | Android TV | Fire TV Stick AFTSSS, API 28: embedded clip, Localstream movie, overlays, subtitles, audio switching and remote keys. | `MediaSession`, optional foreground service; Home, Pause, Play, return and Stop checked. | Test held keys, absolute seeks, sleep, competing apps and disconnects. |
@@ -22,7 +22,8 @@ Unsupported video builds return `video.ErrUnsupported`. Native desktop WAV/PCM o
 - [ ] **X11:** check the same behavior on a native X11 session, including stacking, focus and window teardown. Record XWayland separately.
 - [x] **Win32 VM:** after `3dbd661`, Windows 10 Pro 19045 amd64, Microsoft Basic Display Adapter, `goiwin32` software. User confirmed smooth embedded playback, interactive inline/expanded overlays, subtitles and fullscreen. Localstream movie: early mid-movie seek, pause/resume, minimize/restore paused by default and advancing with background enabled, then return to the clip. [Test details](win32.md#video).
 - [x] **Win32 HTTP:** local server checked the encoded query and observed a byte-range request. A separate HTTP 401 test reported a player error without exposing the source URL or token.
-- [ ] **Win32 hardware:** check audible gain, sync, track changes and background sound, GPU decode, physical DPI transitions, Windows N, HTTPS, midstream expiry, disconnects and long sessions. The VM has no audio endpoint, microphone or webcam.
+- [x] **Win32 network:** MDN HTTPS playback and seek passed. A truncated loopback response produced a bounded error; reopening the same URL with a healthy response resumed playback.
+- [ ] **Win32 hardware and endurance:** check audible gain, sync, track changes and background sound, GPU decode, physical DPI transitions, Windows N, midstream expiry, disconnects and long sessions. The VM has no audio endpoint, microphone or webcam.
 - [ ] For each port, document runtime libraries, supported formats and packaging. Keep decoding optional and report missing runtimes without breaking non-media applications. Test both available accelerated and software paths.
 
 Start with [`video/player_surface.go`](../video/player_surface.go), [`video/unsupported.go`](../video/unsupported.go) and the [backend contract](../internal/backend/video.go). Match the backend build constraints. Use [Cocoa](../internal/backend/cocoa/video_darwin.go) as a reference for presenting one native video per window beneath interactive Goi widgets. Keep decoded frames out of the Go layout loop. Preserve the full picture rectangle while clipping the visible region. Report preparation, errors, timing and actual track selection; handle each seek serial once. Release the surface and notify the player on detach. Check [backend selection](backends.md) before adding dependencies.
@@ -58,9 +59,9 @@ Build `examples/sound` and `examples/video` with `-background-playback`; add `-t
 
 These are follow-ups to the playback baseline. Decide release scope explicitly before treating them as blockers.
 
-- [ ] **System integration:** evaluate Linux MPRIS, Windows system media controls, macOS Now Playing/remote commands and browser Media Session. Define opt-in minimized/hidden video audio behavior per platform. Add picture-in-picture separately from soundtrack-only playback.
+- [ ] **System integration:** evaluate Linux MPRIS, macOS Now Playing/remote commands and browser Media Session. Test physical media keys on Windows. Add picture-in-picture separately from soundtrack-only playback.
 - [ ] **Streaming:** verify Localstream episodes, real subtitle URLs and multi-language responses when available. Test reconnect, token refresh and watch-history restoration in the application. Evaluate HLS/adaptive streaming after direct HTTP playback.
 - [ ] **Tracks and captions:** embedded subtitle discovery, styling and cue placement, language preferences and accessibility tracks. Separate external audio synchronization from embedded track switching.
 - [ ] **Sources:** Android document picker/content URIs, browser file selection and large assets without staging an entire copy.
-- [ ] **Editor:** timestamped frame extraction, thumbnails, cancellable scrubbing and frame stepping. Keep precise frame access separate from ordinary player seeks.
+- [ ] **Editor:** extend Windows local [frame extraction](video.md#frame-extraction) and thumbnails to other platforms. Test rapid scrubbing and add frame stepping.
 - [ ] **Recording:** independent Android background microphone opt-in, permission revocation and explicit Stop. See [device roadmap](device-roadmap.md#optional-background-audio) for lifecycle requirements.

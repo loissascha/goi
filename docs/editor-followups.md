@@ -4,6 +4,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Video overlays
 
+- [x] 2026-12-21, Win32 amd64 after `5dbb623`. User verified `go run ./examples/video -renderer d3d11` with subtitles, controls, expand, resize and fullscreen. `TestD3D11` checked overlay pixels on the default VM adapter and forced WARP. `TestWindowsFrames` checked full-size and thumbnail timestamps against the embedded flash fixture, including its 166.7 ms initial offset. No Pici workaround removed. Native clipboard interoperability remains the highest outstanding desktop priority.
+
 - [x] 2026-12-21, Win32 amd64 software after `3dbd661`. `go run ./examples/video`: user verified smooth embedded video, interactive expanded controls, fullscreen, subtitles, Localstream seeking and both minimize policies. `TestWin32VideoLayer` exercised clipped layout and paused reattachment at 1.25× UI scale. Physical DPI changes and audible sync remain open. No Pici workaround removed.
 
 - [x] 2026-12-21, `goiandroid` after `561ea4d`, Fire TV Stick AFTSSS API 28. [Background playback](video.md#background-playback) with a Localstream movie: Home and return initially jumped backwards. Restoring the audio clock when reattaching the texture fixed it. ADB reported 40228 → 42281 ms while playing and 7927 → 7927 ms paused. Stop released the service. With the checkbox off, Home released the session and return restored paused playback. No Pici workaround removed.

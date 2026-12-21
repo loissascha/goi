@@ -72,7 +72,9 @@ See the [Win32 guide](win32.md) for reproduction commands and measurements.
 | Partial | `TestWin32WorkerWake` exercises minimized close and reopening. `TestWindowsDialogs` and `TestWindowsPickerResults` check selection, Save, dismissal and cancellation. `TestFileDrop` checks synthetic paths. Verify Explorer drops and launches. |
 | Partial | `TestWindowStress` exercises 200 windows and 1,200 size changes across UI threads. `BenchmarkPresent` covers source images through 4K. Full-resolution display tests remain open. |
 | Partial | `TestWindowsTray` registers a shell icon, simulates primary activation, checks menu toggle dispatch and cancels. `TestWin32TrayOnly` reopens a window and quits with none visible. Verify physical menu interaction, taskbar grouping and notification visibility. |
-| Missing | Optional Direct3D renderer. |
+| Pass (VM) | Optional `d3d11`: canvas, user-verified video demo, pixel and resize tests on default device and forced WARP. Physical GPU performance remains open. |
+
+After `5dbb623`, a temporary LLVM-MinGW Clang toolchain enabled race tests for sound, video, desktop, camera and D3D11. Ordinary desktop builds remain cgo-free. The Win32 window stress test exercised 200 windows and 1,200 resizes across seven UI threads with nine GDI objects.
 
 ## Windows and lifetime
 

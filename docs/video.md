@@ -16,7 +16,15 @@ The default Win32 backend uses Media Foundation and DirectComposition. No extra 
 
 Paste a direct HTTP(S) URL into the masked field and choose **Open stream**. Use **Add subtitles** for a sidecar URL or **Test clip** to restore the embedded clip. For automation, pass `-` and supply the URL on stdin. Prefer HTTPS for credentials. Seeking during download depends on the server's byte-range support.
 
-Minimizing normally releases the player and restores it paused near the last reported time. Call `SetBackgroundPlayback(true)` to retain the native player while minimized. The decoder may continue processing video. Layout stops while minimized and `State` can lag until the window wakes. Removing the view or closing the window still releases playback. Windows system transport controls are pending. See [Win32 implementation and tests](win32.md#video).
+Minimizing normally releases the player and restores it paused near the last reported time. Call `SetBackgroundPlayback(true)` to retain the native player while minimized. Layout stops and the window checks active playback roughly every 250 ms. Removing the view or closing the window releases playback. When available, Windows system media controls show a generic “Video” title, timeline and playback rate. They support play, pause, stop, seek, fast forward and rewind. See [Win32 implementation and tests](win32.md#video).
+
+If HTTP(S) preparation or active playback stalls for 20 seconds, check `State().Err` and reopen the source to retry. A paused, ready player can stay paused indefinitely.
+
+## Frame extraction
+
+On Win32 amd64, call `frame, err := p.FrameAt(ctx, 5*time.Second, image.Pt(160, 90))` on a worker. `frame.Image` is a caller-owned NRGBA still fitted inside the bounds without enlargement. Use `image.Point{}` for full resolution. `Position` is relative to the first video sample; `Timestamp` preserves the native presentation time. The reader returns the first sample at or after the request (1 µs rounding tolerance), or `io.EOF`.
+
+Each request opens a separate Source Reader without moving playback. Requests serialize per player. Cancel obsolete requests when scrubbing; a synchronous native read may finish before cancellation takes effect. Local files and `OpenReader` clips work. Remote URLs and other backends return `ErrUnsupported`.
 
 ## Web
 

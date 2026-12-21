@@ -1,14 +1,90 @@
 package camera
 
 import (
+	"context"
 	"image/color"
+	"os"
+	"path/filepath"
 	"runtime"
 	"syscall"
 	"testing"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
+
+// Use a real async Source Reader and the production camera callback without
+// requiring a webcam or opening a capture device. The clip flashes white at
+// the upper left and has a black patch at the lower left.
+func TestWindowsReaderFile(t *testing.T) {
+	if os.Getenv("GOI_TEST_WIN32") != "1" {
+		t.Skip("requires Windows Media Foundation")
+	}
+	path, err := filepath.Abs("../examples/video/check.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if err := windows.CoInitializeEx(0, windows.COINIT_MULTITHREADED); err != nil && err != syscall.Errno(1) {
+		t.Fatal(err)
+	}
+	defer windows.CoUninitialize()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	hr, _, _ := mfStartup.Call(0x20070, 0)
+	must(hrError(hr))
+	defer mfShutdown.Call()
+	f := newFeed()
+	cb := &readerCallback{table: &readerMethods, feed: f, completed: make(chan error, 1)}
+	cb.pin.Pin(cb)
+	cb.refs.Store(1)
+	liveCallbacks.Store(cb, struct{}{})
+	defer releaseCallback(cb)
+	a, err := attributes()
+	must(err)
+	defer a.release()
+	must(a.call(21, uintptr(unsafe.Pointer(&videoProcessing)), 1))
+	must(a.call(27, uintptr(unsafe.Pointer(&asyncCallback)), uintptr(unsafe.Pointer(cb))))
+	url, err := windows.UTF16PtrFromString(path)
+	must(err)
+	var reader *comObject
+	hr, _, _ = windows.NewLazySystemDLL("mfreadwrite.dll").NewProc("MFCreateSourceReaderFromURL").Call(uintptr(unsafe.Pointer(url)), uintptr(unsafe.Pointer(a)), uintptr(unsafe.Pointer(&reader)))
+	must(hrError(hr))
+	defer reader.release()
+	must(configureReader(reader, Options{Width: 640, Height: 360}, cb))
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+	defer cancel()
+	for i := 0; i < 12; {
+		must(reader.call(9, firstVideo, 0, 0, 0, 0, 0))
+		select {
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		case err := <-cb.completed:
+			if err == errFormatChanged {
+				must(updateFormat(reader, cb))
+				continue
+			}
+			must(err)
+		}
+		frame, err := f.read(ctx, nil, nil)
+		must(err)
+		if frame.Rect.Dx() != 640 || frame.Rect.Dy() != 360 {
+			t.Fatal(frame.Rect)
+		}
+		pixel := frame.NRGBAAt(30, 30)
+		if i == 0 && min(pixel.R, pixel.G, pixel.B) < 220 || i == 11 && max(pixel.R, pixel.G, pixel.B) > 40 {
+			t.Fatal(i, pixel)
+		}
+		i++
+	}
+	must(reader.call(10, firstVideo))
+}
 
 // Exercise the COM callback ABI with a synthetic IMFSample, without activating
 // a device or depending on any installed Media Foundation codec.

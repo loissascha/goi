@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"unsafe"
 
+	"github.com/loissascha/goi/internal/mfvideo"
 	"golang.org/x/sys/windows"
 )
 
@@ -229,11 +230,26 @@ func configureReader(reader *comObject, o Options, cb *readerCallback) error {
 	if err := reader.call(7, firstVideo, 0, uintptr(unsafe.Pointer(mt))); err != nil {
 		return err
 	}
+	return updateFormat(reader, cb)
+}
+
+// The first decoded sample can signal CURRENTMEDIATYPECHANGED even
+// after RGB32 negotiation. Refresh geometry before interpreting new bytes.
+var errFormatChanged = errors.New("camera: Media Foundation output changed")
+
+func updateFormat(reader *comObject, cb *readerCallback) error {
 	var current *comObject
 	if err := reader.call(6, firstVideo, uintptr(unsafe.Pointer(&current))); err != nil {
 		return err
 	}
 	defer current.release()
+	var format windows.GUID
+	if err := current.call(10, uintptr(unsafe.Pointer(&subtype)), uintptr(unsafe.Pointer(&format))); err != nil {
+		return err
+	}
+	if format != rgb32 {
+		return errors.New("camera: Media Foundation output is no longer RGB32")
+	}
 	w, h, err := dimensions(current)
 	if err != nil {
 		return err
@@ -242,8 +258,9 @@ func configureReader(reader *comObject, o Options, cb *readerCallback) error {
 	if current.call(7, uintptr(unsafe.Pointer(&defaultStride)), uintptr(unsafe.Pointer(&stride))) != nil || stride == 0 {
 		stride = int32(-4 * w)
 	}
-	cb.w, cb.h, cb.stride = w, h, int(stride)
-	return nil
+	cb.stride = int(stride)
+	cb.w, cb.h, cb.offset, err = mfvideo.Visible(unsafe.Pointer(current), w, h, cb.stride)
+	return err
 }
 
 func captureWindows(item *comObject, o Options, f *feed, stop <-chan struct{}) error {
@@ -288,6 +305,9 @@ func captureWindows(item *comObject, o Options, f *feed, stop <-chan struct{}) e
 			reader.call(10, firstVideo)
 			return nil
 		case err := <-cb.completed:
+			if err == errFormatChanged {
+				err = updateFormat(reader, cb)
+			}
 			if err != nil {
 				return err
 			}
@@ -298,12 +318,12 @@ func captureWindows(item *comObject, o Options, f *feed, stop <-chan struct{}) e
 // IMFSourceReaderCallback has one outstanding ReadSample at a time. COM
 // owns a reference until all callbacks, including a late flush, complete.
 type readerCallback struct {
-	table        *[6]uintptr
-	refs         atomic.Int32
-	pin          runtime.Pinner
-	feed         *feed
-	completed    chan error
-	w, h, stride int
+	table                *[6]uintptr
+	refs                 atomic.Int32
+	pin                  runtime.Pinner
+	feed                 *feed
+	completed            chan error
+	w, h, stride, offset int
 }
 
 // COM references are invisible to the Go collector. Keep the Pinner itself
@@ -350,8 +370,11 @@ func sampleCallback() uintptr {
 
 func (cb *readerCallback) receive(hr, flags uintptr, sample *comObject) uintptr {
 	err := hrError(hr)
-	if err == nil && flags&0x23 != 0 {
-		err = fmt.Errorf("camera: video stream stopped or changed (0x%x)", flags)
+	if err == nil && flags&3 != 0 {
+		err = fmt.Errorf("camera: video stream stopped (0x%x)", flags)
+	}
+	if err == nil && flags&0x20 != 0 {
+		err = errFormatChanged
 	}
 	if err == nil && sample != nil {
 		err = cb.copySample(sample)
@@ -375,6 +398,9 @@ func (cb *readerCallback) copySample(sample *comObject) error {
 		return err
 	}
 	defer buf.call(4)
-	cb.feed.bgra(unsafe.Slice(data, n), cb.w, cb.h, cb.stride)
+	if uint64(cb.offset) >= uint64(n) || data == nil {
+		return errors.New("camera: empty RGB32 sample")
+	}
+	cb.feed.bgra(unsafe.Slice(data, n)[cb.offset:], cb.w, cb.h, cb.stride)
 	return nil
 }

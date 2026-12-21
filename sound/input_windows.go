@@ -117,11 +117,10 @@ func (in *Input) openInput(o InputOptions) (func(), error) {
 				if atomic.LoadUint32(&h.flags)&1 == 0 {
 					break
 				} // WHDR_DONE
-				if h.recorded > h.length || h.recorded%uint32(frame) != 0 {
-					return fmt.Errorf("sound: invalid WinMM input buffer")
+				if err := in.recorded(h); err != nil {
+					return err
 				}
 				if h.recorded != 0 {
-					in.push(unsafe.Slice((*int16)(unsafe.Pointer(h.data)), h.recorded/2))
 					last = time.Now()
 				}
 				if err := add(h); err != nil {
@@ -134,4 +133,16 @@ func (in *Input) openInput(o InputOptions) (func(), error) {
 			}
 		}
 	}), nil
+}
+
+// WinMM can return a partially filled buffer. Only complete frames are
+// valid, and the driver owns the memory again as soon as it is requeued.
+func (in *Input) recorded(h *waveHeader) error {
+	if h.recorded > h.length || h.recorded%uint32(2*in.channels) != 0 || h.recorded > 0 && h.data == nil {
+		return fmt.Errorf("sound: invalid WinMM input buffer")
+	}
+	if h.recorded != 0 {
+		in.push(unsafe.Slice((*int16)(unsafe.Pointer(h.data)), h.recorded/2))
+	}
+	return nil
 }

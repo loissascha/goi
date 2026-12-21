@@ -91,29 +91,22 @@ func (s *Sound) open(ctx context.Context) (func() error, error) {
 		}
 		t := time.NewTicker(5 * time.Millisecond)
 		defer t.Stop()
-		pos, head, pending := s.startByte, 0, 0
+		q := waveQueue{headers: headers[:], size: size, pos: s.startByte}
 		lastProgress := time.Now()
 		for {
-			const done = 1
-			for pending > 0 && atomic.LoadUint32(&headers[head].flags)&done != 0 {
+			if ctx.Err() != nil {
+				return nil
+			}
+			if q.reclaim() {
 				lastProgress = time.Now()
-				head = (head + 1) % len(headers)
-				pending--
 			}
-			for pending < len(headers) {
-				h := &headers[(head+pending)%len(headers)]
-				n := s.fill(unsafe.Slice(h.data, size), &pos)
-				if n == 0 {
-					break
-				}
-				h.length = uint32(n)
-				if code, _, _ := waveWrite.Call(out, uintptr(unsafe.Pointer(h)), unsafe.Sizeof(*h)); code != 0 {
-					return fmt.Errorf("sound: waveOutWrite: %d", code)
-				}
-				s.submittedBlock(n, pos)
-				pending++
+			if err := q.submit(s, func(h *waveHeader) uintptr {
+				code, _, _ := waveWrite.Call(out, uintptr(unsafe.Pointer(h)), unsafe.Sizeof(*h))
+				return code
+			}); err != nil {
+				return err
 			}
-			if pending == 0 {
+			if q.pending == 0 {
 				return nil
 			}
 			if time.Since(lastProgress) > 5*time.Second {
@@ -126,4 +119,37 @@ func (s *Sound) open(ctx context.Context) (func() error, error) {
 			}
 		}
 	}, nil
+}
+
+// Keep prepared capacity separate from the final short write's length.
+type waveQueue struct {
+	headers                  []waveHeader
+	size, pos, head, pending int
+}
+
+func (q *waveQueue) reclaim() bool {
+	before := q.pending
+	const done = 1
+	for q.pending > 0 && atomic.LoadUint32(&q.headers[q.head].flags)&done != 0 {
+		q.head = (q.head + 1) % len(q.headers)
+		q.pending--
+	}
+	return q.pending != before
+}
+
+func (q *waveQueue) submit(s *Sound, write func(*waveHeader) uintptr) error {
+	for q.pending < len(q.headers) {
+		h := &q.headers[(q.head+q.pending)%len(q.headers)]
+		n := s.fill(unsafe.Slice(h.data, q.size), &q.pos)
+		if n == 0 {
+			break
+		}
+		h.length = uint32(n)
+		if code := write(h); code != 0 {
+			return fmt.Errorf("sound: waveOutWrite: %d", code)
+		}
+		s.submittedBlock(n, q.pos)
+		q.pending++
+	}
+	return nil
 }

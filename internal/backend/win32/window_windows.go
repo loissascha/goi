@@ -133,6 +133,8 @@ type Window struct {
 	err error
 	surface
 	Video        VideoLayer
+	ReleaseMedia func() // optional package runtime, retained across source changes
+	Direct       bool   // renderer presents its own DirectComposition tree
 	videoVisible bool
 }
 
@@ -141,7 +143,9 @@ type Window struct {
 type VideoLayer interface {
 	Overlay([]byte, int, image.Rectangle) error
 	Clip() image.Rectangle
-	Hidden() bool
+	AppCommand(uint16) bool
+	DispatchMedia() bool
+	Hidden() (keep, ticking bool)
 	Close()
 }
 
@@ -157,6 +161,9 @@ func (w *Window) ShowVideo(v VideoLayer) {
 	w.Video = v
 	w.videoVisible = true
 }
+
+// Wake posts to the owning thread. The handle can outlive a media callback.
+func Wake(h uintptr) { postMessage.Call(h, wmWake, 0, 0) }
 
 const (
 	wmWake           = 0x8001
@@ -257,6 +264,10 @@ func (w *Window) outer(width, height int) (uintptr, uintptr, error) {
 
 func (w *Window) Destroy() {
 	w.CloseVideo()
+	if w.ReleaseMedia != nil {
+		w.ReleaseMedia()
+		w.ReleaseMedia = nil
+	}
 	if w.hwnd != 0 {
 		if w.SetWake != nil {
 			w.SetWake(nil)
@@ -307,6 +318,11 @@ func wndProc(h, id, wp, lp uintptr) uintptr {
 			return result
 		}
 		switch id {
+		case 0x319: // WM_APPCOMMAND (including dedicated keyboard buttons)
+			if w.Video != nil && w.Video.AppCommand(uint16(lp>>16)&0xfff) {
+				w.active = true
+				return 1
+			}
 		case 0x233: // WM_DROPFILES
 			if w.OnDrop != nil {
 				w.drop(wp)
@@ -384,8 +400,24 @@ func (w *Window) Run(draw drawFrame) error {
 		}
 		iconic, _, _ := isIconic.Call(w.hwnd)
 		visible, _, _ := isVisible.Call(w.hwnd)
-		if (iconic != 0 || visible == 0) && w.Video != nil && !w.Video.Hidden() {
-			w.CloseVideo()
+		if w.Video != nil {
+			if w.Video.DispatchMedia() && w.Input.MediaActivity != nil {
+				w.Input.MediaActivity()
+			}
+			if iconic != 0 || visible == 0 {
+				keep, ticking := w.Video.Hidden()
+				if !keep {
+					w.CloseVideo()
+				} else if ticking {
+					// Keep the clock and system controls current without laying
+					// out a hidden window or requesting high resolution timers.
+					clock.active(false)
+					if err := wait(250 * time.Millisecond); err != nil {
+						return err
+					}
+					continue
+				}
+			}
 		}
 		if w.OnDemand && quiet >= 2 {
 			clock.active(false)
@@ -452,8 +484,10 @@ func (w *Window) Run(draw drawFrame) error {
 						quiet = min(quiet+1, 8)
 					} else {
 						quiet = 0
-						if err := w.present(pixels, dirty); err != nil {
-							return err
+						if !w.Direct {
+							if err := w.present(pixels, dirty); err != nil {
+								return err
+							}
 						}
 					}
 					continue

@@ -4,6 +4,8 @@ Soundi reported against v1.1.1 (`4768e1c`), Linux/X11. Work started from `f27710
 
 ## Microphone validation
 
+Win32 amd64 after `5dbb623`: `go test ./sound -run TestWinMM` submitted 60 seconds each of mono and stereo 48 kHz PCM in memory, feeding split blocks into the input queue. It checked sample order, wraparound, invalid headers, final short writes and write errors. Physical microphone, speaker, latency, unplug and restart checks remain outstanding.
+
 Manual [meter](sound.md#microphone-input) passes as of 2026-12-21: Linux, macOS, Safari on macOS and Android. The Linux microphone model and audio server were not recorded.
 
 | Platform | Manual microphone test | Other evidence |

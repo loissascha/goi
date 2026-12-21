@@ -15,7 +15,13 @@ go run ./examples/window
 The canvas prints `goiwin32 renderer: software`. Both `goi.Backend` and
 `WindowState.Backend` report `goiwin32`. `sdl3` takes precedence over
 `gogpu`, which takes precedence over `goiwin32`. Omit `Renderer` or use
-`software`. `Vulkan` returns false.
+`software` for GDI. `Vulkan` returns false.
+
+## Direct3D 11
+
+Set `Options.Renderer` to `"d3d11"` or run `go run ./examples/canvas -renderer d3d11 -frames 4`. Goi requests a hardware device first and falls back to WARP if creation fails. It compiles embedded shaders with the system `d3dcompiler_47.dll` and presents a transparent DXGI swap chain through DirectComposition. Initialization and presentation errors propagate to `Run`. Software remains the default.
+
+With `GOI_TEST_WIN32=1`, `go test -count=1 -v ./internal/render/d3d11` checks the default device and forced WARP. Test-only readback checks clipping, alpha, video transparency, overlay color, nearest and bilinear image sampling, atlas changes and resizing. Both passed on the Windows 10 VM. Physical GPU performance remains unverified.
 
 ## Video
 
@@ -23,13 +29,15 @@ On amd64 the optional [video package](video.md#windows) creates a Media Foundati
 
 ```powershell
 $env:GOI_TEST_WIN32 = '1'
-go test -count=1 -v ./video -run 'TestMediaEngine|TestWin32VideoLayer'
+go test -count=1 -v ./video ./camera ./internal/render/d3d11
 Remove-Item Env:GOI_TEST_WIN32
 ```
 
 After `3dbd661`, Windows 10 Pro 19045 amd64 QEMU, Go 1.27.5, cgo off. `TestMediaEngine` exercises the local dual-AAC MP4 and an HTTP server that requires an encoded query and observes a range request. It checks pause, track selection, rate, seek, end and replay. `TestWin32VideoLayer` exercises a staged reader, 1.25× UI scale, clipped layout, view removal, paused reattachment and file cleanup. See [manual results](media-release.md#linux-and-windows-ports). Physical acceleration and monitor changes remain unverified.
 
-For future system controls use [ISystemMediaTransportControlsInterop::GetForWindow](https://learn.microsoft.com/en-us/windows/win32/api/systemmediatransportcontrolsinterop/nf-systemmediatransportcontrolsinterop-isystemmediatransportcontrolsinterop-getforwindow) on the top-level HWND. Route callbacks through the window wake path, publish sanitized metadata and remove handlers on detach. This requires explicit WinRT integration. For editor thumbnails use a separate Media Foundation Source Reader with timestamped samples, decoding forward from a preceding keyframe and canceling obsolete requests. Ordinary playback seeks do not promise exact frames.
+After `5dbb623`, a separate Windows media session controller exercised Play, Pause, seek to 14.5 s, minimized playback to 20.68 s and Stop. The optional WinRT session belongs to the top-level HWND. Callbacks queue requests for the window thread. Replacements get fresh handlers and reuse a healthy Media Engine and composition target. The window releases the shared Media Foundation runtime on teardown.
+
+With `GOI_TEST_WIN32=1`, add `GOI_TEST_HTTPS=1` to contact MDN's public MP4 fixture. Set `GOI_STRESS_WIN32=1` for `TestWin32VideoReplacement` to truncate a loopback response, reopen that URL and cycle through 60 plays. Add `GOI_TEST_D3D11=1` to run the replacement test on Direct3D. On software, cycles 30–60 held at 10 GDI objects and two delegates, with process handles rising from 1,203 to 1,263 and falling to 968 on teardown. Check longer playlists for continued growth. See [frame extraction](video.md#frame-extraction) for independent thumbnail decoding.
 
 ## Migrating from GoGPU
 
@@ -179,5 +187,5 @@ to compare process handles.
   playback. Automated tests cover Open, the multi-select API with one file,
   Save, dismissal and context cancellation. The drop test uses a synthetic `HDROP`.
 - Verify physical tray interaction, Explorer restart, taskbar grouping and
-  notification visibility. Optional Direct3D 11 rendering remains open.
+  notification visibility.
   No hardware GPU testing yet.

@@ -101,48 +101,62 @@ var notifyTable = [...]uintptr{
 var notify = &notifyTable
 
 type engine struct {
-	media         *object
-	com, started  bool
-	streams       []int
-	audio         backend.AudioSelection
-	serial        int32
-	playing       bool
-	volume, speed float32
+	media          *object
+	releaseRuntime func()
+	streams        []int
+	audio          backend.AudioSelection
+	serial         int32
+	playing        bool
+	volume, speed  float32
+	network        bool
+	progress       time.Time
+	lastPosition   time.Duration
+	timeout        error
 }
 
 func (e *engine) close() {
 	if e.media != nil {
+		e.media.call(33)
 		e.media.call(42)
 		e.media.release()
 	}
-	if e.started {
-		shutdown.Call()
-	}
-	if e.com {
-		windows.CoUninitialize()
+	if e.releaseRuntime != nil {
+		e.releaseRuntime()
 	}
 	*e = engine{}
 }
 
-func (e *engine) open(hwnd uintptr, source string) error {
+func startMedia() (func(), error) {
 	for _, proc := range []*windows.LazyProc{startup, shutdown, attributes} {
 		if err := proc.Find(); err != nil {
-			return fmt.Errorf("video: Media Foundation unavailable: %w", err)
+			return nil, fmt.Errorf("video: Media Foundation unavailable: %w", err)
 		}
 	}
 	if err := windows.CoInitializeEx(0, windows.COINIT_APARTMENTTHREADED); err != nil && err != syscall.Errno(1) {
-		return err
+		return nil, err
 	}
-	e.com = true
 	hr, _, _ := startup.Call(0x20070, 0)
 	if err := check("MFStartup", hr); err != nil {
+		windows.CoUninitialize()
+		return nil, err
+	}
+	return func() { shutdown.Call(); windows.CoUninitialize() }, nil
+}
+
+func (e *engine) open(hwnd uintptr, source string) error {
+	var err error
+	e.releaseRuntime, err = startMedia()
+	if err != nil {
 		return err
 	}
-	e.started = true
+	return e.create(hwnd, source)
+}
+
+func (e *engine) create(hwnd uintptr, source string) error {
 	var factory, a, base *object
 	cls := guid("b44392da-499b-446b-a4cb-005fead0e6d5")
 	iid := guid("4d645ace-26aa-4688-9be1-df3516990b93")
-	hr, _, _ = createCOM.Call(uintptr(unsafe.Pointer(&cls)), 0, 1, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&factory)))
+	hr, _, _ := createCOM.Call(uintptr(unsafe.Pointer(&cls)), 0, 1, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&factory)))
 	if err := check("Media Engine factory", hr); err != nil {
 		return err
 	}
@@ -169,6 +183,13 @@ func (e *engine) open(hwnd uintptr, source string) error {
 	if err != nil {
 		return err
 	}
+	return e.setSource(source)
+}
+
+func (e *engine) setSource(source string) error {
+	// SetSource retains the native video output. Invalidate all per-source
+	// state, including gain/rate: the previous player may have muted it.
+	*e = engine{media: e.media, releaseRuntime: e.releaseRuntime, volume: -1}
 	if filepath.IsAbs(source) {
 		path := filepath.ToSlash(source)
 		if !strings.HasPrefix(path, "//") {
@@ -185,11 +206,36 @@ func (e *engine) open(hwnd uintptr, source string) error {
 		return fmt.Errorf("video: could not allocate source")
 	}
 	defer freeString.Call(b)
-	e.speed, e.volume = 1, 1
+	e.network = !strings.HasPrefix(source, "file:")
+	e.progress = time.Now()
 	return check("SetSource", e.media.call(6, b))
 }
 
 func (e *engine) update(c backend.Video) (s backend.VideoState) {
+	if e.timeout != nil {
+		return backend.VideoState{Err: e.timeout}
+	}
+	wasPlaying, serial := e.playing, e.serial
+	s = e.poll(c)
+	if e.network && s.Err == nil {
+		now := time.Now()
+		if s.Ready && !c.Play && !s.Seeking || s.Ended || s.Position != e.lastPosition || wasPlaying != e.playing || serial != e.serial {
+			e.progress = now
+			e.lastPosition = s.Position
+		} else if now.Sub(e.progress) > 20*time.Second {
+			// A server closing a partial response can leave the engine
+			// preparing indefinitely without an error event. Stop its I/O.
+			e.media.call(42)
+			e.media.release()
+			e.media = nil
+			e.timeout = fmt.Errorf("video: stream made no progress for 20 seconds")
+			s = backend.VideoState{Err: e.timeout, Position: s.Position, Duration: s.Duration}
+		}
+	}
+	return s
+}
+
+func (e *engine) poll(c backend.Video) (s backend.VideoState) {
 	m := e.media
 	var problem *object
 	if err := check("GetError", m.call(3, uintptr(unsafe.Pointer(&problem)))); err != nil {

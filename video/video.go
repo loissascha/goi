@@ -54,6 +54,7 @@ type Player struct {
 	selected      *subtitleTrack
 	stopSubtitle  func()
 	subtitleErr   error
+	frameReader   chan struct{}
 }
 
 var nextID atomic.Int32

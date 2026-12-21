@@ -13,7 +13,7 @@ serving that window. In a combined Linux build this is `goiwayland` or
 | None on `js/wasm` | `goiweb` | [WebAssembly](web.md) with WebGL 2 by default and Canvas 2D software fallback. |
 | None on Android | `goiandroid` | [Experimental Android APK](android.md) via the NDK and cgo, software rendering only. |
 | `-tags gogpu` | `native` | GoGPU/wgpu with automatic graphics selection. |
-| None on Windows, or `-tags goiwin32` | `goiwin32` | [Win32](win32.md) with software rendering and GDI presentation. |
+| None on Windows, or `-tags goiwin32` | `goiwin32` | [Win32](win32.md) with software/GDI by default or Direct3D 11. |
 | None on macOS, or `-tags goicocoa` | `goicocoa` | Cocoa with software rendering or opt-in Metal. |
 | `-tags goiwayland` | `goiwayland` | Wayland only. |
 | `-tags goix11` | `goix11` | [X11 only](x11.md), including XWayland. |
@@ -31,7 +31,7 @@ go build -tags sdl3 .
 
 ## Windows (Win32)
 
-Use Windows 10 version 1703 or later or Windows 11. Leave `Options.Renderer` empty or use `"software"`. The legacy `goiwin32` tag is optional. See the [Win32 guide](win32.md) for migration and testing.
+Use Windows 10 version 1703 or later or Windows 11. Leave `Options.Renderer` empty or use `"software"` or `"d3d11"`. The legacy `goiwin32` tag is optional. See the [Win32 guide](win32.md) for migration and testing.
 
 ## GoGPU
 
