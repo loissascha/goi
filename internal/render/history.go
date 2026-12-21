@@ -12,6 +12,7 @@ import (
 // glyph region is append-only until reset. Image slots can be reused with
 // identical UVs, so replacing their pixels also invalidates the history.
 type History struct {
+	video        VideoFrame
 	bounds       image.Rectangle
 	background   FloatColor
 	atlas        *image.RGBA
@@ -21,11 +22,12 @@ type History struct {
 }
 
 func (h *History) Matches(r *Frame) bool {
-	return !r.AtlasDirty && h.imageVersion == r.ImageVersion && h.bounds == r.Bounds && h.background == r.Background && h.atlas == r.Atlas &&
+	return h.video == r.Video && !r.AtlasDirty && h.imageVersion == r.ImageVersion && h.bounds == r.Bounds && h.background == r.Background && h.atlas == r.Atlas &&
 		slices.Equal(h.batches, r.Batches) && slices.Equal(h.vertices, r.Vertices)
 }
 
 func (h *History) Save(r *Frame) {
+	h.video = r.Video
 	h.bounds, h.background, h.atlas = r.Bounds, r.Background, r.Atlas
 	h.imageVersion = r.ImageVersion
 	h.vertices, r.Vertices = r.Vertices, h.vertices[:0]
@@ -56,6 +58,9 @@ func (h *History) SurfaceDamage(r *Frame) image.Rectangle {
 		}
 		if i < len(r.Batches) {
 			after = r.Batches[i]
+		}
+		if after.Clear && h.video != r.Video {
+			dirty = dirty.Union(after.Clip)
 		}
 		old := h.vertices[before.First : before.First+before.Count]
 		cur := r.Vertices[after.First : after.First+after.Count]

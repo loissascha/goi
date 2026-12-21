@@ -20,6 +20,10 @@ func (gpu *Device) Render(r *render.Frame, h *render.History) (image.Rectangle, 
 // RenderSurface retains the completed image on the pbuffer. No swap occurs:
 // even undamaged regions remain available for expose or buffer catch-up.
 func (gpu *Device) RenderSurface(r *render.Frame, h *render.History) (image.Rectangle, error) {
+	if gpu.videoTexture != 0 && r.Video.Pixels == nil {
+		gpu.gl.deleteTextures(1, &gpu.videoTexture)
+		gpu.videoTexture, gpu.videoSize = 0, image.Point{}
+	}
 	dirty := h.SurfaceDamage(r)
 	if dirty.Empty() {
 		return dirty, nil
@@ -43,6 +47,10 @@ func (gpu *Device) RenderSurface(r *render.Frame, h *render.History) (image.Rect
 	}
 	for _, b := range r.Batches {
 		if clip := b.Clip.Intersect(dirty); !clip.Empty() {
+			if b.Clear && r.Video.Pixels != nil {
+				gpu.video(r.Video, clip, b)
+				continue
+			}
 			if linear != b.Linear {
 				setFilter(b.Linear)
 			}
@@ -55,6 +63,31 @@ func (gpu *Device) RenderSurface(r *render.Frame, h *render.History) (image.Rect
 	r.AtlasDirty = false
 	h.Save(r)
 	return dirty, nil
+}
+
+func (d *Device) video(v render.VideoFrame, clip image.Rectangle, batch render.Batch) {
+	g := &d.gl
+	if d.videoTexture == 0 {
+		g.genTextures(1, &d.videoTexture)
+		g.bindTexture(texture2D, d.videoTexture)
+		g.texParameteri(texture2D, 0x2801, 0x2601) // linear
+		g.texParameteri(texture2D, 0x2800, 0x2601)
+		g.texParameteri(texture2D, 0x2802, 0x812f) // clamp to edge
+		g.texParameteri(texture2D, 0x2803, 0x812f)
+	} else {
+		g.bindTexture(texture2D, d.videoTexture)
+	}
+	p, b := v.Pixels, v.Box
+	if d.videoSize != p.Rect.Size() {
+		g.texImage2D(texture2D, 0, rgba, int32(p.Rect.Dx()), int32(p.Rect.Dy()), 0, rgba, unsignedByte, &p.Pix[0])
+		d.videoSize = p.Rect.Size()
+	} else {
+		g.texSubImage2D(texture2D, 0, 0, 0, int32(p.Rect.Dx()), int32(p.Rect.Dy()), rgba, unsignedByte, &p.Pix[0])
+	}
+	g.uniform4i(d.videoLocation, int32(b.Min.X), int32(b.Min.Y), int32(b.Dx()), int32(b.Dy()))
+	d.Draw(clip, batch.First, batch.Count)
+	g.uniform4i(d.videoLocation, 0, 0, 0, 0)
+	g.bindTexture(texture2D, d.texture)
 }
 
 func (gpu *Device) uploadRegion(atlas *image.RGBA, sub image.Rectangle) {

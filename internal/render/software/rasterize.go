@@ -9,6 +9,7 @@ import (
 	"math"
 
 	"github.com/loissascha/goi/internal/render"
+	xdraw "golang.org/x/image/draw"
 )
 
 func Rasterize(r *render.Frame) {
@@ -30,6 +31,11 @@ func rasterizeRegion(r *render.Frame, region image.Rectangle) {
 			continue
 		}
 		if b.Clear {
+			if v := r.Video; v.Pixels != nil {
+				draw.Draw(r.Pixels, clip, image.Black, image.Point{}, draw.Src)
+				xdraw.ApproxBiLinear.Scale(r.Pixels.SubImage(clip).(*image.RGBA), v.Box, v.Pixels, v.Pixels.Rect, draw.Src, nil)
+				continue
+			}
 			draw.Draw(r.Pixels, clip, image.Transparent, image.Point{}, draw.Src)
 			continue
 		}

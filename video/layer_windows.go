@@ -271,12 +271,5 @@ func (l *layer) caption(u *goi.UI, box image.Rectangle, text string) {
 		fit := min(w/float32(x), h/float32(y))
 		w, h = float32(x)*fit, float32(y)*fit
 	}
-	cx, cy := float32(box.Min.X+box.Max.X)/(2*scale), float32(box.Min.Y+box.Max.Y)/(2*scale)
-	size := max(float32(14), h*.052)
-	style := goi.LabelStyle{Text: goi.Color{R: 255, G: 255, B: 255, A: 255}, Align: goi.AlignCenter, FontSize: size, Wrap: true}
-	b := u.MeasureText(text, style)
-	b.W = min(w*.9, b.W+size)
-	b.X, b.Y = cx-b.W/2, cy+h*.44-b.H
-	u.DrawRect(b, goi.Color{A: 200}, 4)
-	u.DrawText(text, b, style)
+	drawCaption(u, box, text, w, h)
 }

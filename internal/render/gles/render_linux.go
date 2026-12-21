@@ -35,6 +35,7 @@ type glAPI struct {
 	uniform2f                              func(int32, float32, float32)
 	uniform4i                              func(int32, int32, int32, int32, int32)
 	genBuffers, genTextures                func(int32, *uint32)
+	deleteTextures                         func(int32, *uint32)
 	bindBuffer, bindTexture                func(uint32, uint32)
 	bufferData                             func(uint32, uintptr, unsafe.Pointer, uint32)
 	vertexAttribPointer                    func(uint32, int32, uint32, uint8, int32, uintptr)
@@ -59,7 +60,7 @@ func (g *glAPI) load(lib uintptr) error {
 		"glLinkProgram": &g.linkProgram, "glGetProgramiv": &g.getProgramiv, "glGetProgramInfoLog": &g.getProgramInfoLog,
 		"glUseProgram": &g.useProgram, "glGetUniformLocation": &g.getUniformLocation, "glUniform2f": &g.uniform2f,
 		"glUniform4i":  &g.uniform4i,
-		"glGenBuffers": &g.genBuffers, "glGenTextures": &g.genTextures,
+		"glGenBuffers": &g.genBuffers, "glGenTextures": &g.genTextures, "glDeleteTextures": &g.deleteTextures,
 		"glBindBuffer": &g.bindBuffer, "glBindTexture": &g.bindTexture, "glBufferData": &g.bufferData,
 		"glVertexAttribPointer": &g.vertexAttribPointer, "glEnableVertexAttribArray": &g.enableVertexAttribArray,
 		"glEnable": &g.enable, "glClear": &g.clear, "glBlendFuncSeparate": &g.blendFuncSeparate,
@@ -114,6 +115,7 @@ func (d *Device) pipeline() error {
 	g.useProgram(program)
 	d.sizeLocation = g.getUniformLocation(program, "size")
 	d.filterLocation = g.getUniformLocation(program, "bounds")
+	d.videoLocation = g.getUniformLocation(program, "videoBox")
 	var buffer, texture uint32
 	g.genBuffers(1, &buffer)
 	g.bindBuffer(arrayBuffer, buffer)
@@ -123,6 +125,7 @@ func (d *Device) pipeline() error {
 		g.enableVertexAttribArray(uint32(i))
 	}
 	g.genTextures(1, &texture)
+	d.texture = texture
 	g.bindTexture(texture2D, texture)
 	g.texParameteri(texture2D, 0x2801, 0x2600) // nearest minification
 	g.texParameteri(texture2D, 0x2800, 0x2600) // nearest magnification

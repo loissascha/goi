@@ -29,6 +29,7 @@ type Encoder struct {
 }
 
 func (r *Encoder) Begin(w, h int, scale float32) {
+	r.Frame.Video = VideoFrame{}
 	r.Frame.Bounds = image.Rect(0, 0, w, h)
 	r.Clip = r.Frame.Bounds
 	r.Scale = scale

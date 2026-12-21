@@ -8,6 +8,7 @@ precision highp float;
 precision highp int;
 uniform highp sampler2D atlas;
 uniform ivec4 bounds;
+uniform ivec4 videoBox;
 in vec4 tint;
 in vec2 texcoord;
 out vec4 pixel;
@@ -16,6 +17,12 @@ vec4 tap(ivec2 p) {
     return vec4(c.rgb * c.a, c.a);
 }
 void main() {
+    if (videoBox.z > 0) {
+        vec2 uv = (gl_FragCoord.xy - vec2(videoBox.xy)) / vec2(videoBox.zw);
+        pixel = any(lessThan(uv, vec2(0))) || any(greaterThan(uv, vec2(1)))
+            ? vec4(0,0,0,1) : vec4(texture(atlas, uv).rgb, 1);
+        return;
+    }
     if (bounds.z == 0) {
         pixel = tint * texture(atlas, texcoord);
         return;

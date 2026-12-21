@@ -17,8 +17,35 @@ import (
 const ClientBars = true
 
 type Graphics struct {
-	history render.History
-	gpu     *gles.Device
+	history            render.History
+	gpu                *gles.Device
+	Video              VideoLayer
+	visible, suspended bool
+}
+
+// VideoLayer is owned by the optional video package, one per window.
+type VideoLayer interface {
+	Close()
+	Suspend(bool)
+	MediaKey(sym uint32, repeat bool)
+}
+
+func (r *Graphics) ShowVideo(v VideoLayer) {
+	if r.Video != v {
+		r.closeVideo()
+		r.Video = v
+		if r.suspended {
+			v.Suspend(true)
+		}
+	}
+	r.visible = true
+}
+
+func (r *Graphics) closeVideo() {
+	if r.Video != nil {
+		r.Video.Close()
+		r.Video = nil
+	}
 }
 
 func (r *Graphics) Name() (string, error) {
@@ -35,6 +62,7 @@ func Run(o *Window) error {
 	var err error
 	in := &o.Input
 	r := o.Graphics
+	defer r.closeVideo()
 	switch o.Renderer {
 	case "", "software":
 	case "gles":
@@ -53,6 +81,12 @@ func Run(o *Window) error {
 		}
 	}()
 	opts := linuxui.Options{Title: o.Title, AppID: o.AppID, Icon: o.Icon, Width: o.Width, Height: o.Height,
+		Suspend: func(hidden bool) {
+			r.suspended = hidden
+			if r.Video != nil {
+				r.Video.Suspend(hidden)
+			}
+		},
 		AllowClose:  o.AllowClose,
 		OnDemand:    o.OnDemand,
 		WantSamples: in.WantSamples,
@@ -103,6 +137,9 @@ func Run(o *Window) error {
 			if e.Kind == linuxui.Motion {
 				e.Y -= float32(f.BarHeight)
 			}
+			if e.Kind == linuxui.Key && r.Video != nil {
+				r.Video.MediaKey(e.Sym, e.Repeat)
+			}
 			if e.Kind == linuxui.Key && e.Ctrl && !e.Alt && !e.Super && !e.Shift && !e.Repeat && (e.Sym == 'v' || e.Sym == 'V') {
 				if id := o.PasteTarget(); id != "" {
 					f.Paste(id)
@@ -111,11 +148,18 @@ func Run(o *Window) error {
 			}
 			linuxui.Deliver(in, e, zoom, height)
 		}
+		r.visible = false
 		closed, err := o.Draw(f.Width*f.Scale, (f.Height-f.BarHeight)*f.Scale, width, height, scale)
+		if !r.visible {
+			r.closeVideo()
+		}
 		if err == nil && !closed {
 			f.SetCursor(bar.Cursor(o.Captured(), cursor))
 			if err := o.PaintBar(f.BarHeight * f.Scale); err != nil {
 				return nil, false, err
+			}
+			if o.Frame.Video.Pixels != nil {
+				o.Frame.Video.Box = o.Frame.Video.Box.Add(image.Pt(0, f.BarHeight*f.Scale))
 			}
 			if r.gpu != nil {
 				dirty, err := r.gpu.RenderSurface(o.Frame, &r.history)

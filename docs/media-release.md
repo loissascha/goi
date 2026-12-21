@@ -1,12 +1,12 @@
 # Media release checklist
 
-Snapshot: 2026-12-21. Linux still needs a video backend. Windows has initial amd64 playback with hardware checks open. Run the same [acceptance checks](#acceptance-checks) on each port. Record the revision, OS, backend, renderer, hardware, source and observed result. A cross-build, muted test or simulated device is not an audible hardware pass.
+Snapshot: 2026-12-21. Linux and Windows have initial playback with hardware checks open. Run the same [acceptance checks](#acceptance-checks) on each port. Record the revision, OS, backend, renderer, hardware, source and observed result. A cross-build, muted test or simulated device is not an audible hardware pass.
 
 ## What works today
 
 | Target | Video and track selection | Background and system controls | Next check |
 |---|---|---|---|
-| Linux Wayland and X11 | Missing | No Goi media session | Implement and test each window backend; check sound on real outputs. |
+| Linux Wayland and X11 | GStreamer; software and GLES tested muted. FFmpeg local stills. | Optional background playback, MPRIS | Check physical displays, compositor suspension, media keys and audible sync. |
 | Windows Win32 | amd64 Media Foundation; software and D3D11 visuals passed, track selection and decoded tones checked | Opt-in minimized playback passed by clock; Windows system controls tested from another process | Verify audible sync, hardware decode, mixed DPI, WinMM and capture devices. |
 | macOS Cocoa | AVFoundation; software and Metal. Embedded audio switching heard on Metal. | Hiding or minimizing releases the video player. No system transport integration. | Check both renderers with track changes, sleep, multiple displays and audio route changes. |
 | Web | HTML video; Safari audible. Chromium muted on WebGL 2 and Canvas 2D. Audio choices depend on `audioTracks`. | Hidden tabs release video. No Goi Media Session API integration. | Test Firefox, mobile browsers and audible Chromium. Respect browser gesture and suspension policies. |
@@ -14,9 +14,12 @@ Snapshot: 2026-12-21. Linux still needs a video backend. Windows has initial amd
 | Android phone/tablet | Same backend; ARM64 build. Phone video runtime still open. | Ordinary sound tested on Pixel. Service and lock-screen behavior unverified on phone. | Run the [Android checks](#android-background-checks), rotate and test split screen, fullscreen and Back. |
 | GoGPU and SDL3 | Missing, including on macOS | No video session | Decide support per backend; do not infer video support from a working renderer. |
 
-Unsupported video builds return `video.ErrUnsupported`. Native desktop WAV/PCM output runs independently of window frames; it does not require the Android service. `sound.BackgroundPlaybackSupported()` and `video.BackgroundPlaybackSupported()` report the Android packaging opt-in, not general audio availability. On the Web, embedded video uses Blob URLs; native paths are unavailable. Only offer audio selection when the decoder exposes multiple choices. Chromium's experimental flag is test coverage, not a deployment requirement.
+Unsupported video builds return `video.ErrUnsupported`. Native desktop WAV/PCM output runs independently of window frames; it does not require the Android service. On Android `sound.BackgroundPlaybackSupported()` and `video.BackgroundPlaybackSupported()` report the packaging opt-in. Video also reports support on native Linux and Win32 amd64. On the Web, embedded video uses Blob URLs; native paths are unavailable. Only offer audio selection when the decoder exposes multiple choices. Chromium's experimental flag is test coverage, not a deployment requirement.
 
 ## Linux and Windows ports
+
+- [x] **Linux automated checks:** after `475e896`, openSUSE Tumbleweed 20261215 amd64. [Reproduction commands](video.md#linux-checks). Muted `TestLinuxVideoWindow` used a private KWin virtual Wayland output, XWayland and Xvfb, software and GLES at 1.25× UI scale. Wayland and XWayland also confirmed fullscreen and restore. All three reattached the paused view. `TestVideoComposition` verified clipped picture, black bars, translucent overlay and incremental damage on software and AMD radeonsi GLES. `TestLinuxSession` used a private D-Bus client. `TestLinuxVideoHTTP` checked an encoded query, range request, seek and sanitized HTTP 401 error. `TestLinuxFrames` checked flash pixels, actual timestamps, cancellation and EOF. Physical displays, real Localstream and audible checks remain open.
+- [x] **Linux output and retry:** [private PipeWire loopback](audio-followups.md#next-validation) verified the selected tones after switching both ways, half gain and mute. The HTTP test also checked truncation followed by a successful seek after reopening the same URL.
 
 - [ ] **Wayland:** verify native presentation, clipping and overlay stacking under a compositor. Test fractional scale, resize and fullscreen.
 - [ ] **X11:** check the same behavior on a native X11 session, including stacking, focus and window teardown. Record XWayland separately.
@@ -59,7 +62,7 @@ Build `examples/sound` and `examples/video` with `-background-playback`; add `-t
 
 These are follow-ups to the playback baseline. Decide release scope explicitly before treating them as blockers.
 
-- [ ] **System integration:** evaluate Linux MPRIS, macOS Now Playing/remote commands and browser Media Session. Test physical media keys on Windows. Add picture-in-picture separately from soundtrack-only playback.
+- [ ] **System integration:** evaluate macOS Now Playing/remote commands and browser Media Session. Test physical media keys on Linux and Windows. Add picture-in-picture separately from soundtrack-only playback.
 - [ ] **Streaming:** verify Localstream episodes, real subtitle URLs and multi-language responses when available. Test reconnect, token refresh and watch-history restoration in the application. Evaluate HLS/adaptive streaming after direct HTTP playback.
 - [ ] **Tracks and captions:** embedded subtitle discovery, styling and cue placement, language preferences and accessibility tracks. Separate external audio synchronization from embedded track switching.
 - [ ] **Sources:** Android document picker/content URIs, browser file selection and large assets without staging an entire copy.

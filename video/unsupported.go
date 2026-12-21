@@ -1,4 +1,4 @@
-//go:build (!js && (!windows || !amd64) && (!android || !cgo) && (!darwin || ios)) || gogpu || sdl3
+//go:build (!js && (!windows || !amd64) && (!linux || android) && (!android || !cgo) && (!darwin || ios)) || gogpu || sdl3
 
 package video
 

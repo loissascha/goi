@@ -100,7 +100,7 @@ func main() {
 				log.Print(err)
 			}
 		}
-		if runtime.GOOS == "js" || runtime.GOOS == "windows" {
+		if runtime.GOOS == "js" || runtime.GOOS == "windows" || runtime.GOOS == "linux" {
 			row := u.Columns(3)
 			row[0].TextField("url", "Video or subtitle URL", &stream, goi.TextFieldOptions{Password: true})
 			actions := row[1].Columns(2)

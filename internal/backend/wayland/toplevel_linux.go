@@ -121,6 +121,7 @@ func (c *client) configureTop(m message) error {
 		return errors.New("negative toplevel dimensions")
 	}
 	var state State
+	c.pendingSuspended = false
 	for i := 3; i < len(m)/4; i++ {
 		switch m.word(i) {
 		case 1:
@@ -129,6 +130,8 @@ func (c *client) configureTop(m message) error {
 			state.Fullscreen = true
 		case 4:
 			state.Focused = true
+		case 9:
+			c.pendingSuspended = true
 		}
 	}
 	c.pendingWidth, c.pendingHeight, c.pendingState = w, h, &state
@@ -148,6 +151,12 @@ func (c *client) applyConfigure() {
 	}
 	if c.pendingState != nil {
 		f.State = *c.pendingState
+		if c.suspended != c.pendingSuspended {
+			c.suspended = c.pendingSuspended
+			if c.geometry.Suspend != nil {
+				c.geometry.Suspend(c.suspended)
+			}
+		}
 	}
 	if bar := c.titleHeight(); bar != f.BarHeight {
 		f.Height += bar - f.BarHeight

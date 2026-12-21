@@ -44,6 +44,7 @@ type client struct {
 	preferred                                                        bool
 	normalWidth, normalHeight                                        int
 	pendingState                                                     *State
+	pendingSuspended, suspended                                      bool
 	decoration, pendingMode                                          uint32
 	clientSide                                                       bool
 	geometry                                                         Options
@@ -352,6 +353,7 @@ func (c *client) bind(m message) error {
 		target = &c.tablet.manager
 	case "xdg_wm_base":
 		target = &c.wm
+		version = min(6, m.word(len(m)/4-1)) // xdg_toplevel.state.suspended
 	case "zxdg_exporter_v2":
 		target = &c.exporter
 	case "zxdg_decoration_manager_v1":

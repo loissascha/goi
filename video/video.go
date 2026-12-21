@@ -1,4 +1,4 @@
-// Package video provides playback on Android, macOS (Cocoa), Windows amd64 (Win32) and Web.
+// Package video provides playback on Linux, Android, macOS (Cocoa), Windows amd64 (Win32) and Web.
 // Only one view can be visible at a time in each window.
 package video
 
@@ -55,6 +55,7 @@ type Player struct {
 	stopSubtitle  func()
 	subtitleErr   error
 	frameReader   chan struct{}
+	notify        chan struct{} // asynchronous decoder, including while minimized
 }
 
 var nextID atomic.Int32
@@ -125,14 +126,14 @@ func (p *Player) State() State {
 func (p *Player) Play()  { p.setPlaying(true) }
 func (p *Player) Pause() { p.setPlaying(false) }
 
-// BackgroundPlaybackSupported reports support for minimized Win32 playback
+// BackgroundPlaybackSupported reports support for minimized Linux or Win32 playback
 // or an Android build with goi-android -background-playback.
 func BackgroundPlaybackSupported() bool {
-	return supported && runtime.GOOS == "windows" || playback.BackgroundEnabled()
+	return supported && (runtime.GOOS == "windows" || runtime.GOOS == "linux") || playback.BackgroundEnabled()
 }
 
 // SetBackgroundPlayback keeps an already playing soundtrack running when
-// Android hides the Activity or the Win32 window is minimized.
+// Android hides the Activity or the Linux or Win32 window is minimized.
 func (p *Player) SetBackgroundPlayback(enabled bool) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -143,7 +144,7 @@ func (p *Player) SetBackgroundPlayback(enabled bool) error {
 		return ErrUnsupported
 	}
 	p.background = enabled
-	p.wake.RequestRedraw()
+	p.changed()
 	return nil
 }
 
@@ -153,7 +154,7 @@ func (p *Player) SetVolume(volume float32) {
 	defer p.mu.Unlock()
 	if p.id != 0 && !math.IsNaN(float64(volume)) {
 		p.volume = min(1, max(0, volume))
-		p.wake.RequestRedraw()
+		p.changed()
 	}
 }
 
@@ -164,7 +165,7 @@ func (p *Player) SetSpeed(speed float32) {
 	defer p.mu.Unlock()
 	if p.id != 0 && !math.IsNaN(float64(speed)) {
 		p.speed = min(2, max(.5, speed))
-		p.wake.RequestRedraw()
+		p.changed()
 	}
 }
 
@@ -175,6 +176,14 @@ func (p *Player) setPlaying(play bool) {
 		return
 	}
 	p.setPlayingLocked(play)
+	p.changed()
+}
+
+func (p *Player) changed() {
+	select {
+	case p.notify <- struct{}{}:
+	default:
+	}
 	p.wake.RequestRedraw()
 }
 
@@ -193,7 +202,7 @@ func (p *Player) Seek(at time.Duration) {
 		return
 	}
 	p.seekTo(at)
-	p.wake.RequestRedraw()
+	p.changed()
 }
 
 func (p *Player) seekTo(at time.Duration) {
@@ -218,7 +227,7 @@ func (p *Player) Close() error {
 	p.tracks, p.selected = nil, nil
 	p.audio = backend.AudioSelection{}
 	p.state = State{Err: os.ErrClosed}
-	p.wake.RequestRedraw()
+	p.changed()
 	if p.cleanup != nil {
 		return p.cleanup()
 	}

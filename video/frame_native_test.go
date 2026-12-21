@@ -1,4 +1,4 @@
-//go:build amd64 && !gogpu && !sdl3
+//go:build ((windows && amd64) || (linux && !android)) && !gogpu && !sdl3
 
 package video
 
@@ -8,14 +8,26 @@ import (
 	"image"
 	"io"
 	"os"
+	"runtime"
 	"testing"
 	"time"
 )
 
 func TestWindowsFrames(t *testing.T) {
-	if os.Getenv("GOI_TEST_WIN32") != "1" {
+	if runtime.GOOS != "windows" || os.Getenv("GOI_TEST_WIN32") != "1" {
 		t.Skip("requires Media Foundation")
 	}
+	checkFrames(t)
+}
+
+func TestLinuxFrames(t *testing.T) {
+	if runtime.GOOS != "linux" || os.Getenv("GOI_TEST_VIDEO") != "1" {
+		t.Skip("requires FFmpeg and ffprobe")
+	}
+	checkFrames(t)
+}
+
+func checkFrames(t *testing.T) {
 	p, err := Open("../examples/video/check.mp4")
 	if err != nil {
 		t.Fatal(err)

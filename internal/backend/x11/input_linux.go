@@ -139,10 +139,22 @@ func (c *client) event(event xgb.Event) error {
 	c.pacer.Wake()
 	switch e := event.(type) {
 	case x.MapNotifyEvent:
+		if e.Window != c.win {
+			return nil
+		}
 		c.mapped = true
+		if c.opts.Suspend != nil {
+			c.opts.Suspend(false)
+		}
 	case x.UnmapNotifyEvent:
+		if e.Window != c.win {
+			return nil
+		}
 		c.endDrag()
 		c.mapped = false
+		if c.opts.Suspend != nil {
+			c.opts.Suspend(true)
+		}
 	case x.DestroyNotifyEvent:
 		c.closed = true
 	case x.ExposeEvent:

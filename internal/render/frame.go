@@ -25,6 +25,7 @@ type Batch struct {
 
 // Frame owns reusable storage. Coordinates and clips are in physical pixels.
 type Frame struct {
+	Video        VideoFrame
 	LinearImages bool // active renderer supports per-batch bilinear filtering
 	Bounds       image.Rectangle
 	Background   FloatColor
@@ -36,6 +37,14 @@ type Frame struct {
 	ImageVersion uint64
 	gpuVertices  []Vertex
 	Pixels       *image.RGBA
+}
+
+// VideoFrame is separate from the atlas. Box is the full fitted picture,
+// even when only part of it intersects the Clear batch.
+type VideoFrame struct {
+	Pixels   *image.RGBA
+	Box      image.Rectangle
+	Sequence uint64
 }
 
 // PixelCapacity keeps nearby resize steps in the same allocation. Allocate

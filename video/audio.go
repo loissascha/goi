@@ -46,6 +46,6 @@ func (p *Player) SelectAudioTrack(id int) error {
 	}
 	p.audioID = id
 	p.audio.Err = nil
-	p.wake.RequestRedraw()
+	p.changed()
 	return nil
 }

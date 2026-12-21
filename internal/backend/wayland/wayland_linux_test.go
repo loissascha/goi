@@ -80,6 +80,27 @@ func TestConfigureAndInputBeforeFrame(t *testing.T) {
 	}
 }
 
+func TestSuspendAtConfigureBoundary(t *testing.T) {
+	c, _ := pair(t)
+	c.frame = Frame{Width: 640, Height: 480}
+	var changes []bool
+	c.initToplevel(Options{Width: 640, Height: 480, Suspend: func(hidden bool) {
+		changes = append(changes, hidden)
+	}})
+	for _, top := range []message{words(0, 0, 4, 9), words(0, 0, 4, 9), words(0, 0, 0)} {
+		before := len(changes)
+		if err := c.dispatch(c.top, 0, top); err != nil || len(changes) != before {
+			t.Fatal("premature suspension", changes, err)
+		}
+		if err := c.dispatch(c.shell, 0, words(88)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(changes) != 2 || !changes[0] || changes[1] {
+		t.Fatal(changes)
+	}
+}
+
 func TestWindowStateAtConfigureBoundary(t *testing.T) {
 	c, server := pair(t)
 	c.frame = Frame{Width: 640, Height: 480}

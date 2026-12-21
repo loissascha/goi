@@ -5,6 +5,7 @@ package gles
 
 import (
 	"fmt"
+	"image"
 	"runtime"
 	"strings"
 	"sync"
@@ -37,6 +38,9 @@ type Device struct {
 	width, height                     int
 	sizeLocation                      int32
 	filterLocation                    int32
+	videoLocation                     int32
+	texture, videoTexture             uint32
+	videoSize                         image.Point
 	name                              string
 	readBGRA                          bool
 }

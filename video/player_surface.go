@@ -1,4 +1,4 @@
-//go:build (js || (windows && amd64) || (darwin && !ios)) && !sdl3 && !gogpu
+//go:build (js || (linux && !android) || (windows && amd64) || (darwin && !ios)) && !sdl3 && !gogpu
 
 package video
 
@@ -12,6 +12,18 @@ import (
 )
 
 const supported = true
+
+func drawCaption(u *goi.UI, box image.Rectangle, text string, w, h float32) {
+	scale := u.Scale()
+	cx, cy := float32(box.Min.X+box.Max.X)/(2*scale), float32(box.Min.Y+box.Max.Y)/(2*scale)
+	size := max(float32(14), h*.052)
+	style := goi.LabelStyle{Text: goi.Color{R: 255, G: 255, B: 255, A: 255}, Align: goi.AlignCenter, FontSize: size, Wrap: true}
+	b := u.MeasureText(text, style)
+	b.W = min(w*.9, b.W+size)
+	b.X, b.Y = cx-b.W/2, cy+h*.44-b.H
+	u.DrawRect(b, goi.Color{A: 200}, 4)
+	u.DrawText(text, b, style)
+}
 
 func (p *Player) present(u *goi.UI, r *goi.Renderer, b goi.Rect) {
 	px := func(v float32) int { return int(math.Round(float64(v * u.Scale()))) }

@@ -28,5 +28,5 @@ func (p *Player) transport(action, milliseconds int) {
 	default:
 		return
 	}
-	p.wake.RequestRedraw()
+	p.changed()
 }

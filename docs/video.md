@@ -1,8 +1,39 @@
-# Video playback (Android, macOS, Windows and Web)
+# Video playback (Linux, Android, macOS, Windows and Web)
 
 [Platform coverage, porting steps and release checks](media-release.md) · [Android background playback](#background-playback)
 
-The optional `github.com/loissascha/goi/video` package plays one video per window on Android, macOS (Cocoa), Windows amd64 (Win32) and Web. Other targets, including the SDL3 and GoGPU backends, return `video.ErrUnsupported` when opening a player. Each platform's player handles decoding and synchronized audio independently of `goi/sound`. Container and codec support depend on the device.
+The optional `github.com/loissascha/goi/video` package plays one video per window on Linux (Wayland and X11), Android, macOS (Cocoa), Windows amd64 (Win32) and Web. Other targets, including the SDL3 and GoGPU backends, return `video.ErrUnsupported` when opening a player. Each platform's player handles decoding and synchronized audio independently of `goi/sound`. Container and codec support depend on the device.
+
+## Linux
+
+```sh
+CGO_ENABLED=0 go run -tags goiwayland ./examples/video
+CGO_ENABLED=0 go run -tags goix11 ./examples/video -renderer gles
+go run ./examples/video -subtitle examples/video/german.srt examples/video/check.mp4
+```
+
+The default combined build chooses [Wayland or X11](backends.md#linux-wayland-and-x11). Both support software and GLES. The first visible view loads GStreamer 1.x (`libgstapp-1.0.so.0`) at runtime. Package the base and good plugins for `playbin`, `appsink`, conversion, audio output, MP4 and HTTP(S), plus decoders for your media. The fixture needs H.264 and AAC, commonly supplied by the GStreamer libav plugin. Check your distribution's codec packages. No GStreamer headers or C compiler are needed to build. Check `p.State().Err` after presenting the view for missing plugins or a failed source.
+
+GStreamer schedules the picture and sound together. A worker supplies the latest RGBA picture to Goi, which draws the fitted image, captions and controls in order. GLES uploads a separate video texture; software scales into the window buffer. Both paths copy decoded pixels. The masked URL field accepts a direct HTTP(S) stream or a sidecar subtitle URL. You can also pass `-` and supply the stream URL on stdin. Use HTTPS for credentials and a server with byte-range support for seeking.
+
+X11 unmapping and Wayland `xdg_toplevel` suspension release the decoder by default. Returning prepares the picture paused. On Wayland, a compositor can suspend a fully covered window and older compositors may never signal suspension. Focus loss alone leaves playback unchanged. Set `p.SetBackgroundPlayback(true)` to keep the playback clock and soundtrack active during suspension. Removing the view or closing the window still releases the player.
+
+When a session bus is available the player registers an MPRIS session. It exposes a generic “Video” title, position, duration, volume and rate. Desktop clients can play, pause, toggle, stop, skip or set the position. The source path and URL stay out of MPRIS metadata. If the shell forwards media keys to the focused window, Goi also handles Play/Pause, Pause, Stop and ten-second rewind or forward steps directly.
+
+### Linux checks
+
+```sh
+GOI_TEST_VIDEO=1 go test -count=1 -race ./video
+sh scripts/check-linux-audio.sh
+GOI_TEST_MPRIS=1 dbus-run-session -- go test -count=1 ./video -run LinuxSession
+GOI_GLES_LIVE=1 EGL_PLATFORM=surfaceless go test -count=1 ./internal/render/gles -run VideoComposition
+GOI_TEST_VIDEO_WINDOW=1 CGO_ENABLED=0 go test -count=1 -tags goiwayland ./video -run LinuxVideoWindow
+GOI_TEST_VIDEO_WINDOW=1 CGO_ENABLED=0 go test -count=1 -tags goix11 ./video -run LinuxVideoWindow
+```
+
+The first command uses a synchronized fake audio sink and requires FFmpeg for the frame checks. The last two open muted windows on the selected display. Use an unlocked session where the compositor delivers frame callbacks. Set `GOI_TEST_VIDEO_FULLSCREEN=1` alongside `GOI_TEST_VIDEO_WINDOW=1` to exercise fullscreen and restore with a window manager. Check the [media release checklist](media-release.md) separately for audible playback and physical displays.
+
+The [loopback script](../scripts/check-linux-audio.sh) uses `dbus-run-session`, PipeWire, `pipewire-pulse`, WirePlumber's `policy` profile, `pactl` and GStreamer's `pulsesink`. It starts a private server with a null sink and records only its monitor. It checks which tones reach the output after track changes, gain and mute, and reports their timing relative to decoded flashes. Speaker, Bluetooth and display latency are outside this measurement. On non-seekable streams buffered audio may finish before a track change takes effect; paused changes wait for Play.
 
 ## Windows
 
@@ -22,9 +53,9 @@ If HTTP(S) preparation or active playback stalls for 20 seconds, check `State().
 
 ## Frame extraction
 
-On Win32 amd64, call `frame, err := p.FrameAt(ctx, 5*time.Second, image.Pt(160, 90))` on a worker. `frame.Image` is a caller-owned NRGBA still fitted inside the bounds without enlargement. Use `image.Point{}` for full resolution. `Position` is relative to the first video sample; `Timestamp` preserves the native presentation time. The reader returns the first sample at or after the request (1 µs rounding tolerance), or `io.EOF`.
+On Linux or Win32 amd64, call `frame, err := p.FrameAt(ctx, 5*time.Second, image.Pt(160, 90))` on a worker. `frame.Image` is a caller-owned NRGBA still fitted inside the bounds without enlargement. Use `image.Point{}` for full resolution. `Position` is relative to the first video sample; `Timestamp` preserves the native presentation time. The reader returns the first sample at or after the request (1 µs rounding tolerance), or `io.EOF`.
 
-Each request opens a separate Source Reader without moving playback. Requests serialize per player. Cancel obsolete requests when scrubbing; a synchronous native read may finish before cancellation takes effect. Local files and `OpenReader` clips work. Remote URLs and other backends return `ErrUnsupported`.
+Windows opens a separate Media Foundation Source Reader. Linux runs `ffprobe` and `ffmpeg` from `PATH` for each request, independently of GStreamer. Use a recent FFmpeg with PNG encoding, `showinfo` and `-fps_mode`. Requests serialize per player without moving playback. Cancel obsolete requests when scrubbing; a synchronous native read may finish before cancellation takes effect. Local files and `OpenReader` clips work. Remote URLs and other backends return `ErrUnsupported`.
 
 ## Web
 
@@ -90,7 +121,7 @@ return goi.Run(goi.Options{Title: "Player", OnDemand: true}, func(u *goi.UI) {
 
 Open once outside layout. `Open` accepts a native file path or a direct HTTP(S) URL. For embedded data use `video.OpenReader(bytes.NewReader(clip))`; this copies the clip to a temporary file or browser Blob released by `Close`. Preparation begins when the view is visible. Check `p.State().Err` for asynchronous errors. `Play`, `Pause` and `Seek(time.Duration)` work with custom controls. State includes position, duration, readiness, playback, buffering and completion. Progress updates wake on-demand windows during playback.
 
-Video views scale the picture to fit. Removing the view or scrolling it fully out of sight interrupts playback. Android's [background option](#background-playback) handles Activity pause, not removal from the layout. Playback seeks are not frame-accurate and there is no decoded-frame API.
+Video views scale the picture to fit. Removing the view or scrolling it fully out of sight interrupts playback. Android's [background option](#background-playback) handles Activity pause, not removal from the layout. Playback seeks are approximate. For independent stills see [frame extraction](#frame-extraction).
 
 ## Custom overlays
 

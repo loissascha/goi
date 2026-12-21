@@ -19,7 +19,7 @@ type Frame struct {
 // full resolution; otherwise the picture fits inside size without enlargement.
 // Call on a worker and cancel obsolete scrub requests. A native read already
 // in progress can finish before cancellation takes effect. Only local files
-// and staged clips on Win32 amd64 are supported. Other sources and backends
+// and staged clips on Linux and Win32 amd64 are supported. Other sources and backends
 // return ErrUnsupported. Time is relative to the first video sample. The
 // result is the first frame at or after at (within 1 µs of rounding), or
 // io.EOF if no such frame exists.
