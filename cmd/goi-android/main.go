@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"text/template"
 )
@@ -43,6 +44,11 @@ var playbackJava []byte
 //go:embed GoiCamera.java
 var cameraJava []byte
 
+const (
+	defaultMinSDK = 24
+	targetSDK     = 35
+)
+
 var abis = map[string][2]string{
 	"arm64-v8a":   {"arm64", "aarch64-linux-android"},
 	"armeabi-v7a": {"arm", "armv7a-linux-androideabi"},
@@ -53,6 +59,7 @@ func main() {
 	id := flag.String("id", "io.goi.demo", "Android application ID")
 	name := flag.String("name", "Goi", "launcher label")
 	out := flag.String("o", "dist/android/app.apk", "output debug APK")
+	minSDK := flag.Int("min-sdk", defaultMinSDK, fmt.Sprintf("minimum Android API level (%d–%d)", defaultMinSDK, targetSDK))
 	abi := flag.String("abi", "arm64-v8a,x86_64", "comma-separated Android ABIs: arm64-v8a, armeabi-v7a, x86_64")
 	internet := flag.Bool("internet", false, "request android.permission.INTERNET for network access")
 	httpHost := flag.String("http-host", "", "allow cleartext HTTP to one development host (requires -internet)")
@@ -67,7 +74,7 @@ func main() {
 	} else if flag.NArg() > 1 {
 		log.Fatal("usage: goi-android [options] [main-package]")
 	}
-	app := manifestOptions{ID: *id, Name: *name, Internet: *internet, HTTPHost: *httpHost, Microphone: *microphone, Camera: *camera, TV: *tv, BackgroundPlayback: *background}
+	app := manifestOptions{ID: *id, Name: *name, MinSDK: *minSDK, Internet: *internet, HTTPHost: *httpHost, Microphone: *microphone, Camera: *camera, TV: *tv, BackgroundPlayback: *background}
 	if err := build(pkg, app, *out, strings.Split(*abi, ",")); err != nil {
 		log.Fatal(err)
 	}
@@ -94,6 +101,7 @@ func latest(dir, tool string) (string, error) {
 }
 
 type manifestOptions struct {
+	MinSDK             int
 	BackgroundPlayback bool
 	ID, Name           string
 	Internet           bool
@@ -104,6 +112,9 @@ type manifestOptions struct {
 }
 
 func (app manifestOptions) render() ([]byte, error) {
+	if app.MinSDK < defaultMinSDK || app.MinSDK > targetSDK {
+		return nil, fmt.Errorf("-min-sdk must be between %d and %d, got %d", defaultMinSDK, targetSDK, app.MinSDK)
+	}
 	if app.HTTPHost != "" && (!app.Internet || !regexp.MustCompile(`^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*$`).MatchString(app.HTTPHost)) {
 		return nil, fmt.Errorf("-http-host requires -internet and one bare hostname or IPv4 address")
 	}
@@ -116,7 +127,10 @@ func (app manifestOptions) render() ([]byte, error) {
 	}
 	app.Name = label.String()
 	t := template.Must(template.New("manifest").Parse(manifest))
-	if err := t.Execute(&xmlFile, app); err != nil {
+	if err := t.Execute(&xmlFile, struct {
+		manifestOptions
+		TargetSDK int
+	}{app, targetSDK}); err != nil {
 		return nil, err
 	}
 	return xmlFile.Bytes(), nil
@@ -139,7 +153,7 @@ func build(pkg string, app manifestOptions, out string, targets []string) error 
 		return err
 	}
 	tools := filepath.Dir(aapt)
-	jar := filepath.Join(sdk, "platforms", "android-35", "android.jar")
+	jar := filepath.Join(sdk, "platforms", "android-"+strconv.Itoa(targetSDK), "android.jar")
 	if _, err := os.Stat(jar); err != nil {
 		return err
 	}
@@ -171,18 +185,22 @@ func build(pkg string, app manifestOptions, out string, targets []string) error 
 			return err
 		}
 	}
+	minAPI := strconv.Itoa(app.MinSDK)
 	for _, abi := range targets {
 		target, ok := abis[abi]
 		if !ok {
 			return fmt.Errorf("unsupported ABI: %q", abi)
 		}
-		rel := filepath.Join("toolchains", "llvm", "prebuilt", runtime.GOOS+"-x86_64", "bin", target[1]+"24-clang")
+		rel := filepath.Join("toolchains", "llvm", "prebuilt", runtime.GOOS+"-x86_64", "bin", target[1]+minAPI+"-clang")
 		cc := filepath.Join(os.Getenv("ANDROID_NDK_HOME"), rel)
 		if os.Getenv("ANDROID_NDK_HOME") == "" {
 			cc, err = latest(filepath.Join(sdk, "ndk"), rel)
 			if err != nil {
 				return err
 			}
+		}
+		if _, err := exec.LookPath(cc); err != nil {
+			return fmt.Errorf("NDK compiler for %s API %s: %w", abi, minAPI, err)
 		}
 		env := append(os.Environ(), "GOOS=android", "GOARCH="+target[0], "CGO_ENABLED=1", "CC="+cc)
 		if target[0] == "arm" {
@@ -228,7 +246,7 @@ func build(pkg string, app manifestOptions, out string, targets []string) error 
 	if err != nil {
 		return err
 	}
-	if err = run(nil, filepath.Join(tools, "d8"), append([]string{"--lib", jar, "--min-api", "24", "--output", tmp}, classes...)...); err != nil {
+	if err = run(nil, filepath.Join(tools, "d8"), append([]string{"--lib", jar, "--min-api", minAPI, "--output", tmp}, classes...)...); err != nil {
 		return err
 	}
 	link := []string{"link", "-I", jar, "--manifest", path("AndroidManifest.xml"), "-o", path("base.apk")}

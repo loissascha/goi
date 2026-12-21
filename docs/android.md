@@ -51,6 +51,7 @@ The first build creates a debug signing key in `goi/android/debug.keystore` unde
 | `-id` | `io.goi.demo` | Android application ID. Use a distinct ID per app. This controls installation and private data independently of `goi.Options.AppID`. |
 | `-name` | `Goi` | Launcher label. Quote names containing spaces. |
 | `-o` | `dist/android/app.apk` | Output APK path. |
+| `-min-sdk` | `24` | Minimum Android API level for this APK, from 24 through 35. |
 | `-abi` | `arm64-v8a,x86_64` | Comma-separated architectures. Add `armeabi-v7a` for 32-bit ARM devices, or select a single ABI to shorten rebuilds. |
 | `-internet` | `false` | Enable [Internet access](#internet-access) for the application. |
 | `-microphone` | `false` | Allow runtime permission requests for [microphone input](sound.md#microphone-input). |
@@ -59,7 +60,19 @@ The first build creates a debug signing key in `goi/android/debug.keystore` unde
 | `-http-host` | unset | With `-internet`, opt one development hostname or IPv4 address into Android's cleartext policy for [native video playback](video.md). No scheme, port or wildcard. |
 | `-tv` | `false` | Also list the app in the [Android TV launcher](#android-tv-and-remote-navigation) with a generated debug banner. |
 
-Put flags before the main package (default `.`). The minimum Android version is 7.0 (API 24); the APK targets API 35. A plain `go build` does not package an Activity, manifest or signed APK.
+Put flags before the main package (default `.`). A plain `go build` does not package an Activity, manifest or signed APK.
+
+### Minimum Android version
+
+Goi defaults to Android 7.0 (API 24). Raise the minimum if your app or a dependency requires a newer Android API. For example, to require Android 11:
+
+```sh
+go run ./cmd/goi-android -min-sdk 30 -id io.goi.tasks -name Tasks ./examples/todo
+```
+
+The builder uses this level for the APK manifest, NDK compiler and D8. Install an NDK with a matching compiler for each requested ABI. The compile and target SDK stay at API 35. Older devices cannot install the APK or update to it. This also applies to `-tv`: the tested API 28 Fire TV Stick needs a minimum of 28 or lower and `armeabi-v7a` support.
+
+To check compatibility, boot an Android 7.0 x86_64 emulator (`system-images;android-24;default;x86_64`) and an API 30+ x86_64 emulator. From the repository root run `sh scripts/check-android-sdk.sh emulator-5554` once per emulator, using its serial from `adb devices`. The script launches the default Tasks APK, checks that Android 7 rejects the API 30 update and that newer devices launch it, then removes the test app.
 
 ## Your own Go module
 
@@ -199,7 +212,7 @@ Use `-s emulator-5554` with the actual serial if more than one emulator or TCP d
 
 The experimental `-tv` option keeps the phone launcher entry, adds `LEANBACK_LAUNCHER` and generates a 320×180 debug banner from `-name`. Leanback and touchscreen hardware are both optional. Apps must provide a complete remote-only workflow themselves. See [TV readiness](device-roadmap.md#android-tv-readiness).
 
-Some Android TV and Fire OS devices support only 32-bit apps even on a 64-bit CPU. Check `adb shell getprop ro.product.cpu.abilist` for supported app architectures and `adb shell getprop ro.build.version.sdk` for the API level (minimum 24). For a single APK covering both ARM variants and x86_64, add `-abi armeabi-v7a,arm64-v8a,x86_64` before the package path. A Fire TV Stick (AFTSSS, API 28) selected `armeabi-v7a` from this APK and passed the physical remote checklist.
+Some Android TV and Fire OS devices support only 32-bit apps even on a 64-bit CPU. Check `adb shell getprop ro.product.cpu.abilist` for supported app architectures and `adb shell getprop ro.build.version.sdk` for the API level ([default minimum 24](#minimum-android-version)). For a single APK covering both ARM variants and x86_64, add `-abi armeabi-v7a,arm64-v8a,x86_64` before the package path. A Fire TV Stick (AFTSSS, API 28) selected `armeabi-v7a` from this APK and passed the physical remote checklist.
 
 On Apple silicon, install an Android TV ARM64 image and create a 1080p virtual device. For Intel/AMD hosts use an available x86_64 image instead.
 

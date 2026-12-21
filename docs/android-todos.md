@@ -6,6 +6,7 @@
 
 ## App development
 
+- [x] **Configurable minimum SDK.** [The emulator check](android.md#minimum-android-version) launched Tasks with the default API 24 minimum on API 24 and 37 x86_64. API 24 rejected the `-min-sdk 30` update with `INSTALL_FAILED_OLDER_SDK`; API 37 installed and launched it. Both builds targeted API 35.
 - [x] **Internet permission (after v1.8.0).** Add opt-in [`-internet`](android.md#internet-access) and preserve the permission-free default. On an Android 37.1 x86_64 emulator the network check returned `HTTPS: 200 OK` with verified TLS, including from a separate module pinned to v1.8.0. The control build without the flag failed DNS lookup.
 - [ ] **Network reliability on hardware.** Try the [network check](android.md#test-a-connection) on Wi-Fi and mobile data. Disable connectivity, verify a useful error and retry after reconnecting. Check an existing app's API calls after backgrounding and resuming.
 - [x] **Documents and sharing.** [Open, Save as and Share](android.md#open-save-and-share-documents) passed on an Android 17 emulator with Downloads, multiple selection, cancellation, an 8 MiB project and a separate receiver. [Test details](editor-followups.md#android-prototype).
