@@ -98,6 +98,27 @@ On TV, use Left/Right to move across the toolbar without changing volume. Press 
 
 The underlying `u.Stack(height, layers...)` also works without video. Each callback starts at the same origin and is clipped to the row and its parent viewport. Layers paint in order and reserve the row only once. Use a non-interactive background behind controls.
 
+## Embedded audio tracks
+
+After preparation, `p.AudioTracks()` lists the choices exposed by the decoder. `video.Controls` adds a cycling **Audio** button when there are multiple choices. The expanded example offers a menu. Switch while playing or paused without reopening the video, seeking or changing subtitles.
+
+```go
+// In a custom controls layout:
+for _, track := range p.AudioTracks() {
+    if u.Button(fmt.Sprintf("audio-%d", track.ID), track.Label) {
+        if err := p.SelectAudioTrack(track.ID); err != nil {
+            log.Print(err)
+        }
+    }
+}
+```
+
+`p.State().AudioTrackID` is the decoder's current choice (zero if unknown). `AudioTrackErr` reports asynchronous selection failures separately from video errors. Use the IDs for this player only. `Language` may be a locale tag, a three-letter language code or unknown. Do not rely on labels being unique.
+
+The HTTP response or file must contain the alternate tracks. A server that sends only one language must offer another stream or include the other tracks before a client can select them. On the Web, this requires `HTMLMediaElement.audioTracks`. Safari exposes it; browsers without it still play their default audio. This API does not mix external sound files.
+
+Try the embedded clip: the English-tagged AAC track plays one high beep per second, the German-tagged track two lower beeps. Check both directions while playing, then pause, switch again and resume at the same position.
+
 ## Subtitles
 
 Register tracks once after opening the player. `video.Controls` automatically adds a button that cycles through the tracks in registration order and back to Off. Subtitles start off unless you select a track.
@@ -150,6 +171,9 @@ Regenerate the 30-second test pattern in `examples/video` with FFmpeg:
 ```sh
 ffmpeg -f lavfi -i 'testsrc=size=640x360:rate=24:duration=30' \
   -f lavfi -i 'aevalsrc=0.035*sin(2*PI*660*t)*lt(mod(t\,1)\,0.07):s=44100:d=30' \
+  -f lavfi -i 'aevalsrc=0.035*sin(2*PI*330*t)*(lt(mod(t\,1)\,0.07)+between(mod(t\,1)\,0.16\,0.23)):s=44100:d=30' \
+  -map 0:v -map 1:a -map 2:a -metadata:s:a:0 language=eng -metadata:s:a:1 language=deu \
+  -disposition:a:0 default -disposition:a:1 0 \
   -vf 'drawbox=x=10:y=10:w=60:h=60:color=white:t=fill:enable=lt(mod(t\,1)\,0.07),format=yuv420p' \
   -c:v libx264 -crf 26 -g 24 -c:a aac -movflags +faststart check.mp4
 ```

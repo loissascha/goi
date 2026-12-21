@@ -41,6 +41,8 @@ var loadVideo = sync.OnceValue(func() error {
 // All AVFoundation objects live on the AppKit thread. A separate masking
 // layer clips scrolling content without rescaling the player's full bounds.
 type videoSurface struct {
+	audio                   backend.AudioSelection
+	audioID                 int
 	speed, volume           float32
 	player, mask, layer     id
 	owner, serial           int32
@@ -76,6 +78,7 @@ func (v *videoSurface) close() {
 	msg(v.layer, "release")
 	msg(v.caption, "release")
 	v.caption, v.captionText = 0, ""
+	v.audio, v.audioID = backend.AudioSelection{}, 0
 	msg(v.mask, "release")
 	msg(v.player, "release")
 	v.detach()
@@ -206,6 +209,34 @@ func (v *videoSurface) showCaption(value string) {
 	msg(v.caption, "setFrame:", rect{picture.X + (picture.W-width)/2, picture.Y + picture.H*.06, width, height})
 }
 
+func (v *videoSurface) audioSelection(item id, requested int) backend.AudioSelection {
+	group := msg(msg(item, "asset"), "mediaSelectionGroupForMediaCharacteristic:", str("AVMediaCharacteristicAudible"))
+	if group == 0 {
+		return backend.AudioSelection{}
+	}
+	options := msg(group, "options")
+	n := int(msg(options, "count"))
+	if len(v.audio.Options) != n {
+		v.audio.Options = make([]backend.AudioOption, n)
+		for i := range n {
+			opt := msg(options, "objectAtIndex:", i)
+			v.audio.Options[i] = backend.AudioOption{Label: text(msg(opt, "displayName")), Language: text(msg(opt, "extendedLanguageTag"))}
+		}
+	}
+	if requested != v.audioID && requested > 0 && requested <= n {
+		msg(item, "selectMediaOption:inMediaSelectionGroup:", msg(options, "objectAtIndex:", requested-1), group)
+		v.audioID = requested
+	}
+	selected := msg(msg(item, "currentMediaSelection"), "selectedMediaOptionInMediaSelectionGroup:", group)
+	v.audio.Selected = 0
+	if selected != 0 {
+		if index := int(msg(options, "indexOfObject:", selected)); index >= 0 && index < n {
+			v.audio.Selected = index + 1
+		}
+	}
+	return v.audio
+}
+
 func (v *videoSurface) update(c Video) VideoState {
 	item := msg(v.player, "currentItem")
 	if msg(item, "status") == 2 || msg(v.player, "status") == 2 {
@@ -219,6 +250,7 @@ func (v *videoSurface) update(c Video) VideoState {
 		return VideoState{Position: c.Seek}
 	}
 	s := VideoState{Ready: true, Duration: objc.Send[mediaTime](item, sel("duration")).duration()}
+	s.Audio = v.audioSelection(item, c.AudioID)
 	if v.serial != c.Serial {
 		v.serial, v.ended = c.Serial, false
 		at := mediaTime{Value: c.Seek.Milliseconds(), Scale: 1000, Flags: 1}

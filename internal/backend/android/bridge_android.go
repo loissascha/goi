@@ -30,6 +30,8 @@ static void textCopy(JNIEnv *env, jbyteArray str, int n, void *dst) {
 import "C"
 
 import (
+	"encoding/json"
+	"errors"
 	"image"
 	"math"
 	"time"
@@ -49,7 +51,7 @@ func Java_io_goi_GoiVideo_command(env *C.JNIEnv, cls C.jclass, dst C.jintArray) 
 		v = w.video
 		return false, nil
 	})
-	values := [15]C.jint{C.jint(v.ID), 0, C.jint(v.Seek), C.jint(v.Serial),
+	values := [16]C.jint{C.jint(v.ID), 0, C.jint(v.Seek), C.jint(v.Serial),
 		C.jint(v.Box.Min.X), C.jint(v.Box.Min.Y), C.jint(v.Box.Max.X), C.jint(v.Box.Max.Y),
 		C.jint(v.Clip.Min.X), C.jint(v.Clip.Min.Y), C.jint(v.Clip.Max.X), C.jint(v.Clip.Max.Y)}
 	if v.Play {
@@ -59,7 +61,32 @@ func Java_io_goi_GoiVideo_command(env *C.JNIEnv, cls C.jclass, dst C.jintArray) 
 		values[12] = 1
 	}
 	values[13], values[14] = C.jint(v.Volume*1000+.5), C.jint(v.Speed*1000+.5)
+	values[15] = C.jint(v.AudioID)
 	return C.videoData(env, dst, &values[0], C.jint(len(values)), unsafe.Pointer(unsafe.StringData(v.Source)), C.jint(len(v.Source)))
+}
+
+//export Java_io_goi_GoiVideo_audioTracks
+func Java_io_goi_GoiVideo_audioTracks(env *C.JNIEnv, cls C.jclass, id, selected C.jint, failed C.jboolean, data C.jbyteArray) {
+	n := C.textLength(env, data)
+	buf := make([]byte, n)
+	C.textCopy(env, data, n, unsafe.Pointer(unsafe.SliceData(buf)))
+	var languages []string
+	if json.Unmarshal(buf, &languages) != nil {
+		return
+	}
+	a := backend.AudioSelection{Selected: int(selected)}
+	for _, lang := range languages {
+		a.Options = append(a.Options, backend.AudioOption{Language: lang})
+	}
+	if failed != 0 {
+		a.Err = errors.New("video: Android audio track unavailable")
+	}
+	dispatch(func(w *Window) (bool, error) {
+		if w.video.ID == int32(id) && w.reportAudio != nil {
+			w.reportAudio(a)
+		}
+		return false, nil
+	})
 }
 
 //export Java_io_goi_GoiVideo_subtitle

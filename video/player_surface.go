@@ -22,11 +22,13 @@ func (p *Player) present(u *goi.UI, r *goi.Renderer, b goi.Rect) {
 	}
 	r.ClearVideo(clip)
 	s := r.PresentVideo(backend.Video{
-		ID: p.id, Source: p.source, Box: box, Clip: clip,
+		AudioID: p.audioID,
+		ID:      p.id, Source: p.source, Box: box, Clip: clip,
 		Play: p.play, Seek: p.seek, Serial: p.serial, Detach: p.detach,
 		Subtitles: p.activeTrack(),
 		Volume:    p.volume, Speed: p.speed,
 	})
+	p.audio = s.Audio
 	p.state = State{Position: s.Position, Duration: s.Duration, Ready: s.Ready,
 		Playing: s.Playing, Buffering: s.Buffering, Ended: s.Ended, Err: s.Err}
 	if s.Err != nil || s.Ended || s.Interrupted {

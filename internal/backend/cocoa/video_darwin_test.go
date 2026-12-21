@@ -57,6 +57,10 @@ func exerciseVideo() error {
 				}
 			}
 			if s.Ready && c.Serial == 0 {
+				if len(s.Audio.Options) != 2 || s.Audio.Selected == 0 {
+					return true, fmt.Errorf("missing audio options: %+v", s.Audio)
+				}
+				c.AudioID = 3 - s.Audio.Selected
 				c.Seek, c.Serial, c.Play = 5*time.Second, 1, true
 			}
 			return false, nil
@@ -68,6 +72,9 @@ func exerciseVideo() error {
 			return fmt.Errorf("unexpected close")
 		}
 		if s.Position > 5500*time.Millisecond {
+			if s.Audio.Selected != c.AudioID {
+				return fmt.Errorf("audio selection: %+v, want %d", s.Audio, c.AudioID)
+			}
 			v := &w.video
 			if objc.Send[float32](v.player, sel("rate")) != 1.5 || objc.Send[float32](v.player, sel("volume")) != .5 {
 				return fmt.Errorf("playback rate or volume not applied")

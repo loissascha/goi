@@ -33,6 +33,7 @@ The optional [goi/video](video.md) package provides a reusable view and replacea
 - [x] **[Expanded player](video.md#custom-overlays).** Timed controls, seek bar, volume, speed, subtitle menus and keyboard shortcuts. Fullscreen tested on macOS and Safari; remote navigation tested on Fire TV.
 - [ ] **Presentation and sources.** Verify scrolling clips and Android phone fullscreen transitions with overlays. Check HTTPS, decoder failures and document picker sources.
 - [x] **[External subtitles](video.md#subtitles).** WebVTT and SRT, track switching, Off, multiline Unicode and media-clock timing on macOS, Web and Fire TV.
+- [x] **[Embedded audio tracks](video.md#embedded-audio-tracks).** Dual-AAC test clip, audible switching on macOS, Fire TV and Safari. Web requires browser audio track support.
 - [x] **[Player overlays](video.md#custom-overlays).** Application-defined Goi controls over inline and expanded video, including pointer and Fire TV remote input. Leave room for captions when placing controls.
 - [ ] **Localstream.** Check episodes, expired credentials, interrupted connections, progress restoration and actual server subtitle URLs. Keep tokens out of diagnostics. Direct playback comes before HLS.
 - [x] **[Android media controls](video.md#android-media-controls).** Fire TV Stick: physical Play/Pause, Fast Forward and Rewind, system dispatch, audio focus acquisition/release, Home and paused position restoration.

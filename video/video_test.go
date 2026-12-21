@@ -7,7 +7,33 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/loissascha/goi/internal/backend"
 )
+
+func TestAudioTrackSelection(t *testing.T) {
+	p := newPlayer("test", nil)
+	if p.SelectAudioTrack(1) == nil {
+		t.Fatal("accepted a track before discovery")
+	}
+	p.audio = backend.AudioSelection{Selected: 1, Options: []backend.AudioOption{
+		{Language: "en"}, {Language: "en", Label: "Commentary"}, {Language: "und"},
+	}}
+	tracks := p.AudioTracks()
+	if tracks[0].Label != "en" || tracks[1].Label != "Commentary" || tracks[2].Label != "Track 3" {
+		t.Fatal(tracks)
+	}
+	if err := p.SelectAudioTrack(tracks[1].ID); err != nil {
+		t.Fatal(err)
+	}
+	if p.SelectAudioTrack(4) == nil || p.audioID != 2 || p.State().AudioTrackID != 1 {
+		t.Fatal("invalid request replaced pending selection or changed confirmed track")
+	}
+	p.Close()
+	if len(p.AudioTracks()) != 0 || !errors.Is(p.SelectAudioTrack(1), os.ErrClosed) {
+		t.Fatal("closed player retained audio options")
+	}
+}
 
 func TestTransportBetweenDecoderReports(t *testing.T) {
 	p := newPlayer("test", nil)

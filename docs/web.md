@@ -114,6 +114,8 @@ To compare renderers with one build, run `go run ./cmd/goi-web -serve ./examples
 
 ## Checks
 
+`node scripts/check-web.cjs --audio-tracks` runs the video checks with Chromium's experimental `AudioVideoTracks` flag and verifies selection while paused and playing. The ordinary `--video` run uses the browser defaults. Neither muted run verifies audible output.
+
 For [browser video](video.md#web), run `node scripts/check-web.cjs --video` with Playwright and a Chromium build supporting H.264/AAC. It checks muted playback, pause, skip, slider, resizing, HTTP source changes and [subtitle switching](video.md#subtitles) with WebGL 2 and Canvas 2D.
 
 With Node installed, run the Go tests under WebAssembly:

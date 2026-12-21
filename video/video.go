@@ -16,12 +16,15 @@ import (
 	"time"
 
 	"github.com/loissascha/goi"
+	"github.com/loissascha/goi/internal/backend"
 )
 
 var ErrUnsupported = errors.New("video: no playback backend on this platform")
 
 // State is the most recent report from the decoder. Duration may be unknown.
 type State struct {
+	AudioTrackID                     int // zero when the decoder reports no selection
+	AudioTrackErr                    error
 	Volume, Speed                    float32 // requested gain (0–1) and playback rate (0.5–2)
 	SubtitleID                       string
 	SubtitleLoading                  bool
@@ -33,6 +36,8 @@ type State struct {
 
 // Player starts paused. Keep it across frames and Close it when finished.
 type Player struct {
+	audio         backend.AudioSelection
+	audioID       int
 	volume, speed float32
 	mu            sync.Mutex
 	id            int32
@@ -106,6 +111,7 @@ func (p *Player) State() State {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	s := p.state
+	s.AudioTrackID, s.AudioTrackErr = p.audio.Selected, p.audio.Err
 	s.Volume, s.Speed = p.volume, p.speed
 	if p.selected != nil {
 		s.SubtitleID, s.SubtitleLoading, s.SubtitleErr = p.selected.info.ID, p.stopSubtitle != nil, p.subtitleErr
@@ -185,6 +191,7 @@ func (p *Player) Close() error {
 	p.id = 0
 	p.cancelSubtitle()
 	p.tracks, p.selected = nil, nil
+	p.audio = backend.AudioSelection{}
 	p.state = State{Err: os.ErrClosed}
 	p.wake.RequestRedraw()
 	if p.cleanup != nil {

@@ -9,6 +9,7 @@ import (
 )
 
 type playerUI struct {
+	audioOpen                            bool
 	volumeOpen                           bool
 	expanded, focusPlay, captions, rates bool
 	activity                             uint64
@@ -27,7 +28,7 @@ func clock(t time.Duration) string {
 func (c *playerUI) draw(u *goi.UI, p *video.Player) {
 	s := p.State()
 	now := u.Now()
-	if c.activity != u.InputActivity() || !s.Playing || s.Buffering || c.captions || c.rates || c.volumeOpen || s.SubtitleErr != nil || c.hideAt.IsZero() {
+	if c.activity != u.InputActivity() || !s.Playing || s.Buffering || c.captions || c.rates || c.volumeOpen || c.audioOpen || s.SubtitleErr != nil || c.hideAt.IsZero() {
 		c.activity = u.InputActivity()
 		c.hideAt = now.Add(3 * time.Second)
 	}
@@ -180,10 +181,28 @@ func (c *playerUI) draw(u *goi.UI, p *video.Player) {
 				c.volumeOpen = false
 			}
 		}, goi.PopoverOptions{Width: 320, Height: 2*h + g + 20})
+		if audio := p.AudioTracks(); len(audio) > 1 {
+			panel.Center(320, func(row *goi.UI) {
+				names := make([]string, len(audio))
+				current := -1
+				for i, a := range audio {
+					names[i] = fmt.Sprintf("Audio %d: %s", a.ID, a.Label)
+					if a.ID == s.AudioTrackID {
+						current = i
+					}
+				}
+				if row.Select("audio", "Audio", names, &current, &c.audioOpen, opts) && current >= 0 {
+					p.SelectAudioTrack(audio[current].ID)
+				}
+			})
+		}
 	})
 	if s.Err != nil {
 		u.Label(s.Err.Error())
 		return
+	}
+	if s.AudioTrackErr != nil {
+		u.Label(s.AudioTrackErr.Error())
 	}
 	if s.SubtitleErr != nil {
 		u.Label(s.SubtitleErr.Error())

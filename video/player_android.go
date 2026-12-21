@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/loissascha/goi"
+	"github.com/loissascha/goi/internal/backend"
 	"github.com/loissascha/goi/internal/backend/android"
 )
 
@@ -20,11 +21,25 @@ func (p *Player) present(u *goi.UI, r *goi.Renderer, b goi.Rect) {
 	box := image.Rect(px(b.X), px(b.Y), px(b.X+b.W), px(b.Y+b.H))
 	r.ClearVideo(box)
 	android.PresentVideo(android.Video{
-		ID: p.id, Source: p.source, Box: box, Clip: box.Intersect(r.ClipPixels()),
+		AudioID: p.audioID,
+		ID:      p.id, Source: p.source, Box: box, Clip: box.Intersect(r.ClipPixels()),
 		Play: p.play, Seek: int32(p.seek.Milliseconds()), Serial: p.serial,
 		Subtitles: p.activeTrack(),
 		Volume:    p.volume, Speed: p.speed,
-	}, p.report, p.transport)
+	}, p.report, p.transport, p.reportAudio)
+}
+
+func (p *Player) reportAudio(a backend.AudioSelection) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.id == 0 {
+		return
+	}
+	p.audio = a
+	if a.Err != nil {
+		p.audioID = 0
+	}
+	p.wake.RequestRedraw()
 }
 
 func (p *Player) report(flags, position, duration, code int) {

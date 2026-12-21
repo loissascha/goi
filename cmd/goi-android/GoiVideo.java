@@ -22,6 +22,7 @@ import android.view.View;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import org.json.JSONArray;
 
 // UI-thread owner of the decoder. TextureView consumes frames directly;
 // only control changes and occasional progress reports cross JNI.
@@ -30,6 +31,8 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
     private static native byte[] subtitle(int id, int position, int[] delay);
     private static native void status(int id, int flags, int position, int duration, int error);
     private static native void transport(int id, int action, int milliseconds);
+    private static native void audioTracks(int id, int selected, boolean failed, byte[] languages);
+    private int audioID, appliedAudio = -1;
     // See video/transport.go.
     private static final int PLAY = 1, PAUSE = 2, TOGGLE = 3, SEEK = 4, SKIP = 5;
     private static final int STEP = 10000;
@@ -143,7 +146,7 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
     }
 
     void update() {
-        int[] c = new int[15];
+        int[] c = new int[16];
         byte[] path = command(c);
         if (id != c[0]) close(false);
         if (c[0] == 0) return;
@@ -156,6 +159,7 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
         subtitles = c[12] != 0;
         volume = c[13] / 1000f;
         speed = c[14] / 1000f;
+        audioID = c[15];
         if (view == null) {
             source = new String(path, StandardCharsets.UTF_8);
             view = new TextureView(root.getContext());
@@ -258,8 +262,40 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
         }
     }
 
+    // Audio option IDs count only audio tracks, not video or timed text.
+    private void applyAudio() {
+        if (appliedAudio == audioID) return;
+        boolean discover = appliedAudio == -1;
+        appliedAudio = audioID;
+        if (audioID == 0 && !discover) return;
+        JSONArray languages = new JSONArray();
+        int selected = 0;
+        boolean failed = false;
+        try {
+            MediaPlayer.TrackInfo[] tracks = player.getTrackInfo();
+            int type = MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO;
+            int current = player.getSelectedTrack(type);
+            int wanted = -1;
+            for (int i = 0; i < tracks.length; i++) {
+                if (tracks[i].getTrackType() != type) continue;
+                languages.put(tracks[i].getLanguage());
+                if (current == i) selected = languages.length();
+                if (audioID == languages.length()) wanted = i;
+            }
+            if (audioID > 0 && audioID != selected) {
+                if (wanted >= 0) player.selectTrack(wanted);
+                if (wanted >= 0 && player.getSelectedTrack(type) == wanted) selected = audioID;
+                else failed = true;
+            }
+        } catch (RuntimeException unavailable) {
+            failed = true;
+        }
+        audioTracks(id, selected, failed, languages.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
     private void apply() {
         if (!ready) return;
+        applyAudio();
         try {
             if (requested != serial) {
                 serial = requested;
@@ -329,6 +365,7 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
         if (player != null) player.release();
         player = null;
         appliedSpeed = 1;
+        appliedAudio = -1;
         ready = buffering = ended = seeking = false;
         serial = duration = width = height = 0;
     }

@@ -37,10 +37,12 @@ type Window struct {
 	video        Video
 	reportVideo  func(int, int, int, int)
 	controlVideo func(int, int)
+	reportAudio  func(backend.AudioSelection)
 }
 
 // Video describes the single native texture for the current Android frame.
 type Video struct {
+	AudioID          int
 	Volume, Speed    float32
 	ID, Seek, Serial int32
 	Source           string
@@ -50,9 +52,10 @@ type Video struct {
 }
 
 // PresentVideo is called from the window's layout goroutine.
-func PresentVideo(v Video, report func(int, int, int, int), control func(int, int)) {
+func PresentVideo(v Video, report func(int, int, int, int), control func(int, int), audio func(backend.AudioSelection)) {
 	if w := active.Load(); w != nil && !v.Clip.Empty() {
 		w.video, w.reportVideo, w.controlVideo = v, report, control
+		w.reportAudio = audio
 	}
 }
 
@@ -151,6 +154,7 @@ func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, no
 	w.height = h
 	previous, oldReport := w.video, w.reportVideo
 	w.video, w.reportVideo, w.controlVideo = Video{}, nil, nil
+	w.reportAudio = nil
 	closed, err := w.Draw(width, height, float32(width)/scale, h, scale)
 	if closed || err != nil {
 		return 0, closed, err

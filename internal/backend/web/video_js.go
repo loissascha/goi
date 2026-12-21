@@ -14,6 +14,7 @@ import (
 // Keep decoded frames in the browser compositor. The fixed underlay tracks
 // the canvas, leaving pointer input to Goi except for a gesture retry.
 type videoSurface struct {
+	audioID                     int
 	host, media, retry, caption js.Value
 	listener                    js.Func
 	owner, serial               int32
@@ -25,6 +26,40 @@ type videoSurface struct {
 var videoEvents = []string{"loadedmetadata", "loadeddata", "durationchange", "timeupdate", "playing",
 	"pause", "ended", "waiting", "seeked", "error", "goiplayblocked"}
 
+func (v *videoSurface) audioEvents(method string) {
+	if tracks := v.media.Get("audioTracks"); tracks.Truthy() {
+		for _, name := range []string{"addtrack", "removetrack", "change"} {
+			tracks.Call(method, name, v.listener)
+		}
+	}
+}
+
+func (v *videoSurface) audioSelection(requested int) backend.AudioSelection {
+	var audio backend.AudioSelection
+	tracks := v.media.Get("audioTracks")
+	if !tracks.Truthy() {
+		return audio
+	}
+	n := tracks.Length()
+	if requested > 0 && requested <= n && v.audioID != requested {
+		tracks.Index(requested-1).Set("enabled", true)
+		for i := range n {
+			if i != requested-1 && tracks.Index(i).Get("enabled").Bool() {
+				tracks.Index(i).Set("enabled", false)
+			}
+		}
+		v.audioID = requested
+	}
+	for i := range n {
+		t := tracks.Index(i)
+		audio.Options = append(audio.Options, backend.AudioOption{Label: t.Get("label").String(), Language: t.Get("language").String()})
+		if t.Get("enabled").Bool() {
+			audio.Selected = i + 1
+		}
+	}
+	return audio
+}
+
 func (v *videoSurface) close() {
 	if v.owner == 0 {
 		return
@@ -33,6 +68,7 @@ func (v *videoSurface) close() {
 		v.media.Call("removeEventListener", name, v.listener)
 	}
 	v.retry.Call("removeEventListener", "click", v.listener)
+	v.audioEvents("removeEventListener")
 	js.Global().Call("removeEventListener", "scroll", v.listener, true)
 	v.listener.Release()
 	v.media.Call("pause")
@@ -96,6 +132,7 @@ func (w *Window) attachVideo(c backend.Video) {
 		v.media.Call("addEventListener", name, v.listener)
 	}
 	v.retry.Call("addEventListener", "click", v.listener)
+	v.audioEvents("addEventListener")
 	g.Call("addEventListener", "scroll", v.listener, true)
 	v.media.Set("src", c.Source)
 }
@@ -137,6 +174,9 @@ func (w *Window) PresentVideo(c backend.Video) backend.VideoState {
 		return s
 	}
 	s.Ready = m.Get("readyState").Int() >= 1
+	if s.Ready {
+		s.Audio = v.audioSelection(c.AudioID)
+	}
 	if s.Ready && v.serial != c.Serial {
 		v.serial = c.Serial
 		m.Set("currentTime", c.Seek.Seconds())

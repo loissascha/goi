@@ -4,6 +4,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Video overlays
 
+- [x] 2026-12-21, after `22cb050`, [Audio selector](video.md#embedded-audio-tracks). User verified switching the embedded clip in the inline and expanded players on Cocoa Metal and Fire TV Stick, plus Safari switching. Chromium without `audioTracks` passed ordinary playback checks with the selector hidden. No Pici workaround removed.
+
 - [x] 2026-12-21, `goiandroid` after `ad6e670`, Fire TV Stick AFTSSS API 28. With a Localstream movie in the [expanded player](video.md#android-media-controls), user verified physical Play/Pause, Fast Forward and Rewind with controls hidden and visible. ADB fast-forward moved a paused session from 1921 to 11921 ms; system rewind returned to 1921 ms. Home released the session and returning restored paused at 6641 ms. No Pici workaround removed.
 
 - [x] 2026-12-21, `goiandroid` after `2c49853`, Fire TV Stick AFTSSS with a widescreen Localstream movie. The expanded player exposed gray bars outside the fitted texture and its volume slider captured horizontal navigation. The Android root now paints black (sampled RGB 0,0,0 above and below); the example opens a focused slider on Select. User verified both fixes, including Back and focus restoration. No Pici workaround removed.

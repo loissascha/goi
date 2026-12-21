@@ -26,6 +26,8 @@ Manual [meter](sound.md#microphone-input) passes as of 2026-12-21: Linux, macOS,
 
 ## Next validation
 
+- [x] 2026-12-21, after `22cb050`, [dual-AAC clip](video.md#embedded-audio-tracks). User heard the single high beep and double low beep on Cocoa Metal, Fire TV Stick AFTSSS and Safari, switching while playing and paused. Muted Cocoa verified AVFoundation selection. Android phone, Bluetooth and a real multi-language stream remain open. No Soundi workaround removed.
+
 - [x] 2026-12-21, `goiandroid` after `ad6e670`: Fire TV Stick AFTSSS [foreground video session](video.md#android-media-controls). `dumpsys audio` showed focus on Play, released on Pause and Home; `dumpsys media_session` confirmed paused restoration. Competing media, headphone unplug, Bluetooth controls and Pixel runtime checks remain open. No Soundi workaround removed.
 
 - [x] 2026-12-21, after `ca951d6`. [Expanded player](video.md#custom-overlays): user checked speed and gain on Cocoa Metal and Fire TV Stick, mute and volume in Safari. Muted Cocoa checked AVPlayer properties; muted Chromium checked browser properties. Phone, audio route changes and long-session sync at different rates remain open. No Soundi workaround removed.

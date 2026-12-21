@@ -28,7 +28,30 @@ func Controls(u *goi.UI, id string, p *Player) {
 			state = "Buffering"
 		}
 		status := fmt.Sprintf("%s   %.1f / %.1f s", state, s.Position.Seconds(), s.Duration.Seconds())
-		if tracks := p.Subtitles(); len(tracks) > 0 {
+		tracks, audio := p.Subtitles(), p.AudioTracks()
+		n := 1
+		if len(tracks) > 0 {
+			n++
+		}
+		if len(audio) > 1 {
+			n++
+		}
+		info := u.Columns(n)
+		if len(audio) > 1 {
+			label, next := "Default", 0
+			for i, a := range audio {
+				if a.ID == s.AudioTrackID {
+					label, next = a.Label, (i+1)%len(audio)
+				}
+			}
+			if info[1].Button("audio", "Audio: "+label) {
+				p.SelectAudioTrack(audio[next].ID)
+			}
+		}
+		if s.AudioTrackErr != nil {
+			status = s.AudioTrackErr.Error()
+		}
+		if len(tracks) > 0 {
 			// A single cycling button also works with a TV remote.
 			label, next := "Off", 0
 			for i, t := range tracks {
@@ -43,18 +66,15 @@ func Controls(u *goi.UI, id string, p *Player) {
 			if s.SubtitleErr != nil {
 				status = s.SubtitleErr.Error()
 			}
-			info := u.Columns(2)
-			info[0].Label(status)
-			if info[1].Button("subtitles", "Subtitles: "+label) {
+			if info[n-1].Button("subtitles", "Subtitles: "+label) {
 				id := ""
 				if next < len(tracks) {
 					id = tracks[next].ID
 				}
 				p.SelectSubtitle(id)
 			}
-		} else {
-			u.Label(status)
 		}
+		info[0].Label(status)
 		row := u.Columns(3)
 		if row[0].Button("play", label) {
 			if s.Playing {

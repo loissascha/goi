@@ -7,7 +7,8 @@ const os = require("node:os");
 const http = require("node:http");
 const microphone = process.argv.includes("--microphone");
 const webcam = process.argv.includes("--webcam");
-const video = process.argv.includes("--video");
+const audioTracks = process.argv.includes("--audio-tracks");
+const video = process.argv.includes("--video") || audioTracks;
 const {execFileSync} = require("node:child_process");
 
 async function check(dir, server) {
@@ -18,6 +19,7 @@ async function check(dir, server) {
     channel: (microphone || webcam) && !process.env.CHROMIUM ? "chromium" : undefined,
     executablePath: process.env.CHROMIUM || undefined,
     args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--mute-audio",
+      ...(audioTracks ? ["--enable-blink-features=AudioVideoTracks"] : []),
       ...(microphone || webcam ? ["--use-fake-device-for-media-stream"] : [])],
   });
   try {
@@ -70,6 +72,19 @@ async function check(dir, server) {
         });
         await loaded();
         assert(await media.evaluate(v => v.paused && v.src.startsWith("blob:")));
+        const dual = await media.evaluate(v => v.audioTracks?.length === 2);
+        if (audioTracks) assert(dual, "Chromium did not expose both audio tracks");
+        const switchAudio = async index => {
+          await page.mouse.click(640, 666);
+          await page.waitForFunction(i => {
+            const tracks = document.querySelector("video").audioTracks;
+            return tracks[i].enabled && !tracks[1 - i].enabled;
+          }, index);
+        };
+        if (dual) {
+          await switchAudio(1);
+          assert(await media.evaluate(v => v.paused && v.currentTime === 0));
+        }
         const captions = page.locator(".goi-subtitles");
         const cycle = () => page.mouse.click(1000, 666);
         const cue = text => page.waitForFunction(t => {
@@ -84,6 +99,10 @@ async function check(dir, server) {
         const play = () => page.mouse.click(180, 715);
         await play();
         await page.waitForFunction(() => document.querySelector("video").currentTime > 0.3);
+        if (dual) {
+          await switchAudio(0);
+          assert(await media.evaluate(v => !v.paused && v.currentTime >= 0.3));
+        }
         await play();
         await page.waitForFunction(() => document.querySelector("video").paused);
         const at = await media.evaluate(v => v.currentTime);
@@ -113,8 +132,9 @@ async function check(dir, server) {
           return pixel[3];
         }, y);
         assert.equal(await alpha(290), 0);
-        assert.equal(await alpha(409), 255);
-        await page.mouse.click(770, 410); // +10 s
+        const center = dual ? 431 : 409;
+        assert.equal(await alpha(center), 255);
+        await page.mouse.click(770, center); // +10 s
         await page.waitForFunction(() => oldVideo.currentTime === 25);
         await page.keyboard.press("j");
         await page.waitForFunction(() => oldVideo.currentTime === 15);
@@ -139,13 +159,13 @@ async function check(dir, server) {
         await frames();
         await page.mouse.click(980, 106);
         await cue("Hello, world!");
-        await page.mouse.click(640, 410);
+        await page.mouse.click(640, center);
         await page.waitForFunction(() => !oldVideo.paused);
         await page.waitForFunction(() => oldVideo.currentTime > 20);
-        assert.equal(await alpha(409), 0);
+        assert.equal(await alpha(center), 0);
         await page.mouse.move(440, 350);
         await frames();
-        assert.equal(await alpha(409), 255);
+        assert.equal(await alpha(center), 255);
         await page.keyboard.press("k");
         await page.waitForFunction(() => oldVideo.paused);
         await page.mouse.click(640, 780);
