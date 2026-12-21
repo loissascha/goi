@@ -1,8 +1,22 @@
-# Video playback (Android, macOS and Web)
+# Video playback (Android, macOS, Windows and Web)
 
 [Platform coverage, porting steps and release checks](media-release.md) · [Android background playback](#background-playback)
 
-The optional `github.com/loissascha/goi/video` package plays one foreground video per window on Android, macOS (Cocoa) and Web. Other targets, including the SDL3 and GoGPU backends, return `video.ErrUnsupported` when opening a player. Android `MediaPlayer`, macOS `AVPlayer` and the browser's HTML video element handle decoding and synchronized audio independently of `goi/sound`. Container and codec support depend on the device.
+The optional `github.com/loissascha/goi/video` package plays one video per window on Android, macOS (Cocoa), Windows amd64 (Win32) and Web. Other targets, including the SDL3 and GoGPU backends, return `video.ErrUnsupported` when opening a player. Each platform's player handles decoding and synchronized audio independently of `goi/sound`. Container and codec support depend on the device.
+
+## Windows
+
+```powershell
+$env:CGO_ENABLED = '0'
+go run ./examples/video
+go run ./examples/video -subtitle ./examples/video/german.srt ./examples/video/check.mp4
+```
+
+The default Win32 backend uses Media Foundation and DirectComposition. No extra Go dependency or bundled decoder is required. Windows N may need the Media Feature Pack. Start with H.264/AAC MP4. Check `State().Err` after presenting the view. Windows arm64 and 386 playback are still unsupported.
+
+Paste a direct HTTP(S) URL into the masked field and choose **Open stream**. Use **Add subtitles** for a sidecar URL or **Test clip** to restore the embedded clip. For automation, pass `-` and supply the URL on stdin. Prefer HTTPS for credentials. Seeking during download depends on the server's byte-range support.
+
+Minimizing normally releases the player and restores it paused near the last reported time. Call `SetBackgroundPlayback(true)` to retain the native player while minimized. The decoder may continue processing video. Layout stops while minimized and `State` can lag until the window wakes. Removing the view or closing the window still releases playback. Windows system transport controls are pending. See [Win32 implementation and tests](win32.md#video).
 
 ## Web
 

@@ -132,6 +132,30 @@ type Window struct {
 	inputState
 	err error
 	surface
+	Video        VideoLayer
+	videoVisible bool
+}
+
+// VideoLayer is implemented by the optional video package. Only the UI
+// bitmap crosses this boundary, in premultiplied BGRA client pixels.
+type VideoLayer interface {
+	Overlay([]byte, int, image.Rectangle) error
+	Clip() image.Rectangle
+	Hidden() bool
+	Close()
+}
+
+func (w *Window) CloseVideo() {
+	if w.Video != nil {
+		w.Video.Close()
+		w.Video = nil
+		invalidate.Call(w.hwnd, 0, 0)
+	}
+}
+
+func (w *Window) ShowVideo(v VideoLayer) {
+	w.Video = v
+	w.videoVisible = true
 }
 
 const (
@@ -232,6 +256,7 @@ func (w *Window) outer(width, height int) (uintptr, uintptr, error) {
 }
 
 func (w *Window) Destroy() {
+	w.CloseVideo()
 	if w.hwnd != 0 {
 		if w.SetWake != nil {
 			w.SetWake(nil)
@@ -357,6 +382,11 @@ func (w *Window) Run(draw drawFrame) error {
 		if delay <= 0 {
 			delay = time.Second / 60
 		}
+		iconic, _, _ := isIconic.Call(w.hwnd)
+		visible, _, _ := isVisible.Call(w.hwnd)
+		if (iconic != 0 || visible == 0) && w.Video != nil && !w.Video.Hidden() {
+			w.CloseVideo()
+		}
 		if w.OnDemand && quiet >= 2 {
 			clock.active(false)
 			if err := wait(0); err != nil {
@@ -369,8 +399,6 @@ func (w *Window) Run(draw drawFrame) error {
 		} else if quiet >= 8 && w.FrameInterval <= 0 && w.IdleInterval == 0 {
 			delay = 100 * time.Millisecond
 		}
-		iconic, _, _ := isIconic.Call(w.hwnd)
-		visible, _, _ := isVisible.Call(w.hwnd)
 		var remaining time.Duration
 		if iconic == 0 && visible != 0 {
 			left := delay - (frameTime() - last)
@@ -407,9 +435,18 @@ func (w *Window) Run(draw drawFrame) error {
 					if w.closed || w.err != nil {
 						return w.err
 					}
+					w.videoVisible = false
 					pixels, dirty, closed, err := draw(int(r.Right), height, scale)
+					if !w.videoVisible {
+						w.CloseVideo()
+					}
 					if closed || err != nil {
 						return err
+					}
+					if w.Video != nil && len(w.dib) > 0 && dirty.Empty() {
+						if err := w.Video.Overlay(w.dib, int(w.info.width), dirty); err != nil {
+							return err
+						}
 					}
 					if dirty.Empty() {
 						quiet = min(quiet+1, 8)

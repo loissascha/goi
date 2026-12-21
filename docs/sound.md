@@ -38,6 +38,8 @@ For a [tray app](tray.md), keep the clip outside the window callback and call `P
 
 Use uncompressed **8- or 16-bit PCM WAV** files with one or two channels. macOS uses Audio Queue Services, Windows uses WinMM, and Linux connects to PulseAudio or PipeWire's PulseAudio-compatible server. No external player or C compiler is required. To check the local audio device with muted playback, run `GOI_TEST_SOUND=1 CGO_ENABLED=0 go test -count=1 ./sound`.
 
+On Windows, a missing WinMM endpoint is reported when opening the device. A running Windows Audio service alone does not provide an output. For a VM, expose an audio device to the guest before running the muted tests. See [Windows results and remaining checks](audio-followups.md#next-validation).
+
 ## Android playback
 
 Build with the [Android toolchain](android.md#setup). The optional `goi/sound` package uses the Goi Activity and cgo. Foreground playback needs no manifest permission or builder flag.

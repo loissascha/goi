@@ -9,7 +9,7 @@ Manual [meter](sound.md#microphone-input) passes as of 2026-12-21: Linux, macOS,
 | Platform | Manual microphone test | Other evidence |
 |---|---|---|
 | Linux | Passed (user report) | Private PipeWire monitor tested |
-| Windows | Outstanding | WinMM cross-build only |
+| Windows | Outstanding | WinMM enumerated zero inputs without error on Windows 10 Pro 19045 QEMU. No microphone available. |
 | macOS | Passed (MacBook, Audio Queue/purego) | goffi cross-built |
 | Browser | Passed (Safari 27.0.1 on macOS) | Chromium with a simulated microphone |
 | Android | Passed (Pixel 9 Pro XL, Android 17) | Android 17 emulator with host audio disabled |
@@ -25,6 +25,10 @@ Manual [meter](sound.md#microphone-input) passes as of 2026-12-21: Linux, macOS,
 - [ ] **Additional Linux coverage.** Run `go run ./examples/microphone` with built-in and USB microphones on PipeWire Pulse and PulseAudio. Check source selection, mute, denial, unplug, refresh, restart, release on window close, latency and dropped frames under load. `GOI_TEST_INPUT` opts into capture from a named source without playback or file output. Keep it unset for normal tests.
 
 ## Next validation
+
+2026-12-21, Win32 amd64 VM after `3dbd661`. Device-free queue tests passed. `GOI_TEST_SOUND=1 go test -count=1 ./sound` failed at `waveOutOpen` in `TestDevice`, `TestStreamDevice` and `TestPCMDeviceOffset`: zero output devices (WinMM 2). Open errors now report missing devices or the WinMM description. Retest clips, continuous PCM, capture, unplug and restart on a host with endpoints.
+
+For video, `GOI_TEST_WIN32=1 go test -count=1 -v ./video -run TestMediaEngine/file` confirmed exclusive English and German selections. An independent Media Foundation Source Reader matched by language (stream order differs), decoded mono 44.1 kHz PCM and measured English 660 Hz amplitude 0.0350, German 330 Hz amplitudes 0.0353 and 0.0346, with a quiet tail. This verifies the fixture and selection mapping. Playback output, audible switching, gain and flash synchronization remain unverified.
 
 - [x] 2026-12-21, `goiandroid` after `561ea4d`, Fire TV Stick AFTSSS API 28. Build `examples/sound` with `-tv -background-playback`, enable background audio and Repeat, play, then press Home. ADB confirmed `GoiAudio` stayed playing. System Pause released focus and the wake lock, Play restored both and Stop released the session and service. Continuous PCM, Bluetooth, unplug, competing audio and phone lock-screen controls remain open. No Soundi workaround removed.
 

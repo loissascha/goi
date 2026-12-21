@@ -14,12 +14,28 @@ import (
 var (
 	winmm         = windows.NewLazySystemDLL("winmm.dll")
 	waveOpen      = winmm.NewProc("waveOutOpen")
+	outputCount   = winmm.NewProc("waveOutGetNumDevs")
 	wavePrepare   = winmm.NewProc("waveOutPrepareHeader")
 	waveWrite     = winmm.NewProc("waveOutWrite")
 	waveReset     = winmm.NewProc("waveOutReset")
 	waveUnprepare = winmm.NewProc("waveOutUnprepareHeader")
 	waveClose     = winmm.NewProc("waveOutClose")
 )
+
+func waveOpenError(input bool, code uintptr) error {
+	op, kind, count, describe := "waveOutOpen", "output", outputCount, "waveOutGetErrorTextW"
+	if input {
+		op, kind, count, describe = "waveInOpen", "input", inputCount, "waveInGetErrorTextW"
+	}
+	if n, _, _ := count.Call(); n == 0 {
+		return fmt.Errorf("sound: %s: no Windows audio %s devices (WinMM %d)", op, kind, code)
+	}
+	var text [256]uint16
+	if result, _, _ := winmm.NewProc(describe).Call(code, uintptr(unsafe.Pointer(&text[0])), uintptr(len(text))); result == 0 {
+		return fmt.Errorf("sound: %s: %s (WinMM %d)", op, windows.UTF16ToString(text[:]), code)
+	}
+	return fmt.Errorf("sound: %s: WinMM %d", op, code)
+}
 
 type waveFormat struct {
 	format, channels     uint16
@@ -45,7 +61,7 @@ func (s *Sound) open(ctx context.Context) (func() error, error) {
 	var out uintptr
 	const waveMapper = 0xffffffff
 	if code, _, _ := waveOpen.Call(uintptr(unsafe.Pointer(&out)), waveMapper, uintptr(unsafe.Pointer(&format)), 0, 0, 0); code != 0 {
-		return nil, fmt.Errorf("sound: waveOutOpen: %d", code)
+		return nil, waveOpenError(false, code)
 	}
 	return func() error {
 		// WinMM retains the headers and samples until unprepared. Keep three

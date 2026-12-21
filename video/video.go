@@ -1,4 +1,4 @@
-// Package video provides foreground playback on Android, macOS (Cocoa) and Web.
+// Package video provides playback on Android, macOS (Cocoa), Windows amd64 (Win32) and Web.
 // Only one view can be visible at a time in each window.
 package video
 
@@ -124,12 +124,14 @@ func (p *Player) State() State {
 func (p *Player) Play()  { p.setPlaying(true) }
 func (p *Player) Pause() { p.setPlaying(false) }
 
-// BackgroundPlaybackSupported reports whether foreground-service playback
-// was enabled with goi-android -background-playback.
-func BackgroundPlaybackSupported() bool { return playback.BackgroundEnabled() }
+// BackgroundPlaybackSupported reports support for minimized Win32 playback
+// or an Android build with goi-android -background-playback.
+func BackgroundPlaybackSupported() bool {
+	return supported && runtime.GOOS == "windows" || playback.BackgroundEnabled()
+}
 
 // SetBackgroundPlayback keeps an already playing soundtrack running when
-// Android hides the Activity. The video surface is restored on return.
+// Android hides the Activity or the Win32 window is minimized.
 func (p *Player) SetBackgroundPlayback(enabled bool) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()

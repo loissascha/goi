@@ -58,6 +58,8 @@ After `377087f`, macOS 27.0.1, Apple silicon, `CGO_ENABLED=0`. The [video demo](
 Windows 10 Pro 22H2 (19045), amd64 VM, 96 DPI, Microsoft Basic Display Adapter.
 See the [Win32 guide](win32.md) for reproduction commands and measurements.
 
+2026-12-21, after `3dbd661`, Go 1.27.5 cgo-free: default, GoGPU and SDL3 suites, `go vet ./...`, `sh scripts/check-backends.sh` and four-frame software canvas passed. `GOI_TEST_WIN32=1` root and Win32 backend tests passed, including fullscreen restoration, retained pixels, worker wake, synthetic DPI and limits. [Video checks](win32.md#video) passed twice. [Clipboard exchange](editor-followups.md#desktop-exchange-validation) passed after the DIBV5 fix. The video example also cross-built for Darwin arm64, WebAssembly and Windows arm64/386 (unsupported playback fallback on the latter two Windows architectures). No native Linux, macOS, browser or Android runtime pass here. `go test -race ./sound ./video` requires cgo and a C compiler; GCC was unavailable.
+
 | Status | Evidence |
 |---|---|
 | Pass | `CGO_ENABLED=0` canvas reported `goiwin32 renderer: software`. All six examples opened, resized and closed. Backend selection checks cover conflicting tags. |

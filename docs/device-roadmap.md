@@ -13,7 +13,7 @@ Use the [media release checklist](media-release.md) for the Linux and Windows po
 | [Clips and PCM streams](sound.md) | API | API | API (muted tests) | Live (browser unspecified) | Live (Pixel 9 Pro XL, Android 17) |
 | [Microphone](audio-followups.md) | Live | Built | Live (Cocoa) | Live (Safari), Sim (Chromium) | Live (Pixel 9 Pro XL) |
 | [Webcam](camera.md) | Live | Built | Live (Cocoa) | Live (Safari), Sim (Chromium) | Live (Pixel 9 Pro XL, front and rear) |
-| [Video playback](video.md) | Gap | Gap | Live (Cocoa software and Metal) | Live (Safari), muted (Chromium) | Live (Fire TV Stick AFTSSS) |
+| [Video playback](video.md) | Gap | Sim (Win32 amd64 VM, no output device) | Live (Cocoa software and Metal) | Live (Safari), muted (Chromium) | Live (Fire TV Stick AFTSSS) |
 | [Pen and tablet](widgets/interactive-canvas.md) | API (X11/Wayland) | API | API | Verify | Verify |
 | [Display transitions](platform-parity.md) | Verify mixed DPI | Verify mixed DPI | Live (same scale) | Verify density changes | Live (phone rotation) |
 
@@ -42,7 +42,8 @@ The optional [goi/video](video.md) package provides a reusable view and replacea
 - [ ] **Remote and lifecycle.** Test held keys, controller absolute seek, Back from fullscreen, sleep, competing audio and output changes. Repeat playback, replay and seek sync on Pixel. Stop playback on pause by default.
 - [x] **macOS.** [Cocoa](platform-parity.md#cocoa-progress) passed embedded MP4 playback with software rendering and an authenticated Localstream movie with Metal.
 - [x] **Web.** [Safari and Chromium](editor-followups.md#browser-validation) passed embedded playback and source switching. Safari also passed audible Localstream playback and seeking.
-- [ ] **Portability.** Run the same fixture and controls on Linux and Windows. Check file access and URL restrictions per platform. Compare native playback with a portable decoder where library formats require it.
+- [x] **Windows VM.** [Win32 amd64](win32.md#video) passed the embedded and Localstream visual checks, including minimized return. Media Foundation selected both audio languages. Speaker output remains open.
+- [ ] **Portability.** Run the fixture on Linux and physical Windows hardware. Check file access and URL restrictions per platform. Compare native playback with a portable decoder where library formats require it.
 - [ ] **Editor preview.** Share source descriptions and timestamps with playback. Separately test frame extraction at a requested time, reporting the actual presentation timestamp, frame stepping, thumbnail generation and canceling stale scrub requests. A playback seek alone does not guarantee frame accuracy.
 
 ## Optional background audio

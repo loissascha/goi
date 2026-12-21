@@ -60,6 +60,13 @@ func dibPNG(b []byte) ([]byte, error) {
 	if h > (len(b)-offset)/stride {
 		return nil, errDIB
 	}
+	// Windows 10 can synthesize CF_DIBV5 from CF_BITMAP with an extra
+	// copy of the three BI_BITFIELDS masks following the V5 header. Require
+	// the exact extra length as well as the masks: real pixels may match.
+	if header == 124 && compression == 3 && !alpha && len(b)-offset-h*stride == 12 &&
+		int(le.Uint32(b[20:])) == h*stride && bytes.Equal(b[offset:offset+12], b[40:52]) {
+		offset += 12
+	}
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	for y := range h {
 		row := y

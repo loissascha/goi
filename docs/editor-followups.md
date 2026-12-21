@@ -4,6 +4,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Video overlays
 
+- [x] 2026-12-21, Win32 amd64 software after `3dbd661`. `go run ./examples/video`: user verified smooth embedded video, interactive expanded controls, fullscreen, subtitles, Localstream seeking and both minimize policies. `TestWin32VideoLayer` exercised clipped layout and paused reattachment at 1.25× UI scale. Physical DPI changes and audible sync remain open. No Pici workaround removed.
+
 - [x] 2026-12-21, `goiandroid` after `561ea4d`, Fire TV Stick AFTSSS API 28. [Background playback](video.md#background-playback) with a Localstream movie: Home and return initially jumped backwards. Restoring the audio clock when reattaching the texture fixed it. ADB reported 40228 → 42281 ms while playing and 7927 → 7927 ms paused. Stop released the service. With the checkbox off, Home released the session and return restored paused playback. No Pici workaround removed.
 
 - [x] 2026-12-21, after `22cb050`, [Audio selector](video.md#embedded-audio-tracks). User verified switching the embedded clip in the inline and expanded players on Cocoa Metal and Fire TV Stick, plus Safari switching. Chromium without `audioTracks` passed ordinary playback checks with the selector hidden. No Pici workaround removed.
@@ -61,6 +63,9 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 - [ ] Repeat in Firefox, Safari and on physical phones. Verify real IME composition, virtual keyboard placement, focus changes and clipboard permission denial. Desktop clipboard interoperability remains the highest outstanding desktop validation priority.
 
 ## Desktop exchange validation
+
+- [x] 2026-12-21, Win32 software, Windows 10 Pro 19045 VM after `3dbd661`. On a disposable clipboard `TestClipboardLive` and Win32 `TestClipboard` passed. A temporary helper exchanged text, file references and a bitmap with Windows Forms in a separate process, including a 1.5 MB UTF-16 transfer and reads after writer exit. Reproducer: `Clipboard.SetImage` on a 3×2 bitmap with opaque RGB (255,40,9) at (1,1), then `desktop.ReadImage`. Windows repeated the bitfield masks after the V5 header. The pixel was green; after the fix it matched exactly. `TestClipboardDIB` covers the extra masks. No Pici workaround removed.
+- [ ] Native clipboard interoperability remains the highest outstanding desktop priority: test alpha in other editors, blocked providers, clipboard managers and physical Wayland. Verify Pici before removing its PNG bridge.
 
 ### Cocoa regression pass
 

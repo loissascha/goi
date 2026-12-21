@@ -33,6 +33,12 @@ func TestClipboardDIB(t *testing.T) {
 		}
 	}
 	check(dib, img.NRGBAAt(0, 0))
+	// A Windows Forms CF_BITMAP converted by Windows 10 to CF_DIBV5.
+	v5 := append([]byte(nil), dib[:124]...)
+	clear(v5[52:56])
+	v5 = append(v5, dib[40:52]...)
+	v5 = append(v5, dib[124:]...)
+	check(v5, color.NRGBA{255, 17, 13, 255})
 	for i := range len(dib) {
 		if _, err := dibPNG(dib[:i]); err == nil {
 			t.Fatal("accepted truncation", i)

@@ -17,6 +17,20 @@ The canvas prints `goiwin32 renderer: software`. Both `goi.Backend` and
 `gogpu`, which takes precedence over `goiwin32`. Omit `Renderer` or use
 `software`. `Vulkan` returns false.
 
+## Video
+
+On amd64 the optional [video package](video.md#windows) creates a Media Foundation `IMFMediaEngineEx` playback HWND inside a disabled clipping child. Media Foundation chooses the decoder and manages its own presentation clock. DirectComposition places the damaged BGRA portion of the software UI over the children using D3D11 (hardware device with WARP fallback). Only the UI is uploaded. The window continues to receive input. The COM floating-point calls currently use the Windows x64 ABI.
+
+```powershell
+$env:GOI_TEST_WIN32 = '1'
+go test -count=1 -v ./video -run 'TestMediaEngine|TestWin32VideoLayer'
+Remove-Item Env:GOI_TEST_WIN32
+```
+
+After `3dbd661`, Windows 10 Pro 19045 amd64 QEMU, Go 1.27.5, cgo off. `TestMediaEngine` exercises the local dual-AAC MP4 and an HTTP server that requires an encoded query and observes a range request. It checks pause, track selection, rate, seek, end and replay. `TestWin32VideoLayer` exercises a staged reader, 1.25× UI scale, clipped layout, view removal, paused reattachment and file cleanup. See [manual results](media-release.md#linux-and-windows-ports). Physical acceleration and monitor changes remain unverified.
+
+For future system controls use [ISystemMediaTransportControlsInterop::GetForWindow](https://learn.microsoft.com/en-us/windows/win32/api/systemmediatransportcontrolsinterop/nf-systemmediatransportcontrolsinterop-isystemmediatransportcontrolsinterop-getforwindow) on the top-level HWND. Route callbacks through the window wake path, publish sanitized metadata and remove handlers on detach. This requires explicit WinRT integration. For editor thumbnails use a separate Media Foundation Source Reader with timestamped samples, decoding forward from a preceding keyframe and canceling obsolete requests. Ordinary playback seeks do not promise exact frames.
+
 ## Migrating from GoGPU
 
 The old `goiwin32` tag still works. For portable UI and canvas code, remove

@@ -22,6 +22,7 @@ var (
 	deleteObject = gdi.NewProc("DeleteObject")
 	stretchDIB   = gdi.NewProc("StretchDIBits")
 	rectVisible  = gdi.NewProc("RectVisible")
+	excludeClip  = gdi.NewProc("ExcludeClipRect")
 	createIcon   = user.NewProc("CreateIconFromResourceEx")
 	destroyIcon  = user.NewProc("DestroyIcon")
 	sendMessage  = user.NewProc("SendMessageW")
@@ -114,6 +115,11 @@ func (w *Window) present(im *image.RGBA, dirty image.Rectangle) error {
 		offset := 4 * (y*int(width) + dirty.Min.X)
 		bgra(w.dib[offset:offset+end-i], im.Pix[i:end])
 	}
+	if w.Video != nil {
+		if err := w.Video.Overlay(w.dib, int(width), dirty); err != nil {
+			return err
+		}
+	}
 	r := windows.Rect{Left: int32(dirty.Min.X), Top: int32(dirty.Min.Y), Right: int32(dirty.Max.X), Bottom: int32(dirty.Max.Y)}
 	if ok, _, e := invalidate.Call(w.hwnd, uintptr(unsafe.Pointer(&r)), 0); ok == 0 {
 		return e
@@ -134,6 +140,10 @@ func (w *Window) paint() {
 		return
 	}
 	x, y := uintptr(w.info.width), uintptr(-w.info.height)
+	if w.Video != nil {
+		r := w.Video.Clip()
+		excludeClip.Call(dc, uintptr(r.Min.X), uintptr(r.Min.Y), uintptr(r.Max.X), uintptr(r.Max.Y))
+	}
 	// Windows runs a nested modal loop during an interactive resize. Scale
 	// retained content there instead of recursively entering the UI callback.
 	width, height := x, y

@@ -23,7 +23,12 @@ func (a *App) StartLoop() (wait, stop func(), err error) {
 	return func() { <-a.Wake }, runtime.UnlockOSThread, nil
 }
 
-type Graphics struct{ history render.History }
+type Graphics struct {
+	history     render.History
+	videoWindow *win32.Window
+}
+
+func (g *Graphics) VideoWindow() *win32.Window { return g.videoWindow }
 
 func (*Graphics) Name() (string, error)      { return "software", nil }
 func Vulkan(*Graphics) (VulkanContext, bool) { return VulkanContext{}, false }
@@ -53,7 +58,9 @@ func Run(o *Window) error {
 	parent := fmt.Sprintf("win32:%x", w.Handle())
 	return w.Run(func(width, height int, scale float32) (*image.RGBA, image.Rectangle, bool, error) {
 		o.DecorationState(parent, w.Top() > 0)
+		o.Graphics.videoWindow = &w
 		closed, err := o.Draw(width, height, float32(width)/scale, float32(height)/scale, scale)
+		o.Graphics.videoWindow = nil
 		if closed || err != nil {
 			return nil, image.Rectangle{}, closed, err
 		}

@@ -36,7 +36,7 @@ Run blocking operations on a worker. In a browser call `Open` from a user action
 |---|---|---|
 | Linux (amd64, arm64, 386, arm, riscv64) | Single-plane V4L2 streaming with mapped buffers; MJPEG, JPEG and YUYV. No cgo required. | User confirmed live preview on Linux on 2026-12-20. Device and format unspecified. Device-free conversion, ABI, cancellation and disconnect checks passed. |
 | Browser | `getUserMedia`, `requestVideoFrameCallback` and 2D canvas readback. | Safari 27.0.1 on MacBook passed live preview. Chromium simulated camera: changing preview pixels, stop, reopen, late grant and rejection. |
-| Windows | Media Foundation asynchronous source reader with RGB32 conversion. | Cross-built; synthetic COM callback and pixel conversion tested under Wine. Windows hardware outstanding. |
+| Windows | Media Foundation asynchronous source reader with RGB32 conversion. | Windows 10 Pro 19045 amd64 VM after `3dbd661`: synthetic COM callback and conversion passed; `camera.Devices()` returned zero cameras without error. Physical capture, negotiation, unplug and restart outstanding. |
 | macOS | AVFoundation video output with Core Video BGRA buffers. | Signed purego bundle passed on MacBook. goffi cross-built only. |
 | Android | Camera2 with `YUV_420_888`, using the Goi Activity and cgo. | Both APK ABIs built. Front and rear previews passed on a Pixel 9 Pro XL and an Android 17 x86_64 emulator. |
 | Other targets, including Android without cgo | `camera.ErrUnsupported` | No capture adapter. |

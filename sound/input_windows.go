@@ -61,7 +61,7 @@ func (in *Input) openInput(o InputOptions) (func(), error) {
 	format := waveFormat{1, uint16(o.Channels), uint32(o.SampleRate), uint32(o.SampleRate * frame), uint16(frame), 16, 0}
 	var handle uintptr
 	if code, _, _ := inputOpen.Call(uintptr(unsafe.Pointer(&handle)), device, uintptr(unsafe.Pointer(&format)), 0, 0, 0); code != 0 {
-		return nil, fmt.Errorf("sound: waveInOpen: %d", code)
+		return nil, waveOpenError(true, code)
 	}
 	var pin runtime.Pinner
 	var headers [4]waveHeader
