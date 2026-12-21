@@ -4,20 +4,21 @@ Soundi reported against v1.1.1 (`4768e1c`), Linux/X11. Work started from `f27710
 
 ## Microphone validation
 
-As of 2026-12-20, **Linux is the only platform with a reported manual microphone pass**. The user tested capture on Linux and reported that it worked. The microphone model and audio server were not recorded. All other platforms still need real-device testing with the [meter](sound.md#microphone-input).
+Manual [meter](sound.md#microphone-input) passes as of 2026-12-21: Linux, macOS and Safari on macOS. The Linux microphone model and audio server were not recorded.
 
 | Platform | Manual microphone test | Other evidence |
 |---|---|---|
 | Linux | Passed (user report) | Private PipeWire monitor tested |
 | Windows | Outstanding | WinMM cross-build only |
-| macOS | Outstanding | Both Audio Queue FFI paths cross-built |
-| Browser | Outstanding | Chromium with a simulated microphone |
+| macOS | Passed (MacBook, Audio Queue/purego) | goffi cross-built |
+| Browser | Passed (Safari 27.0.1 on macOS) | Chromium with a simulated microphone |
 | Android | Outstanding | Android 17 emulator with host audio disabled |
 
 ### Capture checks and follow-ups
 
 - [x] **Capture, development checkout based on `0330230`.** Linux host, `goiweb`: `node scripts/check-web.cjs --microphone` uses full Chromium with a fake device. Verified 48 kHz mono frames, stop, track release, reopen, late grant after closing and simulated rejection. The regular browser suite passed separately. Headless shell rejects `getUserMedia`. `goiandroid`: `go run ./cmd/goi-android -microphone -id io.goi.mictest -name Meter -o /tmp/opencode/goi-mic.apk ./examples/microphone` built both ABIs. Android 17 x86_64 emulator with host audio disabled: denied access, retried, granted, saw 33,024 frames with zero Go queue drops, backgrounded and restarted capture. No physical input or application workaround verified.
-- [ ] **Native and browser capture hardware.** Windows WinMM and macOS Audio Queue (both FFI paths) were cross-built only. Test the [meter](sound.md#microphone-input), including the signed macOS prompt, denial, device changes, mono/stereo, sleep, close and reopen. Check Safari, Firefox, Android hardware, tab suspension and real permission prompts. Measure input latency and dropouts. Browser capture still needs an AudioWorklet path for long main-thread stalls.
+- [x] **MacBook microphone**, `f31dc50`, macOS 27.0.1, 2026-12-21. User ran `examples/microphone` in an ad hoc signed `goicocoa` Meter bundle (Audio Queue/purego) and `goiweb` on localhost in Safari 27.0.1. Both prompted, responded to speech at 48 kHz mono, showed rising frame counts with zero reported drops, restarted after stop and released on close. Safari also responded after a five-second tab switch and restarted after refreshing devices. No application workaround removed.
+- [ ] **Native and browser capture hardware.** Test WinMM, macOS goffi, Android, Firefox and Chromium with real inputs. Check denial and retry, device changes, stereo, sleep and prolonged tab suspension. Measure latency and dropouts under load. Browser capture still needs an AudioWorklet path for long main-thread stalls.
 
 - [x] **Linux capture software path.** Development checkout based on `0330230`, private PipeWire Pulse server with a null sink and its monitor, no hardware. `GOI_TEST_INPUT=goitest.monitor go test -race -count=1 -run '^TestInputDevice$' ./sound` exercised enumeration, 48 kHz mono and stereo reads, close and reopen. A separate no-cgo check set the virtual monitor as default and received the injected signed stereo pair (1200, -1300). Device-free tests cover queue overflow, wraparound, cancellation and shutdown. No application workaround removed.
 - [ ] **Additional Linux coverage.** Run `go run ./examples/microphone` with built-in and USB microphones on PipeWire Pulse and PulseAudio. Check source selection, mute, denial, unplug, refresh, restart, release on window close, latency and dropped frames under load. `GOI_TEST_INPUT` opts into capture from a named source without playback or file output. Keep it unset for normal tests.
