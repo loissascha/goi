@@ -31,6 +31,9 @@ var activity []byte
 //go:embed GoiAudio.java
 var audioJava []byte
 
+//go:embed GoiVideo.java
+var videoJava []byte
+
 //go:embed GoiCamera.java
 var cameraJava []byte
 
@@ -46,6 +49,7 @@ func main() {
 	out := flag.String("o", "dist/android/app.apk", "output debug APK")
 	abi := flag.String("abi", "arm64-v8a,x86_64", "comma-separated Android ABIs: arm64-v8a, armeabi-v7a, x86_64")
 	internet := flag.Bool("internet", false, "request android.permission.INTERNET for network access")
+	httpHost := flag.String("http-host", "", "allow cleartext HTTP to one development host (requires -internet)")
 	microphone := flag.Bool("microphone", false, "enable runtime microphone permission requests")
 	camera := flag.Bool("camera", false, "enable runtime camera permission requests")
 	tv := flag.Bool("tv", false, "also expose the app in the Android TV launcher with a debug banner")
@@ -56,7 +60,7 @@ func main() {
 	} else if flag.NArg() > 1 {
 		log.Fatal("usage: goi-android [options] [main-package]")
 	}
-	app := manifestOptions{ID: *id, Name: *name, Internet: *internet, Microphone: *microphone, Camera: *camera, TV: *tv}
+	app := manifestOptions{ID: *id, Name: *name, Internet: *internet, HTTPHost: *httpHost, Microphone: *microphone, Camera: *camera, TV: *tv}
 	if err := build(pkg, app, *out, strings.Split(*abi, ",")); err != nil {
 		log.Fatal(err)
 	}
@@ -85,12 +89,16 @@ func latest(dir, tool string) (string, error) {
 type manifestOptions struct {
 	ID, Name   string
 	Internet   bool
+	HTTPHost   string
 	Microphone bool
 	Camera     bool
 	TV         bool
 }
 
 func (app manifestOptions) render() ([]byte, error) {
+	if app.HTTPHost != "" && (!app.Internet || !regexp.MustCompile(`^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*$`).MatchString(app.HTTPHost)) {
+		return nil, fmt.Errorf("-http-host requires -internet and one bare hostname or IPv4 address")
+	}
 	if !regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$`).MatchString(app.ID) {
 		return nil, fmt.Errorf("invalid application ID: %q", app.ID)
 	}
@@ -142,7 +150,8 @@ func build(pkg string, app manifestOptions, out string, targets []string) error 
 	}
 	files := map[string][]byte{"AndroidManifest.xml": xmlFile, "GoiActivity.java": java, "entry.go": entry}
 	files["GoiAudio.java"] = audioJava
-	sources := []string{path("GoiActivity.java"), path("GoiAudio.java")}
+	files["GoiVideo.java"] = videoJava
+	sources := []string{path("GoiActivity.java"), path("GoiAudio.java"), path("GoiVideo.java")}
 	if app.Camera {
 		files["GoiCamera.java"] = cameraJava
 		sources = append(sources, path("GoiCamera.java"))
@@ -213,6 +222,17 @@ func build(pkg string, app manifestOptions, out string, targets []string) error 
 		if err = tvBanner(path("res/drawable-xhdpi"), app.Name); err != nil {
 			return err
 		}
+	}
+	if app.HTTPHost != "" {
+		if err = os.MkdirAll(path("res/xml"), 0700); err != nil {
+			return err
+		}
+		config := `<network-security-config><domain-config cleartextTrafficPermitted="true"><domain>` + app.HTTPHost + `</domain></domain-config></network-security-config>`
+		if err = os.WriteFile(path("res/xml/network.xml"), []byte(config), 0600); err != nil {
+			return err
+		}
+	}
+	if app.TV || app.HTTPHost != "" {
 		if err = run(nil, aapt, "compile", "--dir", path("res"), "-o", path("res.zip")); err != nil {
 			return err
 		}

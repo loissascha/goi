@@ -4,6 +4,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Android prototype
 
+- [x] **Inline video**, 2026-12-21, Fire TV Stick AFTSSS, API 28, 1080p, `goiandroid` software with native `TextureView`, `armeabi-v7a`. [Video example](video.md): user confirmed picture, Play/Pause, +5 s and replay. Screenshots verified first-frame preview and return paused at 4.7 s after Home. A test server checking a Localstream-style movie ID and encoded token received `Range: bytes=101928700-` through ADB reverse; the Stick displayed the frame at 272 of 300.2 s. Actual Localstream and editor frame access remain untested. No Pici workaround removed.
+
 - [x] **Fire TV remote and images**, 2026-12-21, `993a8cb` plus [Remote Check](android.md#remote-regression-check), Fire TV Stick AFTSSS, API 28, 1920×1080, `goiandroid` software, `armeabi-v7a`. User confirmed held Down to C40 and Up from B40 with visible focus and smooth scrolling. Back canceled the filter popup; selecting Even rows updated the label and rows. Back and Confirm both restored focus to B06, and Confirm updated the status. `examples/images` switched Contain, Cover, Stretch and the background without reported artifacts or lag. No measured frame times or Pici workaround removal.
 
 - [x] **Fire TV Stick AFTSSS**, 2026-12-21, `goiandroid` software, API 28, 1920×1080. The three-ABI [TV checklist](android.md#android-tv-and-remote-navigation) selected `armeabi-v7a`. User confirmed initial focus, Up/Down, Select, 4 of 4 progress, reset and Back to Home. Responsive, sharp text and comfortable sizing. No Pici workaround removed.

@@ -1,0 +1,171 @@
+// Package video provides foreground playback for Goi. The first native
+// implementation targets Android. Only one view can be visible at a time.
+package video
+
+import (
+	"errors"
+	"io"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/loissascha/goi"
+)
+
+var ErrUnsupported = errors.New("video: no playback backend on this platform")
+
+// State is the most recent report from the decoder. Duration may be unknown.
+type State struct {
+	Position, Duration               time.Duration
+	Ready, Playing, Buffering, Ended bool
+	Err                              error
+}
+
+// Player starts paused. Keep it across frames and Close it when finished.
+type Player struct {
+	mu                sync.Mutex
+	id                int32
+	source, temporary string
+	state             State
+	play              bool
+	seek              time.Duration
+	serial            int32
+	wake              goi.Waker
+}
+
+var nextID atomic.Int32
+
+// Open accepts a local path or an HTTP(S) URL. Preparation is asynchronous
+// and begins when the player is displayed. Inspect State for decoder errors.
+func Open(source string) (*Player, error) {
+	if !supported {
+		return nil, ErrUnsupported
+	}
+	path, err := resolve(source)
+	if err != nil {
+		return nil, err
+	}
+	return &Player{id: nextID.Add(1), source: path}, nil
+}
+
+func resolve(source string) (string, error) {
+	if strings.Contains(source, "://") {
+		u, err := url.Parse(source)
+		if err != nil || u.Hostname() == "" || u.Scheme != "https" && u.Scheme != "http" {
+			return "", errors.New("video: invalid HTTP(S) URL")
+		}
+		return source, nil
+	}
+	path, err := filepath.Abs(source)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() {
+		return "", errors.New("video: expected a regular file")
+	}
+	return path, nil
+}
+
+// OpenReader copies a finite clip (e.g. from embed.FS) to a seekable
+// temporary file before returning. Use Open for network streams.
+func OpenReader(r io.Reader) (*Player, error) {
+	if !supported {
+		return nil, ErrUnsupported
+	}
+	return stage(r)
+}
+
+func stage(r io.Reader) (*Player, error) {
+	f, err := os.CreateTemp("", "goi-video-*")
+	if err != nil {
+		return nil, err
+	}
+	_, err = io.Copy(f, r)
+	err = errors.Join(err, f.Close())
+	if err != nil {
+		os.Remove(f.Name())
+		return nil, err
+	}
+	return &Player{id: nextID.Add(1), source: f.Name(), temporary: f.Name()}, nil
+}
+
+func (p *Player) State() State {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.state
+}
+
+func (p *Player) Play()  { p.setPlaying(true) }
+func (p *Player) Pause() { p.setPlaying(false) }
+
+func (p *Player) setPlaying(play bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.id == 0 {
+		return
+	}
+	if play && p.state.Ended {
+		p.seekTo(0)
+	}
+	p.play = play
+	p.wake.RequestRedraw()
+}
+
+// Seek requests the nearest playable position. It is not frame accurate.
+func (p *Player) Seek(at time.Duration) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.id == 0 {
+		return
+	}
+	p.seekTo(at)
+	p.wake.RequestRedraw()
+}
+
+func (p *Player) seekTo(at time.Duration) {
+	if p.state.Duration > 0 {
+		at = min(at, p.state.Duration)
+	}
+	p.seek = max(0, min(at, (1<<31-1)*time.Millisecond))
+	p.serial++
+	p.state.Ended = false
+	p.state.Position = p.seek
+}
+
+// Close removes any staged clip and requests detachment on the next draw.
+func (p *Player) Close() error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.id == 0 {
+		return nil
+	}
+	p.id = 0
+	p.state = State{Err: os.ErrClosed}
+	p.wake.RequestRedraw()
+	if p.temporary != "" {
+		return os.Remove(p.temporary)
+	}
+	return nil
+}
+
+// View reserves a row and fits the video inside it, preserving aspect ratio.
+// Place controls outside the native surface. Removing it pauses playback.
+func View(u *goi.UI, p *Player, height float32) {
+	u.Canvas(height, func(r *goi.Renderer, b goi.Rect) error {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if p.id != 0 {
+			p.wake = u.Waker()
+			p.present(r, b, u.Scale())
+		}
+		return nil
+	})
+}

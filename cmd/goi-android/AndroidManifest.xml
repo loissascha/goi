@@ -18,6 +18,9 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     {{- end}}
     <application android:label="{{.Name}}" android:debuggable="true"
+        {{- if .HTTPHost}}
+        android:networkSecurityConfig="@xml/network"
+        {{- end}}
         {{- if .TV}}
         android:banner="@drawable/goi_banner"
         {{- end}}

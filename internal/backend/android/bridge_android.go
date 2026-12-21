@@ -9,6 +9,12 @@ package android
 static void setHandles(JNIEnv *env, jintArray dst, jint *values) {
     (*env)->SetIntArrayRegion(env, dst, 0, 7, values);
 }
+static jbyteArray videoSource(JNIEnv *env, jintArray dst, jint *values, void *src, jint n) {
+    (*env)->SetIntArrayRegion(env, dst, 0, 12, values);
+    jbyteArray data = (*env)->NewByteArray(env, n);
+    if (data && n) (*env)->SetByteArrayRegion(env, data, 0, n, src);
+    return data;
+}
 static jstring previewText(JNIEnv *env, jintArray selection, jint anchor, jint cursor, jchar *text, jsize length) {
     jint positions[] = {anchor, cursor};
     (*env)->SetIntArrayRegion(env, selection, 0, 2, positions);
@@ -35,6 +41,32 @@ import (
 
 //export Java_io_goi_GoiActivity_waitRedraw
 func Java_io_goi_GoiActivity_waitRedraw(env *C.JNIEnv, cls C.jclass) { <-redraw }
+
+//export Java_io_goi_GoiVideo_command
+func Java_io_goi_GoiVideo_command(env *C.JNIEnv, cls C.jclass, dst C.jintArray) C.jbyteArray {
+	var v Video
+	dispatch(func(w *Window) (bool, error) {
+		v = w.video
+		return false, nil
+	})
+	values := [12]C.jint{C.jint(v.ID), 0, C.jint(v.Seek), C.jint(v.Serial),
+		C.jint(v.Box.Min.X), C.jint(v.Box.Min.Y), C.jint(v.Box.Max.X), C.jint(v.Box.Max.Y),
+		C.jint(v.Clip.Min.X), C.jint(v.Clip.Min.Y), C.jint(v.Clip.Max.X), C.jint(v.Clip.Max.Y)}
+	if v.Play {
+		values[1] = 1
+	}
+	return C.videoSource(env, dst, &values[0], unsafe.Pointer(unsafe.StringData(v.Source)), C.jint(len(v.Source)))
+}
+
+//export Java_io_goi_GoiVideo_status
+func Java_io_goi_GoiVideo_status(env *C.JNIEnv, cls C.jclass, id, flags, position, duration, code C.jint) {
+	dispatch(func(w *Window) (bool, error) {
+		if w.video.ID == int32(id) && w.reportVideo != nil {
+			w.reportVideo(int(flags), int(position), int(duration), int(code))
+		}
+		return false, nil
+	})
+}
 
 //export Java_io_goi_GoiActivity_event
 func Java_io_goi_GoiActivity_event(env *C.JNIEnv, cls C.jclass, kind, id C.jint, x, y C.jfloat, bytes C.jbyteArray) {

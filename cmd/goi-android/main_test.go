@@ -6,6 +6,24 @@ import (
 	"testing"
 )
 
+func TestHTTPHost(t *testing.T) {
+	app := manifestOptions{ID: "io.example.video", HTTPHost: "127.0.0.1"}
+	if _, err := app.render(); err == nil {
+		t.Fatal("allowed HTTP without -internet")
+	}
+	app.Internet = true
+	data, err := app.render()
+	if err != nil || !bytes.Contains(data, []byte(`android:networkSecurityConfig="@xml/network"`)) || bytes.Contains(data, []byte("usesCleartextTraffic")) {
+		t.Fatal(string(data), err)
+	}
+	for _, host := range []string{"*.example.org", "localhost:8080", "http://host", "host</domain>"} {
+		app.HTTPHost = host
+		if _, err := app.render(); err == nil {
+			t.Fatal("accepted", host)
+		}
+	}
+}
+
 func TestMicrophonePermission(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
 		data, err := (manifestOptions{ID: "io.example.meter", Name: "Meter", Microphone: enabled}).render()

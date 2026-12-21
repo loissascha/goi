@@ -53,6 +53,7 @@ The first build creates a debug signing key in `goi/android/debug.keystore` unde
 | `-o` | `dist/android/app.apk` | Output APK path. |
 | `-abi` | `arm64-v8a,x86_64` | Comma-separated architectures. Add `armeabi-v7a` for 32-bit ARM devices, or select a single ABI to shorten rebuilds. |
 | `-internet` | `false` | Add `android.permission.INTERNET` to the APK. Requires the [updated builder](#internet-access) after v1.8.0. |
+| `-http-host` | unset | With `-internet`, opt one development hostname or IPv4 address into Android's cleartext policy for [native video playback](video.md). No scheme, port or wildcard. |
 | `-tv` | `false` | Also list the app in the [Android TV launcher](#android-tv-and-remote-navigation) with a generated debug banner. |
 
 Put flags before the main package (default `.`). The minimum Android version is 7.0 (API 24); the APK targets API 35. A plain `go build` does not package an Activity, manifest or signed APK.

@@ -222,7 +222,9 @@ public final class GoiActivity extends Activity {
                 return WindowInsets.CONSUMED;
             });
         }
-        setContentView(surface);
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.addView(surface);
+        setContentView(root);
         surface.requestFocus();
         if (!running) {
             running = true;
@@ -250,6 +252,11 @@ public final class GoiActivity extends Activity {
 
     @Override protected void onPause() {
         surface.paused = true;
+        if (surface.video != null) {
+            surface.video.close(true);
+            surface.video = null;
+            surface.bitmap = null;
+        }
         // CAMERA: GoiCamera.pause(this);
         if (current == surface) microphone(3, 0, 0, 0, null);
         if (current == surface) GoiAudio.interrupt();
@@ -289,6 +296,7 @@ public final class GoiActivity extends Activity {
         int dragging, menuFlags;
         float offsetX, offsetY;
         Bitmap bitmap;
+        GoiVideo video;
         volatile boolean paused;
         boolean editing, multiline, password;
         final boolean television;
@@ -456,6 +464,10 @@ public final class GoiActivity extends Activity {
             if (fresh) bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             int flags = GoiActivity.draw(bitmap, getResources().getDisplayMetrics().density, fresh, hasWindowFocus(), handles);
             if (flags < 0) throw new IllegalStateException("Goi: invalid bitmap");
+            if ((flags & 32) != 0) {
+                if (video == null) video = new GoiVideo((android.widget.FrameLayout)getParent());
+                video.update();
+            }
             canvas.drawBitmap(bitmap, 0, 0, null);
             boolean range = (handles[0] & RANGE) != 0;
             if ((flags & 8) != 0 || range && held) showHandles = true;

@@ -33,6 +33,23 @@ type Window struct {
 	editorFlags  int
 	preview      backend.EditorText
 	showKeyboard bool
+	video        Video
+	reportVideo  func(int, int, int, int)
+}
+
+// Video describes the single native texture for the current Android frame.
+type Video struct {
+	ID, Seek, Serial int32
+	Source           string
+	Play             bool
+	Box, Clip        image.Rectangle
+}
+
+// PresentVideo is called from the window's layout goroutine.
+func PresentVideo(v Video, report func(int, int, int, int)) {
+	if w := active.Load(); w != nil && !v.Clip.Empty() {
+		w.video, w.reportVideo = v, report
+	}
 }
 
 type request struct {
@@ -97,11 +114,12 @@ func Run(w *Window) error {
 // Flags shared with GoiActivity. A zero result means to retain the bitmap
 // and wait for input, a resize or an explicit application wake.
 const (
-	again       = 1
-	editor      = 2
-	multiline   = 4
-	showIME     = 8
-	textChanged = 16
+	again        = 1
+	editor       = 2
+	multiline    = 4
+	showIME      = 8
+	textChanged  = 16
+	videoChanged = 32
 )
 
 func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, now time.Time) (int, bool, error) {
@@ -123,9 +141,17 @@ func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, no
 		flags |= again
 	}
 	w.height = h
+	previous, oldReport := w.video, w.reportVideo
+	w.video, w.reportVideo = Video{}, nil
 	closed, err := w.Draw(width, height, float32(width)/scale, h, scale)
 	if closed || err != nil {
 		return 0, closed, err
+	}
+	if oldReport != nil && previous.ID != w.video.ID {
+		oldReport(16, -1, 0, 0)
+	}
+	if w.video != previous || fresh && w.video.ID != 0 {
+		flags |= videoChanged
 	}
 	damage := software.Redraw(w.Frame, &w.history)
 	if fresh {

@@ -1,0 +1,50 @@
+//go:build cgo && !gogpu && !sdl3
+
+package video
+
+import (
+	"fmt"
+	"image"
+	"math"
+	"time"
+
+	"github.com/loissascha/goi"
+	"github.com/loissascha/goi/internal/backend/android"
+)
+
+const supported = true
+
+func (p *Player) present(r *goi.Renderer, b goi.Rect, scale float32) {
+	px := func(v float32) int { return int(math.Round(float64(v * scale))) }
+	box := image.Rect(px(b.X), px(b.Y), px(b.X+b.W), px(b.Y+b.H))
+	android.PresentVideo(android.Video{
+		ID: p.id, Source: p.source, Box: box, Clip: box.Intersect(r.ClipPixels()),
+		Play: p.play, Seek: int32(p.seek.Milliseconds()), Serial: p.serial,
+	}, p.report)
+}
+
+func (p *Player) report(flags, position, duration, code int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.id == 0 {
+		return
+	}
+	if position < 0 {
+		position = int(p.state.Position.Milliseconds())
+	}
+	p.state = State{
+		Ready: flags&1 != 0, Playing: flags&2 != 0, Buffering: flags&4 != 0,
+		Ended: flags&8 != 0, Position: time.Duration(position) * time.Millisecond,
+		Duration: time.Duration(max(0, duration)) * time.Millisecond,
+	}
+	if code != 0 {
+		p.state.Err = fmt.Errorf("video: Android playback error %d", code)
+	}
+	if flags&16 != 0 || p.state.Ended || code != 0 {
+		p.play = false
+		if flags&16 != 0 {
+			p.seekTo(p.state.Position)
+		}
+	}
+	p.wake.RequestRedraw()
+}

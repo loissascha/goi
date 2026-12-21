@@ -11,6 +11,7 @@ Start with reliable Android phone and tablet support, then bring the same APIs t
 | [Clips and PCM streams](sound.md) | API | API | API (muted tests) | Live (browser unspecified) | Live (Pixel 9 Pro XL, Android 17) |
 | [Microphone](audio-followups.md) | Live | Built | Live (Cocoa) | Live (Safari), Sim (Chromium) | Live (Pixel 9 Pro XL) |
 | [Webcam](camera.md) | Live | Built | Live (Cocoa) | Live (Safari), Sim (Chromium) | Live (Pixel 9 Pro XL, front and rear) |
+| [Video playback](video.md) | Gap | Gap | Gap | Gap | Live (Fire TV Stick AFTSSS) |
 | [Pen and tablet](widgets/interactive-canvas.md) | API (X11/Wayland) | API | API | Verify | Verify |
 | [Display transitions](platform-parity.md) | Verify mixed DPI | Verify mixed DPI | Live (same scale) | Verify density changes | Live (phone rotation) |
 
@@ -23,7 +24,18 @@ For each pass record revision, OS, backend, device or emulator, permissions, rep
 3. **Input and lifecycle.** Test physical keyboards, directional focus, Back, IME composition, TalkBack, multi-touch and restored state after process death. Verify split screen and large layouts.
 4. **Platform services and delivery.** Follow the [Android backlog](android-todos.md) for documents, sharing, networking, GPU fallback, release packaging and CI.
 
-### Optional background audio
+## Video playback
+
+The optional [goi/video](video.md) package provides a reusable view and replaceable controls. The player owns decoding, audio sync and playback state. The application owns credentials, watch history and resume policy.
+
+- [x] **Fire TV prototype.** `MediaPlayer` and `TextureView`, embedded H.264/AAC MP4 staged to a private file, preview, Play, Pause, seek, replay, Home and paused return. Verified a remote HTTP range seek using an ADB tunnel and test credentials.
+- [ ] **Presentation and sources.** Verify scrolling clips, support overlays and fullscreen transitions. Check HTTPS, plain LAN HTTP, decoder failures and document picker sources.
+- [ ] **Localstream.** Reproduce `/api/movies/stream` and `/api/episodes/stream` with a test server requiring `id` and `token` query parameters. Check byte-range requests and `206` responses when seeking beyond the buffer, expired credentials and interrupted connections. Keep tokens out of diagnostics. Expose position, duration, buffering, completion and errors so the frontend can save and restore progress. Add selectable subtitles. Direct playback comes before HLS.
+- [ ] **Remote and lifecycle.** Test Select, Play/Pause, held Left/Right for seeking, Back from fullscreen, replay, A/V sync after seeking, Home, sleep, audio focus and output changes on the 32-bit Stick and Pixel. Stop playback on pause by default.
+- [ ] **Portability.** Run the same fixture and controls on macOS, Linux, Windows and Web. Check file access and URL restrictions per platform. Compare native playback with a portable decoder where library formats require it.
+- [ ] **Editor preview.** Share source descriptions and timestamps with playback. Separately test frame extraction at a requested time, reporting the actual presentation timestamp, frame stepping, thumbnail generation and canceling stale scrub requests. A playback seek alone does not guarantee frame accuracy.
+
+## Optional background audio
 
 Keep the default: Home or screen lock stops playback and releases the microphone. These proposed modes are independent. Enable each explicitly at packaging time and for a user-started session.
 
