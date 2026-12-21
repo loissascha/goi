@@ -36,8 +36,8 @@ Keep the default: Home or screen lock stops playback and releases the microphone
 - [x] [Opt-in TV launcher](android.md#android-tv-and-remote-navigation): `-tv` adds a debug banner and Leanback category and makes touch optional. Android TV API 36 ARM64 emulator: installed and opened TV Checklist from Apps at 1080p.
 - [x] [Remote navigation](editor-followups.md#android-prototype): completed the checklist and returned to the launcher with D-pad, Select and Back. Headless checks cover scroll reveal and dialog focus restoration.
 - [x] Fire TV Stick AFTSSS, API 28, 1080p, `armeabi-v7a`: physical remote checklist, held slider adjustments, keyboard preview, deletion and return to navigation passed. See [editor checks](editor-followups.md#android-prototype) and [audio checks](audio-followups.md#next-validation).
-- [ ] Check media buttons, complex controls, long lists and additional TV keyboards on hardware.
-- [ ] Check readable text, focus contrast, safe margins and smooth scrolling at 1080p and 4K from across a room.
+- [x] Fire TV Stick AFTSSS at 1080p: [Remote Check and Images](android.md#remote-regression-check) passed 40-row scrolling, column navigation, popup cancellation, filtering, dialog focus restoration, image fitting and background changes.
+- [ ] Check media buttons, additional TV keyboards and 4K hardware. Verify readable text, focus contrast, safe margins and smooth scrolling from across a room.
 - [ ] Test Home, sleep, audio focus interruptions and HDMI/Bluetooth output changes. Handle missing touch, camera and microphone gracefully.
 - [ ] Repeat on additional TV hardware. Record remote model, Android version, resolution and audio route.
 

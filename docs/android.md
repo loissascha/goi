@@ -189,6 +189,21 @@ adb -e shell input dpad keyevent DPAD_DOWN DPAD_CENTER
 - Moving over a text field does not summon the keyboard. Select enters editing. Back dismisses the keyboard or active overlay before a normal close request. Try `examples/stream`: move down to Frequency, open and dismiss the keyboard, then move down to Gain.
 - On TV the keyboard can preview ordinary single-line fields up to 16 KiB of UTF-8. Passwords and multiline text are excluded. [Fire TV keyboard checks](editor-followups.md#android-prototype) cover single delete, clear, submit and Back.
 
+### Remote regression check
+
+Build [Remote Check](../cmd/goi-android/testdata/remotecheck/main.go) for a 32-bit Fire TV Stick with:
+
+```sh
+go run ./cmd/goi-android -tv -abi armeabi-v7a -id io.goi.remotecheck \
+  -name "Remote Check" -o dist/android/remotecheck.apk ./cmd/goi-android/testdata/remotecheck
+```
+
+1. Leave **All rows** selected. Navigate to C01 and hold Down to C40. Check that focus stays visible and stops at the last row. Move Left to B40 and hold Up to return to the filter.
+2. Highlight **Odd rows** in the dropdown and press Back. The filter should remain **All rows**. Reopen it and select **Even rows**. Check the label and row numbers.
+3. Select B06, move Right to **Confirm** and press Back. Expect focus on B06. Reopen and confirm. Expect **Selected B06** and focus on B06.
+
+For image rendering, try `./examples/images`. Switch between Contain, Cover and Stretch using Left/Right and Select. Toggle the background and check for stale pixels.
+
 ## Device checks
 
 - **Tasks:** Add enough rows to scroll. Toggle items, clear completed tasks and rotate. Wait for **Tasks saved**, then test a cold start with the commands below. Submitted tasks should return. An unsubmitted draft is process-local and may disappear.
