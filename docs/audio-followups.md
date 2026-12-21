@@ -26,6 +26,8 @@ Manual [meter](sound.md#microphone-input) passes as of 2026-12-21: Linux, macOS,
 
 ## Next validation
 
+- [x] **Cocoa video**, 2026-12-21, macOS 27.0.1, AVFoundation after `377087f`. User confirmed [embedded clip](video.md#macos) beep/flash sync and paused return from minimization on software, plus synchronized Localstream movie audio and seeking on Metal. Route changes and sustained playback remain unchecked. No Soundi workaround removed.
+
 - [x] **Video A/V sync**, 2026-12-21, `goiandroid`, Fire TV Stick AFTSSS API 28, Android `MediaPlayer` (separate from AudioTrack). [Embedded test pattern](video.md): user confirmed audible beeps aligned with flashes, playback after seeking, replay and immediate silence on Home. Output route and numerical sync offset not measured. Check competing audio, route changes and Pixel playback next. No Soundi workaround removed.
 
 - [x] **Android playback**, 2026-12-21, checkout after `7c60145`, `goiandroid`/AudioTrack. macOS arm64 host, Android 15 API 35 ARM64 emulator with `-no-audio`. [Muted check](sound.md#android-playback) passed: two one-frame mono plays during a 48 kHz stereo stream. `examples/sound` looped and released focus after disabling Repeat. `examples/stream` showed 287,898 frames with zero short requests, released focus on Home, reported interruption on return and reached 453,832 frames with zero short requests after tapping Play again. Verified focus requests and releases with `adb -e shell dumpsys audio`. Both examples built for arm64-v8a and x86_64 without permissions. The microphone demo also captured 1,377,024 simulated frames with zero drops. No application workaround removed.

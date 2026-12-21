@@ -1,4 +1,4 @@
-//go:build !android || !cgo || gogpu || sdl3
+//go:build ((!android || !cgo) && (!darwin || ios)) || gogpu || sdl3
 
 package video
 
@@ -6,4 +6,4 @@ import "github.com/loissascha/goi"
 
 const supported = false
 
-func (*Player) present(*goi.Renderer, goi.Rect, float32) {}
+func (*Player) present(*goi.UI, *goi.Renderer, goi.Rect) {}

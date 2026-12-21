@@ -20,8 +20,16 @@ const Backend = "goicocoa"
 const ClientBars = true
 
 type Graphics struct {
-	history render.History
-	gpu     *cocoa.Metal
+	history     render.History
+	gpu         *cocoa.Metal
+	videoWindow *cocoa.Window
+}
+
+func (r *Graphics) PresentVideo(v cocoa.Video) cocoa.VideoState {
+	if r.videoWindow == nil {
+		return cocoa.VideoState{Err: fmt.Errorf("video: requires a live Cocoa window")}
+	}
+	return r.videoWindow.PresentVideo(v)
 }
 
 func (r *Graphics) Name() (string, error) {
@@ -169,7 +177,11 @@ func openCocoa(o *Window) (*cocoa.Loop, error) {
 			return false, nil
 		}
 		topPixels := int(math.Round(float64(top) * f.Scale))
+		w.BeginVideoFrame(f, topPixels)
+		r.videoWindow = w
 		closed, err := o.Draw(int(math.Round(f.Width*f.Scale)), int(math.Round(f.Height*f.Scale))-topPixels, width, height, scale)
+		r.videoWindow = nil
+		w.EndVideoFrame()
 		if err != nil || closed {
 			return closed, err
 		}

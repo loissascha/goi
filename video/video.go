@@ -1,8 +1,9 @@
-// Package video provides foreground playback for Goi. The first native
-// implementation targets Android. Only one view can be visible at a time.
+// Package video provides foreground playback on Android and macOS (Cocoa).
+// Only one view can be visible at a time in each window.
 package video
 
 import (
+	"bufio"
 	"errors"
 	"io"
 	"net/url"
@@ -84,11 +85,20 @@ func OpenReader(r io.Reader) (*Player, error) {
 }
 
 func stage(r io.Reader) (*Player, error) {
-	f, err := os.CreateTemp("", "goi-video-*")
+	// AVFoundation uses the file extension when choosing a demuxer.
+	reader := bufio.NewReader(r)
+	pattern := "goi-video-*"
+	if header, _ := reader.Peek(12); len(header) == 12 && string(header[4:8]) == "ftyp" {
+		pattern += ".mp4"
+		if string(header[8:12]) == "qt  " {
+			pattern = "goi-video-*.mov"
+		}
+	}
+	f, err := os.CreateTemp("", pattern)
 	if err != nil {
 		return nil, err
 	}
-	_, err = io.Copy(f, r)
+	_, err = io.Copy(f, reader)
 	err = errors.Join(err, f.Close())
 	if err != nil {
 		os.Remove(f.Name())
@@ -164,7 +174,7 @@ func View(u *goi.UI, p *Player, height float32) {
 		defer p.mu.Unlock()
 		if p.id != 0 {
 			p.wake = u.Waker()
-			p.present(r, b, u.Scale())
+			p.present(u, r, b)
 		}
 		return nil
 	})

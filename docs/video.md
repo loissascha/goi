@@ -1,8 +1,19 @@
-# Video playback (Android prototype)
+# Video playback (Android and macOS)
 
-The optional `github.com/loissascha/goi/video` package plays one foreground video at a time on Goi's Android backend. Other targets return `video.ErrUnsupported` when opening a player. Video uses Android `MediaPlayer` for decoding and synchronized audio, independent of `goi/sound`. Container and codec support depend on the device.
+The optional `github.com/loissascha/goi/video` package plays one foreground video per window on Android and macOS (Cocoa). Other targets, including the SDL3 and GoGPU backends, return `video.ErrUnsupported` when opening a player. Android `MediaPlayer` and macOS `AVPlayer` handle decoding and synchronized audio independently of `goi/sound`. Container and codec support depend on the device.
 
-## Try it
+## macOS
+
+```sh
+go run ./examples/video
+CGO_ENABLED=0 go run ./examples/video -renderer metal ./examples/video/check.mp4
+```
+
+The first command stages an embedded MP4. Pass a path or direct HTTP(S) URL after the flags to override it. For authenticated URLs, copy the URL to the clipboard and run `pbpaste | go run ./examples/video -renderer metal -` to read one line from stdin instead of putting credentials in command-line arguments.
+
+The default Cocoa renderer and Metal both display an `AVPlayerLayer` above the Goi surface. AVFoundation loads on first use. Minimizing or hiding the window releases the player; restoring it prepares the clip paused at the last reported position. Use the green window button to test native fullscreen. See [Cocoa validation](platform-parity.md#cocoa-progress).
+
+## Android
 
 With the [Android toolchain](android.md) configured:
 
@@ -31,7 +42,7 @@ return goi.Run(goi.Options{Title: "Player", OnDemand: true}, func(u *goi.UI) {
 
 Open once outside layout. `Open` accepts a regular file path or a direct HTTP(S) URL. For embedded data use `video.OpenReader(bytes.NewReader(clip))`; this copies the entire clip to a seekable temporary file removed by `Close`. Preparation begins when the view is visible. Check `p.State().Err` for asynchronous errors. `Play`, `Pause` and `Seek(time.Duration)` work with custom controls. State includes position, duration, readiness, playback, buffering and completion. Progress updates wake on-demand windows during playback.
 
-`TextureView` scales the picture to fit and sits **above** the Goi bitmap. Keep controls and popups outside the picture. Removing the view or scrolling it fully out of sight interrupts playback. This prototype does not provide frame extraction, frame-accurate seeking, subtitles, media sessions or background playback.
+Both native views scale the picture to fit and sit **above** Goi's drawing surface. Keep controls and popups outside the picture. Removing the view or scrolling it fully out of sight interrupts playback. This prototype does not provide frame extraction, frame-accurate seeking, subtitles, media sessions or background playback.
 
 ## Network test
 

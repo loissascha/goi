@@ -30,6 +30,7 @@ type Window struct {
 	draw              func(Frame) (bool, error)
 	drawErr           error
 	surface           surface
+	video             videoSurface
 	link              id
 	syncing, tick     bool
 	editing, selected bool
@@ -200,6 +201,7 @@ func Open(o Options) (*Window, error) {
 
 func (w *Window) Close() {
 	defer pool()()
+	w.video.close()
 	if w.dragEvent != 0 {
 		msg(w.dragEvent, "release")
 		w.dragEvent = 0
@@ -293,6 +295,7 @@ func (w *Window) finish(deadline time.Time, dispatch func() bool, draw func(Fram
 		return true, nil
 	}
 	if flag(w.obj, "isMiniaturized") || flag(app, "isHidden") {
+		w.video.close()
 		return false, nil
 	}
 	if !w.tick && (deadline.IsZero() || time.Now().Before(deadline)) {

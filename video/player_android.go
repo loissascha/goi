@@ -14,7 +14,8 @@ import (
 
 const supported = true
 
-func (p *Player) present(r *goi.Renderer, b goi.Rect, scale float32) {
+func (p *Player) present(u *goi.UI, r *goi.Renderer, b goi.Rect) {
+	scale := u.Scale()
 	px := func(v float32) int { return int(math.Round(float64(v * scale))) }
 	box := image.Rect(px(b.X), px(b.Y), px(b.X+b.W), px(b.Y+b.H))
 	android.PresentVideo(android.Video{

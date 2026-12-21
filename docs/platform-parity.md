@@ -8,6 +8,10 @@ Run the [showcase](../examples/showcase), [window](../examples/window), [canvas]
 
 ## Cocoa progress
 
+### 2026-12-21 video playback
+
+After `377087f`, macOS 27.0.1, Apple silicon, `CGO_ENABLED=0`. The [video demo](video.md#macos) passed manual embedded MP4 playback, seek, resize and paused return after minimization on software, and Localstream movie playback, seeking, synchronized audio and native fullscreen on Metal. `GOI_TEST_COCOA=1 CGO_ENABLED=0 go test -count=1 -run '^TestCocoaVideo$' ./internal/backend/cocoa` passed on a logged-in desktop. This muted test checks local MP4 decoding, time progression after seeking, presentation above the bitmap and detachment.
+
 ### 2026-12-20 regression pass
 
 `d7e8c1b` plus the Cocoa input fix and tests in this pass. macOS 27.0.1 (26A434), Apple M4 arm64, Go 1.27.5, three 2560×1440 displays at 1×. [Native test commands](macos-bringup.md). Example automation used temporary Go build overlays and synthetic AppKit events; the named tests are in the repository.

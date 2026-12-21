@@ -21,7 +21,8 @@ func TestSource(t *testing.T) {
 }
 
 func TestStagedClipLifetime(t *testing.T) {
-	p, err := stage(strings.NewReader("clip"))
+	const clip = "\x00\x00\x00\x18ftypisomdata"
+	p, err := stage(strings.NewReader(clip))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +31,10 @@ func TestStagedClipLifetime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if data, err := os.ReadFile(path); err != nil || string(data) != "clip" {
+	if !strings.HasSuffix(path, ".mp4") {
+		t.Fatal("missing MP4 extension for AVFoundation")
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != clip {
 		t.Fatal(err)
 	}
 	if err := p.Close(); err != nil {

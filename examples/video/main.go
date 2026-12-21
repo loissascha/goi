@@ -1,12 +1,16 @@
-// Command video plays an embedded A/V sync test or a path/URL from video-source.txt.
+// Command video plays an embedded A/V sync test or a supplied path/URL.
 package main
 
 import (
+	"bufio"
 	"bytes"
 	_ "embed"
+	"errors"
+	"flag"
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/loissascha/goi"
@@ -17,6 +21,22 @@ import (
 var clip []byte
 
 func open() (*video.Player, error) {
+	if flag.Arg(0) == "-" {
+		scanner := bufio.NewScanner(os.Stdin)
+		if !scanner.Scan() {
+			if err := scanner.Err(); err != nil {
+				return nil, err
+			}
+			return nil, errors.New("expected a video path or URL on stdin")
+		}
+		return video.Open(strings.TrimSpace(scanner.Text()))
+	}
+	if flag.NArg() == 1 {
+		return video.Open(flag.Arg(0))
+	}
+	if runtime.GOOS != "android" {
+		return video.OpenReader(bytes.NewReader(clip))
+	}
 	data, err := os.ReadFile(filepath.Join(os.Getenv("HOME"), "video-source.txt"))
 	if os.IsNotExist(err) {
 		return video.OpenReader(bytes.NewReader(clip))
@@ -28,13 +48,15 @@ func open() (*video.Player, error) {
 }
 
 func main() {
+	renderer := flag.String("renderer", "", "graphics API")
+	flag.Parse()
 	p, err := open()
 	if err != nil {
 		log.Print(err)
 		return
 	}
 	defer p.Close()
-	err = goi.Run(goi.Options{Title: "Video", OnDemand: true}, func(u *goi.UI) {
+	err = goi.Run(goi.Options{Title: "Video", Width: 900, Height: 640, Renderer: *renderer, OnDemand: true}, func(u *goi.UI) {
 		video.View(u, p, max(48, u.AvailableHeight()-3*(u.Theme.Height+u.Theme.Gap)))
 		video.Controls(u, "transport", p)
 	})

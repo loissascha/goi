@@ -2,6 +2,10 @@
 
 Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5b` (v1.1.1 plus one commit). See [application guide](guide.md) for available APIs. Check off work only with evidence. Pici is a separate application; its tests and workaround removals have **not** been verified here.
 
+## Cocoa video
+
+- [x] 2026-12-21, macOS 27.0.1, `goicocoa` after `377087f`. [Video demo](video.md#macos): the extensionless embedded clip failed with AVFoundation error -11828; the direct MP4 had audio but the bitmap obscured the picture. Staging now recognizes MP4/QuickTime file type boxes and the clipping layer sits above the image view's backing layer. User verified embedded playback and resizing on software, Localstream seeking and fullscreen on Metal. [Native test](platform-parity.md#cocoa-progress) passed. No Pici workaround removed.
+
 ## Android prototype
 
 - [x] **Inline video**, 2026-12-21, Fire TV Stick AFTSSS, API 28, 1080p, `goiandroid` software with native `TextureView`, `armeabi-v7a`. [Video example](video.md): user confirmed picture, Play/Pause, +5 s and replay. Screenshots verified first-frame preview and return paused at 4.7 s after Home. A test server checking a Localstream-style movie ID and encoded token received `Range: bytes=101928700-` through ADB reverse; the Stick displayed the frame at 272 of 300.2 s. Editor frame access remains untested. No Pici workaround removed.
