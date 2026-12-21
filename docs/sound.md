@@ -1,6 +1,6 @@
 # Sound playback and capture
 
-[Application guide](guide.md) · [Widgets and layout](widgets/README.md)
+[Application guide](guide.md) · [Widgets and layout](widgets/README.md) · [Media release checklist](media-release.md)
 
 Run `CGO_ENABLED=0 go run ./examples/sound` to play an [embedded chime](../examples/sound/main.go), change its volume, repeat it or stop it. The optional `github.com/loissascha/goi/sound` package works independently of the window and renderer. Importing Goi alone doesn't link the audio driver.
 
@@ -40,7 +40,7 @@ Use uncompressed **8- or 16-bit PCM WAV** files with one or two channels. macOS 
 
 ## Android playback
 
-Build with the [Android toolchain](android.md#setup). The optional `goi/sound` package uses the Goi Activity and cgo. Playback needs no manifest permission or builder flag.
+Build with the [Android toolchain](android.md#setup). The optional `goi/sound` package uses the Goi Activity and cgo. Foreground playback needs no manifest permission or builder flag.
 
 ```sh
 go run ./cmd/goi-android -id io.goi.chime -name Chime -o dist/android/chime.apk ./examples/sound
@@ -54,6 +54,14 @@ Use `-d` for a USB phone. Substitute `stream` for `chime` in the ADB commands fo
 Each playing clip or stream has its own `AudioTrack` on the system media route. They share audio focus. Check `Play` or `NewStream` for setup errors, including focus denial. Activity pause, reported focus loss or Android's headphones-disconnected (`AUDIO_BECOMING_NOISY`) event releases active tracks. Check `Sound.Err()` or `Stream.Done()` and `Stream.Err()`. When the user wants to resume, call `Play` again or close the interrupted stream and create a new one. Playback does not restart automatically.
 
 For a silent emulator check, build `./cmd/goi-android/testdata/audiocheck` with `-id io.goi.audiocheck`. Tap **Check muted playback** and expect **PASS: short clips and stereo stream**. See [hardware checks](audio-followups.md).
+
+### Background playback
+
+On Android, build with `-background-playback` and check `sound.BackgroundPlaybackSupported()` before offering the option. In `examples/sound`, check **Background audio (next Play)** and **Repeat**, then play and press Home. Ordinary playback still stops on Activity pause.
+
+Call `clip.SetBackgroundPlayback(true)` before `clip.Play()` or open `sound.NewBackgroundStream(opts)` instead of `sound.NewStream(opts)` in response to a user action while visible. Check setup errors. Only one background session per process can own the notification, including [video](video.md#background-playback). Feed PCM from a goroutine independent of UI frames. System Pause keeps the output open and can block writes when the queue fills. Stop ends the output; handle interruption and call `Stream.Close()` even if the producer goes idle. Use `clip.Stop()` to end a loop.
+
+The service publishes Play/Pause and Stop controls and holds a partial wake lock during playback. It does not restart after process death or enable microphone capture.
 
 ## Microphone input
 

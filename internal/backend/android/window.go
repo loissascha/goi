@@ -25,23 +25,25 @@ type Window struct {
 	OnDemand bool
 	Interval time.Duration
 
-	requests     chan request
-	done         chan struct{}
-	history      render.History
-	touch        backend.Touch
-	next         time.Time
-	height       float32
-	editorFlags  int
-	preview      backend.EditorText
-	showKeyboard bool
-	video        Video
-	reportVideo  func(int, int, int, int)
-	controlVideo func(int, int)
-	reportAudio  func(backend.AudioSelection)
+	requests          chan request
+	done              chan struct{}
+	history           render.History
+	touch             backend.Touch
+	next              time.Time
+	height            float32
+	editorFlags       int
+	preview           backend.EditorText
+	showKeyboard      bool
+	video             Video
+	reportVideo       func(int, int, int, int)
+	controlVideo      func(int, int)
+	reportAudio       func(backend.AudioSelection)
+	backgroundCommand func() Video
 }
 
 // Video describes the single native texture for the current Android frame.
 type Video struct {
+	Background       bool
 	AudioID          int
 	Volume, Speed    float32
 	ID, Seek, Serial int32
@@ -52,10 +54,11 @@ type Video struct {
 }
 
 // PresentVideo is called from the window's layout goroutine.
-func PresentVideo(v Video, report func(int, int, int, int), control func(int, int), audio func(backend.AudioSelection)) {
+func PresentVideo(v Video, report func(int, int, int, int), control func(int, int), audio func(backend.AudioSelection), background func() Video) {
 	if w := active.Load(); w != nil && !v.Clip.Empty() {
 		w.video, w.reportVideo, w.controlVideo = v, report, control
 		w.reportAudio = audio
+		w.backgroundCommand = background
 	}
 }
 
@@ -155,6 +158,7 @@ func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, no
 	previous, oldReport := w.video, w.reportVideo
 	w.video, w.reportVideo, w.controlVideo = Video{}, nil, nil
 	w.reportAudio = nil
+	w.backgroundCommand = nil
 	closed, err := w.Draw(width, height, float32(width)/scale, h, scale)
 	if closed || err != nil {
 		return 0, closed, err

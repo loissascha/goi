@@ -4,6 +4,8 @@ Goi is an immediate-mode GUI library for Go applications on desktop, in the [bro
 
 **[Widgets and layout](docs/widgets/README.md)** · **[Application guide](docs/guide.md)** · [Shipping an app](docs/shipping.md) · [Desktop roadmap](docs/widget-roadmap.md#round-6--desktop-integration)
 
+[Media release checklist](docs/media-release.md) · [Video playback](docs/video.md) · [Sound and capture](docs/sound.md) · [Device coverage](docs/device-roadmap.md)
+
 ## Installation
 
 Install [Go 1.27.4 or newer](https://go.dev/dl/). In your application's Go module, run:

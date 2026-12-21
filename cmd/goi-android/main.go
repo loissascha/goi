@@ -34,6 +34,9 @@ var audioJava []byte
 //go:embed GoiVideo.java
 var videoJava []byte
 
+//go:embed GoiPlayback.java
+var playbackJava []byte
+
 //go:embed GoiCamera.java
 var cameraJava []byte
 
@@ -53,6 +56,7 @@ func main() {
 	microphone := flag.Bool("microphone", false, "enable runtime microphone permission requests")
 	camera := flag.Bool("camera", false, "enable runtime camera permission requests")
 	tv := flag.Bool("tv", false, "also expose the app in the Android TV launcher with a debug banner")
+	background := flag.Bool("background-playback", false, "allow user-started media playback in a foreground service")
 	flag.Parse()
 	pkg := "."
 	if flag.NArg() == 1 {
@@ -60,7 +64,7 @@ func main() {
 	} else if flag.NArg() > 1 {
 		log.Fatal("usage: goi-android [options] [main-package]")
 	}
-	app := manifestOptions{ID: *id, Name: *name, Internet: *internet, HTTPHost: *httpHost, Microphone: *microphone, Camera: *camera, TV: *tv}
+	app := manifestOptions{ID: *id, Name: *name, Internet: *internet, HTTPHost: *httpHost, Microphone: *microphone, Camera: *camera, TV: *tv, BackgroundPlayback: *background}
 	if err := build(pkg, app, *out, strings.Split(*abi, ",")); err != nil {
 		log.Fatal(err)
 	}
@@ -87,12 +91,13 @@ func latest(dir, tool string) (string, error) {
 }
 
 type manifestOptions struct {
-	ID, Name   string
-	Internet   bool
-	HTTPHost   string
-	Microphone bool
-	Camera     bool
-	TV         bool
+	BackgroundPlayback bool
+	ID, Name           string
+	Internet           bool
+	HTTPHost           string
+	Microphone         bool
+	Camera             bool
+	TV                 bool
 }
 
 func (app manifestOptions) render() ([]byte, error) {
@@ -151,7 +156,8 @@ func build(pkg string, app manifestOptions, out string, targets []string) error 
 	files := map[string][]byte{"AndroidManifest.xml": xmlFile, "GoiActivity.java": java, "entry.go": entry}
 	files["GoiAudio.java"] = audioJava
 	files["GoiVideo.java"] = videoJava
-	sources := []string{path("GoiActivity.java"), path("GoiAudio.java"), path("GoiVideo.java")}
+	files["GoiPlayback.java"] = playbackJava
+	sources := []string{path("GoiActivity.java"), path("GoiAudio.java"), path("GoiVideo.java"), path("GoiPlayback.java")}
 	if app.Camera {
 		files["GoiCamera.java"] = cameraJava
 		sources = append(sources, path("GoiCamera.java"))
@@ -202,7 +208,11 @@ func build(pkg string, app manifestOptions, out string, targets []string) error 
 			return err
 		}
 		fmt.Println("Building", abi)
-		if err = run(env, "go", "build", "-overlay="+path("overlay.json"), "-buildmode=c-shared", "-trimpath", "-ldflags=-s -w", "-o", lib, "--", pkg); err != nil {
+		ldflags := "-ldflags=-s -w"
+		if app.BackgroundPlayback {
+			ldflags += " -X github.com/loissascha/goi/internal/playback.background=enabled"
+		}
+		if err = run(env, "go", "build", "-overlay="+path("overlay.json"), "-buildmode=c-shared", "-trimpath", ldflags, "-o", lib, "--", pkg); err != nil {
 			return err
 		}
 		os.Remove(strings.TrimSuffix(lib, ".so") + ".h")

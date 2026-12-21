@@ -17,7 +17,8 @@
 - [ ] **GPU rendering.** Evaluate OpenGL ES with software fallback. Compare scrolling, large images, text clarity, frame pacing, memory and battery use on physical devices. Test surface recreation and graphics context loss.
 - [x] **Audio output.** Optional `goi/sound` uses [AudioTrack](sound.md#android-playback) for clips and streams. Android 15 ARM64 emulator: muted playback, overlapping clips, Home and restart passed. [Pixel 9 Pro XL, Android 17](audio-followups.md#next-validation): Bluetooth headphone playback, looping, gain, streaming, Home, screen lock and restart passed.
 - [x] **Phone capture.** Pixel 9 Pro XL, Android 17: [microphone](audio-followups.md#microphone-validation) and [front and rear cameras](camera.md#platform-coverage-and-checks) passed permission retry, release and restart checks.
-- [ ] **[Optional background audio](device-roadmap.md#optional-background-audio).** Add separate opt-ins for playback and microphone capture through Home and lock. Preserve stop-on-pause by default.
+- [x] **Optional background playback.** `-background-playback` plus a per-session opt-in for [clips and streams](sound.md#background-playback) or [video audio](video.md#background-playback). Home, system controls and Stop checked on Fire TV.
+- [ ] **[Background hardware and recording](device-roadmap.md#optional-background-audio).** Verify playback on a locked phone. Background microphone capture still needs a separate opt-in and service.
 - [ ] **Audio hardware.** Check competing apps, wired/Bluetooth disconnects and route changes. Measure latency and listen for glitches on hardware; keep [device-free and muted tests](audio-followups.md) separate.
 - [ ] **Larger screens.** Test split-screen resizing, tablets, foldables, cutouts, stylus and multi-touch. Evaluate multiple activities for applications that currently use desktop tool windows.
 

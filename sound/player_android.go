@@ -32,13 +32,19 @@ func playbackError(code C.int) error {
 		return errors.New("sound: playback interrupted; restart to resume")
 	case -5:
 		return errors.New("sound: Android playback requires the Goi Activity")
+	case -4:
+		return errors.New("sound: Android background playback unavailable or already in use")
 	}
 	return fmt.Errorf("sound: Android AudioTrack failed: %d", code)
 }
 
 func (s *Sound) open(ctx context.Context) (func() error, error) {
 	w := s.clip
-	id := C.playback(0, 0, C.int(w.rate), C.int(w.channels), nil, 0)
+	var background C.int
+	if s.background {
+		background = 1
+	}
+	id := C.playback(0, background, C.int(w.rate), C.int(w.channels), nil, 0)
 	if id == -3 {
 		return nil, errors.New("sound: Android audio focus denied")
 	}
@@ -55,6 +61,13 @@ func (s *Sound) open(ctx context.Context) (func() error, error) {
 		last := time.Now()
 		tick := time.NewTicker(5 * time.Millisecond)
 		defer tick.Stop()
+		waitPaused := func() {
+			select {
+			case <-ctx.Done():
+			case <-time.After(100 * time.Millisecond):
+			}
+			last = time.Now()
+		}
 		for ctx.Err() == nil {
 			if len(pending) == 0 {
 				n := s.fill(buf, &pos)
@@ -64,6 +77,10 @@ func (s *Sound) open(ctx context.Context) (func() error, error) {
 				pending = buf[:n]
 			}
 			n := C.playback(1, id, 0, 0, unsafe.Pointer(&pending[0]), C.int(len(pending)))
+			if n == -101 { // paused by the system media controls
+				waitPaused()
+				continue
+			}
 			if n < 0 || int(n) > len(pending) || int(n)%frame != 0 {
 				return playbackError(n)
 			}
@@ -100,13 +117,16 @@ func (s *Sound) open(ctx context.Context) (func() error, error) {
 			case 1:
 				return nil
 			case 0:
+			case -101:
+				waitPaused()
+				continue
 			default:
 				return playbackError(code)
 			}
 			if time.Since(last) > 5*time.Second {
 				return errors.New("sound: Android AudioTrack drain stalled")
 			}
-			if n := C.playback(1, id, 0, 0, unsafe.Pointer(&buf[0]), C.int(len(buf))); n < 0 {
+			if n := C.playback(1, id, 0, 0, unsafe.Pointer(&buf[0]), C.int(len(buf))); n < 0 && n != -101 {
 				return playbackError(n)
 			}
 			select {

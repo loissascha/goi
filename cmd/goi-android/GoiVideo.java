@@ -12,6 +12,8 @@ import android.media.MediaPlayer;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.Surface;
 import android.view.TextureView;
@@ -27,7 +29,7 @@ import org.json.JSONArray;
 // UI-thread owner of the decoder. TextureView consumes frames directly;
 // only control changes and occasional progress reports cross JNI.
 final class GoiVideo implements TextureView.SurfaceTextureListener {
-    private static native byte[] command(int[] out);
+    private static native byte[] command(int[] out, boolean hidden);
     private static native byte[] subtitle(int id, int position, int[] delay);
     private static native void status(int id, int flags, int position, int duration, int error);
     private static native void transport(int id, int action, int milliseconds);
@@ -39,7 +41,11 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
     private MediaSession session;
     private Focus focus;
     private boolean seeking;
-    private final FrameLayout root;
+    private static GoiVideo detached;
+    private final Context app;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private FrameLayout root;
+    private boolean background;
     private final Rect box = new Rect(), clip = new Rect();
     private TextureView view;
     private TextView caption;
@@ -51,12 +57,66 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
     private boolean ready, play, buffering, ended;
     private String source;
 
-    GoiVideo(FrameLayout root) { this.root = root; }
+    private GoiVideo(FrameLayout root) {
+        this.root = root;
+        app = root.getContext().getApplicationContext();
+    }
+
+    static boolean hasDetached() { return detached != null; }
+
+    static GoiVideo attach(FrameLayout root) {
+        if (detached == null) return new GoiVideo(root);
+        GoiVideo video = detached;
+        detached = null;
+        video.handler.removeCallbacks(video.refresh);
+        video.root = root;
+        return video;
+    }
+
+    void leaveActivity(boolean finishing) {
+        if (finishing || !ready || !play || !background || !GoiPlayback.owns(session)) {
+            close(true);
+            return;
+        }
+        player.setSurface(null);
+        removeViews();
+        root = null;
+        detached = this;
+        handler.removeCallbacks(tick);
+        handler.post(refresh);
+    }
+
+    // Hidden Activities do not draw. Read transport state directly rather
+    // than requesting layouts or retaining the old Activity and its views.
+    private final Runnable refresh = this::refreshBackground;
+    private void refreshBackground() {
+        if (detached != this) return;
+        int[] c = new int[17];
+        command(c, true);
+        if (c[0] != id || c[16] == 0 || !GoiPlayback.owns(session)) {
+            close(true);
+            return;
+        }
+        readControls(c);
+        apply();
+        if (detached == this) handler.postDelayed(refresh, play ? 250 : 500);
+    }
+
+    private void stopPlayback() {
+        if (detached == this) close(true);
+        else {
+            GoiPlayback.finish(app, session);
+            interrupt();
+        }
+    }
 
     boolean mediaKey(KeyEvent key) {
         if (session == null || key == null) return false;
         int action, delta = 0;
         switch (key.getKeyCode()) {
+            case KeyEvent.KEYCODE_MEDIA_STOP:
+                if (key.getAction() == KeyEvent.ACTION_DOWN && key.getRepeatCount() == 0) stopPlayback();
+                return true;
             case KeyEvent.KEYCODE_MEDIA_PLAY: action = PLAY; break;
             case KeyEvent.KEYCODE_MEDIA_PAUSE: action = PAUSE; break;
             case KeyEvent.KEYCODE_HEADSETHOOK:
@@ -73,7 +133,7 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
     }
 
     private void openSession() {
-        MediaSession owner = new MediaSession(root.getContext(), "GoiVideo");
+        MediaSession owner = new MediaSession(app, "GoiVideo");
         session = owner;
         owner.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS |
                        MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
@@ -86,6 +146,7 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
             }
             @Override public void onPlay() { send(PLAY, 0); }
             @Override public void onPause() { send(PAUSE, 0); }
+            @Override public void onStop() { if (session == owner) stopPlayback(); }
             @Override public void onRewind() { send(SKIP, -STEP); }
             @Override public void onFastForward() { send(SKIP, STEP); }
             @Override public void onSeekTo(long ms) {
@@ -100,7 +161,7 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
 
     private void publish(int position) {
         long actions = PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE |
-                PlaybackState.ACTION_PLAY_PAUSE;
+                PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_STOP;
         if (duration > 0) actions |= PlaybackState.ACTION_SEEK_TO |
                 PlaybackState.ACTION_FAST_FORWARD | PlaybackState.ACTION_REWIND;
         int state = ended ? PlaybackState.STATE_STOPPED : !play ? PlaybackState.STATE_PAUSED :
@@ -108,16 +169,17 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
         session.setPlaybackState(new PlaybackState.Builder().setActions(actions)
                 .setState(state, position, state == PlaybackState.STATE_PLAYING ? appliedSpeed : 0)
                 .build());
+        GoiPlayback.update(session, play);
     }
 
     // One listener per focus grant: late callbacks must not pause a new movie.
     private final class Focus extends BroadcastReceiver implements AudioManager.OnAudioFocusChangeListener {
-        final AudioManager audio = root.getContext().getSystemService(AudioManager.class);
+        final AudioManager audio = app.getSystemService(AudioManager.class);
 
         boolean acquire() {
             if (audio.requestAudioFocus(this, AudioManager.STREAM_MUSIC,
                     AudioManager.AUDIOFOCUS_GAIN) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false;
-            root.getContext().registerReceiver(this, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+            app.registerReceiver(this, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
             focus = this;
             return true;
         }
@@ -133,7 +195,7 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
         if (focus == null) return;
         Focus old = focus;
         focus = null;
-        root.getContext().unregisterReceiver(old);
+        app.unregisterReceiver(old);
         old.audio.abandonAudioFocus(old);
     }
 
@@ -145,21 +207,26 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
         report();
     }
 
-    void update() {
-        int[] c = new int[16];
-        byte[] path = command(c);
-        if (id != c[0]) close(false);
-        if (c[0] == 0) return;
-        id = c[0];
+    private void readControls(int[] c) {
         play = c[1] != 0;
         target = c[2];
         requested = c[3];
-        box.set(c[4], c[5], c[6], c[7]);
-        clip.set(c[8], c[9], c[10], c[11]);
         subtitles = c[12] != 0;
         volume = c[13] / 1000f;
         speed = c[14] / 1000f;
         audioID = c[15];
+        background = c[16] != 0;
+    }
+
+    void update() {
+        int[] c = new int[17];
+        byte[] path = command(c, false);
+        if (id != c[0]) close(false);
+        if (c[0] == 0) return;
+        id = c[0];
+        readControls(c);
+        box.set(c[4], c[5], c[6], c[7]);
+        clip.set(c[8], c[9], c[10], c[11]);
         if (view == null) {
             source = new String(path, StandardCharsets.UTF_8);
             view = new TextureView(root.getContext());
@@ -183,6 +250,7 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
     }
 
     private void fit() {
+        if (view == null) return;
         int w = box.width(), h = box.height();
         if (width > 0 && height > 0) {
             float scale = Math.min((float)w / width, (float)h / height);
@@ -204,6 +272,19 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
     }
 
     @Override public void onSurfaceTextureAvailable(SurfaceTexture texture, int w, int h) {
+        if (player != null) {
+            Surface output = new Surface(texture);
+            try {
+                // Some decoders restart at a previous sync frame when the
+                // video output returns. Save the audio clock before the swap.
+                int position = seeking ? target : player.getCurrentPosition();
+                player.setSurface(output);
+                if (duration > 0 && !ended) seek(position);
+            } catch (IllegalStateException e) {
+                fail(-2);
+            } finally { output.release(); }
+            return;
+        }
         MediaPlayer p = player = new MediaPlayer();
         Surface surface = new Surface(texture);
         try {
@@ -233,6 +314,8 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
                 play = false;
                 abandonFocus();
                 report();
+                GoiPlayback.finish(app, session);
+                if (detached == this) close(false);
             });
             p.setOnSeekCompleteListener(m -> {
                 if (player == m) {
@@ -293,6 +376,13 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
         audioTracks(id, selected, failed, languages.toString().getBytes(StandardCharsets.UTF_8));
     }
 
+    private void seek(int position) {
+        target = position;
+        seeking = true;
+        if (Build.VERSION.SDK_INT >= 26) player.seekTo(position, MediaPlayer.SEEK_CLOSEST);
+        else player.seekTo(position);
+    }
+
     private void apply() {
         if (!ready) return;
         applyAudio();
@@ -300,11 +390,14 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
             if (requested != serial) {
                 serial = requested;
                 ended = false;
-                seeking = true;
-                if (Build.VERSION.SDK_INT >= 26) player.seekTo(target, MediaPlayer.SEEK_CLOSEST);
-                else player.seekTo(target);
+                seek(target);
             }
             player.setVolume(volume, volume);
+            if (!background) GoiPlayback.finish(app, session);
+            else if (play && root != null && !GoiPlayback.start(app, session)) {
+                fail(-3);
+                return;
+            }
             if (play && focus == null && !new Focus().acquire()) {
                 interrupt();
                 return;
@@ -329,12 +422,13 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
 
     private final Runnable tick = this::report;
     private void report() {
-        root.removeCallbacks(tick);
+        handler.removeCallbacks(tick);
         if (!ready) return;
         int flags = 1 | (play ? 2 : 0) | (buffering ? 4 : 0) | (ended ? 8 : 0);
         int position = seeking ? target : Math.max(0, player.getCurrentPosition());
         publish(position);
         status(id, flags, position, duration, 0);
+        if (caption == null) return;
         delay[0] = 0;
         String text = subtitles && !ended
             ? new String(subtitle(id, position, delay), StandardCharsets.UTF_8) : "";
@@ -342,7 +436,7 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
             caption.setText(text);
             caption.setVisibility(text.isEmpty() ? View.INVISIBLE : View.VISIBLE);
         }
-        if (play) root.postDelayed(tick, delay[0] > 0 ? Math.max(1, Math.round(delay[0] / appliedSpeed)) : 250);
+        if (play) handler.postDelayed(tick, delay[0] > 0 ? Math.max(1, Math.round(delay[0] / appliedSpeed)) : 250);
     }
 
     private void fail(int error) {
@@ -351,7 +445,10 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
     }
 
     private void release() {
-        root.removeCallbacks(tick);
+        handler.removeCallbacks(tick);
+        handler.removeCallbacks(refresh);
+        if (detached == this) detached = null;
+        GoiPlayback.finish(app, session);
         abandonFocus();
         if (session != null) {
             session.setActive(false);
@@ -375,19 +472,24 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
             status(id, 16, ready && !seeking ? Math.max(0, player.getCurrentPosition()) : -1, duration, 0);
         }
         release();
+        removeViews();
+        id = 0;
+        source = null;
+    }
+
+    private void removeViews() {
         if (view != null) {
+            FrameLayout parent = root;
             TextureView old = view;
             TextView oldCaption = caption;
             old.setSurfaceTextureListener(null);
-            root.post(() -> {
-                root.removeView(oldCaption);
-                root.removeView(old);
+            parent.post(() -> {
+                parent.removeView(oldCaption);
+                parent.removeView(old);
             });
             caption = null;
             view = null;
         }
-        id = 0;
-        source = null;
     }
 
     @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture texture) {

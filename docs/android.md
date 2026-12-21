@@ -81,6 +81,7 @@ Use `./cmd/notes` instead of `.` if that contains `main`. Choose your own `-id` 
 - Check Linux-specific dependencies. Go also selects `_linux.go` files on Android. Use `//go:build linux && !android` for desktop-only code and `_android.go` for the alternative implementation.
 - Enable [Internet access](#internet-access) if the app calls a server. See [Android TODOs](android-todos.md) for missing platform services and remaining device checks.
 - Add `-camera` for [Camera2 preview](camera.md) or `-microphone` for [audio capture](sound.md#microphone-input). These flags are independent. The Activity requests permission when capture starts and releases devices on pause.
+- Add `-background-playback` for [clips and PCM streams](sound.md#background-playback) or [video soundtracks](video.md#background-playback). This declares a private `mediaPlayback` service, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` and `WAKE_LOCK`. Only an opted-in session starts it.
 - [Audio playback](sound.md#android-playback) needs no permission or flag. Handle interrupted playback and offer a restart after returning to the app.
 
 ## Internet access

@@ -1,5 +1,7 @@
 # Video playback (Android, macOS and Web)
 
+[Platform coverage, porting steps and release checks](media-release.md) · [Android background playback](#background-playback)
+
 The optional `github.com/loissascha/goi/video` package plays one foreground video per window on Android, macOS (Cocoa) and Web. Other targets, including the SDL3 and GoGPU backends, return `video.ErrUnsupported` when opening a player. Android `MediaPlayer`, macOS `AVPlayer` and the browser's HTML video element handle decoding and synchronized audio independently of `goi/sound`. Container and codec support depend on the device.
 
 ## Web
@@ -34,13 +36,19 @@ adb install -r dist/android/tvvideo.apk
 adb shell am start -n io.goi.tvvideo/io.goi.GoiActivity
 ```
 
-The [example](../examples/video/main.go) starts paused. Select Play, compare the beep with the flashing white square, pause, skip five seconds, then try the slider with Left/Right. Replay after completion. Home releases the decoder and stops audio. Returning to the same process prepares the clip paused at the saved position. Persist watch history separately for process death.
+The [example](../examples/video/main.go) starts paused. Select Play, compare the beep with the flashing white square, pause, skip five seconds, then try the slider with Left/Right. Replay after completion. By default Home releases the decoder and stops audio. Returning to the same process prepares the clip paused at the saved position. Persist watch history separately for process death.
 
 ### Android media controls
 
 The prepared foreground player automatically registers an Android `MediaSession` named `GoiVideo`. This works with inline and custom controls. Dedicated Play, Pause and Play/Pause operate independently of widget focus. Rewind and Fast Forward skip 10 seconds per key-down, including repeats, without starting paused playback. A session controller can also seek to an absolute position. Media commands count toward `UI.InputActivity()` so the example reveals its controls.
 
-The session publishes duration and playback state (position, speed and available actions), never the source URL. Playback requests audio focus and pauses on focus loss or an Android headphones-disconnected notification. Resume explicitly with Play. Pausing releases audio focus but keeps the foreground session available. Leaving the Activity releases both; returning to the same process restores the position paused.
+The session publishes duration and playback state (position, speed and available actions), never the source URL. Playback requests audio focus and pauses on focus loss or an Android headphones-disconnected notification. Resume explicitly with Play. Pausing releases audio focus but keeps the foreground session available. By default leaving the Activity releases both; returning to the same process restores the position paused.
+
+### Background playback
+
+Build `go run ./cmd/goi-android -background-playback ./examples/video`. Select **Continue audio in background**, start playback, then press Home. The video surface detaches; the soundtrack and media controls continue without UI frames. Open the app to restore the picture. Stop ends the background session. Leaving while already paused releases the player as usual.
+
+Use `video.BackgroundPlaybackSupported()` to decide whether to offer this setting and check `p.SetBackgroundPlayback(true)` before playing. Disable it with `p.SetBackgroundPlayback(false)`. The Android foreground service is shared with [sound](sound.md#background-playback). Continue presenting the player while the app is visible. This mode does not create a floating picture-in-picture window.
 
 To check on a connected device, open the player, confirm `GoiVideo` is the current media button session with `adb shell dumpsys media_session`, then try `adb shell media dispatch play`, `adb shell media dispatch pause`, `adb shell input keyevent KEYCODE_MEDIA_FAST_FORWARD` and `adb shell media dispatch rewind`. Check the physical remote separately with the controls hidden.
 
@@ -60,7 +68,7 @@ return goi.Run(goi.Options{Title: "Player", OnDemand: true}, func(u *goi.UI) {
 
 Open once outside layout. `Open` accepts a native file path or a direct HTTP(S) URL. For embedded data use `video.OpenReader(bytes.NewReader(clip))`; this copies the clip to a temporary file or browser Blob released by `Close`. Preparation begins when the view is visible. Check `p.State().Err` for asynchronous errors. `Play`, `Pause` and `Seek(time.Duration)` work with custom controls. State includes position, duration, readiness, playback, buffering and completion. Progress updates wake on-demand windows during playback.
 
-Video views scale the picture to fit. Removing the view or scrolling it fully out of sight interrupts playback. This prototype does not provide frame extraction, frame-accurate seeking or background playback.
+Video views scale the picture to fit. Removing the view or scrolling it fully out of sight interrupts playback. Android's [background option](#background-playback) handles Activity pause, not removal from the layout. Playback seeks are not frame-accurate and there is no decoded-frame API.
 
 ## Custom overlays
 

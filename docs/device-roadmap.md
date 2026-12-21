@@ -4,6 +4,8 @@ Start with reliable Android phone and tablet support, then bring the same APIs t
 
 ## Current coverage
 
+Use the [media release checklist](media-release.md) for the Linux and Windows ports, playback acceptance tests and remaining feature gaps. See [platform parity](platform-parity.md) for window and renderer checks.
+
 **Live** means a real device was reported working for at least one configuration. **Sim** means a virtual device or synthetic source. **Built** means a build only. **API** means implemented with hardware checks open. **Gap** means missing. Web results are browser-specific. Android TV emulator results are tracked separately below.
 
 | Capability | Linux | Windows | macOS | Web | Android |
@@ -45,9 +47,10 @@ The optional [goi/video](video.md) package provides a reusable view and replacea
 
 ## Optional background audio
 
-Keep the default: Home or screen lock stops playback and releases the microphone. These proposed modes are independent. Enable each explicitly at packaging time and for a user-started session.
+Keep the default: Activity pause stops playback and releases the microphone. Enable each background capability independently at packaging time and for a user-started session.
 
-- [ ] **Playback for music apps.** Use a `mediaPlayback` foreground service and media session. Continue clips and streams without UI frames. Provide notification, lock-screen and headset controls. Test focus loss, headphone disconnect, Activity recreation and explicit stop.
+- [x] **Android playback.** Opt-in `mediaPlayback` service for [clips and PCM streams](sound.md#background-playback) and [video soundtracks](video.md#background-playback). Fire TV: looping clip and Localstream movie through Home, system Pause/Play, return and Stop. Checked APK permissions with and without the flag.
+- [ ] **Playback hardware checks.** Exercise continuous PCM, lock-screen and notification controls, headset disconnect, competing audio and Activity recreation on a phone.
 - [ ] **Microphone for recording apps.** Start a `microphone` foreground service while the app is visible and microphone access is granted. Continue capture through Home and lock with an ongoing notification and Stop action. Release immediately on stop or permission loss. Never restart capture automatically after process death.
 - [ ] Verify each mode separately on hardware, including notification controls with the screen locked. Check that ordinary builds request no extra permissions and still stop on pause.
 

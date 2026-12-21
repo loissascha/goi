@@ -49,8 +49,21 @@ func newQueue(o StreamOptions) (*Stream, error) {
 
 // NewStream waits for device setup. Call Close even if the producer stops.
 func NewStream(o StreamOptions) (*Stream, error) {
+	return openStream(o, false)
+}
+
+// NewBackgroundStream is NewStream with Android foreground playback enabled.
+// Call Close to end the session even when the producer is idle.
+func NewBackgroundStream(o StreamOptions) (*Stream, error) {
+	return openStream(o, true)
+}
+
+func openStream(o StreamOptions, background bool) (*Stream, error) {
 	q, err := newQueue(o)
 	if err != nil {
+		return nil, err
+	}
+	if err := q.output.SetBackgroundPlayback(background); err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())

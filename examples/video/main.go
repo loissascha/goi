@@ -93,7 +93,13 @@ func main() {
 	}
 	var stream, message string
 	var cinema playerUI
+	var background bool
 	inline := func(u *goi.UI) {
+		if video.BackgroundPlaybackSupported() && u.Checkbox("background", "Continue audio in background", &background) {
+			if err := p.SetBackgroundPlayback(background); err != nil {
+				log.Print(err)
+			}
+		}
 		if runtime.GOOS == "js" {
 			row := u.Columns(3)
 			row[0].TextField("url", "Video or subtitle URL", &stream, goi.TextFieldOptions{Password: true})

@@ -6,6 +6,23 @@ import (
 	"testing"
 )
 
+func TestPlaybackOptIn(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		data, err := (manifestOptions{ID: "io.example.music", BackgroundPlayback: enabled}).render()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, marker := range []string{"android.permission.FOREGROUND_SERVICE\"", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "WAKE_LOCK", "io.goi.GoiPlayback", `android:foregroundServiceType="mediaPlayback"`} {
+			if bytes.Contains(data, []byte(marker)) != enabled {
+				t.Fatal(marker, string(data))
+			}
+		}
+		if bytes.Contains(data, []byte("RECORD_AUDIO")) {
+			t.Fatal("playback enabled microphone")
+		}
+	}
+}
+
 func TestHTTPHost(t *testing.T) {
 	app := manifestOptions{ID: "io.example.video", HTTPHost: "127.0.0.1"}
 	if _, err := app.render(); err == nil {

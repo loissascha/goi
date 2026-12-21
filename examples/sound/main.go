@@ -29,8 +29,12 @@ func run() error {
 	volume := float32(0.5)
 	clip.SetVolume(volume)
 	loop := false
+	background := false
 	var playErr error
 	return goi.Run(goi.Options{Title: "Sound", Width: 420, Height: 320, ScreenReader: goi.Backend == "goiweb"}, func(ui *goi.UI) {
+		if sound.BackgroundPlaybackSupported() && ui.Checkbox("background", "Background audio (next Play)", &background) {
+			playErr = clip.SetBackgroundPlayback(background)
+		}
 		ui.Label(fmt.Sprintf("Chime volume: %.0f%%", volume*100))
 		if ui.Slider("volume", &volume, 0, 1) {
 			clip.SetVolume(volume)

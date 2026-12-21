@@ -45,13 +45,16 @@ import (
 func Java_io_goi_GoiActivity_waitRedraw(env *C.JNIEnv, cls C.jclass) { <-redraw }
 
 //export Java_io_goi_GoiVideo_command
-func Java_io_goi_GoiVideo_command(env *C.JNIEnv, cls C.jclass, dst C.jintArray) C.jbyteArray {
+func Java_io_goi_GoiVideo_command(env *C.JNIEnv, cls C.jclass, dst C.jintArray, hidden C.jboolean) C.jbyteArray {
 	var v Video
 	dispatch(func(w *Window) (bool, error) {
 		v = w.video
+		if hidden != 0 && w.backgroundCommand != nil {
+			v = w.backgroundCommand()
+		}
 		return false, nil
 	})
-	values := [16]C.jint{C.jint(v.ID), 0, C.jint(v.Seek), C.jint(v.Serial),
+	values := [17]C.jint{C.jint(v.ID), 0, C.jint(v.Seek), C.jint(v.Serial),
 		C.jint(v.Box.Min.X), C.jint(v.Box.Min.Y), C.jint(v.Box.Max.X), C.jint(v.Box.Max.Y),
 		C.jint(v.Clip.Min.X), C.jint(v.Clip.Min.Y), C.jint(v.Clip.Max.X), C.jint(v.Clip.Max.Y)}
 	if v.Play {
@@ -62,6 +65,9 @@ func Java_io_goi_GoiVideo_command(env *C.JNIEnv, cls C.jclass, dst C.jintArray) 
 	}
 	values[13], values[14] = C.jint(v.Volume*1000+.5), C.jint(v.Speed*1000+.5)
 	values[15] = C.jint(v.AudioID)
+	if v.Background {
+		values[16] = 1
+	}
 	return C.videoData(env, dst, &values[0], C.jint(len(values)), unsafe.Pointer(unsafe.StringData(v.Source)), C.jint(len(v.Source)))
 }
 

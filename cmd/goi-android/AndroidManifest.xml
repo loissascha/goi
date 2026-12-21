@@ -13,6 +13,11 @@
     {{- if .Internet}}
     <uses-permission android:name="android.permission.INTERNET"/>
     {{- end}}
+    {{- if .BackgroundPlayback}}
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    {{- end}}
     {{- if .Microphone}}
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
@@ -25,6 +30,10 @@
         android:banner="@drawable/goi_banner"
         {{- end}}
         android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
+        {{- if .BackgroundPlayback}}
+        <service android:name="io.goi.GoiPlayback" android:exported="false"
+            android:foregroundServiceType="mediaPlayback" android:stopWithTask="true"/>
+        {{- end}}
         <activity android:name="io.goi.GoiActivity" android:exported="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|density|uiMode"
             android:windowSoftInputMode="adjustResize">

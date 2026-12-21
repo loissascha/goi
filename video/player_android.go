@@ -20,13 +20,26 @@ func (p *Player) present(u *goi.UI, r *goi.Renderer, b goi.Rect) {
 	px := func(v float32) int { return int(math.Round(float64(v * scale))) }
 	box := image.Rect(px(b.X), px(b.Y), px(b.X+b.W), px(b.Y+b.H))
 	r.ClearVideo(box)
-	android.PresentVideo(android.Video{
-		AudioID: p.audioID,
-		ID:      p.id, Source: p.source, Box: box, Clip: box.Intersect(r.ClipPixels()),
-		Play: p.play, Seek: int32(p.seek.Milliseconds()), Serial: p.serial,
+	v := p.command()
+	v.Box, v.Clip, v.Source = box, box.Intersect(r.ClipPixels()), p.source
+	android.PresentVideo(v, p.report, p.transport, p.reportAudio, p.backgroundCommand)
+}
+
+func (p *Player) backgroundCommand() android.Video {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.command()
+}
+
+func (p *Player) command() android.Video {
+	return android.Video{
+		Background: p.background,
+		AudioID:    p.audioID,
+		ID:         p.id,
+		Play:       p.play, Seek: int32(p.seek.Milliseconds()), Serial: p.serial,
 		Subtitles: p.activeTrack(),
 		Volume:    p.volume, Speed: p.speed,
-	}, p.report, p.transport, p.reportAudio)
+	}
 }
 
 func (p *Player) reportAudio(a backend.AudioSelection) {

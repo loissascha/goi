@@ -80,7 +80,7 @@ public final class GoiActivity extends Activity {
         if (op == 0) {
             synchronized (GoiAudio.class) {
                 if (view == null || view != current || view.paused) return -100;
-                return GoiAudio.open(view.getContext().getApplicationContext(), rate, channels);
+                return GoiAudio.open(view.getContext().getApplicationContext(), rate, channels, id != 0);
             }
         }
         return GoiAudio.update(op, id, rate, buffer);
@@ -256,13 +256,13 @@ public final class GoiActivity extends Activity {
     @Override protected void onPause() {
         surface.paused = true;
         if (surface.video != null) {
-            surface.video.close(true);
+            surface.video.leaveActivity(isFinishing());
             surface.video = null;
             surface.bitmap = null;
         }
         // CAMERA: GoiCamera.pause(this);
         if (current == surface) microphone(3, 0, 0, 0, null);
-        if (current == surface) GoiAudio.interrupt();
+        if (current == surface) GoiAudio.leaveActivity(isFinishing());
         surface.dismissEditing();
         event(4, 0, 0, 0, null);
         super.onPause();
@@ -482,8 +482,8 @@ public final class GoiActivity extends Activity {
                     SYSTEM_UI_FLAG_IMMERSIVE_STICKY | SYSTEM_UI_FLAG_FULLSCREEN |
                     SYSTEM_UI_FLAG_HIDE_NAVIGATION : SYSTEM_UI_FLAG_VISIBLE));
             }
-            if ((flags & 32) != 0) {
-                if (video == null) video = new GoiVideo((android.widget.FrameLayout)getParent());
+            if ((flags & 32) != 0 || GoiVideo.hasDetached()) {
+                if (video == null) video = GoiVideo.attach((android.widget.FrameLayout)getParent());
                 video.update();
             }
             canvas.drawBitmap(bitmap, 0, 0, null);

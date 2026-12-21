@@ -4,6 +4,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Video overlays
 
+- [x] 2026-12-21, `goiandroid` after `561ea4d`, Fire TV Stick AFTSSS API 28. [Background playback](video.md#background-playback) with a Localstream movie: Home and return initially jumped backwards. Restoring the audio clock when reattaching the texture fixed it. ADB reported 40228 → 42281 ms while playing and 7927 → 7927 ms paused. Stop released the service. With the checkbox off, Home released the session and return restored paused playback. No Pici workaround removed.
+
 - [x] 2026-12-21, after `22cb050`, [Audio selector](video.md#embedded-audio-tracks). User verified switching the embedded clip in the inline and expanded players on Cocoa Metal and Fire TV Stick, plus Safari switching. Chromium without `audioTracks` passed ordinary playback checks with the selector hidden. No Pici workaround removed.
 
 - [x] 2026-12-21, `goiandroid` after `ad6e670`, Fire TV Stick AFTSSS API 28. With a Localstream movie in the [expanded player](video.md#android-media-controls), user verified physical Play/Pause, Fast Forward and Rewind with controls hidden and visible. ADB fast-forward moved a paused session from 1921 to 11921 ms; system rewind returned to 1921 ms. Home released the session and returning restored paused at 6641 ms. No Pici workaround removed.

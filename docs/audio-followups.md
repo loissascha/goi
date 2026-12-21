@@ -26,6 +26,8 @@ Manual [meter](sound.md#microphone-input) passes as of 2026-12-21: Linux, macOS,
 
 ## Next validation
 
+- [x] 2026-12-21, `goiandroid` after `561ea4d`, Fire TV Stick AFTSSS API 28. Build `examples/sound` with `-tv -background-playback`, enable background audio and Repeat, play, then press Home. ADB confirmed `GoiAudio` stayed playing. System Pause released focus and the wake lock, Play restored both and Stop released the session and service. Continuous PCM, Bluetooth, unplug, competing audio and phone lock-screen controls remain open. No Soundi workaround removed.
+
 - [x] 2026-12-21, after `22cb050`, [dual-AAC clip](video.md#embedded-audio-tracks). User heard the single high beep and double low beep on Cocoa Metal, Fire TV Stick AFTSSS and Safari, switching while playing and paused. Muted Cocoa verified AVFoundation selection. Android phone, Bluetooth and a real multi-language stream remain open. No Soundi workaround removed.
 
 - [x] 2026-12-21, `goiandroid` after `ad6e670`: Fire TV Stick AFTSSS [foreground video session](video.md#android-media-controls). `dumpsys audio` showed focus on Play, released on Pause and Home; `dumpsys media_session` confirmed paused restoration. Competing media, headphone unplug, Bluetooth controls and Pixel runtime checks remain open. No Soundi workaround removed.

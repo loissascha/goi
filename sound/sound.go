@@ -9,14 +9,17 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/loissascha/goi/internal/playback"
 )
 
 // Sound is a reusable clip. Methods are safe to call from different goroutines.
 // Do not copy a Sound. Use separate Sounds for overlapping playback.
 type Sound struct {
-	mu   sync.Mutex
-	clip wave
-	loop atomic.Bool
+	background bool
+	mu         sync.Mutex
+	clip       wave
+	loop       atomic.Bool
 	gainControl
 	stream    *Stream
 	startByte int
@@ -61,6 +64,22 @@ func Play(path string) error {
 
 // SetLoop enables repetition. Disabling it lets the current pass finish.
 func (s *Sound) SetLoop(loop bool) { s.loop.Store(loop) }
+
+// BackgroundPlaybackSupported reports whether Android playback was packaged
+// with -background-playback. Desktop outputs already run independently.
+func BackgroundPlaybackSupported() bool { return playback.BackgroundEnabled() }
+
+// SetBackgroundPlayback opts subsequent Play calls into Android's media
+// service. Set this before starting a user-requested clip.
+func (s *Sound) SetBackgroundPlayback(enabled bool) error {
+	if enabled && !BackgroundPlaybackSupported() {
+		return errors.New("sound: background playback unavailable")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.background = enabled
+	return nil
+}
 
 // Duration is the length of one pass through the clip.
 func (s *Sound) Duration() time.Duration {

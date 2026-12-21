@@ -1,0 +1,64 @@
+# Media release checklist
+
+Snapshot: 2026-12-21. **Start on Linux and Windows:** both have sound output but neither has a `goi/video` backend. Run the same [acceptance checks](#acceptance-checks) on each port. Record the revision, OS, backend, renderer, hardware, source and observed result. A cross-build, muted test or simulated device is not an audible hardware pass.
+
+## What works today
+
+| Target | Video and track selection | Background and system controls | Next check |
+|---|---|---|---|
+| Linux Wayland and X11 | Missing | No Goi media session | Implement and test each window backend; check sound on real outputs. |
+| Windows Win32 | Missing | No Goi media session | Implement playback; verify sound, microphone and camera on hardware. |
+| macOS Cocoa | AVFoundation; software and Metal. Embedded audio switching heard on Metal. | Hiding or minimizing releases the video player. No system transport integration. | Check both renderers with track changes, sleep, multiple displays and audio route changes. |
+| Web | HTML video; Safari audible. Chromium muted on WebGL 2 and Canvas 2D. Audio choices depend on `audioTracks`. | Hidden tabs release video. No Goi Media Session API integration. | Test Firefox, mobile browsers and audible Chromium. Respect browser gesture and suspension policies. |
+| Android TV | Fire TV Stick AFTSSS, API 28: embedded clip, Localstream movie, overlays, subtitles, audio switching and remote keys. | `MediaSession`, optional foreground service; Home, Pause, Play, return and Stop checked. | Test held keys, absolute seeks, sleep, competing apps and disconnects. |
+| Android phone/tablet | Same backend; ARM64 build. Phone video runtime still open. | Ordinary sound tested on Pixel. Service and lock-screen behavior unverified on phone. | Run the [Android checks](#android-background-checks), rotate and test split screen, fullscreen and Back. |
+| GoGPU and SDL3 | Missing, including on macOS | No video session | Decide support per backend; do not infer video support from a working renderer. |
+
+Unsupported video builds return `video.ErrUnsupported`. Native desktop WAV/PCM output runs independently of window frames; it does not require the Android service. `sound.BackgroundPlaybackSupported()` and `video.BackgroundPlaybackSupported()` report the Android packaging opt-in, not general audio availability. On the Web, embedded video uses Blob URLs; native paths are unavailable. Only offer audio selection when the decoder exposes multiple choices. Chromium's experimental flag is test coverage, not a deployment requirement.
+
+## Linux and Windows ports
+
+- [ ] **Wayland:** verify native presentation, clipping and overlay stacking under a compositor. Test fractional scale, resize and fullscreen.
+- [ ] **X11:** check the same behavior on a native X11 session, including stacking, focus and window teardown. Record XWayland separately.
+- [ ] **Win32:** verify the decoder and presentation path on Windows, including missing media components, DPI changes, minimize/restore and fullscreen.
+- [ ] For each port, document runtime libraries, supported formats and packaging. Keep decoding optional and report missing runtimes without breaking non-media applications. Test both available accelerated and software paths.
+
+Start with [`video/player_surface.go`](../video/player_surface.go), [`video/unsupported.go`](../video/unsupported.go) and the [backend contract](../internal/backend/video.go). Match the backend build constraints. Use [Cocoa](../internal/backend/cocoa/video_darwin.go) as a reference for presenting one native video per window beneath interactive Goi widgets. Keep decoded frames out of the Go layout loop. Preserve the full picture rectangle while clipping the visible region. Report preparation, errors, timing and actual track selection; handle each seek serial once. Release the surface and notify the player on detach. Check [backend selection](backends.md) before adding dependencies.
+
+## Acceptance checks
+
+Run `go run ./examples/video` on a supported native desktop, or follow the [Web and Android launch instructions](video.md). Start with the bundled 30-second clip; no server or credentials are required.
+
+- [ ] **Sources:** test the embedded reader, a local MP4 where supported, and a [seekable HTTP(S) movie](video.md#network-test). Seek before the download completes. Check invalid files, unavailable codecs, expired credentials and interrupted connections. Keep URLs with credentials out of logs, screenshots and media metadata.
+- [ ] **Transport:** check paused preview, Play, Pause, rapid forward/backward seeks, end, replay, speed, mute and gain. Compare the white flash with the beep and check long-session drift.
+- [ ] **Tracks:** switch from one high beep to two lower beeps while playing and paused. Preserve position, gain, speed and subtitles. Test single-track fallback. Switch English WebVTT, German SRT and Off; seek into a cue and the 10–12 second gap. A bad subtitle must not stop playback.
+- [ ] **Presentation:** switch inline/expanded without restarting. Check scaling, letterboxing, clipping, scrolling, captions, controls above video, idle hide/reveal, keyboard and pointer or remote navigation. Test source replacement and repeated close/reopen.
+- [ ] **Lifecycle:** hide and return with the default policy, check paused position and resource release. Confirm idle windows do not keep drawing. Verify no sound after closing the player or quitting.
+- [ ] **Audio hardware:** use `examples/sound` and `examples/stream` at low volume. Check repeat, gain, stop, device changes, underruns and release. Record [sound and microphone results](audio-followups.md) separately from [camera checks](camera.md#platform-coverage-and-checks).
+
+### Android background checks
+
+Build `examples/sound` and `examples/video` with `-background-playback`; add `-tv -abi armeabi-v7a` for the tested Stick. Use separate application IDs. See [sound setup](sound.md#background-playback) and [video setup](video.md#background-playback).
+
+- [x] Compare ordinary and opted-in APK permissions. Only the opted-in build declares the playback service, two foreground service permissions and wake lock. Neither needs microphone permission for playback.
+- [x] Fire TV: with the video checkbox off, Home releases the session; return paused. With it on, play a movie, press Home, pause/resume via system commands and reopen. Check both playing and paused returns. [Recorded positions](editor-followups.md#video-overlays).
+- [x] Fire TV: loop the opted-in chime. Use `adb shell dumpsys media_session`, `dumpsys audio`, `dumpsys power` and `dumpsys activity services <app-id>` on the device. Pause releases focus and the `goi:playback` wake lock; Play reacquires them. Stop releases the service. [Results](audio-followups.md#next-validation).
+- [ ] Repeat on a locked phone using notification, lock-screen and headset controls. Test a continuous `sound.NewBackgroundStream` producer, queue backpressure during Pause, Close while paused, natural completion, focus denial, unplug, Activity recreation, task removal and process death. Verify no automatic restart or leaked wake lock.
+
+## Before tagging
+
+- [ ] Run `go test ./...`, `go test -tags gogpu ./...`, `go test -tags sdl3 ./...`, `go test -race ./sound ./video` and `sh scripts/check-backends.sh` where supported. On Linux also run `CGO_ENABLED=0 go test -tags <tags> ./...` separately for `goiwayland`, `goix11` and `goiwayland,goix11`. Keep native sound tests opt-in and muted.
+- [ ] Repeat the [Cocoa regression](platform-parity.md#cocoa-progress) and [Web checks](web.md#checks) with `--video` and `--audio-tracks`. Record manual audible tests separately.
+- [ ] Update the coverage table, [device roadmap](device-roadmap.md) and release notes with verified combinations and remaining limitations. Review [shipping](shipping.md) and [Android distribution](android-release.md) separately from library readiness.
+- [ ] For desktop work, the first open editor priority is [native clipboard interoperability](editor-followups.md#next-priorities), especially cross-application image exchange, large transfers and shutdown. Use a disposable clipboard for live tests.
+
+## Feature backlog
+
+These are follow-ups to the playback baseline. Decide release scope explicitly before treating them as blockers.
+
+- [ ] **System integration:** evaluate Linux MPRIS, Windows system media controls, macOS Now Playing/remote commands and browser Media Session. Define opt-in minimized/hidden video audio behavior per platform. Add picture-in-picture separately from soundtrack-only playback.
+- [ ] **Streaming:** verify Localstream episodes, real subtitle URLs and multi-language responses when available. Test reconnect, token refresh and watch-history restoration in the application. Evaluate HLS/adaptive streaming after direct HTTP playback.
+- [ ] **Tracks and captions:** embedded subtitle discovery, styling and cue placement, language preferences and accessibility tracks. Separate external audio synchronization from embedded track switching.
+- [ ] **Sources:** Android document picker/content URIs, browser file selection and large assets without staging an entire copy.
+- [ ] **Editor:** timestamped frame extraction, thumbnails, cancellable scrubbing and frame stepping. Keep precise frame access separate from ordinary player seeks.
+- [ ] **Recording:** independent Android background microphone opt-in, permission revocation and explicit Stop. See [device roadmap](device-roadmap.md#optional-background-audio) for lifecycle requirements.

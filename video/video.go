@@ -17,6 +17,7 @@ import (
 
 	"github.com/loissascha/goi"
 	"github.com/loissascha/goi/internal/backend"
+	"github.com/loissascha/goi/internal/playback"
 )
 
 var ErrUnsupported = errors.New("video: no playback backend on this platform")
@@ -36,6 +37,7 @@ type State struct {
 
 // Player starts paused. Keep it across frames and Close it when finished.
 type Player struct {
+	background    bool
 	audio         backend.AudioSelection
 	audioID       int
 	volume, speed float32
@@ -121,6 +123,26 @@ func (p *Player) State() State {
 
 func (p *Player) Play()  { p.setPlaying(true) }
 func (p *Player) Pause() { p.setPlaying(false) }
+
+// BackgroundPlaybackSupported reports whether foreground-service playback
+// was enabled with goi-android -background-playback.
+func BackgroundPlaybackSupported() bool { return playback.BackgroundEnabled() }
+
+// SetBackgroundPlayback keeps an already playing soundtrack running when
+// Android hides the Activity. The video surface is restored on return.
+func (p *Player) SetBackgroundPlayback(enabled bool) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.id == 0 {
+		return os.ErrClosed
+	}
+	if enabled && !BackgroundPlaybackSupported() {
+		return ErrUnsupported
+	}
+	p.background = enabled
+	p.wake.RequestRedraw()
+	return nil
+}
 
 // SetVolume changes this player's gain, clamped to 0 (silent) through 1.
 func (p *Player) SetVolume(volume float32) {
