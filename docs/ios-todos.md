@@ -45,6 +45,8 @@ Scope: the Android phone and tablet APIs through `8b1e920`. The iOS column descr
 
 Keep the original ratings above until the user verifies the changes. Repeat three screens:
 
+`85ad64b`, iPhone 18 Pro Simulator, iOS 27.3: XCTest pinching outside the box zoomed the page. After scrolling the box to the center, the same gesture enlarged the dot while the displayed scale stayed at 1.00. The muted playback probe verified concurrent foreground playback, category restoration and background commands. Simulator checks cannot confirm audible speaker output or physical camera release.
+
 - **Speaker & streaming:** play the chime and continuous tone separately at low device volume. Both now request the playback category in the foreground. Check Silent mode and background playback separately.
 - **Camera:** stop a live preview and immediately start another lens. Check that the UI remains responsive and that the camera indicator clears after the final stop.
 - **Touch & rotation:** pinch inside the box to resize the dot, outside to zoom the page. Scroll slowly past the bottom edge of the box and check for flicker.
