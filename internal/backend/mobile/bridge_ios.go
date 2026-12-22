@@ -61,6 +61,21 @@ func GoiPreferences(reduced C.int, scale C.float) {
 	preferences.scale = min(2, max(.8, float32(scale)))
 }
 
+//export GoiControllerButton
+func GoiControllerButton(button C.int) {
+	dispatch(func(w *Window) (bool, error) {
+		if button == 0 {
+			if !w.Input.Back() {
+				w.Fullscreen = false
+			}
+			return false, nil
+		}
+		closed, err := w.event(12, int(button), 0, 0, "")
+		w.showKeyboard = button == 23 && w.Input.Editing()
+		return closed, err
+	})
+}
+
 // USB HID keyboard usages from UIKey. Printable input and clipboard
 // commands still go through UIKit so a key cannot insert text twice.
 //

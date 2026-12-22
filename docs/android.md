@@ -56,6 +56,7 @@ The first build creates a debug signing key in `goi/android/debug.keystore` unde
 |---|---|---|
 | `-id` | `io.goi.demo` | Android application ID. Use a distinct ID per app. This controls installation and private data independently of `goi.Options.AppID`. |
 | `-name` | `Goi` | Launcher label. Quote names containing spaces. |
+| `-icon` | Goi G | [Square PNG launcher artwork](#launcher-icon). |
 | `-o` | `dist/android/app.apk` | Output APK path. |
 | `-min-sdk` | `24` | Minimum Android API level for this APK, from 24 through 35. |
 | `-abi` | `arm64-v8a,x86_64` | Comma-separated architectures. Add `armeabi-v7a` for 32-bit ARM devices, or select a single ABI to shorten rebuilds. |
@@ -144,7 +145,7 @@ func exportPNG(ctx context.Context, data []byte, share bool) error {
 
 - **Open** uses `ACTION_OPEN_DOCUMENT`. Set `Multiple: true` for several files. Android returns `content://` references, so use `Document.Stat` and `ReadAll` instead of `os.Open`, `desktop.OpenFiles` or reconstructing a path. Metadata is a snapshot; size may be `-1`. Treat names and data as untrusted. Check image dimensions before decoding. Extension filters are MIME hints; unknown custom extensions leave all files selectable.
 - **Save as** uses `ACTION_CREATE_DOCUMENT`. The provider controls naming and may add a suffix for duplicates. Keep the data unchanged until the call returns. A failed transfer can leave a partial file. This API does not remember a writable URI for later overwrites or retain access across restarts.
-- **Share** uses `ACTION_SEND` with a read-only URI grant for a copy in the app cache. The receiving app can keep its own copy. Success means the Sharesheet opened. Android can evict cached copies; Goi cleans up copies older than a day on the next share. Other platforms return `desktop.ErrUnsupported`.
+- **Share** uses `ACTION_SEND` with a read-only URI grant for a copy in the app cache. The receiving app can keep its own copy. Success means the Sharesheet opened. Android can evict cached copies; Goi cleans up copies older than a day on the next share. [iOS sharing](ios.md#files-network-and-media) waits for activity completion.
 - Start one picker at a time from a foreground app. Back returns `desktop.ErrCanceled`; canceling the context dismisses a pending picker. A provider query or open already in progress may take time to finish. Folder selection returns `desktop.ErrUnsupported`; Android controls the picker title and starting location.
 
 ## Internet access

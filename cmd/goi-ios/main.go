@@ -50,12 +50,16 @@ func main() {
 	mic := flag.String("microphone", "", "microphone permission explanation (omit to disable)")
 	camera := flag.String("camera", "", "camera permission explanation (omit to disable)")
 	background := flag.Bool("background-playback", false, "allow opted-in sessions to play audio in the background")
+	httpHost := flag.String("http-host", "", "allow HTTP media from one development host")
+	localNetwork := flag.String("local-network", "", "local network access explanation")
 	flag.Parse()
 	if flag.NArg() != 1 {
 		flag.Usage()
 		log.Fatal("expected one main package")
 	}
-	if err := build(flag.Arg(0), *id, *name, *out, *icon, *run, permissions{*mic, *camera, *background}); err != nil {
+	if err := build(flag.Arg(0), *id, *name, *out, *icon, *run, permissions{
+		microphone: *mic, camera: *camera, background: *background, httpHost: *httpHost, localNetwork: *localNetwork,
+	}); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -122,17 +126,29 @@ func bundleInfo(id, name string) (string, error) {
 }
 
 type permissions struct {
-	microphone, camera string
-	background         bool
+	microphone, camera     string
+	httpHost, localNetwork string
+	background             bool
 }
 
 func (p permissions) apply(info string) (string, error) {
 	var b strings.Builder
+	if p.httpHost != "" {
+		host := strings.ToLower(p.httpHost)
+		label := regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+		for _, part := range strings.Split(host, ".") {
+			if len(host) > 253 || !label.MatchString(part) {
+				return "", fmt.Errorf("-http-host expects one hostname or IPv4 address without a port")
+			}
+		}
+		fmt.Fprintf(&b, `<key>NSAppTransportSecurity</key><dict><key>NSExceptionDomains</key><dict><key>%s</key><dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict></dict></dict>`, host)
+	}
 	if p.background {
 		b.WriteString("<key>UIBackgroundModes</key><array><string>audio</string></array>\n")
 	}
 	for _, field := range []struct{ key, value string }{
 		{"NSMicrophoneUsageDescription", p.microphone}, {"NSCameraUsageDescription", p.camera},
+		{"NSLocalNetworkUsageDescription", p.localNetwork},
 	} {
 		if field.value == "" {
 			continue
@@ -242,7 +258,7 @@ func build(pkg, id, name, out, icon string, launch bool, p permissions) error {
 		"-fobjc-arc", src, filepath.Join(dir, "app.a"), "-framework", "UIKit", "-framework", "QuartzCore",
 		"-framework", "Foundation", "-framework", "CoreGraphics", "-framework", "CoreFoundation", "-framework", "CoreText",
 		"-framework", "AudioToolbox", "-framework", "AVFoundation", "-framework", "CoreMedia", "-framework", "CoreVideo", "-framework", "MediaPlayer",
-		"-framework", "Security", "-framework", "UniformTypeIdentifiers", "-lresolv", "-o", filepath.Join(app, "Goi")); err != nil {
+		"-framework", "Security", "-framework", "UniformTypeIdentifiers", "-framework", "GameController", "-lresolv", "-o", filepath.Join(app, "Goi")); err != nil {
 		return err
 	}
 	if err := run(nil, "codesign", "--force", "--sign", "-", app); err != nil {

@@ -69,6 +69,10 @@ Use `desktop.OpenDocuments`, `SaveDocument` and `ShareDocument` on a worker. Ope
 
 The network check makes a user-initiated HTTPS request and verifies the TLS chain. No Internet flag is required on iOS.
 
+Prefer HTTPS for video. For a development server, `-http-host media.example.org` adds an App Transport Security exception for that single domain. Specify the port in the URL. Prefer a hostname for compatibility with iOS versions before 17. For LAN apps, include `-local-network 'Play videos from your home server.'` to explain access in the privacy prompt. The ATS exception applies to Apple networking APIs and does not restrict Go's own HTTP client.
+
+An attached controller can navigate with the D-pad, hold to repeat, use A to activate or enter a field, and B to leave the editor or dismiss a layer. On a micro gamepad use X for Back. Try `./cmd/goi-android/testdata/remotecheck` with `goi-ios`.
+
 `goi/sound` uses Audio Queue Services for PCM output and system-default microphone input. `goi/camera` uses AVFoundation. Supply app-specific usage descriptions to enable capture. Permission requests occur on opening a stream. Handle asynchronous errors from `Read` and always `Close` the stream. The iPhone simulator used here has no camera.
 
 `goi/video` presents a single AVPlayer layer under Goi controls. Try the embedded clip, seek, cycle audio and captions, then expand the player. For background audio, build with `-background-playback` and opt in with `SetBackgroundPlayback(true)` or `sound.NewBackgroundStream`. For Video, select **Continue audio in background** before playback. The host detaches the video layer when inactive and restores it on return. Microphone capture and background playback require different audio sessions; close one before starting the other.

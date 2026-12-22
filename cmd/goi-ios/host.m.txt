@@ -1,11 +1,13 @@
 #import <UIKit/UIKit.h>
 #import <QuartzCore/QuartzCore.h>
+#import <GameController/GameController.h>
 #include "app.h"
 
 extern void GoiWait(void);
 extern void GoiSuspend(int editing);
 extern void GoiPreferences(int reduced, float scale);
 extern int GoiKey(int usage, int modifiers);
+extern void GoiControllerButton(int button);
 extern void GoiService(void);
 extern void GoiTouch(int kind, long long id, float x, float y);
 extern void GoiText(const char *text, int length);
@@ -330,6 +332,44 @@ int GoiClipboard(const void *src, int length, void **out, int limit) {
 // One Go main and view per process, including scene reconnection.
 static GoiView *canvas;
 
+// Keep directional focus separate from entering an editor. Native sheets
+// own their input until dismissed.
+static void bindButton(GCControllerButtonInput *input, int button) {
+    __weak GCControllerButtonInput *weakInput = input;
+    __block NSTimer *repeat;
+    input.pressedChangedHandler = ^(GCControllerButtonInput *sender, float value, BOOL pressed) {
+        [repeat invalidate];
+        repeat = nil;
+        if (!pressed || !canvas.active || canvas.window.rootViewController.presentedViewController) return;
+        [canvas unmarkText];
+        GoiControllerButton(button);
+        canvas.link.paused = NO;
+        if (button >= 19 && button <= 22) {
+            repeat = [NSTimer scheduledTimerWithTimeInterval:.1 repeats:YES block:^(NSTimer *timer) {
+                if (!weakInput.isPressed || !canvas.active || canvas.window.rootViewController.presentedViewController) {
+                    [timer invalidate];
+                    return;
+                }
+                GoiControllerButton(button);
+                canvas.link.paused = NO;
+            }];
+            repeat.fireDate = [NSDate dateWithTimeIntervalSinceNow:.4];
+        }
+    };
+}
+static void bindController(GCController *controller) {
+    controller.handlerQueue = dispatch_get_main_queue();
+    GCExtendedGamepad *pad = controller.extendedGamepad;
+    GCMicroGamepad *micro = controller.microGamepad;
+    GCControllerDirectionPad *dpad = pad.dpad ?: micro.dpad;
+    bindButton(dpad.up,19);
+    bindButton(dpad.down,20);
+    bindButton(dpad.left,21);
+    bindButton(dpad.right,22);
+    bindButton(pad.buttonA ?: micro.buttonA,23);
+    bindButton(pad.buttonB ?: micro.buttonX,0);
+}
+
 @implementation GoiController
 - (BOOL)prefersStatusBarHidden { return self.immersive; }
 - (BOOL)prefersHomeIndicatorAutoHidden { return self.immersive; }
@@ -352,6 +392,9 @@ static GoiView *canvas;
     root.backgroundColor = UIColor.blackColor;
     if (!canvas) {
         canvas = [GoiView new];
+        [NSNotificationCenter.defaultCenter addObserverForName:GCControllerDidConnectNotification
+            object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { bindController(note.object); }];
+        for (GCController *controller in GCController.controllers) bindController(controller);
         for (NSString *name in @[UIContentSizeCategoryDidChangeNotification,UIAccessibilityReduceMotionStatusDidChangeNotification])
             [NSNotificationCenter.defaultCenter addObserver:canvas selector:@selector(preferencesChanged:) name:name object:nil];
         canvas.multipleTouchEnabled = YES;

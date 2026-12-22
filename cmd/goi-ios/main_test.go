@@ -52,7 +52,7 @@ func TestBundleInfo(t *testing.T) {
 }
 
 func TestPermissions(t *testing.T) {
-	for _, p := range []permissions{{}, {microphone: "Meter & <record>"}, {camera: "Scan"}, {"Record", "Scan", true}} {
+	for _, p := range []permissions{{}, {microphone: "Meter & <record>"}, {camera: "Scan"}, {microphone: "Record", camera: "Scan", background: true}, {httpHost: "Server.local", localNetwork: "Find & play"}} {
 		got, err := p.apply(plist)
 		var doc struct {
 			Keys []string `xml:"dict>key"`
@@ -60,9 +60,20 @@ func TestPermissions(t *testing.T) {
 		if err != nil || xml.Unmarshal([]byte(got), &doc) != nil ||
 			slices.Contains(doc.Keys, "NSCameraUsageDescription") != (p.camera != "") ||
 			slices.Contains(doc.Keys, "UIBackgroundModes") != p.background ||
+			slices.Contains(doc.Keys, "NSLocalNetworkUsageDescription") != (p.localNetwork != "") ||
+			strings.Contains(got, "<key>server.local</key>") != (p.httpHost != "") ||
+			strings.Contains(got, "NSAllowsArbitraryLoads") ||
 			slices.Contains(doc.Keys, "NSMicrophoneUsageDescription") != (p.microphone != "") ||
 			strings.Contains(got, "<record>") {
 			t.Fatal(got, err)
+		}
+	}
+}
+
+func TestInvalidHTTPHost(t *testing.T) {
+	for _, host := range []string{"*.example.org", "host:8080", "host/", "http://host", "bad..host", "<key>", "-host"} {
+		if _, err := (permissions{httpHost: host}).apply(plist); err == nil {
+			t.Errorf("accepted %q", host)
 		}
 	}
 }

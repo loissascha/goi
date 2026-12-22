@@ -16,6 +16,7 @@ extern void GoiText(const char *, int);
 extern char *GoiPreview(int *);
 extern void GoiMarked(const char *, int, int, int);
 extern void GoiSelect(int,int);
+extern void GoiControllerButton(int);
 extern int GoiDraw(void *, int, int, float, int, float[6]);
 
 // This driver has no UIKit run loop. All clipboard work here must run
@@ -193,5 +194,13 @@ int main(int argc, char **argv) {
     GoiSuspend(0);
     flags = draw(pixels, 680, 840, 2, 1);
     assert((flags & 128) && !(flags & (2|8|256)));
+    if (!strcmp(argv[1],"startertext")) {
+        GoiControllerButton(20);
+        assert(!(draw(pixels,680,840,2,0) & 2));
+        GoiControllerButton(23);
+        assert((draw(pixels,680,840,2,0) & 10)==10);
+        GoiControllerButton(0);
+        assert(!(draw(pixels,680,840,2,0) & 2));
+    }
     return 0;
 }
