@@ -28,7 +28,8 @@
 
 - [ ] **Clipboard interoperability.** Test `one été three` between Text Counter and a non-Goi app in both directions. Check read-only and password menus, hardware shortcuts and iOS paste permission denial.
 - [ ] **Selection and keyboard checks.** Drag either handle across lines, scroll, rotate with the keyboard open, background and return. Verify the selection stays aligned and the caret remains visible. Check insertion-point movement and hardware keyboard shortcuts.
-- [ ] **Input methods.** Add marked text and composition. Test Japanese or Chinese input, autocorrection, compound emoji and deletion.
+- [x] **Input methods.** UIKit marked text, cancellation, UTF-16 replacement and composed character deletion in the bounded preview. See [editing limits](ios.md#editing-and-clipboard).
+- [ ] **Keyboard verification.** Check actual Japanese and Chinese candidate keyboards, autocorrection and hardware repeat.
 
 ## Next milestones
 

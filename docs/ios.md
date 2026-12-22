@@ -75,7 +75,7 @@ The network check makes a user-initiated HTTPS request and verifies the TLS chai
 
 ## Scope and validation
 
-UIKit owns the main thread, one scene, the display link and a retained RGBA bitmap. The shared mobile loop runs layout and input on the goroutine that called `goi.Run`. UIKit supplies touches in points and the display scale separately. `UIKeyInput` handles committed text, Return and Backspace. The view draws draggable range handles using Goi's editor geometry. See [VoiceOver and Dynamic Type](accessibility.md#ios-voiceover) for accessibility settings.
+UIKit owns the main thread, one scene, the display link and a retained RGBA bitmap. The shared mobile loop runs layout and input on the goroutine that called `goi.Run`. UIKit supplies touches in points and the display scale separately. `UITextInput` handles composition, committed text, Return and Backspace. UIKit can query and replace text in writable, non-password fields and text areas up to 16 KiB. Larger values and passwords support direct input without mirroring the document. The view draws draggable range handles using Goi's editor geometry. Native range geometry is limited to the caret. Core Text supplies missing CJK and emoji glyphs one Unicode scalar at a time; joined emoji can draw separately. See [VoiceOver and Dynamic Type](accessibility.md#ios-voiceover) for accessibility settings.
 
 On Apple silicon with the command-line tools, the following check uses `GOOS=ios` with **macOS C objects** and a C test driver. It exercises startup, a retained frame, taps, progress and counter changes, Unicode deletion and resizing. The linker may warn that it assumes macOS for `go.o`. This test never loads UIKit.
 

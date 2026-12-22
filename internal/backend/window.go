@@ -88,11 +88,12 @@ type TextHandles struct {
 	Selected, HasText, Password, ReadOnly bool
 }
 
-// EditorText is a bounded, non-password single-line IME preview.
+// EditorText is a bounded, non-password IME preview.
 // Anchor and Cursor are UTF-8 byte offsets.
 type EditorText struct {
 	Text           string
 	Anchor, Cursor int
+	Available      bool
 }
 
 // Input delivers logical coordinates and editing commands synchronously.
@@ -100,6 +101,7 @@ type EditorText struct {
 type Input struct {
 	TextHandles              func() TextHandles
 	EditorText               func() EditorText
+	SelectUTF16              func(start, end int)
 	MoveHandle               func(which int, x, y float32)
 	DirectTouch              func(x, y float32) bool // drag the control instead of scrolling
 	PressWord                func(x, y float32) bool // begin a word selection, continuing as a drag

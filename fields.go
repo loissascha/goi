@@ -84,6 +84,15 @@ func (u *UI) field(id string, b Rect, style TextFieldStyle, readOnly bool) (Text
 }
 
 func (s *selection) fieldEdit(value *string, e action, copyText func(string) bool, multiline, readOnly bool, limit int) {
+	if e.imeRange != nil {
+		// Native edits can precede one draw. Resolve each UTF-16 range
+		// against the value after all preceding actions have been applied.
+		if !readOnly {
+			s.anchor = utf16ByteOffset(*value, e.imeRange[0])
+			s.cursor = utf16ByteOffset(*value, e.imeRange[1])
+		}
+		return
+	}
 	if readOnly {
 		switch e.key {
 		case keyCopy, keyLeft, keyRight, keyWordLeft, keyWordRight, keyHome, keyEnd, keySelectAll:

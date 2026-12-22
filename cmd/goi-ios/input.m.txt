@@ -1,0 +1,187 @@
+// Included inside GoiView. A detached UITextView supplies UIKit positions,
+// ranges and tokenization. Only Goi draws the document and owns its history.
+// The mirror is bounded, excludes passwords and is refreshed after layout.
+- (UITextView *)mirror {
+    if (!_ime) {
+        _ime = [UITextView new];
+        _marked = NSMakeRange(NSNotFound,0);
+    }
+    return _ime;
+}
+
+- (void)syncInput:(int)flags handles:(float *)handles {
+    if (!(flags & Editor)) {
+        _ime = nil;
+        _preview = _imeDirty = NO;
+        return;
+    }
+    _imeCaret = CGRectMake(handles[0],handles[1],1,MAX(handles[2],1));
+    if ((flags & Composing) && self.markedTextRange) return;
+    if (_ime && !_imeDirty && !(flags & TextChanged) && !self.markedTextRange &&
+        !((flags ^ _edit) & (Editor|Password|ReadOnly))) return;
+    int selection[3] = {0};
+    char *bytes = GoiPreview(selection);
+    NSString *value = bytes ? [[NSString alloc] initWithBytes:bytes length:selection[2]
+        encoding:NSUTF8StringEncoding] : nil;
+    free(bytes);
+    _preview = value != nil;
+    _imeDirty = NO;
+    value = value ?: @"";
+    NSRange range = NSMakeRange(MIN(selection[0],selection[1]),abs(selection[0]-selection[1]));
+    if (NSMaxRange(range)>value.length) range = NSMakeRange(0,0);
+    UITextView *mirror = self.mirror;
+    BOOL changed = ![value isEqual:mirror.text];
+    BOOL moved = !NSEqualRanges(range,mirror.selectedRange);
+    if (changed) [self.inputDelegate textWillChange:self];
+    if (moved) [self.inputDelegate selectionWillChange:self];
+    _marked = NSMakeRange(NSNotFound,0);
+    if (changed) mirror.text = value;
+    if (changed || moved) mirror.selectedRange = range;
+    if (moved) [self.inputDelegate selectionDidChange:self];
+    if (changed) [self.inputDelegate textDidChange:self];
+}
+
+- (BOOL)isSecureTextEntry { return (_edit & Password) != 0; }
+- (UITextAutocorrectionType)autocorrectionType {
+    return _preview ? UITextAutocorrectionTypeDefault : UITextAutocorrectionTypeNo;
+}
+- (BOOL)hasText { return self.mirror.hasText || (_edit & HasText); }
+- (UITextRange *)rangeFor:(NSRange)range {
+    if (range.location == NSNotFound || NSMaxRange(range)>self.mirror.text.length) return nil;
+    UITextPosition *begin = _ime.beginningOfDocument;
+    return [_ime textRangeFromPosition:[_ime positionFromPosition:begin offset:range.location]
+                            toPosition:[_ime positionFromPosition:begin offset:NSMaxRange(range)]];
+}
+- (NSRange)indices:(UITextRange *)range {
+    NSInteger a = [self.mirror offsetFromPosition:_ime.beginningOfDocument toPosition:range.start];
+    NSInteger b = [_ime offsetFromPosition:_ime.beginningOfDocument toPosition:range.end];
+    if (a<0 || b<a || b>(NSInteger)_ime.text.length) return NSMakeRange(NSNotFound,0);
+    return NSMakeRange(a,b-a);
+}
+- (UITextRange *)selectedTextRange { return self.mirror.selectedTextRange; }
+- (void)setSelectedTextRange:(UITextRange *)range {
+    if (!range) return;
+    NSRange r = [self indices:range];
+    if (r.location==NSNotFound || NSEqualRanges(r,_ime.selectedRange)) return;
+    if (self.markedTextRange && (r.location<_marked.location || NSMaxRange(r)>NSMaxRange(_marked)))
+        [self unmarkText];
+    _ime.selectedRange = r;
+    if (_preview && !self.markedTextRange) GoiSelect((int)r.location,(int)NSMaxRange(r));
+    _imeDirty = YES;
+    self.link.paused = NO;
+}
+- (UITextRange *)markedTextRange {
+    return _ime && _marked.location!=NSNotFound ? [self rangeFor:_marked] : nil;
+}
+- (void)setMarkedText:(NSString *)text selectedRange:(NSRange)selection {
+    if (!(_edit & Editor) || (_edit & ReadOnly)) return;
+    text = text ?: @"";
+    NSRange r = self.markedTextRange ? _marked : self.mirror.selectedRange;
+    _ime.text = [_ime.text stringByReplacingCharactersInRange:r withString:text];
+    _marked = text.length ? NSMakeRange(r.location,text.length) : NSMakeRange(NSNotFound,0);
+    NSUInteger start = MIN(selection.location,text.length);
+    NSUInteger length = MIN(selection.length,text.length-start);
+    _ime.selectedRange = NSMakeRange(r.location+start,length);
+    GoiMarked(text.UTF8String,(int)[text lengthOfBytesUsingEncoding:NSUTF8StringEncoding],
+              (int)start,(int)(start+length));
+    _imeDirty = YES;
+    self.link.paused = NO;
+}
+- (void)unmarkText {
+    if (!self.markedTextRange) return;
+    [self insertText:[_ime.text substringWithRange:_marked]];
+}
+- (void)insertText:(NSString *)text {
+    if (!(_edit & Editor) || (_edit & ReadOnly)) return;
+    [self dismissEditMenu];
+    NSRange r = self.markedTextRange ? _marked : self.mirror.selectedRange;
+    _marked = NSMakeRange(NSNotFound,0);
+    if (_preview) {
+        _ime.text = [_ime.text stringByReplacingCharactersInRange:r withString:text];
+        _ime.selectedRange = NSMakeRange(r.location+text.length,0);
+    } else {
+        _ime.text = @"";
+    }
+    GoiMarked("",0,0,0);
+    if (text.length) GoiText(text.UTF8String,(int)[text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]);
+    _imeDirty = YES;
+    self.link.paused = NO;
+}
+- (void)deleteBackward {
+    if (_edit & ReadOnly) return;
+    if (self.markedTextRange) {
+        NSString *text = [_ime.text substringWithRange:_marked];
+        NSRange r = _ime.selectedRange;
+        if (r.location < _marked.location || NSMaxRange(r)>NSMaxRange(_marked)) return;
+        r.location -= _marked.location;
+        if (!r.length) {
+            if (!r.location) return;
+            r = [text rangeOfComposedCharacterSequenceAtIndex:r.location-1];
+        }
+        [self setMarkedText:[text stringByReplacingCharactersInRange:r withString:@""]
+              selectedRange:NSMakeRange(r.location,0)];
+        return;
+    }
+    if (_preview) {
+        NSRange r = _ime.selectedRange;
+        if (!r.length && r.location) {
+            r = [_ime.text rangeOfComposedCharacterSequenceAtIndex:r.location-1];
+            GoiSelect((int)r.location,(int)NSMaxRange(r));
+        }
+        _ime.text = [_ime.text stringByReplacingCharactersInRange:r withString:@""];
+        _ime.selectedRange = NSMakeRange(r.location,0);
+    }
+    [self dismissEditMenu];
+    GoiText("\b",1);
+    _imeDirty = YES;
+    self.link.paused = NO;
+}
+- (NSString *)textInRange:(UITextRange *)range { return [self.mirror textInRange:range]; }
+- (void)replaceRange:(UITextRange *)range withText:(NSString *)text {
+    if (!_preview || !range) return;
+    if (self.markedTextRange && NSEqualRanges([self indices:range],_marked)) {
+        [self insertText:text];
+        return;
+    }
+    [self unmarkText];
+    NSRange r = [self indices:range];
+    if (r.location==NSNotFound || (!r.length && !text.length)) return;
+    self.selectedTextRange = range;
+    if (text.length) [self insertText:text]; else [self deleteBackward];
+}
+- (id<UITextInputTokenizer>)tokenizer { return self.mirror.tokenizer; }
+- (UITextPosition *)beginningOfDocument { return self.mirror.beginningOfDocument; }
+- (UITextPosition *)endOfDocument { return self.mirror.endOfDocument; }
+- (UITextRange *)textRangeFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b {
+    return [self.mirror textRangeFromPosition:a toPosition:b];
+}
+- (UITextPosition *)positionFromPosition:(UITextPosition *)p offset:(NSInteger)n {
+    return [self.mirror positionFromPosition:p offset:n];
+}
+- (UITextPosition *)positionFromPosition:(UITextPosition *)p inDirection:(UITextLayoutDirection)d offset:(NSInteger)n {
+    return [self.mirror positionFromPosition:p inDirection:d offset:n];
+}
+- (NSComparisonResult)comparePosition:(UITextPosition *)a toPosition:(UITextPosition *)b {
+    return [self.mirror comparePosition:a toPosition:b];
+}
+- (NSInteger)offsetFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b {
+    return [self.mirror offsetFromPosition:a toPosition:b];
+}
+- (UITextPosition *)positionWithinRange:(UITextRange *)r farthestInDirection:(UITextLayoutDirection)d {
+    return [self.mirror positionWithinRange:r farthestInDirection:d];
+}
+- (UITextRange *)characterRangeByExtendingPosition:(UITextPosition *)p inDirection:(UITextLayoutDirection)d {
+    return [self.mirror characterRangeByExtendingPosition:p inDirection:d];
+}
+- (NSWritingDirection)baseWritingDirectionForPosition:(UITextPosition *)p inDirection:(UITextStorageDirection)d {
+    return [self.mirror baseWritingDirectionForPosition:p inDirection:d];
+}
+- (void)setBaseWritingDirection:(NSWritingDirection)d forRange:(UITextRange *)r {
+    [self.mirror setBaseWritingDirection:d forRange:r];
+}
+- (CGRect)firstRectForRange:(UITextRange *)r { return _imeCaret; }
+- (CGRect)caretRectForPosition:(UITextPosition *)p { return _imeCaret; }
+- (NSArray *)selectionRectsForRange:(UITextRange *)r { return @[]; }
+- (UITextPosition *)closestPositionToPoint:(CGPoint)p { return self.selectedTextRange.end; }
+- (UITextPosition *)closestPositionToPoint:(CGPoint)p withinRange:(UITextRange *)r { return r.end; }
+- (UITextRange *)characterRangeAtPoint:(CGPoint)p { return self.selectedTextRange; }

@@ -2,6 +2,19 @@ package goi
 
 import "unicode/utf8"
 
+func utf16ByteOffset(text string, units int) int {
+	for i, r := range text {
+		if units <= 0 {
+			return i
+		}
+		units--
+		if r > 0xffff {
+			units--
+		}
+	}
+	return len(text)
+}
+
 // Composition is provisional IME text. Start and End delimit the selected
 // segment within Text in UTF-8 bytes. Committed input arrives via EditText.
 type Composition struct {

@@ -256,6 +256,11 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 	body := *u
 	body.view = v
 	if focused && u.input.wantHandles {
+		if Backend == "goiios" && !o.ReadOnly && len(*value) <= 16<<10 {
+			u.input.imePreview.Available = true
+			u.input.imePreview.Text = *value
+			u.input.imePreview.Anchor, u.input.imePreview.Cursor = sel.anchor, sel.cursor
+		}
 		body.setTextHandles(*value, sel, o.ReadOnly, false, func(pos int) Rect {
 			j := lineAt(pos)
 			x := shift(j) + width(lines[j].start, pos) - sel.offset

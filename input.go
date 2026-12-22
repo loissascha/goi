@@ -57,6 +57,7 @@ type target struct {
 }
 
 type action struct {
+	imeRange                           *[2]int
 	deletion                           *surroundingDelete
 	handle                             int   // -1 start, 1 end, 2 insertion
 	clicks                             uint8 // press count for text selection
@@ -385,6 +386,11 @@ func (s *windowState) backendInput() backend.Input {
 		DPad: s.dpad, Back: s.back,
 		MediaActivity: func() { s.activity++ },
 		Editing:       func() bool { return !s.remoteFocus && s.editing() },
+		SelectUTF16: func(start, end int) {
+			if s.focus != "" && s.focus == s.editor && s.imePreview.Available && s.editing() {
+				s.send(s.focus, action{imeRange: &[2]int{start, end}})
+			}
+		},
 		EditorText: func() backend.EditorText {
 			if s.focus == "" || s.focus != s.editor || s.popup != nil || s.remoteFocus {
 				return backend.EditorText{}

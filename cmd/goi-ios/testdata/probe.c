@@ -13,6 +13,9 @@ extern void GoiSuspend(int);
 extern int GoiKey(int,int);
 extern void GoiTouch(int, long long, float, float);
 extern void GoiText(const char *, int);
+extern char *GoiPreview(int *);
+extern void GoiMarked(const char *, int, int, int);
+extern void GoiSelect(int,int);
 extern int GoiDraw(void *, int, int, float, int, float[6]);
 
 // This driver has no UIKit run loop. All clipboard work here must run
@@ -95,6 +98,22 @@ int main(int argc, char **argv) {
     int flags = draw(pixels, 840, 680, 2, 0);
     if (!strcmp(argv[1], "startertext")) {
         assert((flags & 14) == 14); // editor, multiline, show keyboard
+        GoiMarked("に😀",7,1,3);
+        assert(draw(pixels,840,680,2,0) & 4096);
+        int pos[3];
+        char *preview = GoiPreview(pos);
+        assert(preview && !*preview && !pos[2]);
+        free(preview);
+        GoiMarked("",0,0,0);
+        assert(!(draw(pixels,840,680,2,0) & 4096));
+        GoiText("日😀",7);
+        GoiSelect(1,3);
+        GoiText("本",3);
+        draw(pixels,840,680,2,0);
+        preview = GoiPreview(pos);
+        assert(preview && !strcmp(preview,"日本") && pos[0]==2 && pos[1]==2);
+        free(preview);
+        GoiSelect(0,2);
         GoiText("é", 2);
         assert(draw(pixels, 840, 680, 2, 0) & 128);
     } else {

@@ -34,6 +34,9 @@ var video []byte
 //go:embed accessibility.m.txt
 var accessibility []byte
 
+//go:embed input.m.txt
+var input []byte
+
 //go:embed Info.plist
 var plist string
 
@@ -208,6 +211,9 @@ func build(pkg, id, name, out, icon string, launch bool, p permissions) error {
 		return err
 	}
 	src := filepath.Join(dir, "host.m")
+	if err := os.WriteFile(filepath.Join(dir, "input.inc"), input, 0600); err != nil {
+		return err
+	}
 	if err := os.WriteFile(src, bytes.Join([][]byte{host, documents, video, accessibility}, []byte("\n")), 0600); err != nil {
 		return err
 	}
@@ -234,7 +240,7 @@ func build(pkg, id, name, out, icon string, launch bool, p permissions) error {
 	}
 	if err := run(nil, "xcrun", "--sdk", "iphonesimulator", "clang", "-target", target,
 		"-fobjc-arc", src, filepath.Join(dir, "app.a"), "-framework", "UIKit", "-framework", "QuartzCore",
-		"-framework", "Foundation", "-framework", "CoreGraphics", "-framework", "CoreFoundation",
+		"-framework", "Foundation", "-framework", "CoreGraphics", "-framework", "CoreFoundation", "-framework", "CoreText",
 		"-framework", "AudioToolbox", "-framework", "AVFoundation", "-framework", "CoreMedia", "-framework", "CoreVideo", "-framework", "MediaPlayer",
 		"-framework", "Security", "-framework", "UniformTypeIdentifiers", "-lresolv", "-o", filepath.Join(app, "Goi")); err != nil {
 		return err

@@ -7,6 +7,7 @@ import "C"
 import (
 	"image"
 	"time"
+	"unicode/utf8"
 	"unsafe"
 
 	"github.com/loissascha/goi/internal/a11y"
@@ -16,12 +17,13 @@ import (
 
 func init() { mainCalls = iosui.Calls }
 
-// Edit state shared with GoiView. Keep the text itself in Go.
+// Edit state shared with GoiView. Only bounded non-secret previews leave Go.
 const (
 	selected = 1 << (8 + iota)
 	hasText
 	password
 	readOnly
+	composing
 )
 
 //export GoiWait
@@ -133,6 +135,61 @@ func GoiTouch(kind C.int, id C.longlong, x, y C.float) {
 	})
 }
 
+//export GoiPreview
+func GoiPreview(out *C.int) *C.char {
+	var text backend.EditorText
+	dispatch(func(w *Window) (bool, error) { text = w.preview; return false, nil })
+	if !text.Available {
+		return nil
+	}
+	// UIKit counts UTF-16 code units; the Go editor uses UTF-8 bytes.
+	units := func(n int) C.int {
+		var count C.int
+		for _, r := range text.Text[:n] {
+			count++
+			if r > 0xffff {
+				count++
+			}
+		}
+		return count
+	}
+	dst := unsafe.Slice(out, 3)
+	dst[0], dst[1], dst[2] = units(text.Anchor), units(text.Cursor), C.int(len(text.Text))
+	return C.CString(text.Text)
+}
+
+//export GoiSelect
+func GoiSelect(start, end C.int) {
+	dispatch(func(w *Window) (bool, error) {
+		w.Input.SelectUTF16(int(start), int(end))
+		w.revealCaret = true
+		return false, nil
+	})
+}
+
+//export GoiMarked
+func GoiMarked(data *C.char, length, start, end C.int) {
+	text := C.GoStringN(data, length)
+	runes := func(units C.int) int {
+		for i, r := range text {
+			if units <= 0 {
+				return utf8.RuneCountInString(text[:i])
+			}
+			units--
+			if r > 0xffff {
+				units--
+			}
+		}
+		return utf8.RuneCountInString(text)
+	}
+	a, b := runes(start), runes(end)
+	dispatch(func(w *Window) (bool, error) {
+		w.Input.Preedit(text, a, b-a)
+		w.revealCaret = true
+		return false, nil
+	})
+}
+
 //export GoiText
 func GoiText(data *C.char, length C.int) {
 	text := C.GoStringN(data, length)
@@ -190,6 +247,9 @@ func GoiDraw(p unsafe.Pointer, width, height C.int, scale C.float, fresh C.int, 
 		if !closed && err == nil {
 			accessibilityScale = win.Scale
 			h := win.Input.TextHandles()
+			if win.Input.Composing() {
+				flags |= composing
+			}
 			if h.Selected {
 				flags |= selected
 			}

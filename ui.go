@@ -545,6 +545,7 @@ func (u *UI) textField(id, placeholder string, value *string, kind fieldKind, o 
 		u.input.editor, u.input.selection = id, sel
 		if u.input.wantHandles {
 			if !o.Password && !o.ReadOnly && len(*value) <= 16<<10 {
+				u.input.imePreview.Available = Backend == "goiios"
 				u.input.imePreview.Text = *value
 				u.input.imePreview.Anchor, u.input.imePreview.Cursor = sel.anchor, sel.cursor
 			}

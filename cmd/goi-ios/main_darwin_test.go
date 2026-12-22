@@ -27,7 +27,7 @@ func probeExample(t *testing.T, example string) {
 	}
 	probe := filepath.Join(dir, "probe")
 	if err := run(nil, "clang", "-I", dir, "testdata/probe.c", filepath.Join(dir, "app.a"),
-		"-framework", "CoreFoundation", "-framework", "Security", "-o", probe); err != nil {
+		"-framework", "CoreFoundation", "-framework", "CoreText", "-framework", "CoreGraphics", "-framework", "Security", "-o", probe); err != nil {
 		t.Fatal(err)
 	}
 	if err := run(nil, probe, example); err != nil {

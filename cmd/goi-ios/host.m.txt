@@ -9,13 +9,16 @@ extern int GoiKey(int usage, int modifiers);
 extern void GoiService(void);
 extern void GoiTouch(int kind, long long id, float x, float y);
 extern void GoiText(const char *text, int length);
+extern char *GoiPreview(int *selection);
+extern void GoiMarked(const char *text,int length,int start,int end);
+extern void GoiSelect(int start,int end);
 extern int GoiDraw(void *pixels, int width, int height, float scale, int fresh, float handles[6]);
 
 static void updateVideo(UIView *view);
 static void updateAccessibility(UIView *view);
 static void suspendVideo(void);
 enum { Again = 1, Editor = 2, ShowIME = 8, VideoChanged = 32, Immersive = 64, PixelsChanged = 128,
-       Selected = 256, HasText = 512, Password = 1024, ReadOnly = 2048 };
+       TextChanged = 16, Selected = 256, HasText = 512, Password = 1024, ReadOnly = 2048, Composing = 4096 };
 
 void GoiSchedule(void) {
     dispatch_async(dispatch_get_main_queue(), ^{ GoiService(); });
@@ -47,9 +50,11 @@ int GoiClipboard(const void *src, int length, void **out, int limit) {
     }
 }
 
-@interface GoiView : UIView <UIKeyInput, UIEditMenuInteractionDelegate>
+@interface GoiView : UIView <UITextInput, UIEditMenuInteractionDelegate>
 @property(nonatomic, strong) CADisplayLink *link;
 @property(nonatomic) BOOL active;
+@property(nonatomic,weak) id<UITextInputDelegate> inputDelegate;
+@property(nonatomic,copy) NSDictionary *markedTextStyle;
 - (BOOL)handlePress:(UIPress *)press;
 - (void)preferencesChanged:(NSNotification *)note;
 @end
@@ -69,8 +74,14 @@ int GoiClipboard(const void *src, int length, void **out, int limit) {
     int _edit;
     BOOL _held, _requestMenu;
     CGRect _anchor;
+    UITextView *_ime;
+    BOOL _preview, _imeDirty;
+    NSRange _marked;
+    CGRect _imeCaret;
     UIEditMenuInteraction *_menu API_AVAILABLE(ios(16.0));
 }
+
+#include "input.inc"
 
 - (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
     BOOL writable = (_edit & Editor) && !(_edit & ReadOnly);
@@ -89,6 +100,7 @@ int GoiClipboard(const void *src, int length, void **out, int limit) {
 }
 
 - (void)editAction:(int)action {
+    [self unmarkText];
     [self dismissEditMenu];
     GoiTouch(11, action, 0, 0);
     _requestMenu = action == 4;
@@ -230,8 +242,11 @@ int GoiClipboard(const void *src, int length, void **out, int limit) {
     }
     if (flags & VideoChanged) updateVideo(self);
     updateAccessibility(self);
+    BOOL secureChanged = (flags ^ _edit) & Password;
+    [self syncInput:flags handles:handles];
     if ((flags & Selected) && !(_edit & Selected) && !_held) _requestMenu = YES;
     _edit = flags;
+    if (secureChanged && self.isFirstResponder) [self reloadInputViews];
     [self updateHandles:(flags & Selected) ? handles : (float[6]){0}];
     if (flags & Again) link.paused = NO;
     if (flags & PixelsChanged) {
@@ -254,7 +269,9 @@ int GoiClipboard(const void *src, int length, void **out, int limit) {
 - (BOOL)canBecomeFirstResponder { return YES; }
 - (BOOL)handlePress:(UIPress *)press {
     UIKey *key = press.key;
-    if (!key || !self.active) return NO;
+    if (!key || !self.active || self.markedTextRange) return NO;
+    if (key.keyCode == UIKeyboardHIDUsageKeyboardDeleteOrBackspace &&
+        !(key.modifierFlags & (UIKeyModifierAlternate|UIKeyModifierCommand|UIKeyModifierControl))) return NO;
     UIKeyModifierFlags f = key.modifierFlags;
     int mods = (f & UIKeyModifierShift ? 1 : 0) | (f & UIKeyModifierControl ? 2 : 0) |
                (f & UIKeyModifierAlternate ? 4 : 0) | (f & UIKeyModifierCommand ? 8 : 0);
@@ -268,18 +285,11 @@ int GoiClipboard(const void *src, int length, void **out, int limit) {
     for (UIPress *press in presses) if ([self handlePress:press]) [rest removeObject:press];
     if (rest.count) [super pressesBegan:rest withEvent:event];
 }
-- (BOOL)hasText { return (_edit & HasText) != 0; }
-- (void)insertText:(NSString *)text {
-    [self dismissEditMenu];
-    GoiText(text.UTF8String, (int)[text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]);
-    self.link.paused = NO;
-}
-- (void)deleteBackward { [self insertText:@"\b"]; }
 
 - (void)send:(NSSet<UITouch *> *)touches kind:(int)kind {
     for (UITouch *touch in touches) {
         CGPoint p = [touch locationInView:self];
-        if (kind == 0) [self dismissEditMenu];
+        if (kind == 0) { [self unmarkText]; [self dismissEditMenu]; }
         if (_drag) {
             if (touch != _drag) continue;
             if (kind == 2 || kind == 1) {
