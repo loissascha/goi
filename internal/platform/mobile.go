@@ -1,10 +1,14 @@
-//go:build android && !gogpu && !sdl3
+//go:build (android || ios) && !gogpu && !sdl3
 
 package platform
 
-import "github.com/loissascha/goi/internal/backend/android"
+import (
+	"runtime"
 
-const Backend = "goiandroid"
+	"github.com/loissascha/goi/internal/backend/mobile"
+)
+
+const Backend = "goi" + runtime.GOOS
 const ClientBars = false
 
 type Graphics struct{}
@@ -18,7 +22,7 @@ func Run(o *Window) error {
 			o.Close()
 		}
 	}()
-	return android.Run(&android.Window{
+	return mobile.Run(&mobile.Window{
 		Config: o.Config, Frame: o.Frame, Draw: o.Draw, Wake: o.App.Wake,
 		OnDemand: o.OnDemand, Interval: o.FrameInterval,
 	})

@@ -365,7 +365,7 @@ func nextTabStop(targets []target, from string, reverse bool) string {
 }
 
 func (s *windowState) backendInput() backend.Input {
-	s.wantHandles = Backend == "goiandroid"
+	s.wantHandles = Backend == "goiandroid" || Backend == "goiios"
 	return backend.Input{
 		RevealFocus: s.revealFocus,
 		DirectTouch: func(x, y float32) bool {

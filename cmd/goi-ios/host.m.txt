@@ -1,0 +1,216 @@
+#import <UIKit/UIKit.h>
+#import <QuartzCore/QuartzCore.h>
+#include "app.h"
+
+extern void GoiWait(void);
+extern void GoiTouch(int kind, long long id, float x, float y);
+extern void GoiText(const char *text, int length);
+extern int GoiDraw(void *pixels, int width, int height, float scale, int fresh, float handles[6]);
+
+enum { Again = 1, Editor = 2, ShowIME = 8, PixelsChanged = 128 };
+
+@interface GoiView : UIView <UIKeyInput>
+@property(nonatomic, strong) CADisplayLink *link;
+@property(nonatomic) BOOL active;
+@end
+
+@implementation GoiView {
+    NSMutableData *_pixels;
+    int _width, _height;
+    CAShapeLayer *_selection;
+    float _handles[6];
+    __weak UITouch *_drag;
+    int _endpoint;
+    CGPoint _offset;
+}
+
+- (CGPoint)knob:(int)i {
+    return CGPointMake(_handles[i], _handles[i+1] + (i == 0 ? -4 : _handles[i+2] + 4));
+}
+
+- (void)updateHandles:(const float *)points {
+    if (!memcmp(points, _handles, sizeof _handles)) return;
+    memcpy(_handles, points, sizeof _handles);
+    if (!_selection) {
+        _selection = [CAShapeLayer layer];
+        _selection.fillColor = self.tintColor.CGColor;
+        [self.layer addSublayer:_selection];
+    }
+    UIBezierPath *path = [UIBezierPath bezierPath];
+    for (int i = 0; i <= 3; i += 3) {
+        if (_handles[i+2] <= 0) continue;
+        CGPoint p = [self knob:i];
+        CGRect bar = CGRectMake(p.x - 1, _handles[i+1], 2, _handles[i+2]);
+        [path appendPath:[UIBezierPath bezierPathWithRect:bar]];
+        [path appendPath:[UIBezierPath bezierPathWithOvalInRect:CGRectMake(p.x-5, p.y-5, 10, 10)]];
+    }
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    _selection.frame = self.bounds;
+    _selection.path = path.CGPath;
+    [CATransaction commit];
+}
+
+// Keep the initial finger-to-caret offset so the selection doesn't jump
+// when a drag begins near the edge of a handle's 44-point touch target.
+- (BOOL)beginDrag:(UITouch *)touch at:(CGPoint)p {
+    CGFloat nearest = 22;
+    int hit = -1;
+    for (int i = 0; i <= 3; i += 3) {
+        if (_handles[i+2] <= 0) continue;
+        CGPoint knob = [self knob:i];
+        CGFloat distance = hypot(p.x-knob.x, p.y-knob.y);
+        if (distance <= nearest) {
+            nearest = distance;
+            hit = i;
+        }
+    }
+    if (hit < 0) return NO;
+    _drag = touch;
+    _endpoint = hit == 0 ? -1 : 1;
+    _offset = CGPointMake(_handles[hit] - p.x, _handles[hit+1] + _handles[hit+2]/2 - p.y);
+    return YES;
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    if (self.active) self.link.paused = NO;
+}
+
+- (void)tick:(CADisplayLink *)link {
+    CGFloat scale = self.contentScaleFactor;
+    int w = (int)lround(self.bounds.size.width * scale);
+    int h = (int)lround(self.bounds.size.height * scale);
+    link.paused = YES;
+    if (w <= 0 || h <= 0 || w > (256 << 20) / 4 / h) return;
+    BOOL fresh = w != _width || h != _height;
+    if (fresh) {
+        _pixels = [NSMutableData dataWithLength:4*w*h];
+        _width = w;
+        _height = h;
+    }
+    float handles[6];
+    int flags = GoiDraw(_pixels.mutableBytes, w, h, scale, fresh, handles);
+    [self updateHandles:handles];
+    if (flags & Again) link.paused = NO;
+    if (flags & PixelsChanged) {
+        NSData *snapshot = [_pixels copy];
+        CGDataProviderRef data = CGDataProviderCreateWithCFData((__bridge CFDataRef)snapshot);
+        CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+        CGImageRef image = CGImageCreate(w, h, 8, 32, 4*w, rgb,
+            kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big,
+            data, NULL, false, kCGRenderingIntentDefault);
+        self.layer.contents = (__bridge id)image;
+        CGImageRelease(image);
+        CGColorSpaceRelease(rgb);
+        CGDataProviderRelease(data);
+    }
+    if (flags & ShowIME) [self becomeFirstResponder];
+    if (!(flags & Editor)) [self resignFirstResponder];
+}
+
+- (BOOL)canBecomeFirstResponder { return YES; }
+- (BOOL)hasText { return YES; }
+- (void)insertText:(NSString *)text {
+    GoiText(text.UTF8String, (int)[text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]);
+    self.link.paused = NO;
+}
+- (void)deleteBackward { [self insertText:@"\b"]; }
+
+- (void)send:(NSSet<UITouch *> *)touches kind:(int)kind {
+    for (UITouch *touch in touches) {
+        CGPoint p = [touch locationInView:self];
+        if (_drag) {
+            if (touch != _drag) continue;
+            if (kind == 2 || kind == 1) {
+                GoiTouch(10, _endpoint, p.x + _offset.x, p.y + _offset.y);
+            }
+            if (kind == 1 || kind == 3) _drag = nil;
+            continue;
+        }
+        if (kind == 0 && [self beginDrag:touch at:p]) continue;
+        GoiTouch(kind, (long long)(uintptr_t)(__bridge void *)touch, p.x, p.y);
+    }
+    if (self.active) self.link.paused = NO;
+}
+- (void)hold:(UILongPressGestureRecognizer *)gesture {
+    if (gesture.state == UIGestureRecognizerStateBegan && !_drag) {
+        GoiTouch(9, 0, 0, 0);
+        self.link.paused = NO;
+    }
+}
+- (void)touchesBegan:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e { [self send:t kind:0]; }
+- (void)touchesEnded:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e { [self send:t kind:1]; }
+- (void)touchesMoved:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e { [self send:t kind:2]; }
+- (void)touchesCancelled:(NSSet<UITouch *> *)t withEvent:(UIEvent *)e { [self send:t kind:3]; }
+@end
+
+@interface GoiScene : UIResponder <UIWindowSceneDelegate>
+@property(nonatomic, strong) UIWindow *window;
+@end
+
+// One Go main and view per process, including scene reconnection.
+static GoiView *canvas;
+@implementation GoiScene
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session
+      options:(UISceneConnectionOptions *)options {
+    self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
+    UIViewController *controller = [UIViewController new];
+    self.window.rootViewController = controller;
+    UIView *root = controller.view;
+    root.backgroundColor = UIColor.blackColor;
+    if (!canvas) {
+        canvas = [GoiView new];
+        canvas.multipleTouchEnabled = YES;
+        UILongPressGestureRecognizer *hold = [[UILongPressGestureRecognizer alloc]
+            initWithTarget:canvas action:@selector(hold:)];
+        hold.cancelsTouchesInView = NO;
+        hold.delaysTouchesEnded = NO;
+        [canvas addGestureRecognizer:hold];
+        canvas.translatesAutoresizingMaskIntoConstraints = NO;
+        canvas.link = [CADisplayLink displayLinkWithTarget:canvas selector:@selector(tick:)];
+        canvas.link.paused = YES;
+        [canvas.link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            GoiStart();
+        });
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            for (;;) {
+                GoiWait();
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    if (canvas.active) canvas.link.paused = NO;
+                });
+            }
+        });
+    }
+    [root addSubview:canvas];
+    UILayoutGuide *safe = root.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [canvas.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor],
+        [canvas.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor],
+        [canvas.topAnchor constraintEqualToAnchor:safe.topAnchor],
+        [canvas.bottomAnchor constraintEqualToAnchor:root.keyboardLayoutGuide.topAnchor]
+    ]];
+    [self.window makeKeyAndVisible];
+}
+- (void)sceneDidBecomeActive:(UIScene *)scene {
+    canvas.active = YES;
+    canvas.link.paused = NO;
+}
+- (void)sceneWillResignActive:(UIScene *)scene {
+    canvas.active = NO;
+    canvas.link.paused = YES;
+    GoiTouch(4, 0, 0, 0);
+}
+@end
+
+@interface GoiApp : UIResponder <UIApplicationDelegate>
+@end
+@implementation GoiApp
+@end
+
+int main(int argc, char **argv) {
+    @autoreleasepool {
+        return UIApplicationMain(argc, argv, nil, NSStringFromClass(GoiApp.class));
+    }
+}

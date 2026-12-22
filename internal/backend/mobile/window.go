@@ -1,7 +1,7 @@
 //go:build !gogpu && !sdl3
 
-// Package android connects a single Activity to the Go frame goroutine.
-package android
+// Package mobile connects a native mobile view to the Go frame goroutine.
+package mobile
 
 import (
 	"context"
@@ -70,7 +70,7 @@ type request struct {
 var active atomic.Pointer[Window]
 var redraw = make(chan struct{}, 1)
 
-// Coalesce wakes until the Activity's notifier thread requests another draw.
+// Coalesce wakes until the native notifier requests another draw.
 func wake() {
 	select {
 	case redraw <- struct{}{}:
@@ -79,7 +79,7 @@ func wake() {
 }
 
 // Process input and drawing on the goroutine that entered goi.Run. The
-// Android UI thread owns the bitmap until this synchronous call returns.
+// native UI thread owns the bitmap until this synchronous call returns.
 func dispatch(fn func(*Window) (bool, error)) {
 	w := active.Load()
 	if w == nil {
@@ -95,13 +95,13 @@ func dispatch(fn func(*Window) (bool, error)) {
 
 func Run(w *Window) error {
 	if w.Renderer != "" && w.Renderer != "software" {
-		return errors.New("goiandroid: only software rendering is available")
+		return errors.New("goi mobile: only software rendering is available")
 	}
 	w.requests = make(chan request)
 	w.done = make(chan struct{})
 	w.touch.Base = w.Scale
 	if !active.CompareAndSwap(nil, w) {
-		return errors.New("goiandroid: window already running")
+		return errors.New("goi mobile: window already running")
 	}
 	defer func() { active.Store(nil); close(w.done) }()
 	noop := func() error { return nil }
@@ -124,16 +124,17 @@ func Run(w *Window) error {
 	}
 }
 
-// Flags shared with GoiActivity. A zero result means to retain the bitmap
+// Flags shared with the native views. A zero result means to retain the bitmap
 // and wait for input, a resize or an explicit application wake.
 const (
-	again        = 1
-	editor       = 2
-	multiline    = 4
-	showIME      = 8
-	textChanged  = 16
-	videoChanged = 32
-	immersive    = 64
+	again         = 1
+	editor        = 2
+	multiline     = 4
+	showIME       = 8
+	textChanged   = 16
+	videoChanged  = 32
+	immersive     = 64
+	pixelsChanged = 128
 )
 
 func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, now time.Time) (int, bool, error) {
@@ -174,6 +175,7 @@ func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, no
 		damage = dst.Rect
 	}
 	if !damage.Empty() {
+		flags |= pixelsChanged
 		src := w.Frame.Pixels
 		for y := damage.Min.Y; y < damage.Max.Y; y++ {
 			i := dst.PixOffset(damage.Min.X, y)

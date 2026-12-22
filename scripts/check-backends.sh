@@ -23,7 +23,9 @@ check() {
 
 check linux '' wayland,x11
 GOARCH=wasm check js '' web
-GOARCH=arm64 check android '' android
+GOARCH=arm64 check android '' mobile
+CGO_ENABLED=1 GOARCH=arm64 check ios '' mobile
+CGO_ENABLED=1 GOARCH=arm64 check ios gogpu gogpu
 GOARCH=arm64 check android gogpu gogpu
 check linux goiwayland,goix11 wayland,x11
 check linux goiwayland wayland

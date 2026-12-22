@@ -24,6 +24,10 @@ Browser support starts with [v1.6.0](docs/releases/v1.6.0.md). [v1.7.0](docs/rel
 
 From this repository, run `go run ./cmd/goi-web -serve ./examples/showcase` and open [localhost:8080](http://127.0.0.1:8080/). The experimental `goiweb` backend uses WebAssembly and defaults to WebGL 2 with automatic Canvas 2D fallback. Add `-renderer software` to force software rendering or `-pwa` for offline packaging before the example path. [Build and host your own app](docs/web.md).
 
+## iOS prototype
+
+The [iOS Simulator builder](docs/ios.md) targets Apple silicon Macs with Xcode. Checklist and Text Counter launched and rendered on an iPhone 18 Pro simulator with iOS 27.3. Physical devices remain untested.
+
 ## Try Android
 
 Native Android support starts with [v1.8.0](docs/releases/v1.8.0.md). The builder produces signed **debug APKs** for testing. Set up the [Android toolchain](docs/android.md#setup), then [build your own app](docs/android.md#your-own-go-module) or try Tasks from this repository:

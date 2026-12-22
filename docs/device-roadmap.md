@@ -19,6 +19,10 @@ Use the [media release checklist](media-release.md) for the Linux and Windows po
 
 For each pass record revision, OS, backend, device or emulator, permissions, reproducer, observed result and remaining hardware work in the linked checklist. A successful build or muted playback does not establish audible quality.
 
+## iOS prototype
+
+The [UIKit port](ios.md) shares the mobile frame loop and touch handling with Android. On the iPhone 18 Pro simulator with iOS 27.3, the user confirmed checklist taps, reset, typing and double-click word selection. Synthetic drags exercised selection handles. The [iOS checklist](ios-todos.md) prioritizes the native edit menu and clipboard, then lifecycle checks and iPhone deployment. iOS media support remains open.
+
 ## Android first
 
 1. **Playback.** Pixel 9 Pro XL passed [Bluetooth headphone playback](audio-followups.md#next-validation). Check speakers, wired outputs, competing media and route changes.

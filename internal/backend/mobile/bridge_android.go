@@ -1,6 +1,6 @@
 //go:build cgo && !gogpu && !sdl3
 
-package android
+package mobile
 
 /*
 #cgo LDFLAGS: -ljnigraphics
@@ -212,5 +212,5 @@ func Java_io_goi_GoiActivity_draw(env *C.JNIEnv, cls C.jclass, bitmap C.jobject,
 		return closed, err
 	})
 	C.setHandles(env, handles, &coords[0])
-	return C.jint(flags)
+	return C.jint(flags &^ pixelsChanged)
 }

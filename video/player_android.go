@@ -10,7 +10,7 @@ import (
 
 	"github.com/loissascha/goi"
 	"github.com/loissascha/goi/internal/backend"
-	"github.com/loissascha/goi/internal/backend/android"
+	"github.com/loissascha/goi/internal/backend/mobile"
 )
 
 const supported = true
@@ -22,17 +22,17 @@ func (p *Player) present(u *goi.UI, r *goi.Renderer, b goi.Rect) {
 	r.ClearVideo(box)
 	v := p.command()
 	v.Box, v.Clip, v.Source = box, box.Intersect(r.ClipPixels()), p.source
-	android.PresentVideo(v, p.report, p.transport, p.reportAudio, p.backgroundCommand)
+	mobile.PresentVideo(v, p.report, p.transport, p.reportAudio, p.backgroundCommand)
 }
 
-func (p *Player) backgroundCommand() android.Video {
+func (p *Player) backgroundCommand() mobile.Video {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.command()
 }
 
-func (p *Player) command() android.Video {
-	return android.Video{
+func (p *Player) command() mobile.Video {
+	return mobile.Video{
 		Background: p.background,
 		AudioID:    p.audioID,
 		ID:         p.id,

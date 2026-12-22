@@ -32,6 +32,11 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 - [x] 2026-12-21, macOS 27.0.1, `goicocoa` after `377087f`. [Video demo](video.md#macos): the extensionless embedded clip failed with AVFoundation error -11828; the direct MP4 had audio but the bitmap obscured the picture. Staging now recognizes MP4/QuickTime file type boxes and the clipping layer sits above the image view's backing layer. User verified embedded playback and resizing on software, Localstream seeking and fullscreen on Metal. [Native test](platform-parity.md#cocoa-progress) passed. No Pici workaround removed.
 
+## iOS prototype
+
+- [x] 2026-12-22, `goiios` software after `f55c5f2`, iPhone 18 Pro simulator, iOS 27.3. User confirmed checklist taps, reset, basic typing and word selection by double-click. [Text Counter](ios.md) highlighted words without handles. A temporary UIKit test host sent synthetic double-taps and drags through the view, expanding `été` to `one été three`; a screenshot confirmed both handles. `TestBridge/startertext` checked each fixed endpoint and deletion. No Pici workaround removed.
+- [ ] Repeat both handle drags manually, try long press and multiline selection, rotate with the keyboard open and return from Home. Check on a physical iPhone.
+
 ## Android prototype
 
 - [x] 2026-12-21, `goiandroid` after v1.9.0, Android 17 x86_64 emulator. Pici needs user-visible files outside app-private storage. [Documents example](android.md#open-save-and-share-documents): saved and reopened a Unicode draft via Downloads, Back preserved the draft. Detaching the provider descriptor left Files showing 0 B for a 40-byte file. Keeping the original through transfer and closing it after Go's duplicate fixed the displayed size. No Pici workaround removed.

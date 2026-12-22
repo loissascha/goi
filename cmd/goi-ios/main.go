@@ -1,0 +1,161 @@
+// Command goi-ios builds an existing Goi main package for the iOS Simulator.
+package main
+
+import (
+	_ "embed"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"log"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strings"
+)
+
+//go:embed entry.go.txt
+var entry []byte
+
+//go:embed host.m.txt
+var host []byte
+
+//go:embed Info.plist
+var plist string
+
+func main() {
+	log.SetFlags(0)
+	id := flag.String("id", "io.goi.demo", "simulator bundle identifier")
+	out := flag.String("o", "", "new output .app directory (default Goi.app, temporary with -run)")
+	run := flag.Bool("run", false, "install and launch on the booted simulator")
+	flag.Parse()
+	if flag.NArg() != 1 {
+		log.Fatal("usage: goi-ios [-id io.example.app] [-o Demo.app] [-run] ./path/to/main")
+	}
+	if err := build(flag.Arg(0), *id, *out, *run); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func command(env []string, name string, args ...string) *exec.Cmd {
+	cmd := exec.Command(name, args...)
+	cmd.Env = env
+	cmd.Stderr = os.Stderr
+	return cmd
+}
+
+func run(env []string, name string, args ...string) error {
+	cmd := command(env, name, args...)
+	cmd.Stdout = os.Stdout
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	return nil
+}
+
+func archive(dir, pkg string, env []string) error {
+	root, err := command(env, "go", "list", "-f", `{{if eq .Name "main"}}{{.Dir}}{{end}}`, "--", pkg).Output()
+	if err != nil {
+		return err
+	}
+	path := strings.TrimSuffix(string(root), "\n")
+	if path == "" || strings.Contains(path, "\n") {
+		return fmt.Errorf("expected a single Go main package: %s", pkg)
+	}
+	src := filepath.Join(dir, "entry.go")
+	if err := os.WriteFile(src, entry, 0600); err != nil {
+		return err
+	}
+	virtual := filepath.Join(path, "zz_goi_entry_ios.go")
+	if _, err := os.Stat(virtual); !os.IsNotExist(err) {
+		return fmt.Errorf("cannot overlay existing file %s", virtual)
+	}
+	data, err := json.Marshal(map[string]any{"Replace": map[string]string{virtual: src}})
+	if err != nil {
+		return err
+	}
+	overlay := filepath.Join(dir, "overlay.json")
+	if err := os.WriteFile(overlay, data, 0600); err != nil {
+		return err
+	}
+	return run(env, "go", "build", "-overlay="+overlay, "-buildmode=c-archive", "-trimpath",
+		"-o", filepath.Join(dir, "app.a"), "--", pkg)
+}
+
+var bundleID = regexp.MustCompile(`^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$`)
+
+func build(pkg, id, out string, launch bool) error {
+	if !bundleID.MatchString(id) {
+		return fmt.Errorf("invalid bundle identifier %q", id)
+	}
+	if runtime.GOOS != "darwin" || runtime.GOARCH != "arm64" {
+		return fmt.Errorf("goi-ios currently requires an Apple silicon Mac with Xcode")
+	}
+	if err := exec.Command("xcrun", "--sdk", "iphonesimulator", "--show-sdk-path").Run(); err != nil {
+		return fmt.Errorf("iPhone Simulator SDK unavailable: select full Xcode with DEVELOPER_DIR")
+	}
+	if out == "" && !launch {
+		out = "Goi.app"
+	}
+	parent := ""
+	if out != "" {
+		if filepath.Ext(out) != ".app" {
+			return fmt.Errorf("output must end in .app")
+		}
+		if _, err := os.Lstat(out); !os.IsNotExist(err) {
+			return fmt.Errorf("choose a new output directory: %s", out)
+		}
+		parent = filepath.Dir(out)
+	}
+	tmp, err := os.MkdirTemp(parent, ".goi-ios-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(tmp)
+	dir, err := filepath.Abs(tmp)
+	if err != nil {
+		return err
+	}
+	const target = "arm64-apple-ios15.0-simulator"
+	env := append(os.Environ(), "GOOS=ios", "GOARCH=arm64", "CGO_ENABLED=1",
+		"CC=xcrun --sdk iphonesimulator clang -target "+target)
+	if err := archive(dir, pkg, env); err != nil {
+		return err
+	}
+	src := filepath.Join(dir, "host.m")
+	if err := os.WriteFile(src, host, 0600); err != nil {
+		return err
+	}
+	app := filepath.Join(dir, "Goi.app")
+	if err := os.Mkdir(app, 0755); err != nil {
+		return err
+	}
+	info := strings.ReplaceAll(plist, "BUNDLE_ID", id)
+	if err := os.WriteFile(filepath.Join(app, "Info.plist"), []byte(info), 0644); err != nil {
+		return err
+	}
+	if err := run(nil, "xcrun", "--sdk", "iphonesimulator", "clang", "-target", target,
+		"-fobjc-arc", src, filepath.Join(dir, "app.a"), "-framework", "UIKit", "-framework", "QuartzCore",
+		"-framework", "Foundation", "-framework", "CoreGraphics", "-framework", "CoreFoundation",
+		"-framework", "Security", "-lresolv", "-o", filepath.Join(app, "Goi")); err != nil {
+		return err
+	}
+	if err := run(nil, "codesign", "--force", "--sign", "-", app); err != nil {
+		return err
+	}
+	if out != "" {
+		if err := os.Rename(app, out); err != nil {
+			return err
+		}
+		app = out
+		fmt.Println(app)
+	}
+	if launch {
+		if err := run(nil, "xcrun", "simctl", "install", "booted", app); err != nil {
+			return err
+		}
+		return run(nil, "xcrun", "simctl", "launch", "--terminate-running-process", "booted", id)
+	}
+	return nil
+}

@@ -1,0 +1,71 @@
+//go:build cgo && !gogpu && !sdl3
+
+package mobile
+
+import "C"
+
+import (
+	"image"
+	"time"
+	"unsafe"
+
+	"github.com/loissascha/goi/internal/backend"
+)
+
+//export GoiWait
+func GoiWait() { <-redraw }
+
+//export GoiTouch
+func GoiTouch(kind C.int, id C.longlong, x, y C.float) {
+	dispatch(func(w *Window) (bool, error) {
+		return w.event(int(kind), int(id), float32(x), float32(y), "")
+	})
+}
+
+//export GoiText
+func GoiText(data *C.char, length C.int) {
+	text := C.GoStringN(data, length)
+	dispatch(func(w *Window) (bool, error) {
+		switch text {
+		case "\b":
+			w.Input.Key(backend.KeyBackspace, false)
+		case "\n":
+			w.Input.Key(backend.KeyEnter, false)
+		default:
+			w.Input.Text(text)
+		}
+		return false, nil
+	})
+}
+
+// UIKit owns the retained bitmap and takes a snapshot after the synchronous
+// draw. Never keep a slice of this memory in the frame history.
+//
+//export GoiDraw
+func GoiDraw(p unsafe.Pointer, width, height C.int, scale C.float, fresh C.int, handles *C.float) C.int {
+	// Each endpoint is (x, top, height) in UIKit points. A zero height
+	// hides a clipped endpoint, or both endpoints for an empty selection.
+	points := unsafe.Slice(handles, 6)
+	clear(points)
+	w, h := int(width), int(height)
+	if p == nil || w <= 0 || h <= 0 || scale <= 0 || w > (256<<20)/4/h {
+		return 0
+	}
+	dst := &image.RGBA{Rect: image.Rect(0, 0, w, h), Stride: 4 * w, Pix: unsafe.Slice((*byte)(p), 4*w*h)}
+	var flags int
+	dispatch(func(win *Window) (bool, error) {
+		var closed bool
+		var err error
+		flags, closed, err = win.frame(dst, float32(scale), fresh != 0, true, time.Now())
+		if !closed && err == nil {
+			if h := win.Input.TextHandles(); h.Selected {
+				for i, v := range h.Start {
+					points[i] = C.float(v * win.Scale)
+					points[i+3] = C.float(h.End[i] * win.Scale)
+				}
+			}
+		}
+		return closed, err
+	})
+	return C.int(flags)
+}
