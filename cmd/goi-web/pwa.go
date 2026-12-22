@@ -16,7 +16,7 @@ import (
 var worker []byte
 
 func packagePWA(out, name, icon string) error {
-	src, err := appicon.Load(icon)
+	src, err := appicon.LoadWeb(icon)
 	if err != nil {
 		return err
 	}

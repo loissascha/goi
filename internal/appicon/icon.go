@@ -16,6 +16,15 @@ var background = color.RGBA{22, 25, 32, 255}
 
 // Load uses the development G when the application supplies no artwork.
 func Load(path string) (image.Image, error) {
+	return load(path, 4096)
+}
+
+// LoadWeb preserves the existing PWA builder's support for large square PNGs.
+func LoadWeb(path string) (image.Image, error) {
+	return load(path, 0)
+}
+
+func load(path string, limit int) (image.Image, error) {
 	if path == "" {
 		img := image.NewRGBA(image.Rect(0, 0, 32, 32))
 		draw.Draw(img, img.Bounds(), image.NewUniform(background), image.Point{}, draw.Src)
@@ -33,8 +42,11 @@ func Load(path string) (image.Image, error) {
 	if err != nil {
 		return nil, fmt.Errorf("-icon %q: expected a square PNG: %w", path, err)
 	}
-	if cfg.Width != cfg.Height || cfg.Width > 4096 {
-		return nil, fmt.Errorf("-icon %q: expected a square PNG up to 4096 pixels, got %dx%d", path, cfg.Width, cfg.Height)
+	if cfg.Width != cfg.Height {
+		return nil, fmt.Errorf("-icon %q: expected a square PNG, got %dx%d", path, cfg.Width, cfg.Height)
+	}
+	if limit > 0 && cfg.Width > limit {
+		return nil, fmt.Errorf("-icon %q: maximum size is %dx%d", path, limit, limit)
 	}
 	if _, err = f.Seek(0, 0); err != nil {
 		return nil, err
