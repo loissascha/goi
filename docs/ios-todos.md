@@ -30,7 +30,7 @@ Scope: the Android phone and tablet APIs through `8b1e920`. The iOS column descr
 
 | Capability | Evidence | Still to check |
 |---|---|---|
-| Physical device builder | After `b97b54d`, Xcode 27.3 built unsigned Checklist and Webcam bundles. `vtool` confirmed `IOS` with minimum 15.0; checked camera metadata and simulator launch separately. | Team provisioning, signature, installation, launch and updates on a paired phone |
+| Physical device builder | `8284e5b`, Xcode 27.3: unsigned Checklist and Webcam builds. A Personal Team signed Checklist for iPhone 12 Pro Max, iOS 26.3. Verified signature, matching application identifiers, device inclusion and installation with `devicectl`. iOS denied first launch before developer trust was confirmed. | Launch after trust, rendering, touch and app updates |
 | [Accessibility](accessibility.md#ios-voiceover) | After `dfc7dca`, XCUITest found named controls, toggled High contrast, confirmed modal isolation and approved the export. Host probe exercised increment, activation and disabled actions. Simulator changed from Large to Extra Extra Large and back. | Spoken VoiceOver output and focus, real adjustable gestures and extreme sizes |
 | Launcher icons | After `8f3cc38`, `-icon` with the same square PNG showed a white diamond on pink in the iPhone Home Screen and Android API 35 launcher. Verified signatures, compiled iPad metadata, Android adaptive resources and legacy densities. | iPad Home Screen, alternative Android launcher masks |
 | Build, install and launch an existing Go main package | Both starter apps, Showcase and Tasks rendered. An external module with a local `replace` launched video and document probes. Accessibility also rendered on the iPad Pro 11-inch M5 simulator. | Older supported runtimes, iPad multitasking |
@@ -58,5 +58,5 @@ Scope: the Android phone and tablet APIs through `8b1e920`. The iOS column descr
 
 1. **Manual simulator review.** Follow up on input, provider, accessibility and media checks above. Record any differences from Android before moving to hardware.
 2. **Future automation and performance.** Automate simulator builds and repeatable input checks in CI. Measure software frame pacing and memory before prioritizing Metal.
-3. **Physical deployment.** Verify Xcode automatic signing, provisioning, install and launch on a paired phone. Repeat editing, persistence, lifecycle and media checks on hardware.
+3. **Physical deployment.** Confirm first launch and updates on the paired phone. Repeat editing, persistence, lifecycle and media checks on hardware.
 4. **Distribution.** Add versions, privacy declarations, release signing and TestFlight validation.

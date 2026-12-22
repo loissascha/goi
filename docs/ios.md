@@ -4,7 +4,7 @@
 
 `goi-ios` requires an Apple silicon Mac and full Xcode. It targets the iOS 15+ simulator by default. Use `-device` for a physical device build. It builds one Go `main` package as a C archive and links a UIKit host. A temporary Go overlay calls the existing `main()` without changing the app's sources. The backend reports `goiios` and accepts the default renderer or `software`.
 
-**2026-12-22:** Xcode 27.3 (27C47), iPhone 18 Pro simulator, iOS 27.3 (24C64). User confirmed checklist taps, reset, basic typing and double-click selection. A synthetic drag test exercised both [selection handles](editor-followups.md#ios-prototype). Checklist and Webcam compiled for physical iOS. Development signing, installation and launch still need a connected device and an Apple team.
+**2026-12-22:** Xcode 27.3 (27C47), iPhone 18 Pro simulator, iOS 27.3 (24C64). User confirmed checklist taps, reset, basic typing and double-click selection. A synthetic drag test exercised both [selection handles](editor-followups.md#ios-prototype). Checklist and Webcam compiled for physical iOS. Xcode signed Checklist using a Personal Team and installed it on an iPhone 12 Pro Max running iOS 26.3.
 
 ## Physical iPhone or iPad
 
@@ -21,6 +21,8 @@ go run ./cmd/goi-ios -device "$UDID" -team "$TEAM_ID" -run \
 ```
 
 Goi generates a temporary Xcode project. Signed builds allow Xcode to manage development certificates, app IDs and profiles and to register the selected device with the specified team. `-run` installs and launches through `devicectl`; use a recent Xcode and a device supported by that tool. Keep the phone unlocked and approve signing or developer trust prompts if shown. Without `-run`, use `-o Checklist.app` to keep the bundle. This is a development build, with no App Store or TestFlight export.
+
+If installation succeeds but iOS denies launch, check **Settings → General → VPN & Device Management** on the phone. Under **Developer App**, select your own Apple Account and follow the trust prompt. Keep the device online for verification and restart if requested. Developer Mode and trusting the developer are separate steps. Open the installed app from the Home Screen. If it still fails, check the signature, entitlements and profile expiration. The Personal Team profile in the first test lasted seven days; rebuild with the same ID to renew it.
 
 To check compilation without a device or account, run `go run ./cmd/goi-ios -device generic -unsigned -o Phone.app ./examples/starterchecklist`. Unsigned builds cannot be installed. Existing simulator commands remain unchanged.
 
