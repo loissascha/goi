@@ -8,7 +8,7 @@ import (
 
 // EditChord keeps AltGr, shifted commands and auto-repeat out of clipboard actions.
 func EditChord(m Modifiers, repeat bool) bool {
-	if runtime.GOOS == "darwin" {
+	if runtime.GOOS == "darwin" || runtime.GOOS == "ios" {
 		return !repeat && m == Super
 	}
 	return !repeat && m == Control
@@ -19,7 +19,7 @@ func EditChord(m Modifiers, repeat bool) bool {
 func (in *Input) EditMotion(k Key, m Modifiers) bool {
 	mod := m &^ Shift
 	word := Control
-	if runtime.GOOS == "darwin" {
+	if runtime.GOOS == "darwin" || runtime.GOOS == "ios" {
 		word = Alt
 	}
 	if mod == word {
@@ -35,7 +35,7 @@ func (in *Input) EditMotion(k Key, m Modifiers) bool {
 		default:
 			return false
 		}
-	} else if runtime.GOOS == "darwin" && mod == Super {
+	} else if (runtime.GOOS == "darwin" || runtime.GOOS == "ios") && mod == Super {
 		switch k {
 		case KeyLeft:
 			k = KeyHome

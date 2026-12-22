@@ -47,9 +47,27 @@ On iOS 27.3, a temporary XCUITest run on the iPhone 18 Pro simulator checked the
 1. In Text Counter, enter several lines, rotate to landscape and keep typing. Press Home and reopen the app. Once the editor is visible, type again without tapping it, then repeat in portrait. The same draft and insertion point should remain active. The automation used simulated typing; repeat with the software keyboard visible.
 2. In Tasks, submit a task with Return, wait for **Tasks saved**, and type a second task without submitting it. After Home and return both should be visible. Terminate and relaunch the app: only the submitted task should persist. This example uses [persistent and session storage](storage.md) separately.
 
+## Files, network and media
+
+```sh
+go run ./cmd/goi-ios -run -id io.goi.documents -name Documents ./examples/documents
+go run ./cmd/goi-ios -run -id io.goi.net -name Network ./cmd/goi-android/testdata/netcheck
+go run ./cmd/goi-ios -run -id io.goi.video -name Video -background-playback ./examples/video
+go run ./cmd/goi-ios -run -id io.goi.meter -name Meter -microphone 'Display live input levels.' ./examples/microphone
+go run ./cmd/goi-ios -run -id io.goi.webcam -name Webcam -camera 'Preview camera frames without recording.' ./examples/webcam
+```
+
+Use `desktop.OpenDocuments`, `SaveDocument` and `ShareDocument` on a worker. Open imports temporary local copies through Files. Read them promptly with a size limit and store any data you need to keep. Save exports a copy. Share waits for the activity to finish. Dismissal returns `desktop.ErrCanceled`; canceling the context also dismisses the sheet. Use one sheet at a time. Folder picks and persistent provider access are unavailable.
+
+The network check makes a user-initiated HTTPS request and verifies the TLS chain. No Internet flag is required on iOS.
+
+`goi/sound` uses Audio Queue Services for PCM output and system-default microphone input. `goi/camera` uses AVFoundation. Supply app-specific usage descriptions to enable capture. Permission requests occur on opening a stream. Handle asynchronous errors from `Read` and always `Close` the stream. The iPhone simulator used here has no camera.
+
+`goi/video` presents a single AVPlayer layer under Goi controls. Try the embedded clip, seek, cycle audio and captions, then expand the player. For background audio, build with `-background-playback` and opt in with `SetBackgroundPlayback(true)` or `sound.NewBackgroundStream`. For Video, select **Continue audio in background** before playback. The host detaches the video layer when inactive and restores it on return. Microphone capture and background playback require different audio sessions; close one before starting the other.
+
 ## Scope and validation
 
-UIKit owns the main thread, one scene, the display link and a retained RGBA bitmap. The shared mobile loop runs layout and input on the goroutine that called `goi.Run`. UIKit supplies touches in points and the display scale separately. `UIKeyInput` handles committed text, Return and Backspace. The view draws draggable range handles using Goi's editor geometry. Marked text, VoiceOver, native media, document services and GPU acceleration remain open.
+UIKit owns the main thread, one scene, the display link and a retained RGBA bitmap. The shared mobile loop runs layout and input on the goroutine that called `goi.Run`. UIKit supplies touches in points and the display scale separately. `UIKeyInput` handles committed text, Return and Backspace. The view draws draggable range handles using Goi's editor geometry. Marked text, VoiceOver semantics and GPU acceleration remain open.
 
 On Apple silicon with the command-line tools, the following check uses `GOOS=ios` with **macOS C objects** and a C test driver. It exercises startup, a retained frame, taps, progress and counter changes, Unicode deletion and resizing. The linker may warn that it assumes macOS for `go.o`. This test never loads UIKit.
 

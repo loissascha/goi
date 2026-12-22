@@ -7,6 +7,7 @@
 
 extern void GoiWait(void);
 extern void GoiSuspend(int);
+extern int GoiKey(int,int);
 extern void GoiTouch(int, long long, float, float);
 extern void GoiText(const char *, int);
 extern int GoiDraw(void *, int, int, float, int, float[6]);
@@ -17,6 +18,8 @@ static pthread_t ui;
 static char clipboard[128];
 static int failWrite, reads;
 void GoiSchedule(void) {}
+int GoiDocuments(unsigned long long id, const void *json, int length) { return 0; }
+void GoiCancelDocuments(unsigned long long id) {}
 int GoiClipboard(const void *src, int length, void **out, int limit) {
     assert(pthread_equal(ui, pthread_self()));
     if (length >= 0) {
@@ -52,6 +55,10 @@ int main(int argc, char **argv) {
     assert(memcmp(initial, pixels, sizeof pixels));
     memcpy(initial, pixels, sizeof pixels);
     assert(!(draw(pixels, 840, 680, 2, 0) & 128));
+    GoiTouch(0, 1, 36, 102);
+    GoiTouch(3, 1, 36, 102);
+    GoiTouch(1, 1, 36, 102);
+    assert(!(draw(pixels, 840, 680, 2, 0) & (2|8|128)));
     // Same point hits the first checkbox or the draft editor.
     GoiTouch(0, 1, 36, 102);
     GoiTouch(1, 1, 36, 102);
@@ -107,6 +114,15 @@ int main(int argc, char **argv) {
         GoiTouch(11, 3, 0, 0);
         assert(draw(pixels, 840, 680, 2, 0) & 512);
         assert(reads == 1);
+        assert(GoiKey(80, 1)); // Shift-Left
+        assert(draw(pixels, 840, 680, 2, 0) & 256);
+        assert(GoiKey(79, 0));
+        assert(!(draw(pixels, 840, 680, 2, 0) & 256));
+        assert(GoiKey(80, 1|4)); // Option-Shift-Left
+        assert(draw(pixels, 840, 680, 2, 0) & 256);
+        GoiTouch(11, 2, 0, 0);
+        draw(pixels, 840, 680, 2, 0);
+        assert(!strcmp(clipboard,"three"));
         GoiTouch(11, 4, 0, 0);
         assert(draw(pixels, 840, 680, 2, 0) & 256);
         GoiText("\b", 1);

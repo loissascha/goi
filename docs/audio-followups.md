@@ -15,8 +15,11 @@ Manual [meter](sound.md#microphone-input) passes as of 2026-12-21: Linux, macOS,
 | macOS | Passed (MacBook, Audio Queue/purego) | goffi cross-built |
 | Browser | Passed (Safari 27.0.1 on macOS) | Chromium with a simulated microphone |
 | Android | Passed (Pixel 9 Pro XL, Android 17) | Android 17 emulator with host audio disabled |
+| iOS | Outstanding | After `f9acb9d`, 2026-12-22, Xcode 27.3: simulator builds of Meter, Sound and Stream with Audio Queue Services. No recording or audible playback test. |
 
 ### Capture checks and follow-ups
+
+- [ ] **iOS Audio Queue Services.** [Meter build](ios.md#files-network-and-media): verify denial, retry, default input, Stop, Home, restart, route changes and release. Run the silent `cmd/goi-android/testdata/audiocheck` fixture only as an opt-in native test. Check background audio, competing sessions, latency and wired/Bluetooth interruptions separately. Device-free queue tests and muted AVPlayer video do not establish native PCM playback or capture. No Soundi workaround removed.
 
 - [x] **Capture, development checkout based on `0330230`.** Linux host, `goiweb`: `node scripts/check-web.cjs --microphone` uses full Chromium with a fake device. Verified 48 kHz mono frames, stop, track release, reopen, late grant after closing and simulated rejection. The regular browser suite passed separately. Headless shell rejects `getUserMedia`. `goiandroid`: `go run ./cmd/goi-android -microphone -id io.goi.mictest -name Meter -o /tmp/opencode/goi-mic.apk ./examples/microphone` built both ABIs. Android 17 x86_64 emulator with host audio disabled: denied access, retried, granted, saw 33,024 frames with zero Go queue drops, backgrounded and restarted capture. No physical input or application workaround verified.
 - [x] **MacBook microphone**, `f31dc50`, macOS 27.0.1, 2026-12-21. User ran `examples/microphone` in an ad hoc signed `goicocoa` Meter bundle (Audio Queue/purego) and `goiweb` on localhost in Safari 27.0.1. Both prompted, responded to speech at 48 kHz mono, showed rising frame counts with zero reported drops, restarted after stop and released on close. Safari also responded after a five-second tab switch and restarted after refreshing devices. No application workaround removed.

@@ -1,4 +1,4 @@
-//go:build cgo && !gogpu && !sdl3
+//go:build (android || ios) && cgo && !gogpu && !sdl3
 
 package video
 
@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"runtime"
 	"time"
 
 	"github.com/loissascha/goi"
@@ -70,7 +71,7 @@ func (p *Player) report(flags, position, duration, code int) {
 		Duration: time.Duration(max(0, duration)) * time.Millisecond,
 	}
 	if code != 0 {
-		p.state.Err = fmt.Errorf("video: Android playback error %d", code)
+		p.state.Err = fmt.Errorf("video: %s playback error %d", runtime.GOOS, code)
 	}
 	if flags&16 != 0 || p.state.Ended || code != 0 {
 		p.play = false

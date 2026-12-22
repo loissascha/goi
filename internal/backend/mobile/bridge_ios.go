@@ -26,6 +26,66 @@ const (
 //export GoiWait
 func GoiWait() { <-redraw }
 
+//export GoiReduceMotion
+func GoiReduceMotion(enabled C.int) {
+	dispatch(func(w *Window) (bool, error) {
+		w.touch.Reduced = enabled != 0
+		if w.touch.Reduced {
+			w.touch.Coasting = false
+		}
+		return false, nil
+	})
+}
+
+// USB HID keyboard usages from UIKey. Printable input and clipboard
+// commands still go through UIKit so a key cannot insert text twice.
+//
+//export GoiKey
+func GoiKey(usage, mods C.int) C.int {
+	var handled C.int
+	dispatch(func(w *Window) (bool, error) {
+		in := &w.Input
+		m := backend.Modifiers(mods)
+		shift := m&backend.Shift != 0
+		switch usage {
+		case 41:
+			in.Escape()
+		case 43:
+			in.Tab(shift, w.height)
+		case 40, 44:
+			if in.Editing() {
+				return false, nil
+			}
+			in.DPad(backend.KeyEnter, w.height)
+		case 79, 80, 81, 82:
+			key := [...]backend.Key{backend.KeyRight, backend.KeyLeft, backend.KeyDown, backend.KeyUp}[usage-79]
+			if !in.Editing() {
+				in.DPad(key, w.height)
+			} else if !in.EditMotion(key, m) {
+				in.Key(key, shift)
+			}
+		case 42, 76:
+			if !in.Editing() {
+				return false, nil
+			}
+			key := backend.KeyDelete
+			if usage == 42 {
+				key = backend.KeyBackspace
+			}
+			if !in.EditMotion(key, m) {
+				in.Key(key, shift)
+			}
+		default:
+			return false, nil
+		}
+		handled = 1
+		w.revealCaret = true
+		w.showKeyboard = in.Editing()
+		return false, nil
+	})
+	return handled
+}
+
 // Scene inactivity interrupts gestures, but is not a request to leave the
 // editor. Reopen the keyboard only if UIKit was editing before suspension
 // and the same window still has an editable target on its next frame.

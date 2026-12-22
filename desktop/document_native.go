@@ -1,4 +1,4 @@
-//go:build !js && (!android || !cgo || sdl3 || gogpu)
+//go:build !js && ((!android && !ios) || !cgo || sdl3 || gogpu)
 
 package desktop
 

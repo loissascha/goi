@@ -127,13 +127,13 @@ func (p *Player) Play()  { p.setPlaying(true) }
 func (p *Player) Pause() { p.setPlaying(false) }
 
 // BackgroundPlaybackSupported reports support for minimized Linux or Win32 playback
-// or an Android build with goi-android -background-playback.
+// or a mobile build with -background-playback.
 func BackgroundPlaybackSupported() bool {
 	return supported && (runtime.GOOS == "windows" || runtime.GOOS == "linux") || playback.BackgroundEnabled()
 }
 
 // SetBackgroundPlayback keeps an already playing soundtrack running when
-// Android hides the Activity or the Linux or Win32 window is minimized.
+// a mobile app enters the background or a Linux or Win32 window is minimized.
 func (p *Player) SetBackgroundPlayback(enabled bool) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()

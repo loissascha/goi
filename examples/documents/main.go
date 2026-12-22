@@ -71,7 +71,7 @@ func main() {
 			return
 		}
 		actions := []string{"Open", "Save as"}
-		if runtime.GOOS == "android" {
+		if runtime.GOOS == "android" || runtime.GOOS == "ios" {
 			actions = append(actions, "Share")
 		}
 		row := u.Columns(len(actions))

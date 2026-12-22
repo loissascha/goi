@@ -1,4 +1,4 @@
-//go:build (js || linux || (windows && amd64) || (darwin && !ios)) && !gogpu && !sdl3
+//go:build (js || linux || (windows && amd64) || darwin) && !gogpu && !sdl3
 
 package goi
 

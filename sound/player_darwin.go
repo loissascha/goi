@@ -1,4 +1,4 @@
-//go:build darwin && !ios
+//go:build darwin && (!ios || cgo)
 
 package sound
 
@@ -45,7 +45,7 @@ func returned(_ uintptr, queue uintptr, b *audioBuffer) {
 	}
 }
 
-func (s *Sound) open(ctx context.Context) (func() error, error) {
+func (s *Sound) openOutput(ctx context.Context) (func() error, error) {
 	if err := loadAudio(); err != nil {
 		return nil, err
 	}

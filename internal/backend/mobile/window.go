@@ -42,7 +42,7 @@ type Window struct {
 	backgroundCommand func() Video
 }
 
-// Video describes the single native texture for the current Android frame.
+// Video describes the single native texture for the current mobile frame.
 type Video struct {
 	Background       bool
 	AudioID          int

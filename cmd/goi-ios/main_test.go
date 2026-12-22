@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/xml"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -26,5 +27,21 @@ func TestBundleInfo(t *testing.T) {
 	}
 	if _, err := bundleInfo("<invalid>", name); err == nil {
 		t.Fatal("accepted invalid bundle identifier")
+	}
+}
+
+func TestPermissions(t *testing.T) {
+	for _, p := range []permissions{{}, {microphone: "Meter & <record>"}, {camera: "Scan"}, {"Record", "Scan", true}} {
+		got, err := p.apply(plist)
+		var doc struct {
+			Keys []string `xml:"dict>key"`
+		}
+		if err != nil || xml.Unmarshal([]byte(got), &doc) != nil ||
+			slices.Contains(doc.Keys, "NSCameraUsageDescription") != (p.camera != "") ||
+			slices.Contains(doc.Keys, "UIBackgroundModes") != p.background ||
+			slices.Contains(doc.Keys, "NSMicrophoneUsageDescription") != (p.microphone != "") ||
+			strings.Contains(got, "<record>") {
+			t.Fatal(got, err)
+		}
 	}
 }

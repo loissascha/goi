@@ -1,0 +1,250 @@
+#import <AVFoundation/AVFoundation.h>
+#import <MediaPlayer/MediaPlayer.h>
+
+extern char *GoiVideoCommand(int *command);
+extern char *GoiVideoStatus(int identifier, int serial, int flags, int position, int duration, int code);
+extern void GoiVideoAudio(int identifier, int selected, void *data, int length);
+extern int GoiVideoBackground(int identifier, int action, int position, int *command);
+
+// Audio queues and video share the app's single AVAudioSession.
+int GoiBackgroundAudio(int enable) {
+    static int users;
+    static AVAudioSessionCategory previous;
+    static AVAudioSessionCategoryOptions options;
+    @autoreleasepool {
+        AVAudioSession *s = AVAudioSession.sharedInstance;
+        @synchronized (s) {
+            if (enable) {
+                if (!users) {
+                    if ([s.category isEqual:AVAudioSessionCategoryPlayAndRecord]) return 0;
+                    previous = s.category;
+                    options = s.categoryOptions;
+                    if (![s setCategory:AVAudioSessionCategoryPlayback error:nil]) return 0;
+                    if (![s setActive:YES error:nil]) {
+                        [s setCategory:previous withOptions:options error:nil];
+                        return 0;
+                    }
+                }
+                users++;
+            } else if (users && !--users) {
+                [s setCategory:previous withOptions:options error:nil];
+                previous = nil;
+            }
+            return 1;
+        }
+    }
+}
+
+// One clipped player below the transparent part of the software bitmap.
+// The display link can sleep while AVPlayerLayer presents decoded frames.
+@interface GoiMovie : NSObject
+@property(nonatomic) int identifier, serial, audio;
+@property(nonatomic) BOOL ended, seeking, playing, reportedAudio, background;
+@property(nonatomic) NSMutableArray<NSArray *> *commands;
+- (void)refresh:(int)action position:(int)position;
+- (void)report;
+@property(nonatomic) AVPlayer *player;
+@property(nonatomic) UIView *clip;
+@property(nonatomic) AVPlayerLayer *layer;
+@property(nonatomic) UILabel *caption;
+@property(nonatomic) NSTimer *timer;
+@end
+static GoiMovie *movie;
+
+static int milliseconds(CMTime t) {
+    double ms = CMTimeGetSeconds(t)*1000;
+    return isfinite(ms) ? (int)fmin(INT_MAX, fmax(0,ms)) : 0;
+}
+
+@implementation GoiMovie
+- (void)setPlaybackSession:(BOOL)enabled {
+    if (enabled == self.background) return;
+    if (!enabled) {
+        for (NSArray *pair in self.commands) [(MPRemoteCommand *)pair[0] removeTarget:pair[1]];
+        self.commands = nil;
+        MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = nil;
+        GoiBackgroundAudio(0);
+        self.background = NO;
+        return;
+    }
+    if (!GoiBackgroundAudio(1)) return;
+    self.background = YES;
+    MPRemoteCommandCenter *center = MPRemoteCommandCenter.sharedCommandCenter;
+    NSArray *commands = @[center.playCommand,center.pauseCommand,center.togglePlayPauseCommand,center.changePlaybackPositionCommand];
+    self.commands = [NSMutableArray array];
+    __weak GoiMovie *weakMovie = self;
+    for (int i=0; i<4; i++) {
+        MPRemoteCommand *command = commands[i];
+        id token = [command addTargetWithHandler:^MPRemoteCommandHandlerStatus(MPRemoteCommandEvent *event) {
+            int position = i == 3 ? (int)fmin(INT_MAX,[(MPChangePlaybackPositionCommandEvent *)event positionTime]*1000) : 0;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                GoiMovie *target = weakMovie;
+                if (target && movie == target && target.background) [target refresh:i+1 position:position];
+            });
+            return MPRemoteCommandHandlerStatusSuccess;
+        }];
+        [self.commands addObject:@[command,token]];
+    }
+}
+- (void)refresh:(int)action position:(int)position {
+    int cmd[5] = {0};
+    if (!GoiVideoBackground(self.identifier,action,position,cmd)) {
+        [self.player pause];
+        [self.timer invalidate];
+        self.timer = nil;
+        [self setPlaybackSession:NO];
+        return;
+    }
+    if (self.serial != cmd[0]) {
+        self.serial = cmd[0];
+        self.ended = NO;
+        [self.player seekToTime:CMTimeMake(cmd[1],1000)];
+    }
+    self.player.volume = cmd[2]/1000.f;
+    self.playing = cmd[4] && !self.ended;
+    float rate = self.playing ? cmd[3]/1000.f : 0;
+    if (self.player.rate != rate) self.player.rate = rate;
+    if (action) {
+        if (self.playing && !self.timer)
+            self.timer = [NSTimer scheduledTimerWithTimeInterval:.1 target:self selector:@selector(poll:) userInfo:nil repeats:YES];
+        [self report];
+    }
+}
+- (void)end:(NSNotification *)note {
+    if (self != movie || self.seeking) return;
+    self.ended = YES;
+    [self report];
+}
+- (void)tracks {
+    AVPlayerItem *item = self.player.currentItem;
+    AVMediaSelectionGroup *group = [item.asset mediaSelectionGroupForMediaCharacteristic:AVMediaCharacteristicAudible];
+    NSArray *options = group.options;
+    BOOL failed = self.audio < 0 || self.audio > (int)options.count;
+    if (self.audio > 0 && !failed)
+        [item selectMediaOption:options[self.audio-1] inMediaSelectionGroup:group];
+    AVMediaSelectionOption *current = group ? [item.currentMediaSelection selectedMediaOptionInMediaSelectionGroup:group] : nil;
+    NSMutableArray *list = [NSMutableArray array];
+    int selected = 0;
+    for (AVMediaSelectionOption *option in options) {
+        [list addObject:@{@"Label":option.displayName ?: @"", @"Language":option.extendedLanguageTag ?: @""}];
+        if ([option isEqual:current]) selected = (int)list.count;
+    }
+    NSData *data = [NSJSONSerialization dataWithJSONObject:list options:0 error:nil];
+    GoiVideoAudio(self.identifier, failed ? -1 : selected, (void *)data.bytes, (int)data.length);
+    self.reportedAudio = YES;
+}
+- (void)report {
+    if (self != movie || (!canvas.active && !self.background) || self.seeking) return;
+    AVPlayerItem *item = self.player.currentItem;
+    BOOL ready = item.status == AVPlayerItemStatusReadyToPlay;
+    BOOL failed = item.status == AVPlayerItemStatusFailed || self.player.status == AVPlayerStatusFailed;
+    if (ready && !self.reportedAudio) [self tracks];
+    int flags = (ready ? 1 : 0) | (self.player.rate > 0 ? 2 : 0) |
+        (self.player.timeControlStatus == AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate ? 4 : 0) |
+        (self.ended ? 8 : 0);
+    int error = failed ? (int)(item.error.code ?: self.player.error.code ?: -1) : 0;
+    char *text = GoiVideoStatus(self.identifier,self.serial,flags,milliseconds(item.currentTime),
+                                milliseconds(item.duration),error);
+    self.caption.text = text ? [NSString stringWithUTF8String:text] : nil;
+    free(text);
+    self.caption.hidden = !self.caption.text.length;
+    if (self.background) {
+        MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = @{
+            MPMediaItemPropertyTitle:[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleDisplayName"] ?: @"Video",
+            MPMediaItemPropertyPlaybackDuration:@(milliseconds(item.duration)/1000.0),
+            MPNowPlayingInfoPropertyElapsedPlaybackTime:@(milliseconds(item.currentTime)/1000.0),
+            MPNowPlayingInfoPropertyPlaybackRate:@(self.player.rate)
+        };
+        if (failed || self.ended) [self setPlaybackSession:NO];
+    }
+    if (failed || self.ended || (ready && !self.playing)) {
+        [self.timer invalidate];
+        self.timer = nil;
+    }
+}
+- (void)poll:(NSTimer *)timer {
+    if (!canvas.active && self.background) [self refresh:0 position:0];
+    [self report];
+}
+@end
+
+static void pauseVideo(void) {
+    [movie.timer invalidate];
+    movie.timer = nil;
+    [movie.player pause];
+}
+
+static void suspendVideo(void) {
+    if (movie.background && movie.playing) {
+        movie.layer.player = nil;
+        return;
+    }
+    pauseVideo();
+}
+
+static void updateVideo(UIView *view) {
+    int cmd[16] = {0};
+    char *src = GoiVideoCommand(cmd);
+    NSString *source = src ? [NSString stringWithUTF8String:src] : nil;
+    free(src);
+    if (movie.identifier != cmd[0]) {
+        pauseVideo();
+        [movie setPlaybackSession:NO];
+        [movie.clip removeFromSuperview];
+        movie = nil;
+    }
+    if (!cmd[0]) return;
+    if (!movie) {
+        NSURL *url = source.isAbsolutePath ? [NSURL fileURLWithPath:source] : [NSURL URLWithString:source];
+        if (!url) { free(GoiVideoStatus(cmd[0],cmd[1],0,0,0,-1)); return; }
+        movie = [GoiMovie new];
+        movie.identifier = cmd[0];
+        movie.player = [AVPlayer playerWithURL:url];
+        movie.clip = [UIView new];
+        movie.clip.clipsToBounds = YES;
+        movie.clip.userInteractionEnabled = NO;
+        movie.layer = [AVPlayerLayer playerLayerWithPlayer:movie.player];
+        [movie.clip.layer addSublayer:movie.layer];
+        movie.caption = [UILabel new];
+        movie.caption.textAlignment = NSTextAlignmentCenter;
+        movie.caption.numberOfLines = 0;
+        movie.caption.textColor = UIColor.whiteColor;
+        movie.caption.backgroundColor = [UIColor colorWithWhite:0 alpha:.75];
+        movie.caption.hidden = YES;
+        [movie.clip addSubview:movie.caption];
+        [NSNotificationCenter.defaultCenter addObserver:movie selector:@selector(end:)
+            name:AVPlayerItemDidPlayToEndTimeNotification object:movie.player.currentItem];
+    }
+    CGFloat s = view.contentScaleFactor;
+    movie.layer.player = movie.player;
+    [view.superview insertSubview:movie.clip belowSubview:view];
+    movie.clip.frame = CGRectMake(view.frame.origin.x+cmd[11]/s,view.frame.origin.y+cmd[12]/s,cmd[13]/s,cmd[14]/s);
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    CGRect box = CGRectMake((cmd[7]-cmd[11])/s,(cmd[8]-cmd[12])/s,cmd[9]/s,cmd[10]/s);
+    movie.layer.frame = box;
+    movie.caption.frame = CGRectMake(box.origin.x+box.size.width*.05,CGRectGetMaxY(box)-60,box.size.width*.9,54);
+    [CATransaction commit];
+    if (movie.audio != cmd[6]) movie.reportedAudio = NO;
+    movie.audio = cmd[6];
+    movie.player.volume = cmd[4]/1000.f;
+    if (movie.serial != cmd[1]) {
+        GoiMovie *target = movie;
+        int serial = cmd[1];
+        target.serial = serial;
+        target.ended = NO;
+        target.seeking = YES;
+        [target.player seekToTime:CMTimeMake(cmd[2],1000) completionHandler:^(BOOL ok) {
+            if (target == movie && serial == target.serial) {
+                target.seeking = NO;
+                [target report];
+            }
+        }];
+    }
+    movie.playing = cmd[3] && !movie.ended;
+    [movie setPlaybackSession:cmd[15] && (movie.playing || movie.background) && !movie.ended];
+    movie.player.rate = movie.playing ? cmd[5]/1000.f : 0;
+    if (!movie.timer)
+        movie.timer = [NSTimer scheduledTimerWithTimeInterval:.1 target:movie selector:@selector(poll:) userInfo:nil repeats:YES];
+    [movie report];
+}

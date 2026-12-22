@@ -53,7 +53,7 @@ func (d Document) ReadAll(ctx context.Context, limit int64) ([]byte, error) {
 var errTooLarge = errors.New("document exceeds byte limit")
 
 // OpenDocuments selects files, or the regular files inside a folder.
-// Android supports single and multiple files, but not directory selection.
+// Android and iOS support single and multiple files, but not directory selection.
 func OpenDocuments(ctx context.Context, options FileDialog) ([]Document, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -86,9 +86,9 @@ func validDocumentName(name string) bool {
 		utf8.ValidString(name) && !strings.ContainsAny(name, "/\\\x00")
 }
 
-// ShareDocument offers a read-only copy to another app through the Android
-// Sharesheet. Success means the chooser opened, not that a recipient kept
-// the file. Call from a worker. Other platforms return ErrUnsupported.
+// ShareDocument offers a copy through the Android or iOS share sheet.
+// Android returns when the chooser opens; iOS waits for completion.
+// Call from a worker. Other platforms return ErrUnsupported.
 func ShareDocument(ctx context.Context, name string, data []byte) error {
 	if err := ctx.Err(); err != nil {
 		return err

@@ -52,7 +52,7 @@ func NewStream(o StreamOptions) (*Stream, error) {
 	return openStream(o, false)
 }
 
-// NewBackgroundStream is NewStream with Android foreground playback enabled.
+// NewBackgroundStream is NewStream with mobile background playback enabled.
 // Call Close to end the session even when the producer is idle.
 func NewBackgroundStream(o StreamOptions) (*Stream, error) {
 	return openStream(o, true)

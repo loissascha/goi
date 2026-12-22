@@ -4,12 +4,18 @@
 
 ## What works today
 
-2026-12-22, `3f5f59c` plus focus and caret fixes, `goiios` software, Xcode 27.3 (27C47), iPhone 18 Pro simulator, iOS 27.3 (24C64). No physical device tested. Record the revision, device, OS, example and result for each new check.
+2026-12-22, `f9acb9d` plus simulator parity changes, `goiios` software, Xcode 27.3 (27C47), iPhone 18 Pro simulator, iOS 27.3 (24C64). No physical device tested. Record the revision, device, OS, example and result for each new check.
 
 | Capability | Evidence | Still to check |
 |---|---|---|
-| Build, install and launch an existing Go main package | Both starter apps, Showcase and Tasks rendered in simulator screenshots. `simctl appinfo` confirmed the Tasks display name. | External Go module, older supported runtimes, iPad |
-| Taps and redraws | User verified checkboxes and reset in Checklist. The host probe checked progress pixels and an unchanged frame. | Scrolling, inertia, pinch, cancellation and worker wakes on iOS |
+| Build, install and launch an existing Go main package | Both starter apps, Showcase and Tasks rendered. An external module with a local `replace` launched video and document probes. | Older supported runtimes, iPad |
+| Gestures and redraws | User verified checkboxes and reset. XCUITest scrolled and pinched Showcase. `TestTouchInertiaAndCancellation` exercised coasting, reduced motion, canvas pinch and cancellation. The host probe canceled a tap. | Nested scroll boundaries, UIKit interruptions and Reduce Motion changes |
+| Keyboard navigation | Added Tab, Shift-Tab, arrows, Escape, activation, forward delete and modified movement. The host probe checked Shift-Left and Option-Shift-Left. | Real key routing, repeat, external controllers |
+| HTTPS | Android's `netcheck` showed `HTTPS: 200 OK` with verified TLS after switching to Showcase and back. | Offline failure, recovery and network changes |
+| Files and sharing | Documents saved and reopened a UTF-8 draft. Open and Share dismissal preserved the draft. Verified timeout, two-file import, Unicode names, metadata, read limits and an 8 MiB round trip. | Third-party share completion, cloud providers and low storage |
+| Video | Embedded clip under Goi controls. A muted external app selected track 2, sought to 13 s, showed WebVTT and advanced from 14.55 to 19.93 s across Home at 1.25× with background playback enabled. | Remote commands, streaming, interruptions, audible sync and long playback |
+| PCM clips, streams and microphone | Audio Queue implementations; Sound, Stream and Meter built for the simulator. Device-free queue tests passed. | Opt-in silent native playback, microphone permissions and capture, route changes and background policy |
+| Camera | AVFoundation adapter built; Webcam showed “no compatible camera found” on the simulator. | Actual frames, camera switching, orientation, permission retry and release |
 | Basic editing | User verified typing, double-click word selection and scrolling inside a long text area in Text Counter. The host probe checked Unicode deletion. XCUITest exercised Return in multiline and single-line editors. | Emoji, software keyboard dismissal and switching fields |
 | Selection handles | A temporary simulator host sent synthetic drags to both handles. `TestBridge/startertext` checked each fixed endpoint. | Manual dragging, long press, multiline and scrolled selections |
 | Native edit menu and plain-text clipboard | User confirmed Copy and Paste. Simulator screenshots confirmed the selection and empty-field menus. A temporary host round-tripped Unicode through a private iOS pasteboard. The bridge probe checked failed Cut and deferred reads. | Exchange with a non-Goi app, permission denial, iOS 15 fallback |
@@ -24,8 +30,7 @@
 
 ## Next milestones
 
-1. **Verify app behavior.** Exercise pinch, inertia, cancellation and nested scrolling in Canvas and Showcase. Check HTTPS, offline errors and reconnects.
-2. **Run on an iPhone.** Add a device build, development signing and provisioning. Repeat editing, persistence and lifecycle checks on hardware. Check iPad layouts and multitasking separately.
-3. **Platform services and accessibility.** Add Files open/save, sharing, VoiceOver semantics and system text sizing. Check cancellation, permission denial and cloud providers.
-4. **Media and rendering.** Add optional audio output, microphone, camera and video. Test real audio routes, interruptions, camera permissions and playback recovery on hardware. Measure software frame pacing, memory and battery use before prioritizing Metal.
-5. **Distribution and automation.** Add icons, versions, privacy declarations, release signing and TestFlight validation. Automate simulator builds and repeatable input checks in CI.
+1. **Finish simulator parity with Android.** Follow up on the input, provider and media checks above. Check per-session background controls and app interruptions. Document simulator limitations separately from missing functionality.
+2. **Simulator coverage.** Check iPad layouts, multitasking, VoiceOver semantics and system text sizing. Automate simulator builds and repeatable input checks in CI. Measure software frame pacing and memory before prioritizing Metal.
+3. **Physical deployment deferred until parity.** Then add a device build, development signing and provisioning. Repeat editing, persistence, lifecycle and media checks on hardware.
+4. **Distribution.** Add icons, versions, privacy declarations, release signing and TestFlight validation.

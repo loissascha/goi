@@ -65,12 +65,12 @@ func Play(path string) error {
 // SetLoop enables repetition. Disabling it lets the current pass finish.
 func (s *Sound) SetLoop(loop bool) { s.loop.Store(loop) }
 
-// BackgroundPlaybackSupported reports whether Android playback was packaged
+// BackgroundPlaybackSupported reports whether mobile playback was packaged
 // with -background-playback. Desktop outputs already run independently.
 func BackgroundPlaybackSupported() bool { return playback.BackgroundEnabled() }
 
-// SetBackgroundPlayback opts subsequent Play calls into Android's media
-// service. Set this before starting a user-requested clip.
+// SetBackgroundPlayback opts subsequent Play calls into background playback.
+// Set this before starting a user-requested clip.
 func (s *Sound) SetBackgroundPlayback(enabled bool) error {
 	if enabled && !BackgroundPlaybackSupported() {
 		return errors.New("sound: background playback unavailable")

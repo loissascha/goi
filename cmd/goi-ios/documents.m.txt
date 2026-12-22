@@ -1,0 +1,95 @@
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+
+extern void GoiDocumentsDone(unsigned long long token, void *bytes, int length);
+
+@interface GoiPicker : NSObject <UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate>
+@property(nonatomic) unsigned long long token;
+@property(nonatomic, weak) UIViewController *controller;
+@end
+
+// Presentation and delegation run on the main thread. The picker retains
+// its delegate weakly, so keep one strong reference until completion.
+static GoiPicker *picker;
+@implementation GoiPicker
+- (void)finish:(NSArray *)paths error:(BOOL)failed {
+    if (picker != self) return;
+    unsigned long long token = self.token;
+    NSData *data = paths ? [NSJSONSerialization dataWithJSONObject:paths options:0 error:nil] : nil;
+    picker = nil;
+    GoiDocumentsDone(token, (void *)data.bytes,
+        failed || (paths && !data) || data.length > (1<<20) ? -1 : (int)data.length);
+}
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    NSMutableArray *paths = [NSMutableArray array];
+    for (NSURL *url in urls) {
+        if (!url.fileURL || !url.path) { [self finish:nil error:YES]; return; }
+        // Files can return a decomposed filename. Preserve the actual path
+        // for I/O and present a composed display name across platforms.
+        [paths addObject:@{@"Path":url.path, @"Name":url.lastPathComponent.precomposedStringWithCanonicalMapping}];
+    }
+    [self finish:paths error:NO];
+}
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller {
+    [self finish:nil error:NO];
+}
+- (void)presentationControllerDidDismiss:(UIPresentationController *)controller {
+    [self finish:nil error:NO];
+}
+@end
+
+int GoiDocuments(unsigned long long token, const void *bytes, int length) {
+    UIViewController *root = canvas.window.rootViewController;
+    if (picker || !canvas.active || !root || root.presentedViewController) return 0;
+    NSDictionary *options = [NSJSONSerialization JSONObjectWithData:
+        [NSData dataWithBytes:bytes length:length] options:0 error:nil];
+    if (!options) return 0;
+    NSString *path = options[@"Path"];
+    NSURL *file = path.length ? [NSURL fileURLWithPath:path] : nil;
+    GoiPicker *delegate = [GoiPicker new];
+    delegate.token = token;
+    UIViewController *controller;
+    if ([options[@"Share"] boolValue]) {
+        UIActivityViewController *share = [[UIActivityViewController alloc]
+            initWithActivityItems:@[file] applicationActivities:nil];
+        share.completionWithItemsHandler = ^(UIActivityType type, BOOL completed, NSArray *items, NSError *error) {
+            [delegate finish:completed ? @[] : nil error:error != nil];
+        };
+        share.popoverPresentationController.sourceView = root.view;
+        share.popoverPresentationController.sourceRect = CGRectMake(
+            CGRectGetMidX(root.view.bounds), CGRectGetMidY(root.view.bounds), 1, 1);
+        controller = share;
+    } else {
+        UIDocumentPickerViewController *files;
+        if (file) {
+            files = [[UIDocumentPickerViewController alloc] initForExportingURLs:@[file] asCopy:YES];
+        } else {
+            NSMutableArray *types = [NSMutableArray array];
+            NSArray *extensions = options[@"Extensions"];
+            if ([extensions isKindOfClass:NSArray.class]) {
+                for (NSString *ext in extensions) {
+                    UTType *type = [UTType typeWithFilenameExtension:ext];
+                    if (type) [types addObject:type];
+                }
+            }
+            if (!types.count) [types addObject:UTTypeData];
+            files = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types asCopy:YES];
+            files.allowsMultipleSelection = [options[@"Multiple"] boolValue];
+        }
+        files.delegate = delegate;
+        files.title = options[@"Title"];
+        controller = files;
+    }
+    picker = delegate;
+    delegate.controller = controller;
+    controller.presentationController.delegate = delegate;
+    [root presentViewController:controller animated:YES completion:nil];
+    return 1;
+}
+
+void GoiCancelDocuments(unsigned long long token) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (picker.token != token) return;
+        [picker.controller dismissViewControllerAnimated:YES completion:nil];
+        picker = nil;
+    });
+}

@@ -1,4 +1,4 @@
-//go:build (!linux && !windows && !darwin && !js) || ios || (android && !cgo)
+//go:build (!linux && !windows && !darwin && !js) || ((android || ios) && !cgo)
 
 package sound
 

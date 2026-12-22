@@ -22,6 +22,12 @@ var entry []byte
 //go:embed host.m.txt
 var host []byte
 
+//go:embed documents.m.txt
+var documents []byte
+
+//go:embed video.m.txt
+var video []byte
+
 //go:embed Info.plist
 var plist string
 
@@ -31,11 +37,15 @@ func main() {
 	name := flag.String("name", "Goi", "app name on the Home Screen")
 	out := flag.String("o", "", "new output .app directory (default Goi.app, temporary with -run)")
 	run := flag.Bool("run", false, "install and launch on the booted simulator")
+	mic := flag.String("microphone", "", "microphone permission explanation (omit to disable)")
+	camera := flag.String("camera", "", "camera permission explanation (omit to disable)")
+	background := flag.Bool("background-playback", false, "allow opted-in sessions to play audio in the background")
 	flag.Parse()
 	if flag.NArg() != 1 {
-		log.Fatal("usage: goi-ios [-id io.example.app] [-name Demo] [-o Demo.app] [-run] ./path/to/main")
+		flag.Usage()
+		log.Fatal("expected one main package")
 	}
-	if err := build(flag.Arg(0), *id, *name, *out, *run); err != nil {
+	if err := build(flag.Arg(0), *id, *name, *out, *run, permissions{*mic, *camera, *background}); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -101,8 +111,40 @@ func bundleInfo(id, name string) (string, error) {
 	return strings.NewReplacer("BUNDLE_ID", id, "APP_NAME", escaped.String()).Replace(plist), nil
 }
 
-func build(pkg, id, name, out string, launch bool) error {
+type permissions struct {
+	microphone, camera string
+	background         bool
+}
+
+func (p permissions) apply(info string) (string, error) {
+	var b strings.Builder
+	if p.background {
+		b.WriteString("<key>UIBackgroundModes</key><array><string>audio</string></array>\n")
+	}
+	for _, field := range []struct{ key, value string }{
+		{"NSMicrophoneUsageDescription", p.microphone}, {"NSCameraUsageDescription", p.camera},
+	} {
+		if field.value == "" {
+			continue
+		}
+		if strings.TrimSpace(field.value) == "" {
+			return "", fmt.Errorf("empty %s", field.key)
+		}
+		fmt.Fprintf(&b, "<key>%s</key><string>", field.key)
+		if err := xml.EscapeText(&b, []byte(field.value)); err != nil {
+			return "", err
+		}
+		b.WriteString("</string>\n")
+	}
+	return strings.Replace(info, "<dict>", "<dict>\n"+b.String(), 1), nil
+}
+
+func build(pkg, id, name, out string, launch bool, p permissions) error {
 	info, err := bundleInfo(id, name)
+	if err != nil {
+		return err
+	}
+	info, err = p.apply(info)
 	if err != nil {
 		return err
 	}
@@ -141,7 +183,7 @@ func build(pkg, id, name, out string, launch bool) error {
 		return err
 	}
 	src := filepath.Join(dir, "host.m")
-	if err := os.WriteFile(src, host, 0600); err != nil {
+	if err := os.WriteFile(src, append(append(host, documents...), video...), 0600); err != nil {
 		return err
 	}
 	app := filepath.Join(dir, "Goi.app")
@@ -154,7 +196,8 @@ func build(pkg, id, name, out string, launch bool) error {
 	if err := run(nil, "xcrun", "--sdk", "iphonesimulator", "clang", "-target", target,
 		"-fobjc-arc", src, filepath.Join(dir, "app.a"), "-framework", "UIKit", "-framework", "QuartzCore",
 		"-framework", "Foundation", "-framework", "CoreGraphics", "-framework", "CoreFoundation",
-		"-framework", "Security", "-lresolv", "-o", filepath.Join(app, "Goi")); err != nil {
+		"-framework", "AudioToolbox", "-framework", "AVFoundation", "-framework", "CoreMedia", "-framework", "CoreVideo", "-framework", "MediaPlayer",
+		"-framework", "Security", "-framework", "UniformTypeIdentifiers", "-lresolv", "-o", filepath.Join(app, "Goi")); err != nil {
 		return err
 	}
 	if err := run(nil, "codesign", "--force", "--sign", "-", app); err != nil {
