@@ -1,10 +1,10 @@
 # Goi
 
-Goi is an immediate-mode GUI library for Go applications on desktop, in the [browser](docs/web.md) and on [Android](docs/android.md). Browser and Android support are experimental. Keep state in ordinary Go variables and declare controls in a frame callback. The default backend needs no SDL installation.
+Goi is an immediate-mode GUI library for Go desktop applications with experimental support for the [browser](docs/web.md), [Android](docs/android.md) and [iOS](docs/ios.md). Keep state in ordinary Go variables and declare controls in a frame callback. The default backend needs no SDL installation.
 
 **[Widgets and layout](docs/widgets/README.md)** · **[Application guide](docs/guide.md)** · [Shipping an app](docs/shipping.md) · [Desktop roadmap](docs/widget-roadmap.md#round-6--desktop-integration)
 
-**[v1.9.1: Android files and sharing](docs/releases/v1.9.1.md)** · [v1.9.0: Media and Android TV](docs/releases/v1.9.0.md)
+**[v1.10.0: Experimental iOS support](docs/releases/v1.10.0.md)** · [Migrating from GoGPU](docs/backends.md#migrating-from-gogpu) · [Earlier releases](docs/releases/)
 
 [Video playback](docs/video.md) · [Sound and microphone](docs/sound.md) · [Camera](docs/camera.md) · [Device coverage](docs/device-roadmap.md) · [Media release checklist](docs/media-release.md)
 
@@ -24,9 +24,15 @@ Browser support starts with [v1.6.0](docs/releases/v1.6.0.md). [v1.7.0](docs/rel
 
 From this repository, run `go run ./cmd/goi-web -serve ./examples/showcase` and open [localhost:8080](http://127.0.0.1:8080/). The experimental `goiweb` backend uses WebAssembly and defaults to WebGL 2 with automatic Canvas 2D fallback. Add `-renderer software` to force software rendering or `-pwa` for offline packaging before the example path. [Build and host your own app](docs/web.md).
 
-## iOS prototype
+## Try iOS
 
-The [iOS builder](docs/ios.md) targets Apple silicon Macs with Xcode. The UIKit backend shares Android's software renderer and touch handling. Both builders accept `-icon ./icon.png`. All nine [Goi Hardware checks](docs/ios-todos.md#physical-iphone-results) passed on an iPhone 12 Pro Max running iOS 26.3. See the [Android comparison](docs/ios-todos.md#android-comparison) and [physical device setup](docs/ios.md#physical-iphone-or-ipad).
+On an Apple silicon Mac with full Xcode, [boot an iOS simulator](docs/ios.md#first-simulator-check) and run Checklist from this repository:
+
+```sh
+go run ./cmd/goi-ios -run -id io.goi.checklist -name Checklist ./examples/starterchecklist
+```
+
+For development builds on an [iPhone or iPad](docs/ios.md#physical-iphone-or-ipad), use Xcode development signing. See the [Android comparison](docs/ios-todos.md#android-comparison) and [Goi Hardware results](docs/ios-todos.md#physical-iphone-results).
 
 ## Try Android
 
@@ -84,7 +90,8 @@ For a new project, [copy a starter into a fresh Go module](docs/starters.md). Th
 | `go run ./examples/startertext` | [Count words and Unicode characters](examples/startertext/main.go), then run `go test ./examples/startertext` to check the screenshot. |
 | `go run ./examples/todo` | [Add and complete tasks](examples/todo/main.go). Try [persistent tasks and session drafts](docs/storage.md) on desktop or web. |
 | `go run ./examples/files [directory]` | [Browse folders](examples/files/main.go), sort the Details view, and drag selections into temporary bookmarks. |
-| `go run ./examples/documents` | Open and save a text draft. On [Android](docs/android.md#open-save-and-share-documents), build with `go run ./cmd/goi-android -id io.goi.documents ./examples/documents` to try Files and the Sharesheet. |
+| `go run ./examples/documents` | Open and save a text draft. Try system file pickers and sharing on [Android](docs/android.md#open-save-and-share-documents) or [iOS](docs/ios.md#files-network-and-media). |
+| [Goi Hardware](examples/hardware/README.md) | Build one Android or iOS app to test input, files, networking, media and accessibility, then share the results. |
 | `go run ./examples/forms` | [Schedule tasks](examples/forms/main.go) with autocomplete, date filters, editable cells and a column chooser. |
 | `go run ./examples/exchange` | [Drag files into another app](docs/desktop.md#drag-files-out), choose folders, [exchange text, PNGs and file references](docs/desktop.md#clipboard) and try [on-demand rendering](docs/editor.md#on-demand-rendering). Copy replaces the system clipboard. |
 | `go run ./examples/studio -smooth` | [Edit a landscape and caption](examples/studio/main.go) with a gradient, font picker, text search and a zoomable [image viewer](docs/widgets/image-viewer.md). Try [GPU filtering](docs/widgets/images.md#bilinear-filtering) with `-renderer gles` on Linux or `-renderer metal` on macOS. |

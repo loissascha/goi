@@ -9,10 +9,11 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Start a new project | [Copyable checklist and text counter](starters.md), [packaging smoke test](shipping.md#smoke-test-the-starters-on-linux) |
 | Run in a browser | [Build a WebAssembly app](web.md#build-your-app), [test the software fallback](web.md#rendering-input-and-accessibility), [enable offline use](web.md#install-and-run-offline) |
 | Run on Android | [Build your app](android.md#your-own-go-module), [USB phone](android.md#usb-phone), [emulator](android.md#emulator), [release checklist](android-release.md) |
+| Run on iOS | [Simulator](ios.md#first-simulator-check), [iPhone or iPad](ios.md#physical-iphone-or-ipad), [device coverage](ios-todos.md) |
 | Find a widget's source or debug its layout | [Gallery source viewer, ID, bounds, clipping and keyboard focus](inspector.md) |
 | Test an app without a display | [Headless input, controlled time and screenshot comparison](testing.md), [working test](../examples/startertext/main_test.go) |
 | Support keyboard navigation and visual preferences | [Focus outlines, high contrast and reduced motion](accessibility.md), [keyboard walkthrough](accessibility.md#try-it-without-a-mouse) |
-| Expose controls to assistive technology | [Browser ARIA](accessibility.md#browser-screen-reader-support), [Linux AT-SPI](accessibility.md#linux-screen-reader-support), [naming fields and custom widgets](accessibility.md#names-and-custom-controls) |
+| Expose controls to assistive technology | [Browser ARIA](accessibility.md#browser-screen-reader-support), [Linux AT-SPI](accessibility.md#linux-screen-reader-support), [iOS VoiceOver](accessibility.md#ios-voiceover), [naming fields and custom widgets](accessibility.md#names-and-custom-controls) |
 | Customize shortcuts and localize the interface | [Shortcut overrides, longer labels and mirrored rows](preferences.md) |
 | Build an app | [Frames and state](app.md), [widget IDs and keyboard input](app.md#controls-and-layout), [responsive layouts](layout.md), [panels](widgets/panel.md) |
 | Share a document between windows | [WindowGroup, focus, redraw and close requests](multiple-windows.md), [postcard editor and preview](../examples/windows/main.go) |
@@ -36,7 +37,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Style the interface | [Themes, fonts and scaling](style.md), [button and label presets](style.md#presets), [images and backgrounds](widgets/images.md) |
 | Manage windows | [Sizing, fullscreen and titles](windows.md), [custom title bars](windows.md#title-bars), [window and launcher icons](icons.md) |
 | Protect unsaved work | [Intercept close requests and prompt to save, discard or cancel](widgets/window.md#protect-unsaved-changes) |
-| Save settings, drafts and documents | [Persistent and session storage](storage.md), [Android Files and sharing](android.md#open-save-and-share-documents), [browser documents](web.md#files-and-browser-services) |
+| Save settings, drafts and documents | [Persistent and session storage](storage.md), [Android files and sharing](android.md#open-save-and-share-documents), [iOS Files and sharing](ios.md#files-network-and-media), [browser documents](web.md#files-and-browser-services) |
 | Use desktop services | [File pickers, launching and notifications](desktop.md), [messages and file drops](desktop.md#messages-and-file-drops) |
 | Exchange files and clipboard content | [UTF-8, PNG and file references](desktop.md#clipboard), [picker starting folders and RecentPaths](desktop.md#folders-and-recent-paths), [exchange example](../examples/exchange/main.go) |
 | Keep running after a window closes | [Tray icons, menus and app lifetime](tray.md) |

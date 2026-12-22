@@ -7,7 +7,8 @@ For browsers, publish one static build. For desktop, build one package for each 
 | Target | Deliverable | Build environment |
 |---|---|---|
 | [Browser](#browser) | Contents of `dist/web/` | Go with `js/wasm` support |
-| [Android](android-release.md) | [Debug APK for devices and emulators](android.md); production APK/AAB packaging pending | Linux x86_64, Go, JDK, Android SDK and NDK |
+| [Android](android-release.md) | [Debug APK for devices and emulators](android.md); production APK/AAB packaging pending | Linux x86_64 or Apple silicon Mac, Go, JDK, Android SDK and NDK |
+| [iOS](ios.md) | Simulator `.app` or [development-signed device build](ios.md#physical-iphone-or-ipad); TestFlight and App Store export pending | Apple silicon Mac, Go and full Xcode |
 | [Windows](#windows) | ZIP with `Notes.exe` and any required DLLs | PowerShell, or cross-compile the executable |
 | [Linux](#linux) | `.tar.gz` with the executable, launcher and icon | A Linux shell with `tar` |
 | [macOS](#macos) | ZIP containing a signed `.app` | macOS with Apple Command Line Tools |
@@ -20,6 +21,7 @@ If your app uses [video](video.md), [microphone input](sound.md#microphone-input
 - **Windows:** target Win32 amd64 for video and frame extraction. Check Media Foundation availability on Windows N. The optional [Direct3D 11 renderer](win32.md#direct3d-11) uses the system shader compiler.
 - **macOS:** pass `-camera` or `-microphone` with a clear usage description to [goi-bundle](macos-packaging.md) for each device you access.
 - **Android:** select the [builder flags](android.md#build-a-debug-apk) for network access, capture and background playback individually. Review the [production distribution requirements](android-release.md).
+- **iOS:** supply a usage description with `-camera` or `-microphone` for each capture device. [Background audio](ios.md#files-network-and-media) requires `-background-playback` and an opt-in for each session.
 - **Web:** serve capture apps over HTTPS or loopback. Test playback from a user gesture and check codec and audio track support in the browsers you ship for.
 
 ## Browser

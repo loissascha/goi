@@ -6,7 +6,7 @@
 
 **Current output: signed debug APKs for testing.** See [Android releases](android-release.md) before planning distribution. If you already have `tasks.apk`, skip the build and use [ADB](#usb-phone) or [install directly](#install-without-adb).
 
-For one APK covering camera, microphone, playback, input, storage and networking, use [Goi Hardware](../examples/hardware/README.md).
+[Goi v1.10.0](releases/v1.10.0.md) adds `-icon` and a [configurable minimum SDK](#minimum-android-version). For one APK covering camera, microphone, playback, input, storage and networking, use [Goi Hardware](../examples/hardware/README.md).
 
 ## Launcher icon
 

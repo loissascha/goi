@@ -2,7 +2,9 @@
 
 [Application guide](guide.md) · [Widgets and layout](widgets/README.md)
 
-Pass a square `image.Image` (1–1024 pixels per side), such as a decoded PNG, to `Options.Icon`. Leave it `nil` for the desktop default. The [canvas example](../examples/canvas/main.go) supplies a 64×64 triangle.
+For [Android](android.md#launcher-icon) and [iOS](ios.md#launcher-icon) launcher icons, pass `-icon ./icon.png` to the builder before the package path. Use a square PNG, preferably 1024×1024. The builder packages the icon at build time and uses the Goi icon by default.
+
+For desktop windows and browser tabs, pass a square `image.Image` (1–1024 pixels per side), such as a decoded PNG, to `Options.Icon`. Leave it `nil` for the desktop default. The [canvas example](../examples/canvas/main.go) supplies a 64×64 triangle.
 
 ```go
 opts := goi.Options{

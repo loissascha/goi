@@ -6,6 +6,7 @@ The optional `github.com/loissascha/goi/camera` package returns video frames as 
 
 ## Try the preview
 
+- **iOS:** follow the [physical device setup](ios.md#physical-iphone-or-ipad) with `./examples/webcam` and add `-camera "Show a live camera preview."` before the package path. Test capture on a real device.
 - **Linux:** `go run ./examples/webcam`. Select a device and resolution, then click **Start preview**. Use **Stop preview** or Escape to release the device. Refresh after connecting or removing a camera.
 - **Windows:** `go run ./examples/webcam`. Enable camera access for desktop apps in Windows privacy settings. Windows N editions may need the Media Feature Pack. The example offers common sizes and the reader selects the closest native resolution when opening the device.
 - **macOS:** `go run ./cmd/goi-bundle -name CameraPreview -id io.goi.preview -camera "Show a live camera preview." ./examples/webcam`, then `open dist/CameraPreview.app`. The [bundler](macos-packaging.md) sets `NSCameraUsageDescription` and `com.apple.security.device.camera`. Use a bundle with a usage description for capture.

@@ -2,7 +2,7 @@
 
 [Development guide](android.md) · [Device checks](android.md#device-checks) · [Device and TV roadmap](device-roadmap.md) · [Distribution checklist](android-release.md)
 
-**Baseline: [v1.9.1](releases/v1.9.1.md).** The experimental `goiandroid` backend supports a single software-rendered window, touch and D-pad input, basic text editing, plain-text clipboard, app-private storage, document pickers, sharing and optional media playback and capture. The builder produces signed debug APKs for ARM64 and x86_64 by default, with 32-bit ARM available through `-abi armeabi-v7a`.
+**Baseline: [v1.10.0](releases/v1.10.0.md).** The experimental `goiandroid` backend supports a single software-rendered window, touch and D-pad input, basic text editing, plain-text clipboard, app-private storage, document pickers, sharing and optional media playback and capture. The builder produces signed debug APKs for ARM64 and x86_64 by default, with 32-bit ARM available through `-abi armeabi-v7a`.
 
 ## App development
 

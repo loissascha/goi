@@ -74,6 +74,7 @@ In [the meter example](../examples/microphone/main.go), select a source and clic
 | Platform | Run or build | Capture and permissions |
 |---|---|---|
 | Linux | `go run ./examples/microphone` | PulseAudio or PipeWire Pulse. A source with `Monitor` set captures playback. |
+| iOS | `go run ./cmd/goi-ios -run -id io.goi.meter -name Meter -microphone "Show the live input level." ./examples/microphone` | For [device builds](ios.md#physical-iphone-or-ipad), add `-device` and `-team` with their IDs. Close background playback before opening the default microphone. |
 | Windows | `go run ./examples/microphone` | WinMM. Allow desktop apps to access the microphone in Windows privacy settings. |
 | macOS | `go run ./cmd/goi-bundle -name Meter -id io.goi.meter -microphone "Show the live input level." ./examples/microphone` | Open `dist/Meter.app`. The [bundler](macos-packaging.md) adds `NSMicrophoneUsageDescription` and the audio-input entitlement. Include both when packaging independently. |
 | Browser | `go run ./cmd/goi-web -serve ./examples/microphone` | Open on localhost or HTTPS. Call `NewInput` from a user action. The browser may hide IDs and labels until access is granted. Refresh after stopping. |

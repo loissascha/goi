@@ -9,7 +9,9 @@ The optional `github.com/loissascha/goi/storage` package stores bytes by key. It
 
 On [Android](android.md), the Goi Activity sets the configuration directory to the app's private files directory before `main`. Persistent data survives a normal update with the same application ID and signing key. Clearing app data or uninstalling removes it. Session data lasts only as long as the process.
 
-For documents users should see in Files, use [Android Open, Save as and Share](android.md#open-save-and-share-documents). A drawing app can keep a private recovery draft, export a PNG to Downloads, or send an image directly to another app.
+On [iOS](ios.md#rotation-home-and-restart), persistent data survives relaunch. Session drafts stay in memory while the process lives. Save recovery copies before switching apps because iOS can terminate a background process.
+
+For documents users should see in Files, use [Android Open, Save as and Share](android.md#open-save-and-share-documents) or [iOS Files and sharing](ios.md#files-network-and-media). On iOS, imports are temporary copies. Read them promptly and save any data you need to keep.
 
 These APIs require Goi v1.7.0 or newer. A web app can also use `syscall/js` directly in a `_js.go` file to reach IndexedDB, `localStorage`, `sessionStorage` or `document.cookie`. Cookies travel with matching HTTP requests. For login sessions, have the server set a `Secure`, `HttpOnly` cookie with an appropriate `SameSite` policy. Browser scripts cannot read `HttpOnly` cookies.
 

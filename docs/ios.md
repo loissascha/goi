@@ -1,6 +1,6 @@
 # iOS development
 
-[Coverage, missing features and next checks](ios-todos.md)
+[v1.10.0 release notes](releases/v1.10.0.md) · [Coverage, missing features and next checks](ios-todos.md)
 
 `goi-ios` requires an Apple silicon Mac and full Xcode. It targets the iOS 15+ simulator by default. Use `-device` for a physical device build. It builds one Go `main` package as a C archive and links a UIKit host. A temporary Go overlay calls the existing `main()` without changing the app's sources. The backend reports `goiios` and accepts the default renderer or `software`.
 
@@ -42,7 +42,13 @@ xcrun simctl bootstatus "iPhone 18 Pro" -b
 xcrun simctl list devices booted
 ```
 
-From the repository root:
+From your own Go module with Goi v1.10.0 or newer, run the matching builder against your `main` package:
+
+```sh
+go run github.com/loissascha/goi/cmd/goi-ios -run -id io.example.notes -name Notes .
+```
+
+From the Goi repository root:
 
 ```sh
 go run ./cmd/goi-ios -run -id io.goi.checklist -name Checklist ./examples/starterchecklist

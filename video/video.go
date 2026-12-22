@@ -1,4 +1,4 @@
-// Package video provides playback on Linux, Android, macOS (Cocoa), Windows amd64 (Win32) and Web.
+// Package video provides playback on Linux, Android, iOS, macOS (Cocoa), Windows amd64 (Win32) and Web.
 // Only one view can be visible at a time in each window.
 package video
 

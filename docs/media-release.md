@@ -1,6 +1,6 @@
 # Media release checklist
 
-Snapshot: 2026-12-21 for [v1.9.0](releases/v1.9.0.md). Linux passed live playback on Wayland and XWayland. Windows playback was tested in a VM without audio hardware. Run the same [acceptance checks](#acceptance-checks) on each port. Record the revision, OS, backend, renderer, hardware, source and observed result. A cross-build, muted test or simulated device is not an audible hardware pass.
+Coverage through 2026-12-22 for [v1.10.0](releases/v1.10.0.md), including [physical iPhone results](ios-todos.md#physical-iphone-results). Windows playback was tested in a VM without audio hardware. Run the same [acceptance checks](#acceptance-checks) on each port. Record the revision, OS, backend, renderer, hardware, source and observed result. A cross-build, muted test or simulated device is not an audible hardware pass.
 
 ## What works today
 
@@ -12,9 +12,10 @@ Snapshot: 2026-12-21 for [v1.9.0](releases/v1.9.0.md). Linux passed live playbac
 | Web | HTML video; Safari audible. Chromium muted on WebGL 2 and Canvas 2D. Audio choices depend on `audioTracks`. | Hidden tabs release video. No Goi Media Session API integration. | Test Firefox, mobile browsers and audible Chromium. Respect browser gesture and suspension policies. |
 | Android TV | Fire TV Stick AFTSSS, API 28: embedded clip, Localstream movie, overlays, subtitles, audio switching and remote keys. | `MediaSession`, optional foreground service; Home, Pause, Play, return and Stop checked. | Test held keys, absolute seeks, sleep, competing apps and disconnects. |
 | Android phone/tablet | Same backend; ARM64 build. Phone video runtime still open. | Ordinary sound tested on Pixel. Service and lock-screen behavior unverified on phone. | Run the [Android checks](#android-background-checks), rotate and test split screen, fullscreen and Back. |
+| [iOS](video.md#ios) | AVPlayer on iPhone 12 Pro Max: audio, subtitles, language switching, seek and speed passed. | Background playback passed on the phone. Simulator probes exercised system commands. | Check interruptions, route changes and Control Center commands on hardware. |
 | SDL3 | Missing, including on macOS | No video session | Decide support per backend; do not infer video support from a working renderer. |
 
-Unsupported video builds return `video.ErrUnsupported`. Native desktop WAV/PCM output runs independently of window frames; it does not require the Android service. On Android `sound.BackgroundPlaybackSupported()` and `video.BackgroundPlaybackSupported()` report the packaging opt-in. Video also reports support on native Linux and Win32 amd64. On the Web, embedded video uses Blob URLs; native paths are unavailable. Only offer audio selection when the decoder exposes multiple choices. Chromium's experimental flag is test coverage, not a deployment requirement.
+Unsupported video builds return `video.ErrUnsupported`. Native desktop WAV/PCM output runs independently of window frames; it does not require the Android service. On Android and iOS, `sound.BackgroundPlaybackSupported()` and `video.BackgroundPlaybackSupported()` report the packaging opt-in. Video also reports support on native Linux and Win32 amd64. On the Web, embedded video uses Blob URLs; native paths are unavailable. Only offer audio selection when the decoder exposes multiple choices. Chromium's experimental flag is test coverage, not a deployment requirement.
 
 ## Linux and Windows ports
 
@@ -36,7 +37,7 @@ Start with [`video/player_surface.go`](../video/player_surface.go), [`video/unsu
 
 ## Acceptance checks
 
-Run `go run ./examples/video` on a supported native desktop, or follow the [Web and Android launch instructions](video.md). Start with the bundled 30-second clip; no server or credentials are required.
+Run `go run ./examples/video` on a supported native desktop, or follow the [Web](video.md#web), [Android](video.md#android) or [iOS](ios.md#files-network-and-media) launch instructions. Start with the bundled 30-second clip; no server or credentials are required.
 
 - [ ] **Sources:** test the embedded reader, a local MP4 where supported, and a [seekable HTTP(S) movie](video.md#network-test). Seek before the download completes. Check invalid files, unavailable codecs, expired credentials and interrupted connections. Keep URLs with credentials out of logs, screenshots and media metadata.
 - [ ] **Transport:** check paused preview, Play, Pause, rapid forward/backward seeks, end, replay, speed, mute and gain. Compare the white flash with the beep and check long-session drift.
@@ -55,6 +56,17 @@ Build `examples/sound` and `examples/video` with `-background-playback`; add `-t
 - [ ] Repeat on a locked phone using notification, lock-screen and headset controls. Test a continuous `sound.NewBackgroundStream` producer, queue backpressure during Pause, Close while paused, natural completion, focus denial, unplug, Activity recreation, task removal and process death. Verify no automatic restart or leaked wake lock.
 
 ## Before tagging
+
+### v1.10.0
+
+Checks for `563fd3b`, macOS arm64, Go 1.27.5, 2026-12-22:
+
+- [x] `go test ./...`, `go test -tags sdl3 ./...`, `go test -race ./sound ./video`, `go vet ./...` and `sh scripts/check-backends.sh` passed.
+- [x] `go mod verify` and `go mod tidy -diff` passed. The [WebAssembly tests](web.md#checks) passed under Node 26.14.0.
+- [x] `go run ./examples/canvas -renderer software -frames 4` reported `goicocoa renderer: software` and exited.
+- [ ] Repeat live media checks after the backend removal. The iPhone results above cover the earlier fixes in `85ad64b`. Keep native sound tests opt-in and muted.
+
+### v1.9.0
 
 Checks for `8258994` (v1.9.0 code), Linux amd64, Go 1.27.5:
 
