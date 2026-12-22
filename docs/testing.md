@@ -2,7 +2,7 @@
 
 [Application guide](guide.md) · [Text counter test](../examples/startertext/main_test.go) · [Reference PNG](../examples/startertext/testdata/counter.png) · [Starter apps](starters.md)
 
-For WebAssembly tests and Chromium checks of input, rendering and browser services, see [web testing](web.md#checks). The [WebAssembly workflow](../.github/workflows/web.yml) runs the Node tests and extended browser suite for pull requests and pushes to `main`. It installs Playwright in a temporary directory. Go builds and deployed apps do not need npm.
+Run [WebAssembly tests and Chromium checks](web.md#checks) locally when needed. The Node tests cover Go packages, and the optional Playwright suite checks input, rendering and browser services. Go builds and deployed apps do not need npm.
 
 For native Android, [build and install a debug APK](android.md), then run the [device checks](android.md#device-checks). Browser tests on Android exercise a separate backend.
 

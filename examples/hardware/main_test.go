@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -30,9 +31,26 @@ func TestDotZoom(t *testing.T) {
 	}
 }
 
+// Node 24 has no sessionStorage by default. Keep the save/reload assertions
+// independent of the host; the browser suite exercises actual web storage.
+type memoryResults map[string][]byte
+
+func (m memoryResults) Get(_ context.Context, key string) ([]byte, error) {
+	data, ok := m[key]
+	if !ok {
+		return nil, storage.ErrNotFound
+	}
+	return data, nil
+}
+
+func (m memoryResults) Put(_ context.Context, key string, data []byte) error {
+	m[key] = data
+	return nil
+}
+
 func TestHardwareNavigation(t *testing.T) {
 	a := newLab()
-	a.store = storage.Session("test.hardware.navigation")
+	a.store = memoryResults{}
 	defer a.stop()
 	h, err := goi.NewHeadless(goi.HeadlessOptions{Width: 390, Height: 790}, a.frame)
 	if err != nil {

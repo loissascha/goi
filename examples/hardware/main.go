@@ -30,10 +30,15 @@ var checks = []struct{ title, hint string }{
 	{"Accessibility", "Use VoiceOver, adjust the slider and toggle contrast. Try larger system text and a controller."},
 }
 
+type resultStore interface {
+	Get(context.Context, string) ([]byte, error)
+	Put(context.Context, string, []byte) error
+}
+
 type lab struct {
 	page                           int // zero is the test list
 	results                        map[string]string
-	store                          storage.Store
+	store                          resultStore
 	writing                        chan error
 	dirty, readOnly                bool
 	saveStatus                     string
