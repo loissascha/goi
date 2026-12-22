@@ -59,6 +59,8 @@ For a silent emulator check, build `./cmd/goi-android/testdata/audiocheck` with 
 
 ### Background playback
 
+On [iOS](ios.md#files-network-and-media), use the same build flag and per-session opt-in below. Audio Queue playback registers Play, Pause, Toggle and Stop with Control Center. Foreground-only output stops on backgrounding. A system interruption or disconnected output ends playback; restart explicitly. Video and background PCM share one set of system controls.
+
 On Android, build with `-background-playback` and check `sound.BackgroundPlaybackSupported()` before offering the option. In `examples/sound`, check **Background audio (next Play)** and **Repeat**, then play and press Home. Ordinary playback still stops on Activity pause.
 
 Call `clip.SetBackgroundPlayback(true)` before `clip.Play()` or open `sound.NewBackgroundStream(opts)` instead of `sound.NewStream(opts)` in response to a user action while visible. Check setup errors. Only one background session per process can own the notification, including [video](video.md#background-playback). Feed PCM from a goroutine independent of UI frames. System Pause keeps the output open and can block writes when the queue fills. Stop ends the output; handle interruption and call `Stream.Close()` even if the producer goes idle. Use `clip.Stop()` to end a loop.

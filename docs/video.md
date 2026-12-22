@@ -1,8 +1,8 @@
-# Video playback (Linux, Android, macOS, Windows and Web)
+# Video playback (Linux, Android, iOS, macOS, Windows and Web)
 
 [Platform coverage, porting steps and release checks](media-release.md) · [Android background playback](#background-playback)
 
-The optional `github.com/loissascha/goi/video` package plays one video per window on Linux (Wayland and X11), Android, macOS (Cocoa), Windows amd64 (Win32) and Web. Other targets, including the SDL3 and GoGPU backends, return `video.ErrUnsupported` when opening a player. Each platform's player handles decoding and synchronized audio independently of `goi/sound`. Container and codec support depend on the device.
+The optional `github.com/loissascha/goi/video` package plays one video per window on Linux (Wayland and X11), Android, iOS, macOS (Cocoa), Windows amd64 (Win32) and Web. Other targets, including the SDL3 and GoGPU backends, return `video.ErrUnsupported` when opening a player. Each platform's player handles decoding and synchronized audio independently of `goi/sound`. Container and codec support depend on the device.
 
 ## Linux
 
@@ -79,6 +79,10 @@ CGO_ENABLED=0 go run ./examples/video -renderer metal ./examples/video/check.mp4
 The first command stages an embedded MP4. Pass a path or direct HTTP(S) URL after the flags to override it. For authenticated URLs, copy the URL to the clipboard and run `pbpaste | go run ./examples/video -renderer metal -` to read one line from stdin instead of putting credentials in command-line arguments.
 
 The default Cocoa renderer and Metal both display an `AVPlayerLayer` beneath the Goi surface. AVFoundation loads on first use. Minimizing or hiding the window releases the player; restoring it prepares the clip paused at the last reported position. Use the green window button to test native fullscreen. See [Cocoa validation](platform-parity.md#cocoa-progress).
+
+## iOS
+
+[Run the simulator example](ios.md#files-network-and-media). AVPlayer handles playback. The active session registers play, pause, toggle, stop, seek and ten-second skips. Interruptions and audio route loss pause playback. Resume explicitly. Without the build flag and per-player background opt-in, leaving the foreground pauses video. With both enabled, the video layer detaches and audio can continue.
 
 ## Android
 

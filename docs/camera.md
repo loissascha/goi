@@ -41,6 +41,7 @@ Run blocking operations on a worker. In a browser call `Open` from a user action
 | Windows | Media Foundation asynchronous source reader with RGB32 conversion. | Windows 10 Pro 19045 amd64 VM after `3dbd661`: synthetic COM callback and conversion passed; `camera.Devices()` returned zero cameras without error. Physical capture, negotiation, unplug and restart outstanding. |
 | macOS | AVFoundation video output with Core Video BGRA buffers. | Signed purego bundle passed on MacBook. goffi cross-built only. |
 | Android | Camera2 with `YUV_420_888`, using the Goi Activity and cgo. | Both APK ABIs built. Front and rear previews passed on a Pixel 9 Pro XL and an Android 17 x86_64 emulator. |
+| iOS | AVFoundation with cgo and a [camera usage description](ios.md#files-network-and-media). | The iPhone simulator reported no compatible camera. Frame delivery, orientation and permission recovery need hardware. |
 | Other targets, including Android without cgo | `camera.ErrUnsupported` | No capture adapter. |
 
 **MacBook manual pass**, `f31dc50`, macOS 27.0.1, 2026-12-21. The user ran the preview above in an ad hoc signed Cocoa bundle and Safari 27.0.1 on localhost. Both prompted for access, showed upright live motion with normal colors, restarted at a second resolution setting and released the camera on stop and close. Safari resumed after a five-second tab switch and restarted after refreshing cameras. Requested settings included 640×480 and 1280×720; negotiated sizes and fps were not recorded.

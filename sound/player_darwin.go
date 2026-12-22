@@ -46,6 +46,12 @@ func returned(_ uintptr, queue uintptr, b *audioBuffer) {
 }
 
 func (s *Sound) openOutput(ctx context.Context) (func() error, error) {
+	return s.controlledOutput(ctx, nil, nil)
+}
+
+// Only the queue worker may pause, restart or dispose its native queue.
+// Closing the control channel stops even a paused stream.
+func (s *Sound) controlledOutput(ctx context.Context, controls <-chan bool, pause func(uintptr) int32) (func() error, error) {
 	if err := loadAudio(); err != nil {
 		return nil, err
 	}
@@ -74,13 +80,38 @@ func (s *Sound) openOutput(ctx context.Context) (func() error, error) {
 		timer := time.NewTimer(5 * time.Second)
 		defer timer.Stop()
 		started := false
+		buffers := free
 		for {
 			select {
+			case paused, ok := <-controls:
+				if !ok {
+					return nil
+				}
+				if paused == (buffers == nil) {
+					continue
+				}
+				if paused {
+					timer.Stop()
+					buffers = nil
+					if started {
+						if code := pause(q); code != 0 {
+							return fmt.Errorf("sound: AudioQueuePause: %d", code)
+						}
+					}
+				} else {
+					if started {
+						if code := start(q, 0); code != 0 {
+							return fmt.Errorf("sound: AudioQueueStart: %d", code)
+						}
+					}
+					timer.Reset(5 * time.Second)
+					buffers = free
+				}
 			case <-ctx.Done():
 				return nil
 			case <-timer.C:
 				return errors.New("sound: AudioQueue stalled")
-			case b := <-free:
+			case b := <-buffers:
 				timer.Reset(5 * time.Second)
 				if unused > 0 {
 					unused--

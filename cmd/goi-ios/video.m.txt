@@ -6,27 +6,26 @@ extern char *GoiVideoStatus(int identifier, int serial, int flags, int position,
 extern void GoiVideoAudio(int identifier, int selected, void *data, int length);
 extern int GoiVideoBackground(int identifier, int action, int position, int *command);
 
-// Audio queues and video share the app's single AVAudioSession.
+// Only one session may own the system transport controls.
 int GoiBackgroundAudio(int enable) {
-    static int users;
+    static BOOL owned;
     static AVAudioSessionCategory previous;
     static AVAudioSessionCategoryOptions options;
     @autoreleasepool {
         AVAudioSession *s = AVAudioSession.sharedInstance;
         @synchronized (s) {
             if (enable) {
-                if (!users) {
-                    if ([s.category isEqual:AVAudioSessionCategoryPlayAndRecord]) return 0;
-                    previous = s.category;
-                    options = s.categoryOptions;
-                    if (![s setCategory:AVAudioSessionCategoryPlayback error:nil]) return 0;
-                    if (![s setActive:YES error:nil]) {
-                        [s setCategory:previous withOptions:options error:nil];
-                        return 0;
-                    }
+                if (owned || [s.category isEqual:AVAudioSessionCategoryPlayAndRecord]) return 0;
+                previous = s.category;
+                options = s.categoryOptions;
+                if (![s setCategory:AVAudioSessionCategoryPlayback error:nil]) return 0;
+                if (![s setActive:YES error:nil]) {
+                    [s setCategory:previous withOptions:options error:nil];
+                    return 0;
                 }
-                users++;
-            } else if (users && !--users) {
+                owned = YES;
+            } else if (owned) {
+                owned = NO;
                 [s setCategory:previous withOptions:options error:nil];
                 previous = nil;
             }
@@ -57,8 +56,23 @@ static int milliseconds(CMTime t) {
 }
 
 @implementation GoiMovie
+- (void)interrupt:(NSNotification *)note {
+    NSDictionary *info = note.userInfo;
+    if (note && [info[AVAudioSessionInterruptionTypeKey] integerValue] != AVAudioSessionInterruptionTypeBegan &&
+        [info[AVAudioSessionRouteChangeReasonKey] integerValue] != AVAudioSessionRouteChangeReasonOldDeviceUnavailable) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (movie != self) return;
+        [self.player pause];
+        self.playing = NO;
+        [self.timer invalidate];
+        self.timer = nil;
+        [self setPlaybackSession:NO];
+        AVPlayerItem *item = self.player.currentItem;
+        free(GoiVideoStatus(self.identifier,self.serial,16,milliseconds(item.currentTime),milliseconds(item.duration),0));
+    });
+}
 - (void)setPlaybackSession:(BOOL)enabled {
-    if (enabled == self.background) return;
+    if (enabled == (self.commands != nil)) return;
     if (!enabled) {
         for (NSArray *pair in self.commands) [(MPRemoteCommand *)pair[0] removeTarget:pair[1]];
         self.commands = nil;
@@ -68,18 +82,24 @@ static int milliseconds(CMTime t) {
         return;
     }
     if (!GoiBackgroundAudio(1)) return;
-    self.background = YES;
     MPRemoteCommandCenter *center = MPRemoteCommandCenter.sharedCommandCenter;
-    NSArray *commands = @[center.playCommand,center.pauseCommand,center.togglePlayPauseCommand,center.changePlaybackPositionCommand];
+    NSArray *commands = @[center.playCommand,center.pauseCommand,center.togglePlayPauseCommand,center.changePlaybackPositionCommand,
+                          center.stopCommand,center.skipForwardCommand,center.skipBackwardCommand];
+    center.skipForwardCommand.preferredIntervals = @[@10];
+    center.skipBackwardCommand.preferredIntervals = @[@10];
     self.commands = [NSMutableArray array];
+    __weak NSArray *session = self.commands;
     __weak GoiMovie *weakMovie = self;
-    for (int i=0; i<4; i++) {
+    for (int i=0; i<commands.count; i++) {
         MPRemoteCommand *command = commands[i];
         id token = [command addTargetWithHandler:^MPRemoteCommandHandlerStatus(MPRemoteCommandEvent *event) {
             int position = i == 3 ? (int)fmin(INT_MAX,[(MPChangePlaybackPositionCommandEvent *)event positionTime]*1000) : 0;
             dispatch_async(dispatch_get_main_queue(), ^{
                 GoiMovie *target = weakMovie;
-                if (target && movie == target && target.background) [target refresh:i+1 position:position];
+                if (!target || movie != target || !session || target.commands != session) return;
+                if (i == 4) [target interrupt:nil];
+                else if (i >= 5) [target refresh:5 position:i == 5 ? 10000 : -10000];
+                else [target refresh:i+1 position:position];
             });
             return MPRemoteCommandHandlerStatusSuccess;
         }];
@@ -148,7 +168,7 @@ static int milliseconds(CMTime t) {
     self.caption.text = text ? [NSString stringWithUTF8String:text] : nil;
     free(text);
     self.caption.hidden = !self.caption.text.length;
-    if (self.background) {
+    if (self.commands) {
         MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = @{
             MPMediaItemPropertyTitle:[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleDisplayName"] ?: @"Video",
             MPMediaItemPropertyPlaybackDuration:@(milliseconds(item.duration)/1000.0),
@@ -157,7 +177,7 @@ static int milliseconds(CMTime t) {
         };
         if (failed || self.ended) [self setPlaybackSession:NO];
     }
-    if (failed || self.ended || (ready && !self.playing)) {
+    if (failed || self.ended || (ready && !self.playing && !self.background)) {
         [self.timer invalidate];
         self.timer = nil;
     }
@@ -175,11 +195,17 @@ static void pauseVideo(void) {
 }
 
 static void suspendVideo(void) {
-    if (movie.background && movie.playing) {
+    if (movie.background) {
         movie.layer.player = nil;
         return;
     }
     pauseVideo();
+    [movie setPlaybackSession:NO];
+    if (movie.playing) {
+        movie.playing = NO;
+        AVPlayerItem *item = movie.player.currentItem;
+        free(GoiVideoStatus(movie.identifier,movie.serial,16,milliseconds(item.currentTime),milliseconds(item.duration),0));
+    }
 }
 
 static void updateVideo(UIView *view) {
@@ -198,6 +224,8 @@ static void updateVideo(UIView *view) {
         NSURL *url = source.isAbsolutePath ? [NSURL fileURLWithPath:source] : [NSURL URLWithString:source];
         if (!url) { free(GoiVideoStatus(cmd[0],cmd[1],0,0,0,-1)); return; }
         movie = [GoiMovie new];
+        for (NSString *name in @[AVAudioSessionInterruptionNotification,AVAudioSessionRouteChangeNotification])
+            [NSNotificationCenter.defaultCenter addObserver:movie selector:@selector(interrupt:) name:name object:nil];
         movie.identifier = cmd[0];
         movie.player = [AVPlayer playerWithURL:url];
         movie.clip = [UIView new];
@@ -242,7 +270,8 @@ static void updateVideo(UIView *view) {
         }];
     }
     movie.playing = cmd[3] && !movie.ended;
-    [movie setPlaybackSession:cmd[15] && (movie.playing || movie.background) && !movie.ended];
+    [movie setPlaybackSession:(movie.playing || movie.commands != nil) && !movie.ended];
+    movie.background = cmd[15] && movie.commands != nil;
     movie.player.rate = movie.playing ? cmd[5]/1000.f : 0;
     if (!movie.timer)
         movie.timer = [NSTimer scheduledTimerWithTimeInterval:.1 target:movie selector:@selector(poll:) userInfo:nil repeats:YES];

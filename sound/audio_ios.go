@@ -3,12 +3,13 @@
 package sound
 
 /*
-#cgo LDFLAGS: -framework AudioToolbox -framework AVFoundation -framework Foundation -framework UIKit
+#cgo LDFLAGS: -framework AudioToolbox -framework AVFoundation -framework Foundation -framework UIKit -framework MediaPlayer
 #include <AudioToolbox/AudioToolbox.h>
 int goiMicrophone(int enable);
 void goiRequestMic(uintptr_t token);
 void goiEndMicrophone(void);
 int goiSoundBackground(int enable);
+void goiRemote(uintptr_t token);
 void goiObserveSession(void);
 extern void goiAudioReturned(uintptr_t, void *);
 static void output(void *user, AudioQueueRef q, AudioQueueBufferRef b) {
@@ -33,6 +34,7 @@ static int submitBuffer(uintptr_t q, void *b) {
     return AudioQueueEnqueueBuffer((AudioQueueRef)q,b,0,NULL);
 }
 static int startQueue(uintptr_t q) { return AudioQueueStart((AudioQueueRef)q,NULL); }
+static int pauseQueue(uintptr_t q) { return AudioQueuePause((AudioQueueRef)q); }
 static int freeQueue(uintptr_t q) { return AudioQueueDispose((AudioQueueRef)q,true); }
 */
 import "C"
@@ -104,17 +106,63 @@ func foreground() <-chan struct{} {
 	return lifecycle.done
 }
 
+var remote struct {
+	sync.Mutex
+	token    uintptr
+	controls chan bool
+}
+
+//export goiRemoteState
+func goiRemoteState(token C.uintptr_t, state C.int) {
+	remote.Lock()
+	defer remote.Unlock()
+	if uintptr(token) != remote.token || remote.controls == nil {
+		return
+	}
+	select {
+	case <-remote.controls:
+	default:
+	}
+	if state < 0 {
+		close(remote.controls)
+		remote.controls = nil
+	} else {
+		remote.controls <- state != 0
+	}
+}
+
+//export goiAudioInterrupted
+func goiAudioInterrupted() {
+	lifecycle.Lock()
+	defer lifecycle.Unlock()
+	if !lifecycle.hidden && lifecycle.done != nil {
+		close(lifecycle.done)
+		lifecycle.done = nil
+	}
+}
+
 func (s *Sound) open(ctx context.Context) (func() error, error) {
 	if s.background {
+		lifecycle.once.Do(func() { C.goiObserveSession() })
 		if C.goiSoundBackground(1) == 0 {
-			return nil, errors.New("sound: iOS background audio session unavailable")
+			return nil, errors.New("sound: iOS background audio session unavailable or already in use")
 		}
-		run, err := s.openOutput(ctx)
+		controls := make(chan bool, 1)
+		run, err := s.controlledOutput(ctx, controls, func(q uintptr) int32 { return int32(C.pauseQueue(C.uintptr_t(q))) })
 		if err != nil {
 			C.goiSoundBackground(0)
 			return nil, err
 		}
-		return func() error { defer C.goiSoundBackground(0); return run() }, nil
+		remote.Lock()
+		remote.token++
+		remote.controls = controls
+		C.goiRemote(C.uintptr_t(remote.token))
+		remote.Unlock()
+		return func() error {
+			defer C.goiSoundBackground(0)
+			defer C.goiRemote(0)
+			return run()
+		}, nil
 	}
 	done := foreground()
 	child, cancel := context.WithCancel(ctx)

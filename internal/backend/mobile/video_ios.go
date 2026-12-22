@@ -52,6 +52,7 @@ func GoiVideoBackground(id, action, position C.int, out *C.int) C.int {
 	dispatch(func(w *Window) (bool, error) {
 		if w.video.ID == int32(id) && w.backgroundCommand != nil {
 			if action != 0 && w.controlVideo != nil {
+				w.Input.MediaActivity()
 				w.controlVideo(int(action), int(position))
 			}
 			v = w.backgroundCommand()
@@ -61,7 +62,7 @@ func GoiVideoBackground(id, action, position C.int, out *C.int) C.int {
 		}
 		return false, nil
 	})
-	if v.ID == 0 || !v.Background {
+	if v.ID == 0 || !v.Background && action == 0 {
 		return 0
 	}
 	values := unsafe.Slice(out, 5)
