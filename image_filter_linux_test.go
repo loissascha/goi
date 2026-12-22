@@ -137,6 +137,16 @@ func compareSceneGLES(t *testing.T, scene func(*UI)) {
 	}
 }
 
+func TestImageWidgetFiltersGLES(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+	src.SetNRGBA(0, 0, Color{R: 255, A: 255})
+	src.SetNRGBA(1, 0, Color{B: 255, A: 128})
+	compareSceneGLES(t, func(u *UI) {
+		u.Image(src, 24, ImageCover)
+		u.ImageNearest(src, 24, ImageStretch)
+	})
+}
+
 func TestLinearImageGLES(t *testing.T) {
 	if os.Getenv("GOI_GLES_LIVE") != "1" {
 		t.Skip("requires EGL")

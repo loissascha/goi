@@ -16,6 +16,14 @@ go run ./examples/images examples/images/logo.svg
 
 ## Display a picture
 
+`Image` and `StyledImage` use bilinear filtering by default. For crisp pixel art, use `ImageNearest` or set `ImageOptions.Filter` to `goi.ImageFilterNearest`. Try the **Nearest-neighbor sampling** checkbox in the example to compare both modes. SVGs are rasterized at the target size with either setting.
+
+```go
+ui.Image(photo, 240, goi.ImageCover)
+ui.ImageNearest(sprite, 120)
+ui.StyledImage(sprite, 120, goi.ImageOptions{Radius: 8, Filter: goi.ImageFilterNearest})
+```
+
 Use `ui.StyledImage(photo, 180, goi.ImageOptions{Fit: goi.ImageCover, Radius: 12, BorderWidth: 1, BorderColor: ui.Theme.Muted})` for rounded images. `Tint` multiplies image colors. The border follows the fitted image.
 
 Decode the file **once**, before `goi.Run`. `LoadImage` reads PNG, JPEG, GIF and other registered raster formats. Use `goi.DecodeImage(data)` for embedded bytes.
@@ -116,7 +124,7 @@ For square corners you can simply call `ui.DrawImage(photo, corner, goi.ImageCov
 
 ## Bilinear filtering
 
-Use `DrawImageLinear` for a photo, gradient or illustration that changes scale. The optional fit argument works like `DrawImage` and defaults to `ImageContain`. For an interactive preview, set `ImageViewerOptions{Smooth: true}`. Leave **Smooth** off for pixel art.
+For canvas drawing, use `DrawImageLinear` for the same smoothing as `Image`. The optional fit argument works like `DrawImage` and defaults to `ImageContain`. `DrawImage` and `ImageBackground` retain their existing renderer defaults. For an interactive preview, set `ImageViewerOptions{Smooth: true}`. Leave **Smooth** off for pixel art.
 
 ```go
 ui.Canvas(240, func(_ *goi.Renderer, bounds goi.Rect) error {
@@ -129,6 +137,8 @@ GLES and Metal sample four neighboring pixels and weight their colors by alpha. 
 For sources wider or taller than 2,048 pixels, the GPU path can upload just the visible source region, rounded out to 256-pixel boundaries with room for neighboring samples. Small pans within that region reuse the upload. A region change or `DynamicImage` update can refresh the entire region. This still requires an application-supplied `image.Image`; Goi does not stream tiles from disk.
 
 Software and SDL3 cache a CPU-resampled preview of the visible destination. This fallback also handles oversized GPU regions (over 16 megapixels or too large for the atlas). Canvas previews are reused in draw order; the viewer uses its widget ID. Large moving views cost more on the CPU. Strong reductions may differ between renderers because bilinear sampling has no mipmaps. Normal texture limits apply to the preview itself.
+
+Tinted or rounded `StyledImage` widgets also use the cached CPU preview for bilinear filtering. Rounded images cache the full fitted rectangle so clipping preserves their corners.
 
 Compare the same [Studio](../../examples/studio/main.go) scene:
 

@@ -66,18 +66,30 @@ func (u *UI) BackgroundCanvas(draw func(*Renderer, Rect) error) {
 	}
 }
 
-// Image reserves a row and draws src, defaulting to ImageContain.
+// Image reserves a row and draws src with bilinear filtering, defaulting to ImageContain.
 // Decode once outside the frame callback. To change pixels, supply a new image.
 func (u *UI) Image(src image.Image, height float32, fit ...ImageFit) {
-	u.canvas(u.next(max(0, height)), func(_ *Renderer, b Rect) error {
-		return u.DrawImage(src, b, fit...)
-	})
+	u.StyledImage(src, height, ImageOptions{Fit: option(fit)})
 }
+
+// ImageNearest draws a row like Image but keeps pixel art sharp when scaled.
+func (u *UI) ImageNearest(src image.Image, height float32, fit ...ImageFit) {
+	u.StyledImage(src, height, ImageOptions{Fit: option(fit), Filter: ImageFilterNearest})
+}
+
+// ImageFilter selects how StyledImage samples raster images.
+type ImageFilter uint8
+
+const (
+	ImageFilterLinear  ImageFilter = iota // Bilinear interpolation (default).
+	ImageFilterNearest                    // Select the nearest source pixel.
+)
 
 type ImageOptions struct {
 	Fit                 ImageFit
 	Radius, BorderWidth float32
 	Tint, BorderColor   Color
+	Filter              ImageFilter
 }
 
 // StyledImage is the decorated form of Image. The border follows the fitted
@@ -87,11 +99,33 @@ func (u *UI) StyledImage(src image.Image, height float32, o ImageOptions) {
 	if src == nil || src.Bounds().Empty() || b.W <= 0 || b.H <= 0 {
 		return
 	}
+	u.canvas(b, func(_ *Renderer, b Rect) error {
+		if o.Filter == ImageFilterNearest {
+			return u.drawTintedImage(nearestSource(src), b, o)
+		}
+		return u.drawLinear(src, b, o, nil)
+	})
+	if o.BorderWidth > 0 && o.BorderColor.A > 0 {
+		fitted, _ := fitSource(b, src, o.Fit)
+		u.border(fitted, o.Radius, o.BorderWidth, o.BorderColor)
+	}
+}
+
+func nearestSource(src image.Image) image.Image {
+	if separateNearestTexture {
+		switch src.(type) {
+		case *DynamicImage, *SVGImage:
+		default:
+			return nearestImage{src}
+		}
+	}
+	return src
+}
+
+func (u *UI) drawTintedImage(src image.Image, b Rect, o ImageOptions) error {
 	p := ImageBackground(src, o.Fit)
 	p.from = o.Tint
-	u.paintBox(b, p, o.Radius)
-	fitted, _ := fitSource(b, src, o.Fit)
-	u.border(fitted, o.Radius, o.BorderWidth, o.BorderColor)
+	return u.drawPaint(p, b, o.Radius)
 }
 
 // DrawImage draws within the current canvas clip without advancing layout.
@@ -110,17 +144,17 @@ func (u *UI) DrawImageLinear(src image.Image, b Rect, fit ...ImageFit) error {
 	if !u.canDraw() {
 		return fmt.Errorf("goi: expired UI")
 	}
-	return u.drawLinear(src, b, option(fit), nil)
+	return u.drawLinear(src, b, ImageOptions{Fit: option(fit)}, nil)
 }
 
-func (u *UI) drawLinear(src image.Image, b Rect, fit ImageFit, preview *viewerPreview) error {
+func (u *UI) drawLinear(src image.Image, b Rect, o ImageOptions, preview *viewerPreview) error {
 	if _, ok := src.(*SVGImage); ok {
-		return u.DrawImage(src, b, fit)
+		return u.drawTintedImage(src, b, o)
 	}
 	if src == nil || src.Bounds().Empty() || b.W <= 0 || b.H <= 0 {
 		return nil
 	}
-	dst, uv := fitImage(b, src.Bounds().Size(), fit)
+	dst, uv := fitImage(b, src.Bounds().Size(), o.Fit)
 	visible := intersectRect(dst, Rect{W: u.windowWidth, H: u.Height})
 	if u.drawing != nil {
 		visible = intersectRect(visible, u.canvasClip)
@@ -128,11 +162,19 @@ func (u *UI) drawLinear(src image.Image, b Rect, fit ImageFit, preview *viewerPr
 	if visible.W <= 0 || visible.H <= 0 {
 		return nil
 	}
-	if ok, err := u.drawLinearGPU(src, dst, uv, visible); ok {
-		if preview != nil {
-			*preview = viewerPreview{}
+	// The GPU linear batch draws untinted rectangles. For decorated images
+	// apply the regular paint geometry to a cached, filtered preview.
+	if o.Radius <= 0 && o.Tint == (Color{}) {
+		if ok, err := u.drawLinearGPU(src, dst, uv, visible); ok {
+			if preview != nil {
+				*preview = viewerPreview{}
+			}
+			return err
 		}
-		return err
+	}
+	if o.Radius > 0 {
+		// Keep the corners on the fitted image when scrolling under a clip.
+		visible = dst
 	}
 	if preview == nil {
 		// Each canvas draw needs its own snapshot until presentation.
@@ -151,7 +193,8 @@ func (u *UI) drawLinear(src image.Image, b Rect, fit ImageFit, preview *viewerPr
 	dst.X -= uv.X * dst.W
 	dst.Y -= uv.Y * dst.H
 	pixels, rect := preview.render(src, dst, visible, u.Scale())
-	return u.DrawImage(pixels, rect, ImageStretch)
+	o.Fit = ImageStretch
+	return u.drawTintedImage(pixels, rect, o)
 }
 
 type cachedImage struct {

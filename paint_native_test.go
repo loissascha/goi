@@ -106,8 +106,10 @@ func TestImageFitAndDamage(t *testing.T) {
 	check(0, 0, color.RGBA{R: 100, A: 255})
 	check(0, 1, color.RGBA{R: 255, A: 255})
 	check(1, 1, color.RGBA{R: 50, G: 128, A: 255})
-	check(0, 4, color.RGBA{R: 50, G: 128, A: 255})
-	check(3, 7, color.RGBA{B: 255, A: 255})
+	// Cover crops the middle two columns. The outer samples include
+	// one quarter of the adjacent column before alpha compositing.
+	check(0, 4, color.RGBA{R: 101, G: 96, A: 255})
+	check(3, 7, color.RGBA{R: 63, G: 63, B: 191, A: 255})
 	check(3, 11, color.RGBA{R: 255, G: 255, A: 255})
 	if dirty := draw(); !dirty.Empty() {
 		t.Fatalf("unchanged image redrawn: %v", dirty)
@@ -117,6 +119,51 @@ func TestImageFitAndDamage(t *testing.T) {
 		t.Fatal("replacement image at same UV missed")
 	}
 	check(0, 1, color.RGBA{R: 100, A: 255})
+}
+
+func TestImageWidgetFilters(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+	src.SetNRGBA(0, 0, Color{R: 255, A: 255})
+	src.SetNRGBA(1, 0, Color{B: 255, A: 255})
+	cache, err := newTextCache(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cache.close()
+	green := Color{G: 255, A: 255}
+	s := windowState{cache: cache, theme: Dark(), frame: func(u *UI) {
+		u.Background(Solid(Color{A: 255}))
+		u.Image(src, 16)
+		u.ImageNearest(src, 16)
+		o := ImageOptions{Radius: 6, Tint: Color{R: 128, B: 255, A: 255}, BorderWidth: 2, BorderColor: green}
+		u.StyledImage(src, 16, o)
+		o.Filter = ImageFilterNearest
+		u.StyledImage(src, 16, o)
+	}}
+	s.theme.Padding, s.theme.Gap = 0, 0
+	var r Renderer
+	s.beginFrame(&r, 32, 64, 1)
+	if _, _, err := s.draw(&r, 32, 64, 1); err != nil {
+		t.Fatal(err)
+	}
+	software.Rasterize(&r.commands.Frame)
+	at := r.commands.Frame.Pixels.RGBAAt
+	for _, y := range []int{8, 40} {
+		smooth, sharp := at(15, y), at(15, y+16)
+		want := uint8(255)
+		if y == 40 {
+			want = 128
+		}
+		if smooth.R < want/2 || smooth.R > want/2+12 || smooth.B < 117 || smooth.B > 122 ||
+			sharp != (color.RGBA{R: want, A: 255}) {
+			t.Errorf("y=%d: bilinear %v, nearest %v", y, smooth, sharp)
+		}
+	}
+	for _, y := range []int{32, 48} {
+		if at(0, y) != (color.RGBA{A: 255}) || at(16, y) != color.RGBA(green) {
+			t.Errorf("y=%d: corner %v, border %v", y, at(0, y), at(16, y))
+		}
+	}
 }
 
 func TestPanelPaintAndLayout(t *testing.T) {

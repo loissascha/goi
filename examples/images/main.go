@@ -27,6 +27,7 @@ func main() {
 	}
 	mode := goi.ImageContain
 	wallpaper := false
+	nearest := false
 	count := 0
 	err := goi.Run(goi.Options{Title: "Image preview", Width: 640, Height: 482, Theme: &theme, Renderer: *renderer}, func(u *goi.UI) {
 		if wallpaper {
@@ -35,13 +36,18 @@ func main() {
 			u.Background(goi.RadialGradient(glow, night))
 		}
 		u.Panel(style, func(p *goi.UI) {
-			p.Image(img, 256, mode)
+			if nearest {
+				p.ImageNearest(img, 256, mode)
+			} else {
+				p.Image(img, 256, mode)
+			}
 			cols := p.Columns(3)
 			for i, name := range []string{"Contain", "Cover", "Stretch"} {
 				if cols[i].Radio(name, name, mode == goi.ImageFit(i)) {
 					mode = goi.ImageFit(i)
 				}
 			}
+			p.Checkbox("nearest", "Nearest-neighbor sampling", &nearest)
 			p.Checkbox("wallpaper", "Use image as window background", &wallpaper)
 		})
 		count++

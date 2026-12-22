@@ -170,15 +170,15 @@ func (u *UI) ImageViewer(id string, src image.Image, height float32, view *Image
 		if n := len(u.targets); n > 0 && u.targets[n-1].id == key {
 			u.targets[n-1].preview = preview
 		}
-	} else if _, ok := src.(*DynamicImage); !ok && separateNearestTexture {
-		src = nearestImage{src}
+	} else {
+		src = nearestSource(src)
 	}
 	body := *u
 	body.finished = true
 	body.canvas(b, func(_ *Renderer, _ Rect) error {
 		var err error
 		if preview != nil {
-			err = body.drawLinear(src, dst, ImageStretch, preview)
+			err = body.drawLinear(src, dst, ImageOptions{Fit: ImageStretch}, preview)
 		} else {
 			err = body.DrawImage(src, dst, ImageStretch)
 		}
