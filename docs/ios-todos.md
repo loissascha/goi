@@ -8,6 +8,7 @@
 
 | Capability | Evidence | Still to check |
 |---|---|---|
+| Launcher icons | After `8f3cc38`, `-icon` with the same square PNG showed a white diamond on pink in the iPhone Home Screen and Android API 35 launcher. Verified signatures, compiled iPad metadata, Android adaptive resources and legacy densities. | iPad Home Screen, alternative Android launcher masks |
 | Build, install and launch an existing Go main package | Both starter apps, Showcase and Tasks rendered. An external module with a local `replace` launched video and document probes. | Older supported runtimes, iPad |
 | Gestures and redraws | User verified checkboxes and reset. XCUITest scrolled and pinched Showcase. `TestTouchInertiaAndCancellation` exercised coasting, reduced motion, canvas pinch and cancellation. The host probe canceled a tap. | Nested scroll boundaries, UIKit interruptions and Reduce Motion changes |
 | Keyboard navigation | Added Tab, Shift-Tab, arrows, Escape, activation, forward delete and modified movement. The host probe checked Shift-Left and Option-Shift-Left. | Real key routing, repeat, external controllers |
@@ -33,4 +34,4 @@
 1. **Finish simulator parity with Android.** Follow up on the input, provider and media checks above. Check per-session background controls and app interruptions. Document simulator limitations separately from missing functionality.
 2. **Simulator coverage.** Check iPad layouts, multitasking, VoiceOver semantics and system text sizing. Automate simulator builds and repeatable input checks in CI. Measure software frame pacing and memory before prioritizing Metal.
 3. **Physical deployment deferred until parity.** Then add a device build, development signing and provisioning. Repeat editing, persistence, lifecycle and media checks on hardware.
-4. **Distribution.** Add icons, versions, privacy declarations, release signing and TestFlight validation.
+4. **Distribution.** Add versions, privacy declarations, release signing and TestFlight validation.

@@ -3,8 +3,37 @@ package main
 import (
 	"bytes"
 	"encoding/xml"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/loissascha/goi/internal/appicon"
 )
+
+func TestLauncherIcons(t *testing.T) {
+	dir := t.TempDir()
+	if err := launcherIcons(dir, ""); err != nil {
+		t.Fatal(err)
+	}
+	for density, size := range map[string]int{"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192} {
+		icon, err := appicon.Load(filepath.Join(dir, "mipmap-"+density, "goi_icon.png"))
+		if err != nil || icon.Bounds().Dx() != size {
+			t.Fatal(density, err)
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "mipmap-anydpi-v26", "goi_icon.xml"))
+	if err != nil || !bytes.Contains(data, []byte("@drawable/goi_foreground")) {
+		t.Fatal(err, string(data))
+	}
+	img, err := appicon.Load(filepath.Join(dir, "drawable-xxxhdpi", "goi_foreground.png"))
+	if err != nil || img.Bounds().Dx() != 432 || img.At(0, 0) != img.At(72, 72) {
+		t.Fatal(err)
+	}
+	data, err = (manifestOptions{ID: "io.example.app", MinSDK: 24}).render()
+	if err != nil || !bytes.Contains(data, []byte(`android:icon="@mipmap/goi_icon"`)) {
+		t.Fatal(err, string(data))
+	}
+}
 
 func TestMinSDK(t *testing.T) {
 	for _, level := range []int{24, 28, 30, 35} {

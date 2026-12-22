@@ -8,6 +8,7 @@ import (
 	"encoding/xml"
 	"flag"
 	"fmt"
+	"image"
 	"log"
 	"os"
 	"os/exec"
@@ -18,6 +19,9 @@ import (
 	"strconv"
 	"strings"
 	"text/template"
+
+	"github.com/loissascha/goi/internal/appicon"
+	"golang.org/x/image/draw"
 )
 
 //go:embed entry.go.txt
@@ -58,6 +62,7 @@ var abis = map[string][2]string{
 func main() {
 	id := flag.String("id", "io.goi.demo", "Android application ID")
 	name := flag.String("name", "Goi", "launcher label")
+	icon := flag.String("icon", "", "square PNG launcher icon (default Goi)")
 	out := flag.String("o", "dist/android/app.apk", "output debug APK")
 	minSDK := flag.Int("min-sdk", defaultMinSDK, fmt.Sprintf("minimum Android API level (%d–%d)", defaultMinSDK, targetSDK))
 	abi := flag.String("abi", "arm64-v8a,x86_64", "comma-separated Android ABIs: arm64-v8a, armeabi-v7a, x86_64")
@@ -75,7 +80,7 @@ func main() {
 		log.Fatal("usage: goi-android [options] [main-package]")
 	}
 	app := manifestOptions{ID: *id, Name: *name, MinSDK: *minSDK, Internet: *internet, HTTPHost: *httpHost, Microphone: *microphone, Camera: *camera, TV: *tv, BackgroundPlayback: *background}
-	if err := build(pkg, app, *out, strings.Split(*abi, ",")); err != nil {
+	if err := build(pkg, app, *out, strings.Split(*abi, ","), *icon); err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println("Built debug APK:", *out)
@@ -136,7 +141,43 @@ func (app manifestOptions) render() ([]byte, error) {
 	return xmlFile.Bytes(), nil
 }
 
-func build(pkg string, app manifestOptions, out string, targets []string) error {
+func launcherIcons(res, icon string) error {
+	src, err := appicon.Load(icon)
+	if err != nil {
+		return err
+	}
+	for density, size := range map[string]int{"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192} {
+		if err := appicon.Write(filepath.Join(res, "mipmap-"+density, "goi_icon.png"), src, size, false); err != nil {
+			return err
+		}
+	}
+	// Android 8+ masks the middle 72 dp of a 108 dp adaptive layer.
+	// Extend edge pixels through the overflow used by launcher animations.
+	layer := image.NewRGBA(image.Rect(0, 0, 432, 432))
+	art := layer.Bounds().Inset(72)
+	draw.CatmullRom.Scale(layer, art, src, src.Bounds(), draw.Src, nil)
+	for y := 0; y < 432; y++ {
+		for x := 0; x < 432; x++ {
+			if !image.Pt(x, y).In(art) {
+				layer.SetRGBA(x, y, layer.RGBAAt(max(72, min(359, x)), max(72, min(359, y))))
+			}
+		}
+	}
+	if err := appicon.Write(filepath.Join(res, "drawable-xxxhdpi", "goi_foreground.png"), layer, 432, false); err != nil {
+		return err
+	}
+	dir := filepath.Join(res, "mipmap-anydpi-v26")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return err
+	}
+	const adaptive = `<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@android:color/black"/>
+    <foreground android:drawable="@drawable/goi_foreground"/>
+</adaptive-icon>`
+	return os.WriteFile(filepath.Join(dir, "goi_icon.xml"), []byte(adaptive), 0644)
+}
+
+func build(pkg string, app manifestOptions, out string, targets []string, icon string) error {
 	xmlFile, err := app.render()
 	if err != nil {
 		return err
@@ -163,6 +204,9 @@ func build(pkg string, app manifestOptions, out string, targets []string) error 
 	}
 	defer os.RemoveAll(tmp)
 	path := func(s string) string { return filepath.Join(tmp, s) }
+	if err := launcherIcons(path("res"), icon); err != nil {
+		return err
+	}
 	java := activity
 	if app.Microphone {
 		java = bytes.Replace(activity, []byte("MIC_ENABLED = false"), []byte("MIC_ENABLED = true"), 1)
@@ -264,12 +308,10 @@ func build(pkg string, app manifestOptions, out string, targets []string) error 
 			return err
 		}
 	}
-	if app.TV || app.HTTPHost != "" {
-		if err = run(nil, aapt, "compile", "--dir", path("res"), "-o", path("res.zip")); err != nil {
-			return err
-		}
-		link = append(link, path("res.zip"))
+	if err = run(nil, aapt, "compile", "--dir", path("res"), "-o", path("res.zip")); err != nil {
+		return err
 	}
+	link = append(link, path("res.zip"))
 	if err = run(nil, aapt, link...); err != nil {
 		return err
 	}

@@ -32,6 +32,14 @@ go run ./cmd/goi-ios -run -id io.goi.showcase -name Showcase ./examples/showcase
 
 `-run` installs a temporary ad hoc signed simulator bundle and launches it. Use a distinct `-id` per app; reinstalling the same identifier replaces that simulator app. `-name` sets the Home Screen label (default `Goi`). To keep the bundle, specify a new path with `-o Checklist.app`. Without `-run` the default output is `Goi.app`.
 
+## Launcher icon
+
+```sh
+go run ./cmd/goi-ios -run -id io.example.notes -name Notes -icon ./icon.png ./examples/startertext
+```
+
+Use the [same square PNG as Android](android.md#launcher-icon). Xcode compiles the artwork into an iPhone and iPad asset catalog before signing. Transparent pixels are composited over dark gray. Let iOS round the corners. The default is a mint G. Rebuild and reinstall older apps to replace their placeholders.
+
 ## Editing and clipboard
 
 Double-tap a word or hold in a field to request the system edit menu. Drag either blue handle to change the selection. Cut and Copy require a selection outside a password field. Read-only fields disallow Cut and Paste. Hold in an empty editable field to paste text. The menu checks for a string without reading its contents.

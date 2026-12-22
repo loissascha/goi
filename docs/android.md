@@ -6,6 +6,12 @@
 
 **Current output: signed debug APKs for testing.** See [Android releases](android-release.md) before planning distribution. If you already have `tasks.apk`, skip the build and use [ADB](#usb-phone) or [install directly](#install-without-adb).
 
+## Launcher icon
+
+Pass `-icon ./icon.png` before the package name in `goi-android` or `goi-ios`. Use a square PNG up to 4096 pixels per side, preferably 1024×1024, with important details near the center. Without a file, both builders use the Goi development icon. The installed icon comes from the package, independently of `Options.Icon`.
+
+Android includes five legacy densities and an adaptive icon for API 26+. Use full-bleed opaque artwork for consistent results under launcher masks. The TV banner is separate.
+
 ## Setup
 
 These commands use a Linux x86_64 host. Install Go 1.27.4 or newer and a full JDK (tested with 21). Use Android Studio's **SDK Manager** to install:

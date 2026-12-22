@@ -14,6 +14,8 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+
+	"github.com/loissascha/goi/internal/appicon"
 )
 
 //go:embed entry.go.txt
@@ -35,6 +37,7 @@ func main() {
 	log.SetFlags(0)
 	id := flag.String("id", "io.goi.demo", "simulator bundle identifier")
 	name := flag.String("name", "Goi", "app name on the Home Screen")
+	icon := flag.String("icon", "", "square PNG launcher icon (default Goi)")
 	out := flag.String("o", "", "new output .app directory (default Goi.app, temporary with -run)")
 	run := flag.Bool("run", false, "install and launch on the booted simulator")
 	mic := flag.String("microphone", "", "microphone permission explanation (omit to disable)")
@@ -45,7 +48,7 @@ func main() {
 		flag.Usage()
 		log.Fatal("expected one main package")
 	}
-	if err := build(flag.Arg(0), *id, *name, *out, *run, permissions{*mic, *camera, *background}); err != nil {
+	if err := build(flag.Arg(0), *id, *name, *out, *icon, *run, permissions{*mic, *camera, *background}); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -139,7 +142,21 @@ func (p permissions) apply(info string) (string, error) {
 	return strings.Replace(info, "<dict>", "<dict>\n"+b.String(), 1), nil
 }
 
-func build(pkg, id, name, out string, launch bool, p permissions) error {
+func iconCatalog(dir, icon string) (string, error) {
+	src, err := appicon.Load(icon)
+	if err != nil {
+		return "", err
+	}
+	catalog := filepath.Join(dir, "Assets.xcassets")
+	set := filepath.Join(catalog, "AppIcon.appiconset")
+	if err := appicon.Write(filepath.Join(set, "Icon.png"), src, 1024, true); err != nil {
+		return "", err
+	}
+	const contents = `{"images":[{"filename":"Icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"goi","version":1}}`
+	return catalog, os.WriteFile(filepath.Join(set, "Contents.json"), []byte(contents), 0644)
+}
+
+func build(pkg, id, name, out, icon string, launch bool, p permissions) error {
 	info, err := bundleInfo(id, name)
 	if err != nil {
 		return err
@@ -177,6 +194,10 @@ func build(pkg, id, name, out string, launch bool, p permissions) error {
 		return err
 	}
 	const target = "arm64-apple-ios15.0-simulator"
+	catalog, err := iconCatalog(dir, icon)
+	if err != nil {
+		return err
+	}
 	env := append(os.Environ(), "GOOS=ios", "GOARCH=arm64", "CGO_ENABLED=1",
 		"CC=xcrun --sdk iphonesimulator clang -target "+target)
 	if err := archive(dir, pkg, env); err != nil {
@@ -192,6 +213,20 @@ func build(pkg, id, name, out string, launch bool, p permissions) error {
 	}
 	if err := os.WriteFile(filepath.Join(app, "Info.plist"), []byte(info), 0644); err != nil {
 		return err
+	}
+	partial := filepath.Join(dir, "icons.plist")
+	compiler := command(nil, "xcrun", "actool", "--platform", "iphonesimulator", "--minimum-deployment-target", "15.0",
+		"--target-device", "iphone", "--target-device", "ipad", "--app-icon", "AppIcon", "--output-partial-info-plist", partial,
+		"--compile", app, catalog)
+	if output, err := compiler.Output(); err != nil {
+		return fmt.Errorf("compile app icon: %w\n%s", err, output)
+	}
+	// Use a relative filename in PlistBuddy's command language so user paths
+	// with spaces or quotes never need to be interpreted as commands.
+	merge := command(nil, "/usr/libexec/PlistBuddy", "-c", "Merge icons.plist", filepath.Join(app, "Info.plist"))
+	merge.Dir = dir
+	if err := merge.Run(); err != nil {
+		return fmt.Errorf("merge app icon metadata: %w", err)
 	}
 	if err := run(nil, "xcrun", "--sdk", "iphonesimulator", "clang", "-target", target,
 		"-fobjc-arc", src, filepath.Join(dir, "app.a"), "-framework", "UIKit", "-framework", "QuartzCore",

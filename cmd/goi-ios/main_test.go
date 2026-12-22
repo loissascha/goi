@@ -1,11 +1,32 @@
 package main
 
 import (
+	"encoding/json"
 	"encoding/xml"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/loissascha/goi/internal/appicon"
 )
+
+func TestIconCatalog(t *testing.T) {
+	catalog, err := iconCatalog(t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := filepath.Join(catalog, "AppIcon.appiconset")
+	data, err := os.ReadFile(filepath.Join(set, "Contents.json"))
+	if err != nil || !json.Valid(data) {
+		t.Fatal(err, string(data))
+	}
+	icon, err := appicon.Load(filepath.Join(set, "Icon.png"))
+	if err != nil || icon.Bounds().Dx() != 1024 {
+		t.Fatal(err)
+	}
+}
 
 func TestBundleInfo(t *testing.T) {
 	const id, name = "io.goi.test", "Ü & <BUNDLE_ID>"

@@ -23,6 +23,7 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     {{- end}}
     <application android:label="{{.Name}}" android:debuggable="true"
+        android:icon="@mipmap/goi_icon"
         {{- if .HTTPHost}}
         android:networkSecurityConfig="@xml/network"
         {{- end}}

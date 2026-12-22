@@ -26,6 +26,8 @@
 
 ## Shipping and automation
 
-- [ ] **Production APKs.** Add configurable version codes, display versions, launcher icons and a non-debuggable manifest. Support release signing with external keys. Verify the signer, 16 KB page compatibility and updates that retain app data.
+- [x] **Launcher icons.** `goi-android -icon` and `goi-ios -icon` accept the same square PNG. Verified a white diamond on pink in the API 35 emulator launcher and the iOS 27.3 simulator Home Screen. The APK includes adaptive and legacy artwork. See [launcher icon](android.md#launcher-icon).
+
+- [ ] **Production APKs.** Add configurable version codes, display versions and a non-debuggable manifest. Support release signing with external keys. Verify the signer, 16 KB page compatibility and updates that retain app data.
 - [ ] **Google Play.** Generate upload-signed Android App Bundles and verify installation via an internal test track. Follow the [release checklist](android-release.md).
 - [ ] **Android CI.** Build both default ABIs and opt-in `armeabi-v7a` from a clean application module. Inspect permissions, signing and alignment. Exercise launch, touch, rotation, text editing, clipboard and persistence on an emulator. Keep live Internet checks opt-in.
