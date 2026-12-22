@@ -4,6 +4,7 @@ package main
 import (
 	_ "embed"
 	"encoding/json"
+	"encoding/xml"
 	"flag"
 	"fmt"
 	"log"
@@ -27,13 +28,14 @@ var plist string
 func main() {
 	log.SetFlags(0)
 	id := flag.String("id", "io.goi.demo", "simulator bundle identifier")
+	name := flag.String("name", "Goi", "app name on the Home Screen")
 	out := flag.String("o", "", "new output .app directory (default Goi.app, temporary with -run)")
 	run := flag.Bool("run", false, "install and launch on the booted simulator")
 	flag.Parse()
 	if flag.NArg() != 1 {
-		log.Fatal("usage: goi-ios [-id io.example.app] [-o Demo.app] [-run] ./path/to/main")
+		log.Fatal("usage: goi-ios [-id io.example.app] [-name Demo] [-o Demo.app] [-run] ./path/to/main")
 	}
-	if err := build(flag.Arg(0), *id, *out, *run); err != nil {
+	if err := build(flag.Arg(0), *id, *name, *out, *run); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -85,9 +87,24 @@ func archive(dir, pkg string, env []string) error {
 
 var bundleID = regexp.MustCompile(`^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$`)
 
-func build(pkg, id, out string, launch bool) error {
+func bundleInfo(id, name string) (string, error) {
 	if !bundleID.MatchString(id) {
-		return fmt.Errorf("invalid bundle identifier %q", id)
+		return "", fmt.Errorf("invalid bundle identifier %q", id)
+	}
+	if strings.TrimSpace(name) == "" {
+		return "", fmt.Errorf("empty app name")
+	}
+	var escaped strings.Builder
+	if err := xml.EscapeText(&escaped, []byte(name)); err != nil {
+		return "", err
+	}
+	return strings.NewReplacer("BUNDLE_ID", id, "APP_NAME", escaped.String()).Replace(plist), nil
+}
+
+func build(pkg, id, name, out string, launch bool) error {
+	info, err := bundleInfo(id, name)
+	if err != nil {
+		return err
 	}
 	if runtime.GOOS != "darwin" || runtime.GOARCH != "arm64" {
 		return fmt.Errorf("goi-ios currently requires an Apple silicon Mac with Xcode")
@@ -131,7 +148,6 @@ func build(pkg, id, out string, launch bool) error {
 	if err := os.Mkdir(app, 0755); err != nil {
 		return err
 	}
-	info := strings.ReplaceAll(plist, "BUNDLE_ID", id)
 	if err := os.WriteFile(filepath.Join(app, "Info.plist"), []byte(info), 0644); err != nil {
 		return err
 	}

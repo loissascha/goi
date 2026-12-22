@@ -21,7 +21,7 @@ For each pass record revision, OS, backend, device or emulator, permissions, rep
 
 ## iOS prototype
 
-The [UIKit port](ios.md) shares the mobile frame loop and touch handling with Android. On the iPhone 18 Pro simulator with iOS 27.3, the user confirmed checklist taps, reset, typing and double-click word selection. Synthetic drags exercised selection handles. The [iOS checklist](ios-todos.md) prioritizes the native edit menu and clipboard, then lifecycle checks and iPhone deployment. iOS media support remains open.
+The [UIKit port](ios.md) shares the mobile frame loop and touch handling with Android. On the iPhone 18 Pro simulator with iOS 27.3, the user confirmed checklist taps, reset, typing and double-click word selection. Synthetic checks exercised selection handles, the edit menu and a private pasteboard. The [iOS checklist](ios-todos.md) prioritizes cross-app clipboard exchange, lifecycle checks and iPhone deployment. iOS media support remains open.
 
 ## Android first
 

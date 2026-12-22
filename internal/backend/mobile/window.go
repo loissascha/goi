@@ -69,6 +69,7 @@ type request struct {
 
 var active atomic.Pointer[Window]
 var redraw = make(chan struct{}, 1)
+var mainCalls <-chan func() // UIKit services requested from inside a frame
 
 // Coalesce wakes until the native notifier requests another draw.
 func wake() {
@@ -88,7 +89,14 @@ func dispatch(fn func(*Window) (bool, error)) {
 	r := request{fn, make(chan struct{})}
 	select {
 	case w.requests <- r:
-		<-r.ack
+		for {
+			select {
+			case <-r.ack:
+				return
+			case call := <-mainCalls:
+				call()
+			}
+		}
 	case <-w.done:
 	}
 }

@@ -3,13 +3,45 @@
 #include "app.h"
 
 extern void GoiWait(void);
+extern void GoiService(void);
 extern void GoiTouch(int kind, long long id, float x, float y);
 extern void GoiText(const char *text, int length);
 extern int GoiDraw(void *pixels, int width, int height, float scale, int fresh, float handles[6]);
 
-enum { Again = 1, Editor = 2, ShowIME = 8, PixelsChanged = 128 };
+enum { Again = 1, Editor = 2, ShowIME = 8, PixelsChanged = 128,
+       Selected = 256, HasText = 512, Password = 1024, ReadOnly = 2048 };
 
-@interface GoiView : UIView <UIKeyInput>
+void GoiSchedule(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{ GoiService(); });
+}
+
+// Called on the UIKit thread. A negative length requests a read. Never
+// inspect the clipboard contents while deciding whether to show Paste.
+int GoiClipboard(const void *src, int length, void **out, int limit) {
+    @autoreleasepool {
+        UIPasteboard *board = UIPasteboard.generalPasteboard;
+        if (length >= 0) {
+            NSString *text = length ? [[NSString alloc] initWithBytes:src length:length
+                                              encoding:NSUTF8StringEncoding] : @"";
+            if (!text) return -1;
+            NSInteger before = board.changeCount;
+            board.string = text;
+            return board.changeCount != before ? 0 : -1;
+        }
+        NSString *text = board.string;
+        if (!text) return -2;
+        NSUInteger size = [text lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+        if (size > limit) return -1;
+        if (size) {
+            *out = malloc(size);
+            if (!*out) return -1;
+            memcpy(*out, text.UTF8String, size);
+        }
+        return (int)size;
+    }
+}
+
+@interface GoiView : UIView <UIKeyInput, UIEditMenuInteractionDelegate>
 @property(nonatomic, strong) CADisplayLink *link;
 @property(nonatomic) BOOL active;
 @end
@@ -22,6 +54,76 @@ enum { Again = 1, Editor = 2, ShowIME = 8, PixelsChanged = 128 };
     __weak UITouch *_drag;
     int _endpoint;
     CGPoint _offset;
+    int _edit;
+    BOOL _held, _requestMenu;
+    CGRect _anchor;
+    UIEditMenuInteraction *_menu API_AVAILABLE(ios(16.0));
+}
+
+- (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
+    BOOL writable = (_edit & Editor) && !(_edit & ReadOnly);
+    BOOL copyable = (_edit & Selected) && !(_edit & Password);
+    if (action == @selector(copy:)) return copyable;
+    if (action == @selector(cut:)) return copyable && writable;
+    if (action == @selector(paste:)) return writable && UIPasteboard.generalPasteboard.hasStrings;
+    if (action == @selector(selectAll:)) return (_edit & HasText) != 0;
+    return [super canPerformAction:action withSender:sender];
+}
+
+- (void)dismissEditMenu {
+    _requestMenu = NO;
+    if (@available(iOS 16, *)) [_menu dismissMenu];
+    else [UIMenuController.sharedMenuController hideMenuFromView:self];
+}
+
+- (void)editAction:(int)action {
+    [self dismissEditMenu];
+    GoiTouch(11, action, 0, 0);
+    _requestMenu = action == 4;
+    self.link.paused = NO;
+}
+- (void)cut:(id)sender { [self editAction:1]; }
+- (void)copy:(id)sender { [self editAction:2]; }
+- (void)paste:(id)sender { [self editAction:3]; }
+- (void)selectAll:(id)sender { [self editAction:4]; }
+
+- (CGRect)editMenuInteraction:(UIEditMenuInteraction *)interaction
+   targetRectForConfiguration:(UIEditMenuConfiguration *)configuration API_AVAILABLE(ios(16.0)) {
+    return _anchor;
+}
+
+- (void)updateMenu:(float *)points {
+    CGRect anchor = CGRectNull;
+    for (int i = 0; i <= 3; i += 3) {
+        if (points[i+2] > 0) {
+            anchor = CGRectUnion(anchor, CGRectMake(points[i], points[i+1], 1, points[i+2]));
+        }
+    }
+    BOOL moved = !CGRectEqualToRect(_anchor, anchor);
+    _anchor = anchor;
+    if (CGRectIsNull(anchor)) {
+        if (moved) [self dismissEditMenu];
+        _requestMenu = NO;
+        return;
+    }
+    if (!_requestMenu) {
+        if (moved) {
+            if (@available(iOS 16, *)) [_menu updateVisibleMenuPositionAnimated:NO];
+        }
+        return;
+    }
+    _requestMenu = NO;
+    if (@available(iOS 16, *)) {
+        if (!_menu) {
+            _menu = [[UIEditMenuInteraction alloc] initWithDelegate:self];
+            [self addInteraction:_menu];
+        }
+        CGPoint center = CGPointMake(CGRectGetMidX(anchor), CGRectGetMidY(anchor));
+        [_menu presentEditMenuWithConfiguration:
+            [UIEditMenuConfiguration configurationWithIdentifier:nil sourcePoint:center]];
+    } else {
+        [UIMenuController.sharedMenuController showMenuFromView:self rect:anchor];
+    }
 }
 
 - (CGPoint)knob:(int)i {
@@ -91,7 +193,9 @@ enum { Again = 1, Editor = 2, ShowIME = 8, PixelsChanged = 128 };
     }
     float handles[6];
     int flags = GoiDraw(_pixels.mutableBytes, w, h, scale, fresh, handles);
-    [self updateHandles:handles];
+    if ((flags & Selected) && !(_edit & Selected) && !_held) _requestMenu = YES;
+    _edit = flags;
+    [self updateHandles:(flags & Selected) ? handles : (float[6]){0}];
     if (flags & Again) link.paused = NO;
     if (flags & PixelsChanged) {
         NSData *snapshot = [_pixels copy];
@@ -107,11 +211,13 @@ enum { Again = 1, Editor = 2, ShowIME = 8, PixelsChanged = 128 };
     }
     if (flags & ShowIME) [self becomeFirstResponder];
     if (!(flags & Editor)) [self resignFirstResponder];
+    [self updateMenu:handles];
 }
 
 - (BOOL)canBecomeFirstResponder { return YES; }
-- (BOOL)hasText { return YES; }
+- (BOOL)hasText { return (_edit & HasText) != 0; }
 - (void)insertText:(NSString *)text {
+    [self dismissEditMenu];
     GoiText(text.UTF8String, (int)[text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]);
     self.link.paused = NO;
 }
@@ -120,21 +226,30 @@ enum { Again = 1, Editor = 2, ShowIME = 8, PixelsChanged = 128 };
 - (void)send:(NSSet<UITouch *> *)touches kind:(int)kind {
     for (UITouch *touch in touches) {
         CGPoint p = [touch locationInView:self];
+        if (kind == 0) [self dismissEditMenu];
         if (_drag) {
             if (touch != _drag) continue;
             if (kind == 2 || kind == 1) {
                 GoiTouch(10, _endpoint, p.x + _offset.x, p.y + _offset.y);
             }
-            if (kind == 1 || kind == 3) _drag = nil;
+            if (kind == 1 || kind == 3) {
+                _drag = nil;
+                _requestMenu = kind == 1;
+            }
             continue;
         }
         if (kind == 0 && [self beginDrag:touch at:p]) continue;
         GoiTouch(kind, (long long)(uintptr_t)(__bridge void *)touch, p.x, p.y);
+        if (kind == 1 || kind == 3) {
+            _requestMenu = kind == 1 && _held;
+            _held = NO;
+        }
     }
     if (self.active) self.link.paused = NO;
 }
 - (void)hold:(UILongPressGestureRecognizer *)gesture {
     if (gesture.state == UIGestureRecognizerStateBegan && !_drag) {
+        _held = YES;
         GoiTouch(9, 0, 0, 0);
         self.link.paused = NO;
     }
@@ -198,6 +313,7 @@ static GoiView *canvas;
     canvas.link.paused = NO;
 }
 - (void)sceneWillResignActive:(UIScene *)scene {
+    [canvas dismissEditMenu];
     canvas.active = NO;
     canvas.link.paused = YES;
     GoiTouch(4, 0, 0, 0);

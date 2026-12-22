@@ -10,6 +10,17 @@ import (
 	"unsafe"
 
 	"github.com/loissascha/goi/internal/backend"
+	"github.com/loissascha/goi/internal/iosui"
+)
+
+func init() { mainCalls = iosui.Calls }
+
+// Edit state shared with GoiView. Keep the text itself in Go.
+const (
+	selected = 1 << (8 + iota)
+	hasText
+	password
+	readOnly
 )
 
 //export GoiWait
@@ -44,7 +55,7 @@ func GoiText(data *C.char, length C.int) {
 //export GoiDraw
 func GoiDraw(p unsafe.Pointer, width, height C.int, scale C.float, fresh C.int, handles *C.float) C.int {
 	// Each endpoint is (x, top, height) in UIKit points. A zero height
-	// hides a clipped endpoint, or both endpoints for an empty selection.
+	// hides a clipped endpoint. Start doubles as the menu anchor at a caret.
 	points := unsafe.Slice(handles, 6)
 	clear(points)
 	w, h := int(width), int(height)
@@ -58,11 +69,22 @@ func GoiDraw(p unsafe.Pointer, width, height C.int, scale C.float, fresh C.int, 
 		var err error
 		flags, closed, err = win.frame(dst, float32(scale), fresh != 0, true, time.Now())
 		if !closed && err == nil {
-			if h := win.Input.TextHandles(); h.Selected {
-				for i, v := range h.Start {
-					points[i] = C.float(v * win.Scale)
-					points[i+3] = C.float(h.End[i] * win.Scale)
-				}
+			h := win.Input.TextHandles()
+			if h.Selected {
+				flags |= selected
+			}
+			if h.HasText {
+				flags |= hasText
+			}
+			if h.Password {
+				flags |= password
+			}
+			if h.ReadOnly {
+				flags |= readOnly
+			}
+			for i, v := range h.Start {
+				points[i] = C.float(v * win.Scale)
+				points[i+3] = C.float(h.End[i] * win.Scale)
 			}
 		}
 		return closed, err

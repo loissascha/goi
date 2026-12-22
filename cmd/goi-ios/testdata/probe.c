@@ -1,6 +1,7 @@
 #include "app.h"
 #include <assert.h>
 #include <pthread.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -8,6 +9,26 @@ extern void GoiWait(void);
 extern void GoiTouch(int, long long, float, float);
 extern void GoiText(const char *, int);
 extern int GoiDraw(void *, int, int, float, int, float[6]);
+
+// This driver has no UIKit run loop. All clipboard work here must run
+// synchronously on the thread waiting for the frame, never the Go worker.
+static pthread_t ui;
+static char clipboard[128];
+static int failWrite, reads;
+void GoiSchedule(void) {}
+int GoiClipboard(const void *src, int length, void **out, int limit) {
+    assert(pthread_equal(ui, pthread_self()));
+    if (length >= 0) {
+        if (failWrite) return -1;
+        assert(length < sizeof clipboard);
+        memcpy(clipboard, src, length);
+        clipboard[length] = 0;
+        return 0;
+    }
+    reads++;
+    *out = strdup(clipboard);
+    return (int)strlen(clipboard);
+}
 
 static float handles[6];
 static int draw(void *pixels, int width, int height, float scale, int fresh) {
@@ -21,6 +42,7 @@ static void *start(void *unused) {
 
 int main(int argc, char **argv) {
     alarm(15);
+    ui = pthread_self();
     pthread_t thread;
     assert(!pthread_create(&thread, NULL, start, NULL));
     GoiWait();
@@ -48,8 +70,8 @@ int main(int argc, char **argv) {
         assert(draw(pixels, 840, 680, 2, 0) & 128);
         assert(!memcmp(initial + offset, pixels + offset, sizeof pixels - offset));
         GoiText("one été three", sizeof("one été three") - 1);
-        draw(pixels, 840, 680, 2, 0);
-        assert(!handles[2] && !handles[5]);
+        flags = draw(pixels, 840, 680, 2, 0);
+        assert((flags & 512) && !(flags & 256) && handles[2] && !handles[5]);
         for (int i = 0; i < 2; i++) {
             GoiTouch(0, 1, 72, 39);
             GoiTouch(1, 1, 72, 39);
@@ -57,6 +79,9 @@ int main(int argc, char **argv) {
         }
         float left = handles[0], right = handles[3];
         assert(handles[2] > 0 && handles[5] > 0 && left < 72 && right > 72);
+        GoiTouch(11, 2, 0, 0);
+        assert(draw(pixels, 840, 680, 2, 0) & 256);
+        assert(!strcmp(clipboard, "été") && !reads);
         GoiTouch(10, -1, 25, handles[1] + handles[2]/2);
         draw(pixels, 840, 680, 2, 0);
         assert(handles[0] < left && handles[3] == right);
@@ -64,10 +89,22 @@ int main(int argc, char **argv) {
         GoiTouch(10, 1, 240, handles[4] + handles[5]/2);
         draw(pixels, 840, 680, 2, 0);
         assert(handles[0] == left && handles[3] > right);
-        GoiText("\b", 1);
-        draw(pixels, 840, 680, 2, 0);
-        assert(!handles[2] && !handles[5]);
+        failWrite = 1;
+        GoiTouch(11, 1, 0, 0);
+        assert(draw(pixels, 840, 680, 2, 0) & 256);
+        assert(!strcmp(clipboard, "été"));
+        failWrite = 0;
+        GoiTouch(11, 1, 0, 0);
+        assert(!(draw(pixels, 840, 680, 2, 0) & (256|512)));
+        assert(!strcmp(clipboard, "one été three") && !reads);
         assert(!memcmp(initial + offset, pixels + offset, sizeof pixels - offset));
+        GoiTouch(11, 3, 0, 0);
+        assert(draw(pixels, 840, 680, 2, 0) & 512);
+        assert(reads == 1);
+        GoiTouch(11, 4, 0, 0);
+        assert(draw(pixels, 840, 680, 2, 0) & 256);
+        GoiText("\b", 1);
+        assert(!(draw(pixels, 840, 680, 2, 0) & 512));
     }
     GoiTouch(4, 0, 0, 0);
     assert(draw(pixels, 680, 840, 2, 1) & 128);

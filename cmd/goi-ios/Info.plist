@@ -4,7 +4,8 @@
 <dict>
     <key>CFBundleExecutable</key><string>Goi</string>
     <key>CFBundleIdentifier</key><string>BUNDLE_ID</string>
-    <key>CFBundleName</key><string>Goi</string>
+    <key>CFBundleName</key><string>APP_NAME</string>
+    <key>CFBundleDisplayName</key><string>APP_NAME</string>
     <key>CFBundleSupportedPlatforms</key><array><string>iPhoneSimulator</string></array>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleVersion</key><string>1</string>

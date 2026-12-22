@@ -34,6 +34,9 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## iOS prototype
 
+- [x] 2026-12-22, `goiios` software after `f13bbeb`, iPhone 18 Pro simulator, iOS 27.3. User confirmed Copy, Paste and scrolling inside a long text area in [Text Counter](ios.md#editing-and-clipboard). The other clipboard endpoint was not specified. No Pici workaround removed.
+- [x] 2026-12-22, `goiios` software after `f13bbeb`, iPhone 18 Pro simulator, iOS 27.3. [Text Counter](ios.md#editing-and-clipboard) previously showed selection handles without edit actions. A temporary UIKit host invoked Copy, Select All, Cut and Paste with `one été three` on a private pasteboard. Screenshots confirmed the system menu on a selection and Paste at an empty caret. `TestBridge/startertext` used a C stub to check main-thread calls, no early reads and preservation after a failed cut. No Pici workaround removed.
+- [ ] Verify menu actions manually between Text Counter and a non-Goi app, including permission denial, password and read-only menus, iOS 15 fallback and a physical iPhone.
 - [x] 2026-12-22, `goiios` software after `f55c5f2`, iPhone 18 Pro simulator, iOS 27.3. User confirmed checklist taps, reset, basic typing and word selection by double-click. [Text Counter](ios.md) highlighted words without handles. A temporary UIKit test host sent synthetic double-taps and drags through the view, expanding `été` to `one été three`; a screenshot confirmed both handles. `TestBridge/startertext` checked each fixed endpoint and deletion. No Pici workaround removed.
 - [ ] Repeat both handle drags manually, try long press and multiline selection, rotate with the keyboard open and return from Home. Check on a physical iPhone.
 

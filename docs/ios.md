@@ -21,18 +21,28 @@ xcrun simctl list devices booted
 From the repository root:
 
 ```sh
-go run ./cmd/goi-ios -run -id io.goi.checklist ./examples/starterchecklist
-go run ./cmd/goi-ios -run -id io.goi.counter ./examples/startertext
+go run ./cmd/goi-ios -run -id io.goi.checklist -name Checklist ./examples/starterchecklist
+go run ./cmd/goi-ios -run -id io.goi.counter -name 'Text Counter' ./examples/startertext
+go run ./cmd/goi-ios -run -id io.goi.tasks -name Tasks ./examples/todo
+go run ./cmd/goi-ios -run -id io.goi.showcase -name Showcase ./examples/showcase
 ```
 
 1. In Checklist, tap two rows. Check the count and progress bar, rotate, return from Home and tap **Start over**. Check that the safe area stays clear and taps still line up.
 2. In the counter, tap the draft. Disconnect Simulator's hardware keyboard if needed. Type `one été three`, double-click or hold `été`, then drag the upper and lower blue handles to select the entire line. Delete it, add two lines, then hide the keyboard. Check the counter and available height as the keyboard moves.
 
-`-run` installs a temporary ad hoc signed simulator bundle and launches it. Use a distinct `-id` per app; reinstalling the same identifier replaces that simulator app. To keep the bundle, specify a new path with `-o Checklist.app`. Without `-run` the default output is `Goi.app`.
+`-run` installs a temporary ad hoc signed simulator bundle and launches it. Use a distinct `-id` per app; reinstalling the same identifier replaces that simulator app. `-name` sets the Home Screen label (default `Goi`). To keep the bundle, specify a new path with `-o Checklist.app`. Without `-run` the default output is `Goi.app`.
+
+## Editing and clipboard
+
+Double-tap a word or hold in a field to request the system edit menu. Drag either blue handle to change the selection. Cut and Copy require a selection outside a password field. Read-only fields disallow Cut and Paste. Hold in an empty editable field to paste text. The menu checks for a string without reading its contents.
+
+`desktop.ReadText` and `desktop.WriteText` use the general iOS pasteboard. Use a worker with a context deadline for explicit clipboard operations. Read only on a user request: iOS may ask permission to paste from another app. Image and file clipboard formats are unsupported.
+
+To check interoperability, copy `one été three` from Text Counter into another app, edit it there and paste back. Also try denying paste permission and confirm the draft stays intact. The [automated checks](editor-followups.md#ios-prototype) use an isolated pasteboard.
 
 ## Scope and validation
 
-UIKit owns the main thread, one scene, the display link and a retained RGBA bitmap. The shared mobile loop runs layout and input on the goroutine that called `goi.Run`. UIKit supplies touches in points and the display scale separately. `UIKeyInput` handles committed text, Return and Backspace. The view draws draggable range handles using Goi's editor geometry. Marked text, the edit menu, clipboard integration, VoiceOver, native media, document services and GPU acceleration remain open.
+UIKit owns the main thread, one scene, the display link and a retained RGBA bitmap. The shared mobile loop runs layout and input on the goroutine that called `goi.Run`. UIKit supplies touches in points and the display scale separately. `UIKeyInput` handles committed text, Return and Backspace. The view draws draggable range handles using Goi's editor geometry. Marked text, VoiceOver, native media, document services and GPU acceleration remain open.
 
 On Apple silicon with the command-line tools, the following check uses `GOOS=ios` with **macOS C objects** and a C test driver. It exercises startup, a retained frame, taps, progress and counter changes, Unicode deletion and resizing. The linker may warn that it assumes macOS for `go.o`. This test never loads UIKit.
 
