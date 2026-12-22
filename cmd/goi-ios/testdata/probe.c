@@ -6,6 +6,9 @@
 #include <unistd.h>
 
 extern void GoiWait(void);
+extern void GoiPreferences(int,float);
+extern char *GoiAccessibility(float *);
+extern int GoiAccessibleAction(const char *,int,const char *);
 extern void GoiSuspend(int);
 extern int GoiKey(int,int);
 extern void GoiTouch(int, long long, float, float);
@@ -51,6 +54,33 @@ int main(int argc, char **argv) {
     assert(!pthread_create(&thread, NULL, start, NULL));
     GoiWait();
     static unsigned char pixels[840 * 680 * 4], initial[sizeof pixels];
+    if (!strcmp(argv[1],"accessibility")) {
+        static unsigned char screen[840 * 1800 * 4];
+        float scale = 0;
+        draw(screen,840,1800,2,1);
+        char *snapshot = GoiAccessibility(&scale);
+        assert(snapshot && strstr(snapshot,"High contrast") && strstr(snapshot,"Image title"));
+        free(snapshot);
+        assert(scale == 1 && !GoiAccessibility(&scale));
+        assert(!GoiAccessibleAction("notes",5,"focus")); // disabled
+        assert(GoiAccessibleAction("format",6,"increment"));
+        draw(screen,840,1800,2,0);
+        snapshot = GoiAccessibility(&scale);
+        assert(snapshot && strstr(snapshot,"unavailable for PNG"));
+        free(snapshot);
+        assert(GoiAccessibleAction("review",6,"activate"));
+        draw(screen,840,1800,2,0);
+        draw(screen,840,1800,2,0);
+        snapshot = GoiAccessibility(&scale);
+        assert(snapshot && strstr(snapshot,"Approve") && !strstr(snapshot,"High contrast"));
+        free(snapshot);
+        assert(!GoiAccessibleAction("contrast",8,"activate"));
+        GoiPreferences(1,1.5);
+        draw(screen,840,1800,2,0);
+        free(GoiAccessibility(&scale));
+        assert(scale == 1.5);
+        return 0;
+    }
     assert(draw(pixels, 840, 680, 2, 1) & 128);
     assert(memcmp(initial, pixels, sizeof pixels));
     memcpy(initial, pixels, sizeof pixels);

@@ -1,0 +1,73 @@
+extern char *GoiAccessibility(float *scale);
+extern int GoiAccessibleAction(const char *identifier, int length, const char *action);
+
+@interface GoiElement : UIAccessibilityElement
+@property(nonatomic,copy) NSString *widget;
+@property(nonatomic,copy) NSString *role;
+@property(nonatomic,copy) NSArray *actions;
+@property(nonatomic) BOOL editable;
+@end
+
+@implementation GoiElement
+- (BOOL)send:(NSString *)action {
+    if (![self.actions containsObject:action]) return NO;
+    NSData *key = [self.widget dataUsingEncoding:NSUTF8StringEncoding];
+    if (!GoiAccessibleAction(key.bytes,(int)key.length,action.UTF8String)) return NO;
+    if (self.editable) [canvas becomeFirstResponder];
+    canvas.link.paused = NO;
+    return YES;
+}
+- (BOOL)accessibilityActivate {
+    return [self send:[self.actions containsObject:@"activate"] ? @"activate" : @"focus"];
+}
+- (void)accessibilityIncrement { [self send:@"increment"]; }
+- (void)accessibilityDecrement { [self send:@"decrement"]; }
+@end
+
+static void updateAccessibility(UIView *view) {
+    static float scale;
+    char *data = GoiAccessibility(&scale);
+    if (!data) return;
+    NSData *json = [NSData dataWithBytesNoCopy:data length:strlen(data) freeWhenDone:YES];
+    NSDictionary *snapshot = [NSJSONSerialization JSONObjectWithData:json options:0 error:nil];
+    NSArray *nodes = snapshot[@"Nodes"];
+    if (![nodes isKindOfClass:NSArray.class]) nodes = @[];
+    // Keep objects stable so changing a value does not reset VoiceOver focus.
+    NSMutableDictionary *old = [NSMutableDictionary dictionary];
+    for (GoiElement *element in view.accessibilityElements) old[element.widget] = element;
+    NSMutableArray *elements = [NSMutableArray array];
+    for (NSDictionary *n in nodes) {
+        if ([n[@"Hidden"] boolValue]) continue;
+        NSString *widget = n[@"ID"], *role = n[@"Role"];
+        GoiElement *element = old[widget];
+        if (![element.role isEqual:role]) {
+            element = [[GoiElement alloc] initWithAccessibilityContainer:view];
+            element.widget = widget;
+            element.role = role;
+        }
+        element.accessibilityFrameInContainerSpace = CGRectMake([n[@"X"] floatValue]*scale,
+            [n[@"Y"] floatValue]*scale,[n[@"Width"] floatValue]*scale,[n[@"Height"] floatValue]*scale);
+        element.actions = [n[@"Actions"] isKindOfClass:NSArray.class] ? n[@"Actions"] : @[];
+        element.accessibilityLabel = [n[@"Name"] length] ? n[@"Name"] : role;
+        element.accessibilityHint = n[@"Description"];
+        element.accessibilityValue = [n[@"Password"] boolValue] ? nil : n[@"Value"];
+        element.editable = ([role isEqual:@"text"] || [role isEqual:@"textarea"]) && ![n[@"ReadOnly"] boolValue];
+        UIAccessibilityTraits traits = UIAccessibilityTraitNone;
+        if ([role isEqual:@"label"] || [role isEqual:@"status"]) traits |= UIAccessibilityTraitStaticText;
+        else if ([role isEqual:@"slider"] || [role isEqual:@"tabs"]) traits |= UIAccessibilityTraitAdjustable;
+        else if ([role isEqual:@"checkbox"] || [role isEqual:@"switch"] || [role isEqual:@"radio"]) {
+            traits |= UIAccessibilityTraitButton;
+            if ([n[@"Checked"] boolValue]) traits |= UIAccessibilityTraitSelected;
+            element.accessibilityValue = [n[@"Mixed"] boolValue] ? @"Mixed" : [n[@"Checked"] boolValue] ? @"On" : @"Off";
+        } else if (element.editable || [role isEqual:@"button"]) traits |= UIAccessibilityTraitButton;
+        if ([n[@"Disabled"] boolValue]) traits |= UIAccessibilityTraitNotEnabled;
+        element.accessibilityTraits = traits;
+        [elements addObject:element];
+    }
+    BOOL changed = ![view.accessibilityElements isEqual:elements];
+    view.isAccessibilityElement = NO;
+    view.accessibilityViewIsModal = [snapshot[@"Modal"] boolValue];
+    view.accessibilityElements = elements;
+    if (changed && UIAccessibilityIsVoiceOverRunning())
+        UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification,nil);
+}

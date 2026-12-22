@@ -10,7 +10,7 @@ import (
 )
 
 func main() {
-	reader := flag.Bool("screen-reader", goi.Backend == "goiweb", "Expose the preview to Linux AT-SPI or browser accessibility clients")
+	reader := flag.Bool("screen-reader", goi.Backend == "goiweb" || goi.Backend == "goiios", "Expose the preview to screen readers")
 	flag.Parse()
 	standard, contrast := goi.Dark(), goi.HighContrast()
 	var prefs goi.AccessibilityOptions

@@ -39,6 +39,14 @@ Call `SetAccessibility` before laying out controls each frame. Columns, scoped c
 - Give each field a persistent label. Include keyboard instructions for nonstandard behavior such as an editor that consumes Tab. Esc leaves an indenting editor first; a second Esc can dismiss its dialog.
 - Test forward and reverse traversal, activation with Space or Enter, arrow keys, focus restoration and resizing. Keep a keyboard alternative to pointer gestures. A custom `Widget` receives keyboard activation through `WidgetState.Clicked` unless it reserves the key for another operation.
 
+## iOS VoiceOver
+
+Set `goi.Options{ScreenReader: true}` to expose visible controls as UIKit accessibility elements. The [accessibility example](../examples/accessibility/main.go) opts in. Use `Describe` for controls that need a name. The adapter exposes names, descriptions, values, disabled and selected states, activation and adjustable controls. Password values are omitted. Only the active dialog is exposed while a modal is open.
+
+Run `go run ./cmd/goi-ios -run -name Accessibility -id io.goi.accessibility ./examples/accessibility`. With VoiceOver enabled, toggle **High contrast**, increment **Image format**, check that **JPEG quality** is disabled, then activate **Review export** and **Approve**. Verify spoken labels and focus after dismissal. The bridge exposes a flat control list; popup menu items, individual collection rows and rich text navigation remain outside its coverage.
+
+The iOS backend follows Dynamic Type by scaling the whole interface from 0.8× to 2×, preserving the app and pinch scale. Reduce Motion disables touch inertia. Both preferences are independent of `ScreenReader`.
+
 ## Browser screen reader support
 
 Set `goi.Options{ScreenReader: true}` to expose semantic controls through an ARIA tree alongside the canvas. The [web example](../examples/accessibility/main.go) enables it automatically:

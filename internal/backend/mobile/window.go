@@ -31,6 +31,7 @@ type Window struct {
 	touch             backend.Touch
 	next              time.Time
 	height            float32
+	systemScale       float32
 	editorFlags       int
 	preview           backend.EditorText
 	showKeyboard      bool

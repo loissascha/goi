@@ -9,6 +9,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/loissascha/goi/internal/a11y"
 	"github.com/loissascha/goi/internal/backend"
 	"github.com/loissascha/goi/internal/iosui"
 )
@@ -26,15 +27,36 @@ const (
 //export GoiWait
 func GoiWait() { <-redraw }
 
-//export GoiReduceMotion
-func GoiReduceMotion(enabled C.int) {
-	dispatch(func(w *Window) (bool, error) {
-		w.touch.Reduced = enabled != 0
-		if w.touch.Reduced {
-			w.touch.Coasting = false
-		}
-		return false, nil
-	})
+//export GoiAccessibleAction
+func GoiAccessibleAction(id *C.char, n C.int, action *C.char) C.int {
+	if a11y.IOSAction(C.GoStringN(id, n), C.GoString(action)) {
+		return 1
+	}
+	return 0
+}
+
+var accessibilityScale float32 // published to UIKit by synchronous draw
+
+//export GoiAccessibility
+func GoiAccessibility(scale *C.float) *C.char {
+	data := a11y.IOSSnapshot(accessibilityScale != float32(*scale))
+	*scale = C.float(accessibilityScale)
+	if len(data) == 0 {
+		return nil
+	}
+	return C.CString(string(data))
+}
+
+// UIKit can supply preferences before the Go window is registered.
+var preferences struct {
+	reduced bool
+	scale   float32
+}
+
+//export GoiPreferences
+func GoiPreferences(reduced C.int, scale C.float) {
+	preferences.reduced = reduced != 0
+	preferences.scale = min(2, max(.8, float32(scale)))
 }
 
 // USB HID keyboard usages from UIKey. Printable input and clipboard
@@ -146,8 +168,27 @@ func GoiDraw(p unsafe.Pointer, width, height C.int, scale C.float, fresh C.int, 
 	dispatch(func(win *Window) (bool, error) {
 		var closed bool
 		var err error
+		win.touch.Reduced = preferences.reduced
+		if preferences.reduced {
+			win.touch.Coasting = false
+		}
+		if win.systemScale == 0 {
+			win.systemScale = 1
+		}
+		if preferences.scale > 0 && preferences.scale != win.systemScale {
+			// Scale the entire control so larger text retains its hit area.
+			// Preserve the application's scale and any pinch magnification.
+			factor := preferences.scale / win.systemScale
+			win.Scale *= factor
+			win.touch.Base *= factor
+			win.systemScale = preferences.scale
+			win.touch.Reset()
+			win.Input.CancelDrag()
+			fresh = 1
+		}
 		flags, closed, err = win.frame(dst, float32(scale), fresh != 0, true, time.Now())
 		if !closed && err == nil {
+			accessibilityScale = win.Scale
 			h := win.Input.TextHandles()
 			if h.Selected {
 				flags |= selected

@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/json"
 	"encoding/xml"
@@ -29,6 +30,9 @@ var documents []byte
 
 //go:embed video.m.txt
 var video []byte
+
+//go:embed accessibility.m.txt
+var accessibility []byte
 
 //go:embed Info.plist
 var plist string
@@ -204,7 +208,7 @@ func build(pkg, id, name, out, icon string, launch bool, p permissions) error {
 		return err
 	}
 	src := filepath.Join(dir, "host.m")
-	if err := os.WriteFile(src, append(append(host, documents...), video...), 0600); err != nil {
+	if err := os.WriteFile(src, bytes.Join([][]byte{host, documents, video, accessibility}, []byte("\n")), 0600); err != nil {
 		return err
 	}
 	app := filepath.Join(dir, "Goi.app")

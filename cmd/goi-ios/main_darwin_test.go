@@ -14,7 +14,7 @@ func TestBridge(t *testing.T) {
 	if os.Getenv("GOI_TEST_IOS_BRIDGE") != "1" {
 		t.Skip("set GOI_TEST_IOS_BRIDGE=1 to build and run the native bridge probe")
 	}
-	for _, example := range []string{"starterchecklist", "startertext"} {
+	for _, example := range []string{"starterchecklist", "startertext", "accessibility"} {
 		t.Run(example, func(t *testing.T) { probeExample(t, example) })
 	}
 }

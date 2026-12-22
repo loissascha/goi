@@ -34,6 +34,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## iOS prototype
 
+- [x] 2026-12-22, `goiios` software after `dfc7dca`, iPhone 18 Pro simulator, iOS 27.3. Temporary XCUITest found the High contrast button by name, checked selection, opened Review export, verified the underlying button disappeared from accessibility and activated Approve. `TestBridge/accessibility` checks focus rejection on disabled notes, format adjustment, modal activation and 1.5× scale. Actual speech and rotor behavior need manual checks. No Pici workaround removed.
+
 - [x] 2026-12-22, `goiios` software after `f9acb9d`, iPhone 18 Pro simulator, iOS 27.3. In a separate Go module, select `Goi draft.txt` and `Grüße.goitest` together with `FileDialog{Multiple:true}`. The decomposed `ü` from Files initially failed filename comparison. Composing the display name while retaining the original path fixed the comparison. Verified `Stat`, rejection at 8 MiB minus one byte and byte-for-byte equality at 8 MiB. No Pici workaround removed.
 
 - [x] 2026-12-22, `goiios` software after `f9acb9d`, iPhone 18 Pro simulator, iOS 27.3. `TestBridge/startertext` pasted `one été three`, selected one character with Shift-Left, collapsed with Right and copied `three` with Option-Shift-Left and Copy. The host probe also checked that a canceled touch followed by release never taps. Simulator typing through rotation and Home still passed. No Pici workaround removed.

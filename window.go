@@ -38,7 +38,7 @@ type Options struct {
 	FrameInterval       time.Duration            // Goi Linux, Cocoa and Win32: minimum time between frame starts
 	IdleInterval        time.Duration            // longer interval after unchanged frames; see backend defaults
 	OnDemand            bool                     // Stop periodic draws when idle. Schedule animations with RequestRedrawAt.
-	ScreenReader        bool                     // Opt in to Linux AT-SPI or browser accessibility.
+	ScreenReader        bool                     // Opt in to Linux AT-SPI, iOS VoiceOver or browser accessibility.
 	Library             string                   // SDL3 library path (only with -tags sdl3)
 	OnClose             func(*Renderer)          // release resources before renderer destruction
 	OnCloseRequest      func() bool              // return false to keep the window open; see UI.ConfirmClose
