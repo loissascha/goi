@@ -8,6 +8,57 @@ import (
 	"github.com/loissascha/goi/internal/render/software"
 )
 
+func TestDynamicSearchBar(t *testing.T) {
+	label, query := "Find:", ""
+	var got, want [3]float32
+	var calls, clicks int
+	s, draw := widgetFrames(t, func(u *UI) {
+		calls++
+		c := u.Split(Dynamic(), Flex(1), Dynamic())
+		got = [3]float32{c[0].Width, c[1].Width, c[2].Width}
+		style := LabelStyle{FontSize: 21}
+		left, right := u.MeasureText(label, style).W, u.MeasureText("Go").W+14
+		want = [3]float32{left, u.AvailableWidth() - left - right - 2*u.Theme.Gap, right}
+		if c[2].Button("go", "Go", ButtonStyle{Padding: 7}) {
+			clicks++
+		}
+		c[0].Label(label, style)
+		c[1].TextField("query", "", &query)
+	})
+	draw()
+	if got != want || s.hit(378, 30) != "go" {
+		t.Fatalf("got %v, want %v; targets %+v", got, want, s.targets)
+	}
+	s.send("go", action{click: true})
+	label = "Search files:"
+	draw()
+	draw()
+	if got != want || calls != 4 || clicks != 1 {
+		t.Fatalf("got %v, want %v; calls %d, clicks %d", got, want, calls, clicks)
+	}
+}
+
+func TestFitContentPanel(t *testing.T) {
+	var got, want Rect
+	var enabled bool
+	_, draw := widgetFrames(t, func(u *UI) {
+		u.Box(BoxStyle{Height: u.AvailableHeight(), FitContent: true,
+			HorizontalAlign: AlignCenter, VerticalAlign: AlignMiddle}, func(b *UI) {
+			b.Panel(PanelStyle{Padding: 9}, func(p *UI) {
+				p.Label("A")
+				p.Checkbox("check", "Enable", &enabled)
+				got = p.State("check").Bounds
+			})
+		})
+		width := 10 + 16 + 10 + u.MeasureText("Enable").W + 4
+		want = Rect{X: 200 - width/2, Y: 150 + u.Theme.Gap/2, W: width, H: u.Theme.Height}
+	})
+	draw()
+	if got != want {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}
+
 func TestBoxMeasuredStack(t *testing.T) {
 	calls := 0
 	height := float32(20)

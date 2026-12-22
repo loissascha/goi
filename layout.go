@@ -32,6 +32,7 @@ func (u *UI) alignment(a TextAlign) TextAlign {
 type ColumnSize struct {
 	value    float32
 	flex     bool
+	dynamic  bool
 	explicit bool
 }
 
@@ -40,6 +41,10 @@ func Fixed(width float32) ColumnSize { return ColumnSize{value: width, explicit:
 
 // Flex takes a share of the remaining width proportional to its positive weight.
 func Flex(weight float32) ColumnSize { return ColumnSize{value: weight, flex: true, explicit: true} }
+
+// Dynamic fits a Split column to its widest child or a SplitVertical track
+// to its stack height. Measurements take effect on the following frame.
+func Dynamic() ColumnSize { return ColumnSize{dynamic: true, explicit: true} }
 
 func (u *UI) valid() bool {
 	if u.frameState != nil && u.ended {
@@ -58,10 +63,13 @@ func (u *UI) finishColumns() {
 	for i := range u.children {
 		child := &u.children[i]
 		child.finishColumns()
-		if !u.vertical {
-			u.y = max(u.y, child.y)
+		if !u.vertical && child.y > u.y {
+			u.y, u.trailingGap = child.y, child.trailingGap
 		}
 		child.finished = true
+	}
+	if u.tracks != nil {
+		u.finishMeasurements()
 	}
 	u.children = nil
 	u.vertical = false
@@ -100,7 +108,7 @@ func (u *UI) Center(maxWidth float32, layout func(*UI)) {
 }
 
 // SplitVertical allocates clipped stacks from the remaining height. Fixed
-// tracks and gaps are reserved first; Flex tracks share the remainder.
+// tracks and gaps are reserved first, then Dynamic, then Flex.
 // As with Split, populate the children before resuming the parent.
 func (u *UI) SplitVertical(sizes ...ColumnSize) []*UI {
 	return u.splitVertical(u.AvailableHeight(), sizes...)
@@ -116,22 +124,26 @@ func (u *UI) splitVertical(space float32, sizes ...ColumnSize) []*UI {
 	if n > 1 {
 		gap = min(gap, space/float32(n-1))
 	}
-	factors := columnScale("SplitVertical", max(0, float64(space)-float64(gap)*float64(n-1)), n, func(i int) ColumnSize { return sizes[i] })
+	u.measureTracks(n, sizes, true)
+	at := func(i int) ColumnSize { return u.trackSize(i, sizes) }
+	factors := columnScale("SplitVertical", max(0, float64(space)-float64(gap)*float64(n-1)), n, at)
 	u.vertical = true
 	u.children = make([]UI, n)
 	parts := make([]*UI, n)
-	for j, size := range sizes {
+	for j := range sizes {
 		if j > 0 {
 			u.y += gap
 		}
-		h := factors.width(size)
+		h := factors.width(at(j))
 		b := Rect{X: u.x, Y: u.y, W: u.w, H: h}
 		v := &viewport{box: b, clip: u.visible(b), parent: u.view}
 		u.children[j] = u.child(b.X, b.Y, b.W, b.Y+h, v)
+		u.children[j].preferred = u.preferred
 		parts[j] = &u.children[j]
 		u.y += h
 	}
 	u.y += u.Theme.Gap
+	u.trailingGap = u.Theme.Gap
 	return parts
 }
 
@@ -147,11 +159,12 @@ func (u *UI) Stack(height float32, layers ...func(*UI)) {
 	if !u.valid() || height <= 0 {
 		return
 	}
-	b := u.next(height)
+	b := u.nextRow(height)
 	view := &viewport{parent: u.view, box: b, clip: u.visible(b)}
 	for _, layout := range layers {
 		if layout != nil {
 			body := u.child(b.X, b.Y, b.W, b.Y+b.H, view)
+			body.preferred = u.preferred
 			layout(&body)
 			body.finishColumns()
 			body.finished = true
@@ -170,8 +183,8 @@ func (u *UI) Columns(n int) []*UI {
 }
 
 // Split starts a group like Columns with explicit widths. Gaps and Fixed
-// widths are reserved first, then Flex columns share the remainder. If Fixed
-// widths alone exceed the available space they shrink proportionally.
+// widths are reserved first, then Dynamic widths. Flex columns share the
+// remainder. Dynamic widths shrink proportionally before Fixed widths.
 func (u *UI) Split(sizes ...ColumnSize) []*UI {
 	return u.split(len(sizes), sizes)
 }
@@ -184,7 +197,9 @@ func (u *UI) split(n int, sizes []ColumnSize) []*UI {
 	u.finishColumns()
 	gap := u.Theme.Gap
 	available := max(0, float64(u.w)-float64(gap)*float64(n-1))
-	scale := columnScale("Split", available, len(sizes), func(i int) ColumnSize { return sizes[i] })
+	u.measureTracks(n, sizes, false)
+	at := func(i int) ColumnSize { return u.trackSize(i, sizes) }
+	scale := columnScale("Split", available, len(sizes), at)
 	// Own the regions separately from the returned slice: callers may reorder
 	// the handles without changing which columns participate in layout.
 	u.children = make([]UI, n)
@@ -193,10 +208,13 @@ func (u *UI) split(n int, sizes []ColumnSize) []*UI {
 	for i := range cols {
 		width := float32(available / float64(n))
 		if sizes != nil {
-			width = scale.width(sizes[i])
+			width = scale.width(at(i))
 		}
 		left := u.rowX(Rect{X: u.x, W: u.w}, x, width)
 		u.children[i] = u.child(left, u.y, width, u.bottom, u.view)
+		if u.tracks != nil && (u.tracks[i].size.dynamic || u.tracks[i].size.flex) {
+			u.children[i].preferred = &u.tracks[i].width
+		}
 		u.children[i].finished = !valid
 		cols[i] = &u.children[i]
 		x += width + gap
@@ -204,34 +222,40 @@ func (u *UI) split(n int, sizes []ColumnSize) []*UI {
 	return cols
 }
 
-type columnFactors struct{ fixed, flex float64 }
+type columnFactors struct{ fixed, dynamic, flex float64 }
 
 func columnScale(widget string, available float64, n int, at func(int) ColumnSize) columnFactors {
-	var fixed, weight float64
+	var fixed, dynamic, weight float64
 	for i := range n {
 		size := at(i)
 		v := float64(size.value)
 		if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || size.flex && v == 0 {
 			panic(fmt.Sprintf("goi: invalid %s size at column %d: %v", widget, i, v))
 		}
-		if size.flex {
+		if size.dynamic {
+			dynamic += v
+		} else if size.flex {
 			weight += v
 		} else {
 			fixed += v
 		}
 	}
-	fixedScale, flexUnit := 1.0, 0.0
+	factors := columnFactors{fixed: 1, dynamic: 1}
 	if fixed > available {
-		fixedScale = available / fixed
+		factors.fixed, factors.dynamic = available/fixed, 0
+	} else if dynamic > available-fixed {
+		factors.dynamic = (available - fixed) / dynamic
 	} else if weight > 0 {
-		flexUnit = (available - fixed) / weight
+		factors.flex = (available - fixed - dynamic) / weight
 	}
-	return columnFactors{fixedScale, flexUnit}
+	return factors
 }
 
 func (f columnFactors) width(size ColumnSize) float32 {
 	factor := f.fixed
-	if size.flex {
+	if size.dynamic {
+		factor = f.dynamic
+	} else if size.flex {
 		factor = f.flex
 	}
 	return float32(float64(size.value) * factor)
@@ -246,13 +270,27 @@ func (u *UI) Row(columns ...func()) {
 	u.finishColumns()
 	x, y, w := u.x, u.y, u.w
 	gap := u.Theme.Gap
-	cw := max(0, (w-gap*float32(len(columns)-1))/float32(len(columns)))
-	bottom := y
+	n := len(columns)
+	cw := max(0, (w-gap*float32(n-1))/float32(n))
+	bottom, trailing := y, u.trailingGap
+	preferred := u.preferred
+	var widest float32
 	for j, column := range columns {
+		if preferred != nil {
+			u.preferred = new(float32)
+		}
 		u.x, u.y, u.w = x+float32(j)*(cw+gap), y, cw
+		u.trailingGap = 0
 		column()
 		u.finishColumns()
-		bottom = max(bottom, u.y)
+		if u.y > bottom {
+			bottom, trailing = u.y, u.trailingGap
+		}
+		if preferred != nil {
+			widest = max(widest, *u.preferred)
+		}
 	}
+	u.preferred, u.trailingGap = preferred, trailing
+	u.prefer(widest*float32(n) + gap*float32(n-1))
 	u.x, u.y, u.w = x, bottom, w
 }

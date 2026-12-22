@@ -16,7 +16,11 @@ type ToggleStyle struct {
 func (u *UI) Toggle(id, label string, value *bool, style ...ToggleStyle) bool {
 	id = u.widgetID(id)
 	s := styled(u.styles().Toggle, style)
-	b := u.next(u.Theme.Height)
+	b := u.nextRow(u.Theme.Height)
+	if u.preferred != nil {
+		h := min(positive(s.TrackHeight, 20), b.H-4)
+		u.prefer(max(h, positive(s.TrackWidth, 2*h)) + 24 + u.textWidth(label))
+	}
 	node := u.semanticControl(id, "switch", label, b)
 	events, _, _ := u.surface(id, b, false, SurfaceStyle{Background: s.Background, HoverBackground: s.HoverBackground})
 	hit := activated(events)

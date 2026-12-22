@@ -110,7 +110,8 @@ type ButtonStyle struct {
 // Icon draws an icon in logical units, aligned to the starting edge by default.
 func (u *UI) Icon(icon *Icon, size float32, style ...IconStyle) {
 	s := styled(u.styles().Icon, style)
-	b := u.next(max(0, size))
+	u.prefer(size)
+	b := u.nextRow(max(0, size))
 	if s.Align == AlignCenter {
 		b.X += max(0, (b.W-size)/2)
 	}
@@ -178,8 +179,12 @@ func (u *UI) IconLabel(icon *Icon, text string, style ...LabelStyle) {
 	if !u.valid() {
 		return
 	}
+	if u.preferred != nil {
+		body := u.withFontSize(s.FontSize)
+		u.prefer(body.iconTextWidth(icon, text, h, s.IconSize, s.IconGap))
+	}
 	if !s.Wrap {
-		b := u.next(h)
+		b := u.nextRow(h)
 		u.semanticLabel(b, "label", text)
 		u.withFontSize(s.FontSize).iconLabel(b, icon, text, s)
 		return
@@ -195,7 +200,7 @@ func (u *UI) IconLabel(icon *Icon, text string, style ...LabelStyle) {
 	if s.MaxLines > 0 {
 		count = min(count, s.MaxLines)
 	}
-	b := u.next(float32(count) * h)
+	b := u.nextRow(float32(count) * h)
 	u.semanticLabel(b, "label", text)
 	b.H = h
 	for i, line := range lines[:count] {
@@ -235,7 +240,18 @@ func (u *UI) withFontSize(size float32) *UI {
 func (u *UI) buttonContent(id string, icon *Icon, label string, arrow bool, style ...ButtonStyle) bool {
 	id = u.widgetID(id)
 	s := styled(u.styles().Button, style)
-	b := u.next(positive(s.Height, u.Theme.Height))
+	b := u.nextRow(positive(s.Height, u.Theme.Height))
+	body := u.withFontSize(s.FontSize)
+	if u.preferred != nil {
+		width := body.iconTextWidth(icon, label, b.H, s.IconSize, s.IconGap)
+		if label != "" || icon == nil {
+			width += 2 * dimension(s.Padding, 12)
+		}
+		if arrow {
+			width += min(b.H/3, body.Theme.FontSize*.75) + 6
+		}
+		u.prefer(width)
+	}
 	if u.semantics != nil {
 		u.semanticControl(id, "button", label, b)
 	}
@@ -260,7 +276,6 @@ func (u *UI) buttonContent(id string, icon *Icon, label string, arrow bool, styl
 	} else {
 		b = inset(b, dimension(s.Padding, 12))
 	}
-	body := u.withFontSize(s.FontSize)
 	if arrow && b.W > 0 {
 		size := min(b.W, b.H/3, body.Theme.FontSize*.75)
 		x, y := b.X+b.W-size, b.Y+b.H/2-size/4

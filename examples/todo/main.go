@@ -63,7 +63,7 @@ func main() {
 		field, button := u, u
 		if u.Width >= 420 {
 			// Give the field all the space left after the button and gap.
-			form := u.Split(goi.Flex(1), goi.Fixed(110))
+			form := u.Split(goi.Flex(1), goi.Dynamic())
 			field, button = form[0], form[1]
 		}
 		before := draft

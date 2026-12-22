@@ -51,7 +51,9 @@ func (u *UI) TabItems(id string, tabs []Tab, selected *int, style ...TabsStyle) 
 	cols := make([]TableColumn, n)
 	for i, t := range tabs {
 		cols[i].Width = t.Width
-		if !t.Width.explicit && s.ContentWidth {
+		if t.Width.dynamic {
+			cols[i].Width.value = u.iconTextWidth(t.Icon, t.Label, b.H, 0, 0) + 2*pad
+		} else if !t.Width.explicit && s.ContentWidth {
 			w := u.typeface().width(t.Label, u.scale) + pad*2
 			if t.Icon != nil {
 				w += u.Theme.FontSize + u.Theme.Gap

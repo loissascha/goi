@@ -106,7 +106,10 @@ func (u *UI) WithTheme(theme Theme, layout func(*UI)) {
 	body.finishColumns()
 	body.finished = true
 	if body.y != u.y {
-		u.y = body.y - body.Theme.Gap + u.Theme.Gap
+		u.y, u.trailingGap = body.y, body.trailingGap
+		if body.trailingGap != 0 || body.Theme.Gap == 0 {
+			u.y, u.trailingGap = body.y-body.trailingGap+u.Theme.Gap, u.Theme.Gap
+		}
 	}
 }
 

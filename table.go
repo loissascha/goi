@@ -1,9 +1,13 @@
 package goi
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // TableColumn describes one column. Width defaults to Flex(1), Align to
-// AlignLeft, and HeaderAlign to the column's Align.
+// AlignLeft, and HeaderAlign to the column's Align. Dynamic measures the
+// header and every row, including offscreen cells, each frame.
 type TableColumn struct {
 	Title              string
 	Width              ColumnSize
@@ -68,6 +72,23 @@ func (u *UI) Table(id string, columns []TableColumn, rows [][]string, selected *
 	view := u.beginRows(id, body, len(rows), s.RowHeight)
 	content := b
 	content.W = view.contentWidth()
+	cloned := false
+	for i, col := range columns {
+		if !col.Width.dynamic {
+			continue
+		}
+		if !cloned {
+			columns = slices.Clone(columns)
+			cloned = true
+		}
+		width := u.textWidth(col.Title)
+		for _, row := range rows {
+			if i < len(row) {
+				width = max(width, u.textWidth(row[i]))
+			}
+		}
+		columns[i].Width.value = width + 2*s.CellPadding
+	}
 	cells := tableCells(content, columns, s.CellPadding)
 	u.tablePaint(b, header, s.HeaderBackground)
 	for i, col := range columns {

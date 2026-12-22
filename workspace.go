@@ -21,7 +21,8 @@ func (u *UI) Toolbar(tools []Tool, style ...ButtonStyle) string {
 		s.Align = AlignCenter
 	}
 	h := positive(s.Height, u.Theme.Height)
-	row := u.next(h)
+	row := u.nextRow(h)
+	natural := float32(len(tools)-1) * u.Theme.Gap
 	x := row.X
 	var fired string
 	for _, tool := range tools {
@@ -35,9 +36,10 @@ func (u *UI) Toolbar(tools []Tool, style ...ButtonStyle) string {
 				w = h
 			}
 		}
+		natural += w
 		w = min(w, row.W)
 		if x > row.X && x+w > row.X+row.W {
-			row = u.next(h)
+			row = u.nextRow(h)
 			x = row.X
 		}
 		child := u.child(u.rowX(row, x, w), row.Y, w, row.Y+h, u.view)
@@ -58,6 +60,7 @@ func (u *UI) Toolbar(tools []Tool, style ...ButtonStyle) string {
 		})
 		x += w + u.Theme.Gap
 	}
+	u.prefer(natural)
 	return fired
 }
 
@@ -164,6 +167,9 @@ func (u *UI) StatusBar(items ...StatusItem) {
 	cols := make([]TableColumn, len(items))
 	for j, item := range items {
 		cols[j].Width = item.Width
+		if item.Width.dynamic {
+			cols[j].Width.value = u.iconTextWidth(item.Icon, item.Text, b.H, 0, 0) + 2*u.Theme.Gap
+		}
 	}
 	for j, cell := range tableCells(b, cols, u.Theme.Gap) {
 		item := items[j]

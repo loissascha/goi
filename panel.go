@@ -37,6 +37,9 @@ func (u *UI) panel(style PanelStyle, horizontalPadding float32, layout func(*UI)
 	w := u.w - 2*left
 	b := Rect{X: u.x, Y: u.y, W: u.w}
 	body := u.child(u.x+left, u.y+pad, w, u.bottom-pad, u.view)
+	if u.preferred != nil {
+		body.preferred = new(float32)
+	}
 
 	// Reserve the background's place in paint order. Only drawing waits for
 	// the final height; layout and input run once, including nested panels.
@@ -46,14 +49,18 @@ func (u *UI) panel(style PanelStyle, horizontalPadding float32, layout func(*UI)
 	})
 	layout(&body)
 	body.finishColumns()
+	if body.preferred != nil {
+		u.prefer(*body.preferred + 2*max(0, horizontalPadding))
+	}
 	body.finished = true
-	b.H = max(style.MinHeight, 2*pad+max(0, body.y-b.Y-pad-body.Theme.Gap))
+	b.H = max(style.MinHeight, 2*pad+max(0, body.y-b.Y-pad-body.trailingGap))
 	if style.BorderWidth > 0 && style.BorderColor.A > 0 {
 		u.canvas(b, func(_ *Renderer, b Rect) error {
 			return u.panelBorder(b, style.Radius, style.BorderWidth, style.BorderColor)
 		})
 	}
 	u.y += b.H + u.Theme.Gap
+	u.trailingGap = u.Theme.Gap
 	if outer {
 		draws := u.pending
 		u.pending = nil

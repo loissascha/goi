@@ -1,7 +1,5 @@
 package goi
 
-import "math"
-
 // VerticalAlign positions a stack within a fixed-height Box.
 type VerticalAlign uint8
 
@@ -19,14 +17,15 @@ const (
 type BoxStyle struct {
 	Width, Height               float32
 	ContentWidth, ContentHeight float32
+	FitContent                  bool // Fit the stack to its widest child unless ContentWidth is set.
 	HorizontalAlign             TextAlign
 	VerticalAlign               VerticalAlign
 }
 
 // Box lays out one stack without padding, decoration or a new ID scope.
-// With automatic content height, middle and bottom alignment use the previous
-// frame's measurement in declaration order. A change requests another frame.
-// Supply ContentHeight for exact positioning on the first frame.
+// FitContent and automatic vertical alignment use the previous frame's
+// measurements in declaration order. A change requests another frame.
+// Supply explicit dimensions for exact positioning on the first frame.
 func (u *UI) Box(style BoxStyle, layout func(*UI)) {
 	w := style.ContentWidth
 	if w <= 0 {
@@ -45,6 +44,11 @@ func (u *UI) box(s BoxStyle, contentWidth float32, layout func(*UI)) {
 		w = min(w, s.Width)
 	}
 	b := Rect{X: u.rowX(Rect{X: u.x, W: u.w}, u.x, w), Y: u.y, W: w, H: s.Height}
+	var widthSlot, heightSlot measureSlot
+	fit := s.FitContent && s.ContentWidth <= 0
+	if fit {
+		widthSlot, contentWidth = u.previous(w)
+	}
 	contentWidth = min(w, contentWidth)
 	x := b.X
 	switch u.alignment(s.HorizontalAlign) {
@@ -53,59 +57,50 @@ func (u *UI) box(s BoxStyle, contentWidth float32, layout func(*UI)) {
 	case AlignRight:
 		x += w - contentWidth
 	}
-	if b.H <= 0 && s.ContentHeight <= 0 {
-		u.WithTheme(u.Theme, func(body *UI) {
-			body.x, body.w, body.Width = x, contentWidth, contentWidth
-			layout(body)
-		})
-		return
-	}
 	if b.H <= 0 {
 		b.H = s.ContentHeight
 	}
 	h := s.ContentHeight
-	slot := -1
-	if h <= 0 && s.VerticalAlign != AlignTop && u.window != nil {
-		// Reserve before layout: nested boxes can grow the slice.
-		slot = u.measuredBoxes
-		u.measuredBoxes++
-		if slot == len(u.window.boxHeights) {
-			u.window.boxHeights = append(u.window.boxHeights, b.H)
-		}
-		h = u.window.boxHeights[slot]
+	if b.H > 0 && h <= 0 && s.VerticalAlign != AlignTop {
+		heightSlot, h = u.previous(b.H)
 	}
-	offset := func(height float32) float32 {
-		free := max(0, b.H-height)
-		switch s.VerticalAlign {
-		case AlignMiddle:
-			return free / 2
-		case AlignBottom:
-			return free
-		}
-		return 0
+	y := b.Y
+	free := max(0, b.H-max(h, 0))
+	switch s.VerticalAlign {
+	case AlignMiddle:
+		y += free / 2
+	case AlignBottom:
+		y += free
 	}
-	y := b.Y + offset(h)
 	// Keep the measurement independent of last frame's offset, even when
 	// children use AvailableHeight to fill the region.
 	space := b.H
 	if s.ContentHeight > 0 {
 		space = min(space, s.ContentHeight)
 	}
-	view := &viewport{box: b, clip: u.visible(b), parent: u.view}
-	body := u.child(x, y, contentWidth, y+space, view)
+	view, bottom := u.view, u.bottom
+	if b.H > 0 {
+		view = &viewport{box: b, clip: u.visible(b), parent: u.view}
+		bottom = y + space
+	}
+	body := u.child(x, y, contentWidth, bottom, view)
+	if fit || (u.preferred != nil && s.Width <= 0 && s.ContentWidth <= 0) {
+		body.preferred = new(float32)
+	}
 	layout(&body)
 	body.finishColumns()
 	body.finished = true
-	if slot >= 0 {
-		measured := max(0, body.y-y-body.Theme.Gap)
-		// Subtracting fractional window coordinates can introduce rounding
-		// noise. Don't keep an on-demand window awake for subpixel drift.
-		if math.Abs(float64(measured-h)) > 0.001 {
-			u.window.boxHeights[slot] = measured
-		}
-		if offset(u.window.boxHeights[slot]) != offset(h) {
-			u.RequestRedraw()
-		}
+	natural := s.ContentWidth
+	if body.preferred != nil {
+		natural = *body.preferred
+		u.record(widthSlot, natural)
 	}
-	u.y += b.H + u.Theme.Gap
+	u.prefer(positive(s.Width, natural))
+	if b.H > 0 {
+		u.record(heightSlot, max(0, body.y-y-body.trailingGap))
+		u.y += b.H + u.Theme.Gap
+		u.trailingGap = u.Theme.Gap
+	} else if body.y != u.y {
+		u.y, u.trailingGap = body.y, body.trailingGap
+	}
 }

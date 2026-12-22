@@ -63,10 +63,13 @@ type UI struct {
 	Width, Height float32
 	x, y, w       float32
 	bottom        float32
+	trailingGap   float32 // automatic gap to exclude when measuring the stack
 	scope         string
 	vertical      bool
 	Direction     LayoutDirection // Inherited by child regions. Defaults to LeftToRight.
 	children      []UI
+	tracks        []measuredTrack
+	preferred     *float32 // shared by scoped copies of a width-measured stack
 	view          *viewport
 	finished      bool
 	disabled      bool
@@ -76,7 +79,7 @@ type UI struct {
 
 // All regions contribute to one ordered list of targets and one ID namespace.
 type frameState struct {
-	measuredBoxes       int
+	measurements        int
 	inspector           *Inspector
 	semantics           *semanticFrame
 	accessibility       AccessibilityOptions
@@ -123,12 +126,20 @@ func (u *UI) Close() {
 	}
 }
 func (u *UI) next(h float32) Rect {
+	// Controls without an intrinsic width (lists, sliders, editors, etc.)
+	// get a stable fallback independent of the last allocation.
+	u.prefer(8 * u.Theme.FontSize)
+	return u.nextRow(h)
+}
+
+func (u *UI) nextRow(h float32) Rect {
 	if !u.valid() {
 		return Rect{}
 	}
 	u.finishColumns()
 	r := Rect{X: u.x, Y: u.y, W: u.w, H: h}
 	u.y += h + u.Theme.Gap
+	u.trailingGap = u.Theme.Gap
 	return r
 }
 
@@ -334,7 +345,7 @@ type ChoiceStyle struct {
 func (u *UI) choice(id, label string, selected *bool, radio, mixed bool, style []ChoiceStyle) bool {
 	id = u.widgetID(id)
 	s := styled(u.styles().Choice, style)
-	b := u.next(u.Theme.Height)
+	b := u.nextRow(u.Theme.Height)
 	role := "checkbox"
 	if radio {
 		role = "radio"
@@ -352,6 +363,14 @@ func (u *UI) choice(id, label string, selected *bool, radio, mixed bool, style [
 	}
 	pad := dimension(s.Padding, 10)
 	size := min(b.H, positive(s.IndicatorSize, 16))
+	dx := pad + size + dimension(s.Gap, 10)
+	if u.preferred != nil {
+		width := pad + size + 4
+		if label != "" {
+			width = dx + u.textWidth(label) + 4
+		}
+		u.prefer(width)
+	}
 	if b.W < pad+size {
 		return hit
 	}
@@ -381,7 +400,6 @@ func (u *UI) choice(id, label string, selected *bool, radio, mixed bool, style [
 	} else {
 		u.rounded(box, radius, colorOr(s.IndicatorColor, u.Theme.Surface))
 	}
-	dx := pad + size + dimension(s.Gap, 10)
 	if u.Direction == RightToLeft {
 		b.X += 4
 	} else {
@@ -431,7 +449,7 @@ const (
 func (u *UI) textField(id, placeholder string, value *string, kind fieldKind, o TextFieldOptions, prefix, suffix string) bool {
 	id = u.widgetID(id)
 	before := *value
-	b := u.next(u.Theme.Height)
+	b := u.nextRow(u.Theme.Height)
 	node := u.semanticControl(id, "text", placeholder, b)
 	submit := false
 	style, events := u.field(id, b, o.Style, o.ReadOnly)
@@ -442,6 +460,23 @@ func (u *UI) textField(id, placeholder string, value *string, kind fieldKind, o 
 	u = &body
 	u.Theme.FontSize = positive(style.FontSize, u.Theme.FontSize)
 	face := u.typeface()
+	if u.preferred != nil {
+		width := 2*style.Padding + max(8*u.Theme.FontSize, u.textWidth(placeholder))
+		affixWidth := func(text string, icon *Icon) float32 {
+			if icon != nil {
+				return min(u.Theme.FontSize, b.H) + u.Theme.Gap
+			}
+			if text != "" {
+				return u.textWidth(text) + u.Theme.Gap
+			}
+			return 0
+		}
+		width += affixWidth(prefix, o.LeadingIcon) + affixWidth(suffix, o.TrailingIcon)
+		if o.Clearable && !o.ReadOnly {
+			width += affixWidth("×", nil)
+		}
+		u.prefer(width)
+	}
 	b = inset(b, style.Padding)
 	affix := func(text string, icon *Icon, leading bool) Rect {
 		box := b
@@ -626,7 +661,7 @@ type SeparatorStyle struct {
 
 func (u *UI) Separator(style ...SeparatorStyle) {
 	s := styled(u.styles().Separator, style)
-	u.fill(inset(u.next(positive(s.Thickness, 1)), max(0, s.Inset)), colorOr(s.Color, u.Theme.Surface))
+	u.fill(inset(u.nextRow(positive(s.Thickness, 1)), max(0, s.Inset)), colorOr(s.Color, u.Theme.Surface))
 }
 
 type DisclosureOptions struct {
@@ -714,7 +749,8 @@ type Pointer struct {
 
 // InteractiveCanvas adds hit testing, capture and keyboard activation to Canvas.
 func (u *UI) InteractiveCanvas(id string, height float32, draw func(*Renderer, Rect, Pointer) error, options ...CanvasOptions) {
-	b := u.next(height)
+	u.prefer(height)
+	b := u.nextRow(height)
 	u.control(u.widgetID(id), b, false)
 	u.configurePointer(id, option(options))
 	p := u.State(id).Pointer
@@ -724,7 +760,8 @@ func (u *UI) InteractiveCanvas(id string, height float32, draw func(*Renderer, R
 // Canvas reserves space and clips renderer draws to it. Coordinates are window-relative.
 // The renderer and its native handles are borrowed. Restore changed render state.
 func (u *UI) Canvas(height float32, draw func(*Renderer, Rect) error) {
-	u.canvas(u.next(height), draw)
+	u.prefer(height)
+	u.canvas(u.nextRow(height), draw)
 }
 
 func (u *UI) canvas(b Rect, draw func(*Renderer, Rect) error) {
