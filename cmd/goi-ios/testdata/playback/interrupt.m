@@ -1,5 +1,11 @@
 #import <AVFoundation/AVFoundation.h>
 
+int playbackCategory(void) {
+    @autoreleasepool {
+        return [AVAudioSession.sharedInstance.category isEqual:AVAudioSessionCategoryPlayback];
+    }
+}
+
 void interruptAudio(void) {
     @autoreleasepool {
         [NSNotificationCenter.defaultCenter postNotificationName:AVAudioSessionInterruptionNotification

@@ -7,6 +7,7 @@ package main
 #include <stdint.h>
 extern void goiRemoteState(uintptr_t token,int state);
 extern void interruptAudio(void);
+extern int playbackCategory(void);
 */
 import "C"
 
@@ -28,13 +29,40 @@ func check() error {
 	}
 	defer clip.Close()
 	clip.SetVolume(0)
+	opts := sound.StreamOptions{SampleRate: 48000, Channels: 1}
+	initial := C.playbackCategory()
+	if err = clip.Play(); err != nil {
+		return err
+	}
+	if C.playbackCategory() == 0 {
+		return fmt.Errorf("foreground clip missing playback category")
+	}
+	fg, err := sound.NewStream(opts)
+	if err != nil {
+		return err
+	}
+	defer fg.Close()
+	fg.SetVolume(0)
+	time.Sleep(300 * time.Millisecond)
+	if clip.PositionFrames() <= 2880 || fg.SubmittedFrames() <= 2880 {
+		return fmt.Errorf("foreground audio stalled: %v, %v", clip.Err(), fg.Err())
+	}
+	clip.Stop()
+	if C.playbackCategory() == 0 {
+		return fmt.Errorf("active stream lost playback category")
+	}
+	if err := fg.Close(); err != nil {
+		return err
+	}
+	if C.playbackCategory() != initial {
+		return fmt.Errorf("playback category not restored")
+	}
 	if err = clip.SetBackgroundPlayback(true); err != nil {
 		return err
 	}
 	if err = clip.Play(); err != nil {
 		return err
 	}
-	opts := sound.StreamOptions{SampleRate: 48000, Channels: 1}
 	if other, err := sound.NewBackgroundStream(opts); err == nil {
 		other.Close()
 		return fmt.Errorf("two background sessions acquired controls")

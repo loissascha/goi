@@ -47,7 +47,7 @@ func (u *UI) DrawText(text string, b Rect, style ...LabelStyle) error {
 	clip := u.visible(b)
 	if u.drawing != nil {
 		clip = intersectRect(u.canvasClip, clip)
-		defer func() { u.check(u.r.SetClipRect(renderClip(u.canvasClip))) }()
+		defer func() { u.check(setCanvasClip(u.r, u.canvasClip)) }()
 	}
 	if clip.W <= 0 || clip.H <= 0 {
 		return nil

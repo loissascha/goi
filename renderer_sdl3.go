@@ -61,6 +61,8 @@ type FloatColor = platform.FloatColor
 type Rect = platform.Rect
 type clipRect = platform.ClipRect
 
+func setCanvasClip(r *Renderer, b Rect) error { return r.SetClipRect(renderClip(b)) }
+
 func newGlyphTexture(r *Renderer, w, h int, pixels []byte) (*Texture, error) {
 	return platform.NewGlyphTexture(r, w, h, pixels)
 }

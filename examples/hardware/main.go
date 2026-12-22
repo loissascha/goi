@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"runtime"
 	"strings"
 
@@ -18,7 +19,7 @@ import (
 const appID = "io.github.loissascha.goi.hardware"
 
 var checks = []struct{ title, hint string }{
-	{"Touch & rotation", "Drag the dot, pinch to resize it, then rotate the phone and scroll to the last row."},
+	{"Touch & rotation", "Drag the dot. Pinch inside the box to resize the dot, or outside to zoom the page. Rotate and scroll to the last row."},
 	{"Text & clipboard", "Type, select, copy and paste. Try emoji, rotate with the keyboard open, go Home and return."},
 	{"Files & sharing", "Export this sample, reopen it in Files, then share it. Open replaces the sample."},
 	{"Network", "Check HTTPS online, try again offline, then reconnect and retry."},
@@ -252,7 +253,7 @@ func (a *lab) touch(u *goi.UI) {
 		if p.Held || p.Clicked {
 			a.point = goi.Point{X: p.X - b.W/2, Y: p.Y - b.H/2}
 		}
-		a.size = max(16, min(120, a.size-p.WheelY*.25))
+		a.size = max(16, min(120, a.size*float32(math.Exp2(-float64(p.WheelY)/180))))
 		if err := u.DrawBorder(b, u.Theme.Text, 1); err != nil {
 			return err
 		}
@@ -260,7 +261,7 @@ func (a *lab) touch(u *goi.UI) {
 		x := max(r, min(b.W-r, b.W/2+a.point.X))
 		y := max(r, min(b.H-r, b.H/2+a.point.Y))
 		return u.DrawRect(goi.Rect{X: b.X + x - r, Y: b.Y + y - r, W: 2 * r, H: 2 * r}, u.Theme.Accent, r)
-	})
+	}, goi.CanvasOptions{CaptureWheel: true})
 	for i := 1; i <= 30; i++ {
 		u.Label(fmt.Sprintf("Scroll check   %02d / 30", i))
 	}

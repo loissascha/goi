@@ -9,6 +9,7 @@ int goiMicrophone(int enable);
 void goiRequestMic(uintptr_t token);
 void goiEndMicrophone(void);
 int goiSoundBackground(int enable);
+int goiSoundForeground(int enable);
 void goiRemote(uintptr_t token);
 void goiObserveSession(void);
 extern void goiAudioReturned(uintptr_t, void *);
@@ -165,13 +166,18 @@ func (s *Sound) open(ctx context.Context) (func() error, error) {
 		}, nil
 	}
 	done := foreground()
+	if C.goiSoundForeground(1) == 0 {
+		return nil, errors.New("sound: iOS playback session unavailable")
+	}
 	child, cancel := context.WithCancel(ctx)
 	run, err := s.openOutput(child)
 	if err != nil {
 		cancel()
+		C.goiSoundForeground(0)
 		return nil, err
 	}
 	return func() error {
+		defer C.goiSoundForeground(0)
 		defer cancel()
 		go func() {
 			select {

@@ -189,6 +189,15 @@ func (r *Renderer) SetClipRect(b *clipRect) error {
 	return r.commands.SetClipRect((*render.ClipRect)(b))
 }
 
+// Scrolling can place a canvas between logical pixels. Clip at device
+// pixel centers so a fractional offset cannot trim its bottom/right edges.
+func setCanvasClip(r *Renderer, b Rect) error {
+	c := &r.commands
+	edge := func(v float32) int { return int(math.Ceil(float64(v*c.Scale) - .5)) }
+	c.Clip = c.Frame.Bounds.Intersect(image.Rect(edge(b.X), edge(b.Y), edge(b.X+b.W), edge(b.Y+b.H)))
+	return nil
+}
+
 func (r *Renderer) SetDrawColor(red, green, blue, alpha uint8) error {
 	return r.commands.SetDrawColor(red, green, blue, alpha)
 }

@@ -34,7 +34,7 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## iOS prototype
 
-- [ ] 2026-12-22, `011e7eb`, `goiios` software, physical iPhone 12 Pro Max, iOS 26.3. [Goi Hardware](ios-todos.md#physical-iphone-results) → **Touch & rotation** passed with two observations. Pinching zoomed the whole view although the instructions suggested resizing the dot. The white canvas border flickered intermittently, particularly during scrolling. Intended pinch behavior and impact on other canvases remain unconfirmed. No Pici workaround removed.
+- [ ] 2026-12-22, `011e7eb`, `goiios` software, physical iPhone 12 Pro Max, iOS 26.3. [Goi Hardware](ios-todos.md#physical-iphone-results) → **Touch & rotation**: pinch zoomed the page and the border flickered during scrolling. After `a10a12a`, the dot captures pinch via `CaptureWheel` and native canvas clips use device pixel centers. `TestDotZoom` and `TestCanvasBorderFractionalScroll` failed before and passed after: at 3× scale, scrolling by ⅛ logical pixel previously removed all three bottom border rows. Retest on device. No Pici workaround removed.
 
 - [x] 2026-12-22, `011e7eb`, `goiios` software, iPhone 18 Pro simulator, iOS 27.3. In [Goi Hardware](../examples/hardware/README.md), XCTest initially saw a single text view because the canvas conforms to `UITextInput`. Exposing controls from its parent and including the safe-area offset restored named taps. The test visited all nine screens, restored a synthetic rating after relaunch, loaded the video, toggled contrast and received HTTPS 200 with verified TLS. The app launched on iPhone 12 Pro Max, iOS 26.3. Physical test ratings and spoken VoiceOver checks remain open. No Pici workaround removed.
 

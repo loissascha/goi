@@ -735,7 +735,7 @@ func (u *UI) canvas(b Rect, draw func(*Renderer, Rect) error) {
 	if visible.W <= 0 || visible.H <= 0 || b.Y+b.H <= 0 || b.Y >= u.Height {
 		return
 	}
-	u.check(u.r.SetClipRect(renderClip(visible)))
+	u.check(setCanvasClip(u.r, visible))
 	prev, clip := u.drawing, u.canvasClip
 	u.drawing = u
 	u.canvasClip = visible
@@ -743,7 +743,7 @@ func (u *UI) canvas(b Rect, draw func(*Renderer, Rect) error) {
 	u.drawing = prev
 	u.canvasClip = clip
 	if prev != nil {
-		u.check(u.r.SetClipRect(renderClip(clip)))
+		u.check(setCanvasClip(u.r, clip))
 	} else {
 		u.check(u.r.SetClipRect(nil))
 	}

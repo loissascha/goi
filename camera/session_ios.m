@@ -38,7 +38,6 @@ char *goiCameras(void) {
     [NSNotificationCenter.defaultCenter removeObserver:self];
     [output release];
     [session release];
-    dispatch_release(queue);
     [super dealloc];
 }
 - (void)failed:(NSNotification *)note {
@@ -117,7 +116,14 @@ void *goiOpenCamera(unsigned long long token, const char *idString, int width, i
         if (!device) return NULL;
         GoiCamera *cam = [GoiCamera new];
         cam->token = token;
-        cam->queue = dispatch_queue_create("goi.camera",DISPATCH_QUEUE_SERIAL);
+        // A restart must wait for the previous stopRunning, even when the
+        // application opens the camera again immediately after Close.
+        static dispatch_queue_t captureQueue;
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            captureQueue = dispatch_queue_create("goi.camera",DISPATCH_QUEUE_SERIAL);
+        });
+        cam->queue = captureQueue;
         [NSNotificationCenter.defaultCenter addObserver:cam selector:@selector(background:)
             name:UIApplicationDidEnterBackgroundNotification object:nil];
         [AVCaptureDevice requestAccessForMediaType:AVMediaTypeVideo completionHandler:^(BOOL granted) {
@@ -134,7 +140,9 @@ void *goiOpenCamera(unsigned long long token, const char *idString, int width, i
 
 void goiCloseCamera(void *ptr) {
     GoiCamera *cam = ptr;
-    dispatch_sync(cam->queue, ^{
+    // Go has already detached the frame token. The copied block retains
+    // cam until AVFoundation finishes draining, without blocking UIKit.
+    dispatch_async(cam->queue, ^{
         @autoreleasepool {
             cam->closed = YES;
             [cam->output setSampleBufferDelegate:nil queue:NULL];

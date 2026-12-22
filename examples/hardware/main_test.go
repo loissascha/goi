@@ -10,6 +10,26 @@ import (
 	"github.com/loissascha/goi/storage"
 )
 
+func TestDotZoom(t *testing.T) {
+	a := newLab()
+	h, err := goi.NewHeadless(goi.HeadlessOptions{Width: 390, Height: 790}, a.touch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	if _, err := h.Draw(); err != nil {
+		t.Fatal(err)
+	}
+	h.Move(190, 200)
+	h.Scroll(0, -180) // mobile pinch doubling the distance
+	if _, err := h.Draw(); err != nil {
+		t.Fatal(err)
+	}
+	if a.size != 72 {
+		t.Fatalf("diameter = %v, want 72", a.size)
+	}
+}
+
 func TestHardwareNavigation(t *testing.T) {
 	a := newLab()
 	a.store = storage.Session("test.hardware.navigation")

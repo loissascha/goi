@@ -5,6 +5,11 @@
 #import <MediaPlayer/MediaPlayer.h>
 
 extern int GoiBackgroundAudio(int enable) __attribute__((weak_import));
+extern int GoiForegroundAudio(int enable) __attribute__((weak_import));
+int goiSoundForeground(int enable) {
+    // Standalone hosts manage their own foreground audio session.
+    return GoiForegroundAudio ? GoiForegroundAudio(enable) : 1;
+}
 int goiSoundBackground(int enable) {
     return GoiBackgroundAudio ? GoiBackgroundAudio(enable) : 0;
 }

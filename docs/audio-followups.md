@@ -19,6 +19,8 @@ Manual [meter](sound.md#microphone-input) passes as of 2026-12-21: Linux, macOS,
 
 ### Capture checks and follow-ups
 
+- [ ] 2026-12-22, `goiios` after `a10a12a`: foreground clips and streams now activate the playback category even in Silent mode. `sh scripts/check-ios-playback.sh` passed on iPhone 18 Pro Simulator: muted clip and stream advanced concurrently, stopping one preserved the category and closing both restored it. Retest both sources audibly on the phone with background playback off, then on. Silent switch position in the original failure is unknown. No Soundi workaround removed.
+
 - [ ] 2026-12-22, `goiios` `011e7eb`, iPhone 12 Pro Max, iOS 26.3. [Goi Hardware](ios-todos.md#physical-iphone-results) → **Speaker & streaming**: user heard no sound. **Video** had audible output and background playback worked. Separate chime and tone results, route, volume and silent switch position were not recorded. No Soundi workaround removed.
 
 - [x] **iOS silent output.** 2026-12-22, after `1ba0d96`, iPhone 18 Pro simulator, iOS 27.3. `sh scripts/check-ios-playback.sh` submitted silent PCM, rejected a second session, paused and resumed the clip through the Go command callback, stopped it, opened a stream, ignored the stale Stop and ended the stream on a synthetic interruption. No Soundi workaround removed.

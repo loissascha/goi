@@ -41,6 +41,14 @@ Scope: the Android phone and tablet APIs through `8b1e920`. The iOS column descr
 | Video | Pass | Audio, subtitles, switching audio languages, seeking, background playback and increased speed worked. |
 | Accessibility | Pass | No findings reported. |
 
+### Retest after the first hardware run
+
+Keep the original ratings above until the user verifies the changes. Repeat three screens:
+
+- **Speaker & streaming:** play the chime and continuous tone separately at low device volume. Both now request the playback category in the foreground. Check Silent mode and background playback separately.
+- **Camera:** stop a live preview and immediately start another lens. Check that the UI remains responsive and that the camera indicator clears after the final stop.
+- **Touch & rotation:** pinch inside the box to resize the dot, outside to zoom the page. Scroll slowly past the bottom edge of the box and check for flicker.
+
 ## What works today
 
 2026-12-22, `goiios` software, Xcode 27.3 (27C47). The physical device check used an iPhone 12 Pro Max running iOS 26.3. Other iPhone checks used the iPhone 18 Pro simulator, iOS 27.3 (24C64), unless otherwise stated.
