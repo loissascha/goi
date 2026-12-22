@@ -26,9 +26,27 @@ const (
 //export GoiWait
 func GoiWait() { <-redraw }
 
+// Scene inactivity interrupts gestures, but is not a request to leave the
+// editor. Reopen the keyboard only if UIKit was editing before suspension
+// and the same window still has an editable target on its next frame.
+//
+//export GoiSuspend
+func GoiSuspend(editing C.int) {
+	dispatch(func(w *Window) (bool, error) {
+		w.touch.Reset()
+		w.Input.CancelDrag()
+		w.showKeyboard = editing != 0 && w.Input.Editing()
+		w.State(false, w.Fullscreen, false)
+		return false, nil
+	})
+}
+
 //export GoiTouch
 func GoiTouch(kind C.int, id C.longlong, x, y C.float) {
 	dispatch(func(w *Window) (bool, error) {
+		if kind == 10 || kind == 11 { // handle drag or edit menu
+			w.revealCaret = true
+		}
 		return w.event(int(kind), int(id), float32(x), float32(y), "")
 	})
 }
@@ -37,6 +55,7 @@ func GoiTouch(kind C.int, id C.longlong, x, y C.float) {
 func GoiText(data *C.char, length C.int) {
 	text := C.GoStringN(data, length)
 	dispatch(func(w *Window) (bool, error) {
+		w.revealCaret = true
 		switch text {
 		case "\b":
 			w.Input.Key(backend.KeyBackspace, false)

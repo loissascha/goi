@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 extern void GoiWait(void);
+extern void GoiSuspend(int);
 extern void GoiTouch(int, long long, float, float);
 extern void GoiText(const char *, int);
 extern int GoiDraw(void *, int, int, float, int, float[6]);
@@ -79,6 +80,11 @@ int main(int argc, char **argv) {
         }
         float left = handles[0], right = handles[3];
         assert(handles[2] > 0 && handles[5] > 0 && left < 72 && right > 72);
+        GoiSuspend(1);
+        flags = draw(pixels, 840, 680, 2, 0);
+        assert((flags & (256|8|2)) == (256|8|2));
+        assert(handles[0] == left && handles[3] == right);
+        assert(!(draw(pixels, 840, 680, 2, 0) & 8));
         GoiTouch(11, 2, 0, 0);
         assert(draw(pixels, 840, 680, 2, 0) & 256);
         assert(!strcmp(clipboard, "été") && !reads);
@@ -105,8 +111,22 @@ int main(int argc, char **argv) {
         assert(draw(pixels, 840, 680, 2, 0) & 256);
         GoiText("\b", 1);
         assert(!(draw(pixels, 840, 680, 2, 0) & 512));
+        // A landscape keyboard can leave less height than the text area.
+        // Keep the active line visible at both ends of a tall editor.
+        GoiText("first", 5);
+        draw(pixels, 840, 680, 2, 0);
+        draw(pixels, 840, 260, 2, 1);
+        draw(pixels, 840, 260, 2, 0);
+        assert(handles[2] > 0 && handles[1] >= 0 && handles[1]+handles[2] <= 130);
+        const char *lines = "\n2\n3\n4\n5\n6\n7\n8\n9\nlast";
+        GoiText(lines, (int)strlen(lines));
+        draw(pixels, 840, 260, 2, 0);
+        draw(pixels, 840, 260, 2, 0);
+        assert(handles[2] > 0 && handles[1] >= 0 && handles[1]+handles[2] <= 130);
     }
     GoiTouch(4, 0, 0, 0);
-    assert(draw(pixels, 680, 840, 2, 1) & 128);
+    GoiSuspend(0);
+    flags = draw(pixels, 680, 840, 2, 1);
+    assert((flags & 128) && !(flags & (2|8|256)));
     return 0;
 }

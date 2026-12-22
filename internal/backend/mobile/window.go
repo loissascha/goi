@@ -34,6 +34,7 @@ type Window struct {
 	editorFlags       int
 	preview           backend.EditorText
 	showKeyboard      bool
+	revealCaret       bool
 	video             Video
 	reportVideo       func(int, int, int, int)
 	controlVideo      func(int, int)
@@ -159,10 +160,7 @@ func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, no
 	scale := density * w.Scale
 	width, height := dst.Rect.Dx(), dst.Rect.Dy()
 	h := float32(height) / scale
-	if h != w.height && w.Input.Editing() {
-		w.Input.RevealFocus(h)
-		flags |= again
-	}
+	resized := h != w.height
 	w.height = h
 	previous, oldReport := w.video, w.reportVideo
 	w.video, w.reportVideo, w.controlVideo = Video{}, nil, nil
@@ -172,6 +170,16 @@ func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, no
 	if closed || err != nil {
 		return 0, closed, err
 	}
+	// Keyboard and rotation changes can reflow the text and change the
+	// scroll limits. Reveal against the new layout, then paint that offset.
+	if w.Input.Editing() && (resized || w.revealCaret) {
+		_, y, _, line := w.Input.TextCaret()
+		if resized || line > 0 && (y < 0 || y+line > h) {
+			w.Input.RevealFocus(h)
+			flags |= again
+		}
+	}
+	w.revealCaret = false
 	if oldReport != nil && previous.ID != w.video.ID {
 		oldReport(16, -1, 0, 0)
 	}

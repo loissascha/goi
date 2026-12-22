@@ -213,6 +213,11 @@ func (s *windowState) revealFocus(height float32) {
 		if s.modalID != "" || s.panel != nil {
 			return
 		}
+		// With the mobile keyboard open, the entire editor may not fit.
+		// Scrolling to its bottom would hide a caret on the first line.
+		if s.wantHandles && t.multiline && t.id == s.editor && b.H > height && s.textCaret.H > 0 {
+			b = s.textCaret
+		}
 		// Several Tab events can arrive before layout updates the geometry.
 		b.Y += s.layoutScroll - s.scroll
 		if b.Y < 0 {

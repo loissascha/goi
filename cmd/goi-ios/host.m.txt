@@ -3,6 +3,7 @@
 #include "app.h"
 
 extern void GoiWait(void);
+extern void GoiSuspend(int editing);
 extern void GoiService(void);
 extern void GoiTouch(int kind, long long id, float x, float y);
 extern void GoiText(const char *text, int length);
@@ -179,11 +180,21 @@ int GoiClipboard(const void *src, int length, void **out, int limit) {
     if (self.active) self.link.paused = NO;
 }
 
+- (void)suspend {
+    self.active = NO;
+    self.link.paused = YES;
+    _held = NO;
+    _drag = nil;
+    [self dismissEditMenu];
+    GoiSuspend(self.isFirstResponder);
+}
+
 - (void)tick:(CADisplayLink *)link {
+    link.paused = YES;
+    if (!self.active) return;
     CGFloat scale = self.contentScaleFactor;
     int w = (int)lround(self.bounds.size.width * scale);
     int h = (int)lround(self.bounds.size.height * scale);
-    link.paused = YES;
     if (w <= 0 || h <= 0 || w > (256 << 20) / 4 / h) return;
     BOOL fresh = w != _width || h != _height;
     if (fresh) {
@@ -313,10 +324,7 @@ static GoiView *canvas;
     canvas.link.paused = NO;
 }
 - (void)sceneWillResignActive:(UIScene *)scene {
-    [canvas dismissEditMenu];
-    canvas.active = NO;
-    canvas.link.paused = YES;
-    GoiTouch(4, 0, 0, 0);
+    [canvas suspend];
 }
 @end
 

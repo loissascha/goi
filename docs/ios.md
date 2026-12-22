@@ -40,6 +40,13 @@ Double-tap a word or hold in a field to request the system edit menu. Drag eithe
 
 To check interoperability, copy `one été three` from Text Counter into another app, edit it there and paste back. Also try denying paste permission and confirm the draft stays intact. The [automated checks](editor-followups.md#ios-prototype) use an isolated pasteboard.
 
+## Rotation, Home and restart
+
+On iOS 27.3, a temporary XCUITest run on the iPhone 18 Pro simulator checked these flows:
+
+1. In Text Counter, enter several lines, rotate to landscape and keep typing. Press Home and reopen the app. Once the editor is visible, type again without tapping it, then repeat in portrait. The same draft and insertion point should remain active. The automation used simulated typing; repeat with the software keyboard visible.
+2. In Tasks, submit a task with Return, wait for **Tasks saved**, and type a second task without submitting it. After Home and return both should be visible. Terminate and relaunch the app: only the submitted task should persist. This example uses [persistent and session storage](storage.md) separately.
+
 ## Scope and validation
 
 UIKit owns the main thread, one scene, the display link and a retained RGBA bitmap. The shared mobile loop runs layout and input on the goroutine that called `goi.Run`. UIKit supplies touches in points and the display scale separately. `UIKeyInput` handles committed text, Return and Backspace. The view draws draggable range handles using Goi's editor geometry. Marked text, VoiceOver, native media, document services and GPU acceleration remain open.
