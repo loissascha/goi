@@ -11,34 +11,26 @@ Use `Image` for a picture in the layout or `Background` for a layer behind the w
 ```sh
 go run ./examples/images                 # built-in illustration
 go run ./examples/images photo.jpg       # your own PNG or JPEG
+go run ./examples/images examples/images/logo.svg
 ```
 
 ## Display a picture
 
 Use `ui.StyledImage(photo, 180, goi.ImageOptions{Fit: goi.ImageCover, Radius: 12, BorderWidth: 1, BorderColor: ui.Theme.Muted})` for rounded images. `Tint` multiplies image colors. The border follows the fitted image.
 
-Decode the file **once**, before `goi.Run`. Go's standard library uses the blank imports to register the PNG and JPEG decoders.
+Decode the file **once**, before `goi.Run`. `LoadImage` reads PNG, JPEG, GIF and other registered raster formats. Use `goi.DecodeImage(data)` for embedded bytes.
 
 ```go
 package main
 
 import (
-    "image"
-    _ "image/jpeg"
-    _ "image/png"
     "log"
-    "os"
 
     "github.com/loissascha/goi"
 )
 
 func main() {
-    f, err := os.Open("photo.jpg")
-    if err != nil {
-        log.Fatal(err)
-    }
-    photo, _, err := image.Decode(f)
-    f.Close()
+    photo, err := goi.LoadImage("photo.jpg")
     if err != nil {
         log.Fatal(err)
     }
@@ -62,7 +54,28 @@ func main() {
 
 `Image` and `DrawImage` default to **contain**. `ImageBackground` defaults to **cover**. A nil or empty image draws nothing; an `Image` row still occupies its height.
 
-You can also pass a generated image, an `image.Image` decoded from embedded bytes, or a subimage. For monochrome SVGs that follow the theme, see [icons](icons.md).
+You can also pass a generated image, an `image.Image` decoded from embedded bytes, or a subimage.
+
+## SVG logos and illustrations
+
+Load the logo once with `goi.LoadSVGImage("logo.svg")` or
+`goi.NewSVGImage(data)` for embedded bytes. Check the error before drawing.
+
+```go
+logo, err := goi.LoadSVGImage("logo.svg")
+if err != nil {
+    log.Fatal(err)
+}
+err = goi.Run(goi.Options{Title: "Logo"}, func(ui *goi.UI) {
+    ui.Image(logo, 160, goi.ImageContain)
+})
+```
+
+`Image`, `StyledImage`, `DrawImage` and image backgrounds preserve SVG
+colors and rasterize at display scale. The longest side is limited to 4096
+pixels to bound memory use. Other `image.Image` consumers see a raster
+based on the viewBox. `currentColor` defaults to black. For theme-aware
+controls, see [SVG icons](icons.md).
 
 ## Window backgrounds
 

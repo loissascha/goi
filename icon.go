@@ -4,28 +4,72 @@ import (
 	"bytes"
 	"fmt"
 	"image"
+	"image/color"
 	"math"
+	"slices"
 
 	"github.com/srwiley/oksvg"
 	"github.com/srwiley/rasterx"
 )
 
-// Icon is a reusable monochrome SVG. Create it once outside the frame callback.
+// Icon is a reusable SVG. Create it once outside the frame callback.
 type Icon struct {
-	svg *oksvg.SvgIcon
+	svg            *oksvg.SvgIcon
+	themed         []svgPaint
+	gradientSource []byte
+	maskOnly       bool
 }
 
+type svgPaint struct{ fill, stroke bool }
+
+// IconMode controls how SVG paints respond to a widget's tint.
+type IconMode uint8
+
+const (
+	IconAuto       IconMode = iota // Tint currentColor and keep fixed paints.
+	IconOriginal                   // Use the source colors, with black for currentColor.
+	IconMonochrome                 // Tint the entire silhouette.
+)
+
 // NewSVGIcon parses a simple SVG with a positive viewBox or dimensions.
-// Fills and strokes (including currentColor) contribute opacity, not color.
 func NewSVGIcon(data []byte) (*Icon, error) {
-	s, err := oksvg.ReadReplacingCurrentColor(bytes.NewReader(data), "#ffffff")
+	s, err := oksvg.ReadReplacingCurrentColor(bytes.NewReader(data), "#000000")
 	if err != nil {
 		return nil, fmt.Errorf("goi: parse SVG icon: %w", err)
 	}
-	if !(s.ViewBox.W > 0 && s.ViewBox.H > 0) || len(s.SVGPaths) == 0 {
+	if !(s.ViewBox.W > 0 && s.ViewBox.H > 0) || math.IsInf(s.ViewBox.W+s.ViewBox.H, 0) || len(s.SVGPaths) == 0 {
 		return nil, fmt.Errorf("goi: SVG icon needs positive dimensions and drawable shapes")
 	}
-	return &Icon{svg: s}, nil
+	i := &Icon{svg: s}
+	if !bytes.Contains(data, []byte("currentColor")) {
+		return i, nil
+	}
+	// Gradient stops aren't exposed as editable path paints.
+	if len(s.Grads) > 0 {
+		i.gradientSource = bytes.Clone(data)
+		return i, nil
+	}
+	// Compare two resolutions of currentColor so literal black and white
+	// remain distinct, including inherited fills and strokes.
+	other, err := oksvg.ReadReplacingCurrentColor(bytes.NewReader(data), "#ffffff")
+	if err != nil || len(other.SVGPaths) != len(s.SVGPaths) {
+		return nil, fmt.Errorf("goi: cannot resolve SVG currentColor")
+	}
+	i.maskOnly = true
+	for n, p := range s.SVGPaths {
+		q := other.SVGPaths[n]
+		fill, line := p.GetFillColor(), p.GetLineColor()
+		flags := svgPaint{fill != q.GetFillColor(), line != q.GetLineColor()}
+		i.themed = append(i.themed, flags)
+		// oksvg represents enabled solid paints as NRGBA and returns
+		// colornames.Black (RGBA) for absent paints.
+		_, hasFill := fill.(color.NRGBA)
+		_, hasLine := line.(color.NRGBA)
+		if hasFill && !flags.fill || hasLine && !flags.stroke {
+			i.maskOnly = false
+		}
+	}
+	return i, nil
 }
 
 type iconKey struct {
@@ -34,12 +78,12 @@ type iconKey struct {
 }
 
 func (i *Icon) mask(size int) []byte {
-	s := *i.svg // SetTarget changes the transform; keep the original reusable.
+	img := image.NewRGBA(image.Rect(0, 0, size, size))
+	s := *i.svg
 	n := float64(size)
 	scale := n / max(s.ViewBox.W, s.ViewBox.H)
 	w, h := s.ViewBox.W*scale, s.ViewBox.H*scale
 	s.SetTarget((n-w)/2, (n-h)/2, w, h)
-	img := image.NewRGBA(image.Rect(0, 0, size, size))
 	scanner := rasterx.NewScannerGV(size, size, img, img.Bounds())
 	s.Draw(rasterx.NewDasher(size, size, scanner), 1)
 	for j := 0; j < len(img.Pix); j += 4 {
@@ -48,14 +92,59 @@ func (i *Icon) mask(size int) []byte {
 	return img.Pix
 }
 
+func (i *Icon) colored(tint Color) (oksvg.SvgIcon, error) {
+	s := *i.svg
+	if tint == (Color{A: 255}) {
+		return s, nil
+	}
+	if i.gradientSource != nil {
+		g, err := oksvg.ReadReplacingCurrentColor(bytes.NewReader(i.gradientSource), fmt.Sprintf("#%02x%02x%02x", tint.R, tint.G, tint.B))
+		if err != nil {
+			return s, err
+		}
+		return *g, nil
+	}
+	if len(i.themed) > 0 {
+		s.SVGPaths = slices.Clone(s.SVGPaths)
+		c := color.NRGBA{R: tint.R, G: tint.G, B: tint.B, A: 255}
+		for n, f := range i.themed {
+			p := &s.SVGPaths[n]
+			if f.fill {
+				p.SetFillColor(c)
+				p.FillOpacity *= float64(tint.A) / 255
+			}
+			if f.stroke {
+				p.SetLineColor(c)
+				p.LineOpacity *= float64(tint.A) / 255
+			}
+		}
+	}
+	return s, nil
+}
+
 // DrawIcon fits an icon into window-relative bounds using the current canvas
 // clip. It does not advance layout. Use inside Canvas or InteractiveCanvas.
 func (u *UI) DrawIcon(icon *Icon, b Rect, tint Color) error {
+	return u.drawIcon(icon, b, tint, IconAuto)
+}
+
+func (u *UI) drawIcon(icon *Icon, b Rect, tint Color, mode IconMode) error {
 	if !u.canDraw() || icon == nil || icon.svg == nil || b.W <= 0 || b.H <= 0 {
 		return nil
 	}
 	side := min(b.W, b.H)
 	dst := Rect{X: b.X + (b.W-side)/2, Y: b.Y + (b.H-side)/2, W: side, H: side}
+	if mode == IconOriginal || (mode == IconAuto && len(icon.themed) == 0 && icon.gradientSource == nil) {
+		tint = Color{A: 255}
+	}
+	if !icon.maskOnly && mode != IconMonochrome {
+		dst, _ = icon.fit(dst, ImageContain)
+		img, err := u.svgPixels(icon, dst.W, dst.H, tint)
+		if err != nil {
+			return err
+		}
+		return u.DrawImage(img, dst, ImageStretch)
+	}
 	// Bound large masks and bucket larger sizes to conserve shared atlas space.
 	size := max(1, int(math.Round(float64(min(side*u.scale, 128)))))
 	if size > 32 {
@@ -77,14 +166,21 @@ func (u *UI) DrawIcon(icon *Icon, b Rect, tint Color) error {
 	return drawMask(u.r, t, dst, tint)
 }
 
+func (i *Icon) fit(b Rect, mode ImageFit) (Rect, Rect) {
+	v := i.svg.ViewBox
+	return fitRatio(b, float32(v.W/v.H)*b.H/b.W, mode)
+}
+
 // IconStyle changes a standalone icon's tint and horizontal placement.
 type IconStyle struct {
+	Mode  IconMode
 	Tint  Color
 	Align TextAlign
 }
 
 // LabelStyle applies to both Label and IconLabel. Height is per line.
 type LabelStyle struct {
+	IconMode          IconMode
 	Text              Color
 	FontSize, Height  float32
 	Align             TextAlign
@@ -97,6 +193,7 @@ type LabelStyle struct {
 
 // ButtonStyle applies to both Button and IconButton.
 type ButtonStyle struct {
+	IconMode                                                           IconMode
 	Background, HoverBackground, PressedBackground, DisabledBackground Paint
 	Text, HoverText, PressedText, DisabledText                         Color
 	BorderColor                                                        Color
@@ -119,12 +216,16 @@ func (u *UI) Icon(icon *Icon, size float32, style ...IconStyle) {
 		b.X += max(0, b.W-size)
 	}
 	b.W = min(b.W, size)
-	u.tintIcon(icon, b, colorOr(s.Tint, u.Theme.Text))
+	u.paintIcon(icon, b, colorOr(s.Tint, u.Theme.Text), s.Mode)
 }
 
 func (u *UI) tintIcon(icon *Icon, b Rect, tint Color) {
+	u.paintIcon(icon, b, tint, IconAuto)
+}
+
+func (u *UI) paintIcon(icon *Icon, b Rect, tint Color, mode IconMode) {
 	u.canvas(b, func(_ *Renderer, b Rect) error {
-		return u.DrawIcon(icon, b, tint)
+		return u.drawIcon(icon, b, tint, mode)
 	})
 }
 
@@ -156,7 +257,7 @@ func (u *UI) iconLabel(b Rect, icon *Icon, text string, s LabelStyle) {
 		} else {
 			b.X += size + gap
 		}
-		u.tintIcon(icon, box, colorOr(s.IconTint, c))
+		u.paintIcon(icon, box, colorOr(s.IconTint, c), s.IconMode)
 		b.W = width
 		s.Align = AlignLeft
 	}
@@ -295,6 +396,6 @@ func (u *UI) buttonContent(id string, icon *Icon, label string, arrow bool, styl
 			b.X += size + 6
 		}
 	}
-	body.iconLabel(b, icon, label, LabelStyle{Text: s.Text, Align: s.Align, IconSize: s.IconSize, IconGap: s.IconGap, IconTint: s.IconTint, TrailingIcon: s.TrailingIcon, Ellipsis: s.Ellipsis})
+	body.iconLabel(b, icon, label, LabelStyle{Text: s.Text, Align: s.Align, IconSize: s.IconSize, IconGap: s.IconGap, IconTint: s.IconTint, IconMode: s.IconMode, TrailingIcon: s.TrailingIcon, Ellipsis: s.Ellipsis})
 	return activated(events)
 }

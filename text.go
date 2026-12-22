@@ -28,6 +28,7 @@ type textCache struct {
 	glyphs       map[rune]glyph
 	glyphPixels  []byte
 	icons        map[iconKey]*Texture
+	svgs         map[svgKey]*image.RGBA
 	images       map[image.Image]*cachedImage
 	previews     []viewerPreview
 	previewCount int

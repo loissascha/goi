@@ -90,7 +90,7 @@ func (u *UI) StyledImage(src image.Image, height float32, o ImageOptions) {
 	p := ImageBackground(src, o.Fit)
 	p.from = o.Tint
 	u.paintBox(b, p, o.Radius)
-	fitted, _ := fitImage(b, src.Bounds().Size(), o.Fit)
+	fitted, _ := fitSource(b, src, o.Fit)
 	u.border(fitted, o.Radius, o.BorderWidth, o.BorderColor)
 }
 
@@ -114,6 +114,9 @@ func (u *UI) DrawImageLinear(src image.Image, b Rect, fit ...ImageFit) error {
 }
 
 func (u *UI) drawLinear(src image.Image, b Rect, fit ImageFit, preview *viewerPreview) error {
+	if _, ok := src.(*SVGImage); ok {
+		return u.DrawImage(src, b, fit)
+	}
 	if src == nil || src.Bounds().Empty() || b.W <= 0 || b.H <= 0 {
 		return nil
 	}
@@ -174,6 +177,11 @@ func (c *textCache) endImages() {
 			delete(c.images, src)
 		}
 		entry.used = false
+	}
+	for key, img := range c.svgs {
+		if c.images[img] == nil {
+			delete(c.svgs, key)
+		}
 	}
 	for _, t := range c.transient {
 		t.Destroy()
@@ -267,8 +275,18 @@ func (r imageRegion) Bounds() image.Rectangle { return r.bounds }
 // fitImage returns the destination and the visible portion of the source
 // in normalized coordinates. Cropping UVs preserves the caller's clip.
 func fitImage(b Rect, size image.Point, mode ImageFit) (Rect, Rect) {
+	return fitRatio(b, float32(size.X)*b.H/(float32(size.Y)*b.W), mode)
+}
+
+func fitSource(b Rect, src image.Image, mode ImageFit) (Rect, Rect) {
+	if svg, ok := src.(*SVGImage); ok {
+		return svg.icon.fit(b, mode)
+	}
+	return fitImage(b, src.Bounds().Size(), mode)
+}
+
+func fitRatio(b Rect, ratio float32, mode ImageFit) (Rect, Rect) {
 	uv := Rect{W: 1, H: 1}
-	ratio := float32(size.X) * b.H / (float32(size.Y) * b.W)
 	switch mode {
 	case ImageCover:
 		if ratio > 1 {
@@ -312,11 +330,17 @@ func (u *UI) drawPaint(p Paint, b Rect, r float32) error {
 			return nil
 		}
 		var err error
+		b, uv = fitSource(b, p.src, p.fit)
+		if svg, ok := p.src.(*SVGImage); ok {
+			p.src, err = u.svgPixels(svg.icon, b.W/uv.W, b.H/uv.H, Color{A: 255})
+			if err != nil {
+				return err
+			}
+		}
 		texture, err = u.ImageTexture(p.src)
 		if err != nil {
 			return err
 		}
-		b, uv = fitImage(b, p.src.Bounds().Size(), p.fit)
 	}
 	r = max(0, min(r, b.W/2, b.H/2))
 	if p.kind == radialPaint {

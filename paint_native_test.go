@@ -11,6 +11,61 @@ import (
 	"github.com/loissascha/goi/internal/render/software"
 )
 
+func TestSVGWidgetColors(t *testing.T) {
+	data := []byte(`<svg viewBox="0 0 20 10"><rect width="10" height="10" fill="#ff0000"/><rect x="10" width="10" height="10" fill="currentColor"/></svg>`)
+	icon, err := NewSVGIcon(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logo, err := NewSVGImage(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cache, err := newTextCache(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cache.close()
+	green := Color{G: 255, A: 255}
+	s := windowState{cache: cache, theme: Dark(), frame: func(u *UI) {
+		for _, mode := range []IconMode{IconAuto, IconOriginal, IconMonochrome} {
+			u.Icon(icon, 40, IconStyle{Mode: mode, Tint: green})
+		}
+		u.Image(logo, 100)
+	}}
+	s.theme.Padding, s.theme.Gap = 0, 0
+	var r Renderer
+	var h render.History
+	draw := func() {
+		s.beginFrame(&r, 200, 220, 1)
+		if _, _, err := s.draw(&r, 200, 220, 1); err != nil {
+			t.Fatal(err)
+		}
+		software.Redraw(&r.commands.Frame, &h)
+	}
+	draw()
+	red, g, black := color.RGBA{R: 255, A: 255}, color.RGBA{G: 255, A: 255}, color.RGBA{A: 255}
+	for pt, want := range map[image.Point]color.RGBA{
+		{10, 20}: red, {30, 20}: g, {10, 60}: red, {30, 60}: black, {10, 100}: g, {30, 100}: g,
+		{50, 170}: red, {150, 170}: black,
+	} {
+		if got := r.commands.Frame.Pixels.RGBAAt(pt.X, pt.Y); got != want {
+			t.Errorf("%v: got %v, want %v", pt, got, want)
+		}
+	}
+	key := svgKey{logo.icon, image.Rect(0, 0, 200, 100), Color{A: 255}}
+	first := cache.svgs[key]
+	draw()
+	if first == nil || cache.svgs[key] != first {
+		t.Error("expected reusable 200x100 logo raster")
+	}
+	s.frame = func(*UI) {}
+	draw()
+	if len(cache.svgs) != 0 {
+		t.Error("retained unused SVG rasters")
+	}
+}
+
 func TestImageFitAndDamage(t *testing.T) {
 	// Non-zero origin and a wider stride than the visible subimage.
 	src := image.NewNRGBA(image.Rect(0, 0, 9, 5)).SubImage(image.Rect(2, 2, 6, 4)).(*image.NRGBA)

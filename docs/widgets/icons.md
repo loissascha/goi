@@ -33,7 +33,7 @@ func main() {
 
 `Icon` reserves the requested height and aligns left. Labels and buttons use
 `Theme.FontSize` and `Theme.Gap`. An empty button label centers the icon;
-use a [fixed column](split.md) for a compact toolbar button. All default to `Theme.Text`.
+use a [fixed column](split.md) for a compact toolbar button. The default tint follows the text color.
 
 Pass `IconStyle{Tint: c, Align: goi.AlignRight}` to `Icon`. `IconLabel` and `IconButton` take `LabelStyle` and `ButtonStyle` respectively. Both support `IconSize`, `IconTint`, `IconGap` and `TrailingIcon`; alignment positions the icon and text together.
 
@@ -45,9 +45,37 @@ ui.Canvas(48, func(_ *goi.Renderer, bounds goi.Rect) error {
 })
 ```
 
-Use simple SVGs with a `viewBox`, paths or basic shapes, like the
-[showcase checkmark](../../examples/showcase/check.svg). Goi uses the SVG
-subset supported by `oksvg`. It preserves aspect ratio and opacity, replacing
-all colors (including `currentColor`) with a single tint. Each window caches
-the masks at display scale, up to 128 pixels per side. Larger icons scale up
-from that resolution.
+## Colors and theming
+
+`goi.IconAuto` is the default. A `fill="#ff9900"` stays orange while a
+`stroke="currentColor"` follows the tint. A shape with no fill specified
+uses SVG's default black fill. `goi.IconOriginal` resolves `currentColor`
+to black. To keep the old behavior for an existing fixed-color asset, use
+`goi.IconMonochrome` or change the SVG paint to `currentColor`.
+
+```go
+ui.Icon(logo, 48)
+ui.Icon(logo, 48, goi.IconStyle{Mode: goi.IconMonochrome, Tint: ui.Theme.Accent})
+ui.IconLabel(logo, "Account", goi.LabelStyle{IconMode: goi.IconOriginal})
+ui.IconButton("brand", logo, "Home", goi.ButtonStyle{IconMode: goi.IconOriginal})
+```
+
+`goi.LoadSVGIcon("save.svg")` loads from disk. For a wide logo or large
+illustration, see [SVG images](images.md#svg-logos-and-illustrations).
+Goi supports the SVG subset handled by `oksvg`. It caches monochrome masks
+up to 128 physical pixels per side and scales them for larger widgets.
+Full-color artwork uses the image cache.
+
+## Optional Lucide icons
+
+Import `github.com/loissascha/goi/icons/lucide` for a
+[small collection](../../icons/lucide/icons.go) of embedded icons.
+Include the [license notices](../../icons/lucide/LICENSE) when distributing them.
+
+```go
+ui.Icon(lucide.Home, 24)
+ui.IconLabel(lucide.Folder, "Documents")
+if ui.IconButton("save", lucide.Save, "Save") {
+    ui.Toast("Saved", 0)
+}
+```

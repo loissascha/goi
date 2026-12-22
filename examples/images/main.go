@@ -1,15 +1,14 @@
-// Run with go run ./examples/images or pass a PNG or JPEG as the first argument.
+// Run with go run ./examples/images or pass an SVG, PNG, GIF or JPEG as the first argument.
 package main
 
 import (
 	"flag"
 	"image"
 	"image/color"
-	_ "image/jpeg"
-	_ "image/png"
 	"log"
 	"math"
-	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/loissascha/goi"
 )
@@ -57,12 +56,13 @@ func main() {
 
 func picture(path string) image.Image {
 	if path != "" {
-		f, err := os.Open(path)
-		if err != nil {
-			log.Fatal(err)
+		var img image.Image
+		var err error
+		if strings.EqualFold(filepath.Ext(path), ".svg") {
+			img, err = goi.LoadSVGImage(path)
+		} else {
+			img, err = goi.LoadImage(path)
 		}
-		defer f.Close()
-		img, _, err := image.Decode(f)
 		if err != nil {
 			log.Fatal(err)
 		}

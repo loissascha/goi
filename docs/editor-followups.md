@@ -2,6 +2,10 @@
 
 Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5b` (v1.1.1 plus one commit). See [application guide](guide.md) for available APIs. Check off work only with evidence. Pici is a separate application; its tests and workaround removals have **not** been verified here.
 
+## SVG colors
+
+- [x] 2026-12-22, Linux Wayland software and SDL3 software: `go run ./examples/images -renderer software -frames 4 examples/images/logo.svg` (add `-tags sdl3` before the package for SDL). SVG widgets previously replaced all paints with a single tint. `TestSVGWidgetColors` checks software pixels for fixed and themed colors, monochrome overrides and scaled logo caching. `TestSVGGradientAndStroke` covers a gradient with a themed stroke. No application workaround removed.
+
 ## Input across skipped draws
 
 - [x] 2026-12-22, macOS Cocoa, after removing GoGPU. `go test . -run '^TestNativeInputSurvivesSkippedDraws$'` now exercises the shared input callbacks on all non-SDL builds. Between draws, focus the field, type `ab`, press Left, type `x` and click the checkbox. The next two draws both show `axb` and a checked box. No Pici workaround removed.
