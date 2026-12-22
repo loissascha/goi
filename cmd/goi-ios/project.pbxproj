@@ -1,0 +1,34 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 56;
+ objects = {
+ A00000000000000000000001 = {isa = PBXProject; buildConfigurationList = A00000000000000000000002; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; knownRegions = (en, Base); mainGroup = A00000000000000000000004; targets = (A00000000000000000000005,); };
+ A00000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000003,); defaultConfigurationName = Debug; };
+ A00000000000000000000003 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 15.0; CLANG_ENABLE_OBJC_ARC = YES; }; };
+ A00000000000000000000004 = {isa = PBXGroup; children = (A00000000000000000000009,A0000000000000000000000B,A0000000000000000000000D,A00000000000000000000010,); sourceTree = "<group>"; };
+ A00000000000000000000005 = {isa = PBXNativeTarget; buildConfigurationList = A00000000000000000000006; buildPhases = (A00000000000000000000008,A0000000000000000000000C,A0000000000000000000000F,); buildRules = (); dependencies = (); name = Goi; productName = Goi; productReference = A0000000000000000000000B; productType = "com.apple.product-type.application"; };
+ A00000000000000000000006 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000007,); defaultConfigurationName = Debug; };
+ A00000000000000000000007 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+    PRODUCT_NAME = Goi;
+    INFOPLIST_FILE = Info.plist;
+    ALWAYS_SEARCH_USER_PATHS = NO;
+    TARGETED_DEVICE_FAMILY = "1,2";
+    ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+    CODE_SIGN_STYLE = Automatic;
+    ENABLE_DEBUG_DYLIB = NO;
+ }; };
+ A00000000000000000000008 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A0000000000000000000000A,); runOnlyForDeploymentPostprocessing = 0; };
+ A00000000000000000000009 = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = host.m; sourceTree = "<group>"; };
+ A0000000000000000000000A = {isa = PBXBuildFile; fileRef = A00000000000000000000009; };
+ A0000000000000000000000B = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Goi.app; sourceTree = BUILT_PRODUCTS_DIR; };
+ A0000000000000000000000C = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A0000000000000000000000E,); runOnlyForDeploymentPostprocessing = 0; };
+ A0000000000000000000000D = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = app.a; sourceTree = "<group>"; };
+ A0000000000000000000000E = {isa = PBXBuildFile; fileRef = A0000000000000000000000D; };
+ A0000000000000000000000F = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000011,); runOnlyForDeploymentPostprocessing = 0; };
+ A00000000000000000000010 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+ A00000000000000000000011 = {isa = PBXBuildFile; fileRef = A00000000000000000000010; };
+ };
+ rootObject = A00000000000000000000001;
+}

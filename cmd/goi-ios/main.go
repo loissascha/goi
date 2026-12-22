@@ -1,4 +1,4 @@
-// Command goi-ios builds an existing Goi main package for the iOS Simulator.
+// Command goi-ios builds a Goi main package for the iOS Simulator or a device.
 package main
 
 import (
@@ -42,11 +42,15 @@ var plist string
 
 func main() {
 	log.SetFlags(0)
-	id := flag.String("id", "io.goi.demo", "simulator bundle identifier")
+	id := flag.String("id", "io.goi.demo", "bundle identifier (choose a unique ID for a device)")
 	name := flag.String("name", "Goi", "app name on the Home Screen")
 	icon := flag.String("icon", "", "square PNG launcher icon (default Goi)")
 	out := flag.String("o", "", "new output .app directory (default Goi.app, temporary with -run)")
-	run := flag.Bool("run", false, "install and launch on the booted simulator")
+	run := flag.Bool("run", false, "install and launch on the booted simulator or selected device")
+	var d deployment
+	flag.StringVar(&d.device, "device", "", "physical iPhone or iPad UDID, or generic for a build without installation")
+	flag.StringVar(&d.team, "team", "", "Apple development team ID for automatic device signing")
+	flag.BoolVar(&d.unsigned, "unsigned", false, "compile a device bundle without signing (cannot install)")
 	mic := flag.String("microphone", "", "microphone permission explanation (omit to disable)")
 	camera := flag.String("camera", "", "camera permission explanation (omit to disable)")
 	background := flag.Bool("background-playback", false, "allow opted-in sessions to play audio in the background")
@@ -57,7 +61,7 @@ func main() {
 		flag.Usage()
 		log.Fatal("expected one main package")
 	}
-	if err := build(flag.Arg(0), *id, *name, *out, *icon, *run, permissions{
+	if err := build(flag.Arg(0), *id, *name, *out, *icon, *run, d, permissions{
 		microphone: *mic, camera: *camera, background: *background, httpHost: *httpHost, localNetwork: *localNetwork,
 	}); err != nil {
 		log.Fatal(err)
@@ -179,7 +183,10 @@ func iconCatalog(dir, icon string) (string, error) {
 	return catalog, os.WriteFile(filepath.Join(set, "Contents.json"), []byte(contents), 0644)
 }
 
-func build(pkg, id, name, out, icon string, launch bool, p permissions) error {
+func build(pkg, id, name, out, icon string, launch bool, d deployment, p permissions) error {
+	if err := d.validate(id, launch); err != nil {
+		return err
+	}
 	info, err := bundleInfo(id, name)
 	if err != nil {
 		return err
@@ -191,8 +198,20 @@ func build(pkg, id, name, out, icon string, launch bool, p permissions) error {
 	if runtime.GOOS != "darwin" || runtime.GOARCH != "arm64" {
 		return fmt.Errorf("goi-ios currently requires an Apple silicon Mac with Xcode")
 	}
-	if err := exec.Command("xcrun", "--sdk", "iphonesimulator", "--show-sdk-path").Run(); err != nil {
-		return fmt.Errorf("iPhone Simulator SDK unavailable: select full Xcode with DEVELOPER_DIR")
+	sdk, target := "iphonesimulator", "arm64-apple-ios15.0-simulator"
+	if d.device != "" {
+		sdk, target = "iphoneos", "arm64-apple-ios15.0"
+		// Xcode expands build settings in the device plist, including user text.
+		if strings.Contains(info, "$(") || strings.Contains(info, "${") {
+			return fmt.Errorf("device display name and permission text must not contain Xcode build setting references")
+		}
+	} else {
+		info = strings.Replace(info, "<dict>", `<dict>
+    <key>CFBundleSupportedPlatforms</key><array><string>iPhoneSimulator</string></array>
+    <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>`, 1)
+	}
+	if err := exec.Command("xcrun", "--sdk", sdk, "--show-sdk-path").Run(); err != nil {
+		return fmt.Errorf("%s SDK unavailable: select full Xcode with DEVELOPER_DIR", sdk)
 	}
 	if out == "" && !launch {
 		out = "Goi.app"
@@ -216,13 +235,12 @@ func build(pkg, id, name, out, icon string, launch bool, p permissions) error {
 	if err != nil {
 		return err
 	}
-	const target = "arm64-apple-ios15.0-simulator"
 	catalog, err := iconCatalog(dir, icon)
 	if err != nil {
 		return err
 	}
 	env := append(os.Environ(), "GOOS=ios", "GOARCH=arm64", "CGO_ENABLED=1",
-		"CC=xcrun --sdk iphonesimulator clang -target "+target)
+		"CC=xcrun --sdk "+sdk+" clang -target "+target)
 	if err := archive(dir, pkg, env); err != nil {
 		return err
 	}
@@ -234,6 +252,42 @@ func build(pkg, id, name, out, icon string, launch bool, p permissions) error {
 		return err
 	}
 	app := filepath.Join(dir, "Goi.app")
+	if d.device != "" {
+		app, err = d.packageDevice(dir, id, info)
+	} else {
+		err = packageSimulator(dir, app, info, catalog, src, target)
+	}
+	if err != nil {
+		return err
+	}
+	if out != "" {
+		if err := os.Rename(app, out); err != nil {
+			return err
+		}
+		app = out
+		fmt.Println(app)
+	}
+	if launch {
+		if d.device != "" {
+			if err := run(nil, "xcrun", "devicectl", "device", "install", "app", "--device", d.device, app); err != nil {
+				return err
+			}
+			return run(nil, "xcrun", "devicectl", "device", "process", "launch", "--device", d.device, "--terminate-existing", id)
+		}
+		if err := run(nil, "xcrun", "simctl", "install", "booted", app); err != nil {
+			return err
+		}
+		return run(nil, "xcrun", "simctl", "launch", "--terminate-running-process", "booted", id)
+	}
+	return nil
+}
+
+var linkFlags = []string{"-framework", "UIKit", "-framework", "QuartzCore",
+	"-framework", "Foundation", "-framework", "CoreGraphics", "-framework", "CoreFoundation", "-framework", "CoreText",
+	"-framework", "AudioToolbox", "-framework", "AVFoundation", "-framework", "CoreMedia", "-framework", "CoreVideo", "-framework", "MediaPlayer",
+	"-framework", "Security", "-framework", "UniformTypeIdentifiers", "-framework", "GameController", "-lresolv"}
+
+func packageSimulator(dir, app, info, catalog, src, target string) error {
 	if err := os.Mkdir(app, 0755); err != nil {
 		return err
 	}
@@ -254,28 +308,9 @@ func build(pkg, id, name, out, icon string, launch bool, p permissions) error {
 	if err := merge.Run(); err != nil {
 		return fmt.Errorf("merge app icon metadata: %w", err)
 	}
-	if err := run(nil, "xcrun", "--sdk", "iphonesimulator", "clang", "-target", target,
-		"-fobjc-arc", src, filepath.Join(dir, "app.a"), "-framework", "UIKit", "-framework", "QuartzCore",
-		"-framework", "Foundation", "-framework", "CoreGraphics", "-framework", "CoreFoundation", "-framework", "CoreText",
-		"-framework", "AudioToolbox", "-framework", "AVFoundation", "-framework", "CoreMedia", "-framework", "CoreVideo", "-framework", "MediaPlayer",
-		"-framework", "Security", "-framework", "UniformTypeIdentifiers", "-framework", "GameController", "-lresolv", "-o", filepath.Join(app, "Goi")); err != nil {
+	args := []string{"--sdk", "iphonesimulator", "clang", "-target", target, "-fobjc-arc", src, filepath.Join(dir, "app.a"), "-o", filepath.Join(app, "Goi")}
+	if err := run(nil, "xcrun", append(args, linkFlags...)...); err != nil {
 		return err
 	}
-	if err := run(nil, "codesign", "--force", "--sign", "-", app); err != nil {
-		return err
-	}
-	if out != "" {
-		if err := os.Rename(app, out); err != nil {
-			return err
-		}
-		app = out
-		fmt.Println(app)
-	}
-	if launch {
-		if err := run(nil, "xcrun", "simctl", "install", "booted", app); err != nil {
-			return err
-		}
-		return run(nil, "xcrun", "simctl", "launch", "--terminate-running-process", "booted", id)
-	}
-	return nil
+	return run(nil, "codesign", "--force", "--sign", "-", app)
 }

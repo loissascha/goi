@@ -1,10 +1,28 @@
-# iOS Simulator prototype
+# iOS development
 
 [Coverage, missing features and next checks](ios-todos.md)
 
-`goi-ios` targets an Apple silicon Mac, full Xcode and an iOS 15+ Simulator runtime. It builds one Go `main` package as a C archive and links a UIKit host. A temporary Go overlay calls the existing `main()` without changing the app's sources. The backend reports `goiios` and accepts the default renderer or `software`.
+`goi-ios` requires an Apple silicon Mac and full Xcode. It targets the iOS 15+ simulator by default. Use `-device` for a physical device build. It builds one Go `main` package as a C archive and links a UIKit host. A temporary Go overlay calls the existing `main()` without changing the app's sources. The backend reports `goiios` and accepts the default renderer or `software`.
 
-**2026-12-22:** Xcode 27.3 (27C47), iPhone 18 Pro simulator, iOS 27.3 (24C64). User confirmed checklist taps, reset, basic typing and double-click selection. A synthetic drag test exercised both [selection handles](editor-followups.md#ios-prototype). There is no physical-device signing or App Store build yet.
+**2026-12-22:** Xcode 27.3 (27C47), iPhone 18 Pro simulator, iOS 27.3 (24C64). User confirmed checklist taps, reset, basic typing and double-click selection. A synthetic drag test exercised both [selection handles](editor-followups.md#ios-prototype). Checklist and Webcam compiled for physical iOS. Development signing, installation and launch still need a connected device and an Apple team.
+
+## Physical iPhone or iPad
+
+1. Sign in under **Xcode → Settings → Apple Accounts**. A free Personal Team works for local testing, with limits on app IDs, installed apps and profile lifetime. Reuse a unique bundle ID for updates to the same test app.
+2. Connect by USB, unlock the device, approve pairing and trust the Mac. Open Xcode's device manager and let preparation finish. On iOS 16 or later enable **Settings → Privacy & Security → Developer Mode** after pairing, restart and confirm.
+3. Use the physical UDID from **Devices** in `xcrun xctrace list devices` and the ten-character development team ID. If needed, select the team under Signing & Capabilities in an Xcode app project and check its Development Team build setting. Keep credentials in Xcode.
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+xcrun xctrace list devices
+# Set UDID and TEAM_ID first and replace the example bundle ID.
+go run ./cmd/goi-ios -device "$UDID" -team "$TEAM_ID" -run \
+  -id org.example.myuniquechecklist -name Checklist ./examples/starterchecklist
+```
+
+Goi generates a temporary Xcode project. Signed builds allow Xcode to manage development certificates, app IDs and profiles and to register the selected device with the specified team. `-run` installs and launches through `devicectl`; use a recent Xcode and a device supported by that tool. Keep the phone unlocked and approve signing or developer trust prompts if shown. Without `-run`, use `-o Checklist.app` to keep the bundle. This is a development build, with no App Store or TestFlight export.
+
+To check compilation without a device or account, run `go run ./cmd/goi-ios -device generic -unsigned -o Phone.app ./examples/starterchecklist`. Unsigned builds cannot be installed. Existing simulator commands remain unchanged.
 
 ## First simulator check
 

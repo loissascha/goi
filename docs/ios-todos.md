@@ -8,7 +8,7 @@ Scope: the Android phone and tablet APIs through `8b1e920`. The iOS column descr
 
 | Area | Android | iOS |
 |---|---|---|
-| Packaging | Debug APK, configurable minimum API, ARM64, x86-64 and optional ARMv7, physical installs | Signed simulator bundle, ARM64, iOS 15+; physical deployment deferred |
+| Packaging | Debug APK, configurable minimum API, ARM64, x86-64 and optional ARMv7, physical installs | Signed simulator bundle, ARM64, iOS 15+; [development device build](ios.md#physical-iphone-or-ipad) with automatic signing and `devicectl` |
 | App identity | ID, display name, square PNG, adaptive and legacy launcher images | ID, display name, same PNG, iPhone and iPad asset catalog; both default to the Goi G |
 | Window | Single software surface, fullscreen, rotation, on-demand redraw | Single UIKit scene, same software loop, fullscreen, safe areas, keyboard avoidance, rotation and worker redraw |
 | Gestures | Tap, hold, drag, scroll, inertia, cancellation and pinch | Shared touch implementation; Reduce Motion and Dynamic Type follow system changes |
@@ -22,7 +22,7 @@ Scope: the Android phone and tablet APIs through `8b1e920`. The iOS column descr
 | Camera | Camera2, front and rear verified on phone | AVFoundation capture adapter; simulator has no compatible camera |
 | Video | Native layer, seek, speed, volume, audio tracks, subtitles, remote controls | AVPlayer layer with corresponding controls, captions, HTTP ranges and interruption handling |
 | Background audio | Build and session opt-in, foreground service, system transport | Same opt-ins, audio session and Control Center commands; one media owner at a time |
-| Beyond phone parity | Production signing, app bundles, GPU and Android CI outstanding | Device signing, TestFlight, Metal and simulator CI are separate milestones |
+| Beyond phone parity | Production signing, app bundles, GPU and Android CI outstanding | TestFlight, Metal and simulator CI are separate milestones |
 
 ## What works today
 
@@ -30,6 +30,7 @@ Scope: the Android phone and tablet APIs through `8b1e920`. The iOS column descr
 
 | Capability | Evidence | Still to check |
 |---|---|---|
+| Physical device builder | After `b97b54d`, Xcode 27.3 built unsigned Checklist and Webcam bundles. `vtool` confirmed `IOS` with minimum 15.0; checked camera metadata and simulator launch separately. | Team provisioning, signature, installation, launch and updates on a paired phone |
 | [Accessibility](accessibility.md#ios-voiceover) | After `dfc7dca`, XCUITest found named controls, toggled High contrast, confirmed modal isolation and approved the export. Host probe exercised increment, activation and disabled actions. Simulator changed from Large to Extra Extra Large and back. | Spoken VoiceOver output and focus, real adjustable gestures and extreme sizes |
 | Launcher icons | After `8f3cc38`, `-icon` with the same square PNG showed a white diamond on pink in the iPhone Home Screen and Android API 35 launcher. Verified signatures, compiled iPad metadata, Android adaptive resources and legacy densities. | iPad Home Screen, alternative Android launcher masks |
 | Build, install and launch an existing Go main package | Both starter apps, Showcase and Tasks rendered. An external module with a local `replace` launched video and document probes. Accessibility also rendered on the iPad Pro 11-inch M5 simulator. | Older supported runtimes, iPad multitasking |
@@ -57,5 +58,5 @@ Scope: the Android phone and tablet APIs through `8b1e920`. The iOS column descr
 
 1. **Manual simulator review.** Follow up on input, provider, accessibility and media checks above. Record any differences from Android before moving to hardware.
 2. **Future automation and performance.** Automate simulator builds and repeatable input checks in CI. Measure software frame pacing and memory before prioritizing Metal.
-3. **Physical deployment deferred until parity.** Then add a device build, development signing and provisioning. Repeat editing, persistence, lifecycle and media checks on hardware.
+3. **Physical deployment.** Verify Xcode automatic signing, provisioning, install and launch on a paired phone. Repeat editing, persistence, lifecycle and media checks on hardware.
 4. **Distribution.** Add versions, privacy declarations, release signing and TestFlight validation.

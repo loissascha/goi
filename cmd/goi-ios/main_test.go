@@ -77,3 +77,30 @@ func TestInvalidHTTPHost(t *testing.T) {
 		}
 	}
 }
+
+func TestDeployment(t *testing.T) {
+	const phone = "00008110-0011223344556677"
+	const team = "ABC1234567"
+	for _, tt := range []struct {
+		d          deployment
+		run, valid bool
+	}{
+		{deployment{}, true, true},
+		{deployment{device: phone, team: team}, true, true},
+		{deployment{device: "generic", unsigned: true}, false, true},
+		{deployment{device: "generic", team: team}, true, false},
+		{deployment{device: phone, unsigned: true}, true, false},
+		{deployment{device: phone, team: team, unsigned: true}, false, false},
+		{deployment{device: phone}, true, false},
+		{deployment{device: "booted", team: team}, true, false},
+		{deployment{team: team}, false, false},
+		{deployment{device: phone, team: "invalid"}, false, false},
+	} {
+		if err := tt.d.validate("org.example.check", tt.run); (err == nil) != tt.valid {
+			t.Errorf("%+v: %v", tt, err)
+		}
+	}
+	if err := (deployment{device: phone, team: team}).validate("io.goi.demo", true); err == nil {
+		t.Fatal("accepted default signing ID")
+	}
+}
