@@ -180,6 +180,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Collection validation
 
+- [x] 2026-12-22, Linux headless and `goiweb` WebAssembly under Node: `TestActivateOnSingleClick` and `TestDPadGridActivation` passed. Click a tile with `ActivateOnSingleClick`, then navigate a scrolling grid with the D-pad, press Select and move down to the next control. Previously the remote skipped grid items. Android arm64 cross-build passed; browser input and physical TV remote checks remain open. No application workaround removed.
+
 - [x] Linux X11 and SDL3 on Xvfb: `go run ./examples/files ./examples` (add `-tags sdl3` before the package). Shift-select three folders, drag to Bookmarks and switch to List. Both views kept the three IDs. On both backends, right-clicking a single bookmark, choosing Rename, typing a replacement and pressing Enter changed only the bookmark label. `collection_test.go` covers filtered anchors, disabled rows, branch navigation, scoped cells, edge scrolling, rejected drops and Escape. No application workaround removal verified.
 - [ ] [Widget roadmap](widget-roadmap.md): repeat on Wayland, Cocoa and Win32, including capture loss and fractional scale. Check Pici layer selection against its actual data before retiring any private controls.
 

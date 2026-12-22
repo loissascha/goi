@@ -39,6 +39,10 @@ Give each item a stable nonempty ID unique across the collection, including desc
 
 ## Selection and activation
 
+Set `CollectionOptions.ActivateOnSingleClick` to `true` to open an item with one plain click or tap. Handle `result.Activated` for clicks, taps, Enter and remote Select. The second click of a double-click won't open the item again. Modifier-clicks and Space still handle selection. The default is double-click activation.
+
+In a focused `GridView`, D-pad arrows move between tiles and scroll the cursor into view. If there is no cursor, the first arrow selects the first enabled tile. At an edge, focus can move to a neighboring control. D-pad navigation works with either activation setting.
+
 To hide the short focus bar on the left of the grid after a click, use `FocusNone`. The stripe on each selected cell has its own setting:
 
 ```go
@@ -58,7 +62,7 @@ Keep the `Selection` outside the frame. Use `Set(ids...)`, `Set()` to clear, and
 
 | Input | Effect |
 |---|---|
-| Click / double-click / Enter | Select / activate / activate the cursor item |
+| Click / double-click / Enter | By default, select / activate / activate the cursor item |
 | Arrow keys, Home, End | Move to an enabled item; grid Up/Down move by rows |
 | Type a label prefix | Search by prefix, ignoring case; resets after one second |
 | Ctrl/Cmd-click or Space with `Multi` | Toggle membership |

@@ -37,7 +37,11 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 	if !u.disabled {
 		t := &u.targets[len(u.targets)-1]
 		t.collection = hits
+		focus := u.input.focus
 		result = r.events(u.input, u.input.actions[id], v, layout, cols, h, s, o)
+		if u.input.focus != focus {
+			u.focusRequest = u.input.focus
+		}
 		u.markChanged(id, result.Changed)
 	}
 	membership := s.Contains

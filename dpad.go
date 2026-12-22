@@ -18,6 +18,11 @@ func (s *windowState) dpad(k key, height float32) {
 		if t.id != s.focus || t.skipTab {
 			continue
 		}
+		if t.collection != nil && t.collection.grid {
+			// Resolve grid edges alongside queued moves, using the current layout.
+			s.send(t.id, action{key: k, dpad: true})
+			return
+		}
 		if k == keyEnter {
 			if t.edit {
 				s.remoteFocus = false
@@ -39,6 +44,26 @@ func (s *windowState) dpad(k key, height float32) {
 	}
 	s.focus = nextTabStop(s.targets, "", false)
 	s.revealFocus(height)
+}
+
+// Keep horizontal movement in the same grid row. At an edge, let the
+// remote move focus to a neighboring control.
+func (r collectionRows) dpadNext(i *input, from, cols int, k key) int {
+	move := k
+	if from < 0 {
+		move = keyHome
+	}
+	next := r.next(from, cols, move)
+	if next >= 0 && (move != keyLeft && move != keyRight || next/cols == from/cols) {
+		return next
+	}
+	for _, t := range i.targets {
+		if t.id == i.focus {
+			i.focus = directionalStop(i.targets, t, k)
+			break
+		}
+	}
+	return -1
 }
 
 // Prefer controls in the same row or column, then the smallest weighted

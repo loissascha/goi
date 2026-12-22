@@ -69,6 +69,7 @@ type action struct {
 	mods                               Modifiers
 	double, right                      bool
 	key                                key
+	dpad                               bool
 	text                               string
 	click, drag                        bool
 	press, shift                       bool

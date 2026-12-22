@@ -93,6 +93,93 @@ func TestCollectionSelection(t *testing.T) {
 	}
 }
 
+func TestActivateOnSingleClick(t *testing.T) {
+	items := testItems(4)
+	items[2].Disabled = true
+	var sel Selection
+	var result CollectionResult
+	opts := CollectionOptions{Multi: true, MinCellWidth: 160, Style: ListStyle{RowHeight: 60}}
+	s, draw := widgetFrames(t, func(u *UI) {
+		result = u.GridView("g", items, &sel, 120, opts)
+	})
+	click := func(x, y float32, mods Modifiers, want string) {
+		t.Helper()
+		s.mods = mods
+		s.button(x, y, true)
+		s.button(x, y, false)
+		s.mods = 0
+		draw()
+		if result.Activated != want {
+			t.Fatalf("click at %v,%v: got %+v, want activation %q", x, y, result, want)
+		}
+	}
+	click(50, 40, 0, "")
+	opts.ActivateOnSingleClick = true
+	click(250, 40, 0, "item1")
+	if !result.Changed || sel.Cursor != "item1" {
+		t.Fatal(result, sel)
+	}
+	click(250, 40, 0, "") // Second half of a double-click.
+	click(50, 100, 0, "") // Disabled.
+	click(50, 40, ModShortcut, "")
+	click(250, 100, ModShift, "")
+	s.contextClick(50, 40)
+	draw()
+	if result.Context != "item0" || result.Activated != "" {
+		t.Fatal(result)
+	}
+	for _, k := range []key{keyRight, keySpace} {
+		s.send("g", action{key: k})
+		draw()
+		if result.Activated != "" {
+			t.Fatal(k, result)
+		}
+	}
+	s.send("g", action{key: keyEnter})
+	draw()
+	if result.Activated == "" || result.Activated != sel.Cursor {
+		t.Fatal(result, sel)
+	}
+}
+
+func TestDPadGridActivation(t *testing.T) {
+	items := testItems(6)
+	var sel Selection
+	var result CollectionResult
+	s, draw := widgetFrames(t, func(u *UI) {
+		result = u.GridView("g", items, &sel, 120, CollectionOptions{
+			ActivateOnSingleClick: true, MinCellWidth: 160, Style: ListStyle{RowHeight: 60},
+		})
+		u.Button("below", "Below")
+	})
+	in := s.backendInput()
+	in.DPad(keyNone, 300)
+	draw()
+	in.DPad(keyDown, 300)
+	in.DPad(keyRight, 300)
+	in.DPad(keyRight, 300) // No wrapping at the right edge.
+	draw()
+	if result.Activated != "" || sel.Cursor != "item1" {
+		t.Fatal(result, sel)
+	}
+	in.DPad(keyDown, 300)
+	in.DPad(keyDown, 300)
+	draw()
+	if result.Activated != "" || sel.Cursor != "item5" || s.views[0].offset == 0 {
+		t.Fatal(result, sel)
+	}
+	in.DPad(keyEnter, 300)
+	draw()
+	if result.Activated != "item5" {
+		t.Fatal(result)
+	}
+	in.DPad(keyDown, 300)
+	draw()
+	if s.focus != "below" || result.Activated != "" {
+		t.Fatal(s.focus, result)
+	}
+}
+
 func TestGridLayoutAndVirtualDrawing(t *testing.T) {
 	items := testItems(10000)
 	var sel Selection

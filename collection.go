@@ -37,13 +37,14 @@ func (s *Selection) Set(ids ...string) {
 
 // CollectionOptions is shared by ListCollection, GridView and TreeCollection.
 type CollectionOptions struct {
-	ToggleOnClick        bool // With Multi, plain clicks toggle one item.
-	Multi                bool
-	Style                ListStyle
-	MinCellWidth         float32 // Grid only; default 120. Style.RowHeight sets tile height.
-	Indent               float32 // Tree only.
-	Reveal               string  // Scroll to a visible ID. Clear after one frame.
-	DragGroup, DropGroup string  // Nonempty matching groups enable in-window drops.
+	ActivateOnSingleClick bool // A plain click or tap activates instead of waiting for a double-click.
+	ToggleOnClick         bool // With Multi, plain clicks toggle one item.
+	Multi                 bool
+	Style                 ListStyle
+	MinCellWidth          float32 // Grid only; default 120. Style.RowHeight sets tile height.
+	Indent                float32 // Tree only.
+	Reveal                string  // Scroll to a visible ID. Clear after one frame.
+	DragGroup, DropGroup  string  // Nonempty matching groups enable in-window drops.
 	// Layout replaces the default content. Each visible item gets a clipped,
 	// ID-scoped region for ordinary widgets or a canvas.
 	Layout func(*UI, CollectionCell)
@@ -277,6 +278,9 @@ func (r *collectionRows) events(i *input, events []action, v *viewport, layout c
 	// them without copying a potentially large selection.
 	compare := false
 	for _, e := range events {
+		if e.dpad && i.focus != v.id {
+			continue
+		}
 		if e.drop != nil {
 			if o.DropGroup != "" && e.drop.group == o.DropGroup && r.validDrop(e.drop, v.id) {
 				result.Drop = &e.drop.CollectionDrop
@@ -366,11 +370,15 @@ func (r *collectionRows) events(i *input, events []action, v *viewport, layout c
 				continue
 			}
 			if e.click || e.key == keySpace {
+				activate := e.double
+				if o.ActivateOnSingleClick {
+					activate = e.click && !e.double && mods == 0
+				}
 				if (e.key == keySpace || o.ToggleOnClick && !mods.Shift()) && o.Multi {
 					mods |= ModShortcut
 				}
 				r.choose(s, j, o.Multi, mods, false)
-				if e.double {
+				if activate {
 					result.Activated = it.ID
 				}
 				continue
@@ -379,7 +387,9 @@ func (r *collectionRows) events(i *input, events []action, v *viewport, layout c
 		if pointer {
 			continue
 		}
-		if strings.TrimSpace(e.text) != "" && mods&(ModShortcut|ModAlt) == 0 {
+		if e.dpad && e.key != keyEnter {
+			j = r.dpadNext(i, j, cols, e.key)
+		} else if strings.TrimSpace(e.text) != "" && mods&(ModShortcut|ModAlt) == 0 {
 			j = r.search(v, e.text, j, i.now())
 			mods = 0
 		} else {
