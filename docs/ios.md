@@ -4,7 +4,9 @@
 
 `goi-ios` requires an Apple silicon Mac and full Xcode. It targets the iOS 15+ simulator by default. Use `-device` for a physical device build. It builds one Go `main` package as a C archive and links a UIKit host. A temporary Go overlay calls the existing `main()` without changing the app's sources. The backend reports `goiios` and accepts the default renderer or `software`.
 
-**2026-12-22:** Xcode 27.3 (27C47), iPhone 18 Pro simulator, iOS 27.3 (24C64). User confirmed checklist taps, reset, basic typing and double-click selection. A synthetic drag test exercised both [selection handles](editor-followups.md#ios-prototype). Checklist and Webcam compiled for physical iOS. Xcode signed Checklist using a Personal Team and installed it on an iPhone 12 Pro Max running iOS 26.3.
+**2026-12-22:** Xcode 27.3 (27C47), iPhone 18 Pro simulator, iOS 27.3 (24C64). User confirmed checklist taps, reset, basic typing and double-click selection. A synthetic drag test exercised both [selection handles](editor-followups.md#ios-prototype).
+
+On a physical iPhone 12 Pro Max running iOS 26.3, the user opened the Personal Team build of Checklist and checked boxes. `devicectl` also launched the app after developer trust was granted. Webcam compiled for physical iOS; camera capture remains untested.
 
 ## Physical iPhone or iPad
 

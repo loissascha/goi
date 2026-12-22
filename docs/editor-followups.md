@@ -34,6 +34,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## iOS prototype
 
+- [x] 2026-12-22, `goiios` software, `8284e5b`, physical iPhone 12 Pro Max, iOS 26.3. After trusting the Personal Team, the user opened `examples/starterchecklist` and checked boxes. Launch via `devicectl` also succeeded. Text editing remains a separate hardware check. No Pici workaround removed.
+
 - [x] 2026-12-22, `goiios` software through `8b1e920`, iPhone 18 Pro simulator, iOS 27.3. Repeated the multiline rotation and Home test with `UITextInput`; the last line remained `Eleven more resumed back!`. `TestBridge/startertext` sends controller Down, Select, Back and checks the editor and keyboard flags. Physical controller repeat remains open. No Pici workaround removed.
 
 - [x] 2026-12-22, `goiios` software after `7a83560`, iPhone 18 Pro simulator, iOS 27.3. Temporary UIKit probe replaced provisional `にほん` with `日本`, deleted 👩‍💻 in one operation, replaced Hello with Hi and unmarked punctuation. Verified `Hi 日本! 🍎 ありがとう 中文 한글` in the mirror and inspected the rendered text after adding Core Text fallback. `TestBridge/startertext` covers cancellation and queued UTF-16 replacement. No Pici workaround removed.

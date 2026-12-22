@@ -26,11 +26,11 @@ Scope: the Android phone and tablet APIs through `8b1e920`. The iOS column descr
 
 ## What works today
 
-2026-12-22, through `8b1e920`, `goiios` software, Xcode 27.3 (27C47), iPhone 18 Pro simulator, iOS 27.3 (24C64). No physical device tested. Record the revision, device, OS, example and result for each new check.
+2026-12-22, `goiios` software, Xcode 27.3 (27C47). The physical device check used an iPhone 12 Pro Max running iOS 26.3. Other iPhone checks used the iPhone 18 Pro simulator, iOS 27.3 (24C64), unless otherwise stated.
 
 | Capability | Evidence | Still to check |
 |---|---|---|
-| Physical device builder | `8284e5b`, Xcode 27.3: unsigned Checklist and Webcam builds. A Personal Team signed Checklist for iPhone 12 Pro Max, iOS 26.3. Verified signature, matching application identifiers, device inclusion and installation with `devicectl`. iOS denied first launch before developer trust was confirmed. | Launch after trust, rendering, touch and app updates |
+| Physical device builder | `8284e5b`, Xcode 27.3: a Personal Team signed Checklist for iPhone 12 Pro Max, iOS 26.3. Verified signature, matching application identifiers, device inclusion and installation. After developer trust, the user opened Checklist and checked boxes. `devicectl device process launch` also succeeded. | App updates and data retention |
 | [Accessibility](accessibility.md#ios-voiceover) | After `dfc7dca`, XCUITest found named controls, toggled High contrast, confirmed modal isolation and approved the export. Host probe exercised increment, activation and disabled actions. Simulator changed from Large to Extra Extra Large and back. | Spoken VoiceOver output and focus, real adjustable gestures and extreme sizes |
 | Launcher icons | After `8f3cc38`, `-icon` with the same square PNG showed a white diamond on pink in the iPhone Home Screen and Android API 35 launcher. Verified signatures, compiled iPad metadata, Android adaptive resources and legacy densities. | iPad Home Screen, alternative Android launcher masks |
 | Build, install and launch an existing Go main package | Both starter apps, Showcase and Tasks rendered. An external module with a local `replace` launched video and document probes. Accessibility also rendered on the iPad Pro 11-inch M5 simulator. | Older supported runtimes, iPad multitasking |
@@ -58,5 +58,5 @@ Scope: the Android phone and tablet APIs through `8b1e920`. The iOS column descr
 
 1. **Manual simulator review.** Follow up on input, provider, accessibility and media checks above. Record any differences from Android before moving to hardware.
 2. **Future automation and performance.** Automate simulator builds and repeatable input checks in CI. Measure software frame pacing and memory before prioritizing Metal.
-3. **Physical deployment.** Confirm first launch and updates on the paired phone. Repeat editing, persistence, lifecycle and media checks on hardware.
+3. **Physical deployment.** First launch and checkbox taps passed. Check updates, editing, persistence, lifecycle and media on hardware.
 4. **Distribution.** Add versions, privacy declarations, release signing and TestFlight validation.
