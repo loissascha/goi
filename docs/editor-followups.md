@@ -2,6 +2,10 @@
 
 Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5b` (v1.1.1 plus one commit). See [application guide](guide.md) for available APIs. Check off work only with evidence. Pici is a separate application; its tests and workaround removals have **not** been verified here.
 
+## Pointer focus
+
+- [x] 2026-12-22, Linux headless software: click a `GridView` and inspect the short accent bar halfway down its left edge. `TestGridFocusIndicator` checks theme and list overrides, the accent outline, Tab and `AlwaysShowFocus`. No application workaround removed.
+
 ## SVG colors
 
 - [x] 2026-12-22, Linux Wayland software and SDL3 software: `go run ./examples/images -renderer software -frames 4 examples/images/logo.svg` (add `-tags sdl3` before the package for SDL). SVG widgets previously replaced all paints with a single tint. `TestSVGWidgetColors` checks software pixels for fixed and themed colors, monochrome overrides and scaled logo caching. `TestSVGGradientAndStroke` covers a gradient with a themed stroke. No application workaround removed.

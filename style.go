@@ -158,6 +158,7 @@ func (u *UI) border(b Rect, radius, width float32, c Color) {
 
 // SurfaceStyle controls a widget's interactive background and outline.
 type SurfaceStyle struct {
+	FocusIndicator                                 FocusIndicator
 	Background, HoverBackground, PressedBackground Paint
 	BorderColor                                    Color
 	BorderWidth, Radius                            float32
@@ -183,6 +184,6 @@ func (u *UI) surface(id string, b Rect, edit bool, s SurfaceStyle) (events []act
 	r := dimension(s.Radius, u.Theme.Radius)
 	u.paintBox(b, p, r)
 	u.border(b, r, s.BorderWidth, s.BorderColor)
-	u.focusMark(id, b)
+	u.styledFocusMark(id, b, s.FocusIndicator)
 	return u.input.actions[id], hover, pressed
 }

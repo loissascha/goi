@@ -2,6 +2,7 @@ package goi
 
 // ListStyle controls rows in a list or tree.
 type ListStyle struct {
+	FocusIndicator                                            FocusIndicator
 	AlternateBackground, HoverBackground, SelectionBackground Paint
 	SelectionText, SelectionIndicator, RowSeparator           Color
 	HideSelectionIndicator                                    bool
@@ -38,7 +39,7 @@ func (u *UI) list(id string, count int, item func(int) ListItem, selected *int, 
 	o := styled(u.styles().List, style)
 	s := o.resolve(u.Theme)
 	b := u.next(max(0, height))
-	events := u.control(id, b, false)
+	events, _, _ := u.surface(id, b, false, SurfaceStyle{FocusIndicator: o.FocusIndicator})
 	v := u.beginRows(id, b, count, s.RowHeight)
 	return u.rows(v, events, selected, count, s.RowHeight, func(i int) bool { return item(i).Disabled }, func(body *UI, j int, row Rect, active bool) {
 		it := item(j)

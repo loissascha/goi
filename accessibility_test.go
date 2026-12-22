@@ -113,21 +113,13 @@ func TestNestedTabRevealOversizeViewport(t *testing.T) {
 	}
 }
 
-func TestFocusRingPixels(t *testing.T) {
+func focusFrames(t *testing.T, frame func(*UI)) (*windowState, *Renderer, func()) {
 	cache, err := newTextCache(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer cache.close()
-	var prefs AccessibilityOptions
-	s := windowState{cache: cache, theme: Dark(), frame: func(u *UI) {
-		u.SetAccessibility(prefs)
-		u.ScrollArea("view", 26, nil, func(body *UI) {
-			body.Widget("custom", 52, func(c WidgetContext) error {
-				return c.UI.DrawRect(c.Bounds, Color{G: 125, A: 255})
-			})
-		})
-	}}
+	t.Cleanup(func() { cache.close() })
+	s := &windowState{cache: cache, theme: Dark(), frame: frame}
 	r := &Renderer{}
 	r.commands.ResetAtlas()
 	draw := func() {
@@ -137,6 +129,56 @@ func TestFocusRingPixels(t *testing.T) {
 		}
 		software.Rasterize(&r.commands.Frame)
 	}
+	return s, r, draw
+}
+
+func TestGridFocusIndicator(t *testing.T) {
+	var selection Selection
+	var style ListStyle
+	var prefs AccessibilityOptions
+	s, r, draw := focusFrames(t, func(u *UI) {
+		u.SetAccessibility(prefs)
+		u.GridView("grid", nil, &selection, 120, CollectionOptions{Style: style})
+	})
+	draw()
+	s.button(60, 80, true)
+	s.button(60, 80, false)
+	check := func(bar, edge color.RGBA) {
+		t.Helper()
+		draw()
+		p := r.commands.Frame.Pixels
+		if a, b := p.RGBAAt(22, 80), p.RGBAAt(90, 20); a != bar || b != edge {
+			t.Fatalf("bar %v, edge %v; want %v, %v", a, b, bar, edge)
+		}
+	}
+	accent, surface := color.RGBA(s.theme.Accent), color.RGBA(s.theme.Surface)
+	check(accent, surface)
+	s.theme.FocusIndicator = FocusNone
+	check(surface, surface)
+	style.FocusIndicator = FocusBar
+	check(accent, surface)
+	style.FocusIndicator = FocusOutline
+	check(surface, accent)
+	s.theme.FocusIndicator = FocusBar
+	style.FocusIndicator = FocusNone
+	check(surface, surface)
+	prefs.AlwaysShowFocus = true
+	check(color.RGBA{A: 255}, color.RGBA{255, 255, 255, 255})
+	prefs.AlwaysShowFocus = false
+	s.tab(false, 300)
+	check(color.RGBA{A: 255}, color.RGBA{255, 255, 255, 255})
+}
+
+func TestFocusRingPixels(t *testing.T) {
+	var prefs AccessibilityOptions
+	s, r, draw := focusFrames(t, func(u *UI) {
+		u.SetAccessibility(prefs)
+		u.ScrollArea("view", 26, nil, func(body *UI) {
+			body.Widget("custom", 52, func(c WidgetContext) error {
+				return c.UI.DrawRect(c.Bounds, Color{G: 125, A: 255})
+			})
+		})
+	})
 	draw()
 	s.tab(false, 300)
 	draw()

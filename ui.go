@@ -11,8 +11,19 @@ import (
 
 type Color = color.NRGBA
 
+// FocusIndicator styles the pointer focus mark independently of keyboard focus.
+type FocusIndicator uint8
+
+const (
+	FocusDefault FocusIndicator = iota // Inherit the theme; themes default to FocusBar.
+	FocusNone                          // Hide the pointer focus mark.
+	FocusBar                           // Draw a short accent bar at the left edge.
+	FocusOutline                       // Outline the control in the accent color.
+)
+
 // Theme dimensions use logical units and scale with the display.
 type Theme struct {
+	FocusIndicator                                  FocusIndicator
 	Typeface                                        *Typeface // nil uses Options.Font or the built-in Go font.
 	Styles                                          *WidgetStyles
 	Background, Surface, Hover, Accent, Text, Muted Color
@@ -315,7 +326,22 @@ func (u *UI) controlWithHover(id string, b Rect, edit bool, hover Color) []actio
 }
 
 func (u *UI) focusMark(id string, b Rect) {
-	if u.input.focus == id && !u.input.keyboardFocus && !u.accessibility.AlwaysShowFocus {
+	u.styledFocusMark(id, b, FocusDefault)
+}
+
+func (u *UI) styledFocusMark(id string, b Rect, indicator FocusIndicator) {
+	if u.input.focus != id || u.input.keyboardFocus || u.accessibility.AlwaysShowFocus {
+		return
+	}
+	if indicator == FocusDefault {
+		indicator = u.Theme.FocusIndicator
+	}
+	switch indicator {
+	case FocusNone:
+		return
+	case FocusOutline:
+		u.border(b, 0, 2, u.Theme.Accent)
+	default:
 		u.fill(Rect{X: b.X + 2, Y: b.Y + b.H/4, W: 2, H: b.H / 2}, u.Theme.Accent)
 	}
 }

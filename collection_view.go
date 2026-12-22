@@ -136,7 +136,7 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 			hits.treeBuffer = r.tree[:0]
 		}
 	}
-	u.focusMark(id, box)
+	u.styledFocusMark(id, box, style.FocusIndicator)
 	return result
 }
 

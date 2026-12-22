@@ -39,6 +39,19 @@ Give each item a stable nonempty ID unique across the collection, including desc
 
 ## Selection and activation
 
+To hide the short focus bar on the left of the grid after a click, use `FocusNone`. The stripe on each selected cell has its own setting:
+
+```go
+opts := goi.CollectionOptions{
+    Style: goi.ListStyle{
+        FocusIndicator:         goi.FocusNone,
+        HideSelectionIndicator: true,
+    },
+}
+```
+
+These settings preserve selection, the cursor cell border and the keyboard focus ring. See [focus preferences](../accessibility.md#set-visual-preferences) for theme defaults.
+
 For a checkable list, set both `Multi` and `ToggleOnClick` in `CollectionOptions`. A plain click toggles one item and arrow keys move the cursor without clearing other choices. [MultiSelect](combo-box.md) uses this behavior in a popup. The file browser's Details view shares its selection with [DataGrid](data-grid.md).
 
 Keep the `Selection` outside the frame. Use `Set(ids...)`, `Set()` to clear, and `Contains(id)`. Sorting, filtering and collapsing branches preserve IDs. Remove deleted IDs in the application. `Cursor` tracks keyboard focus within the view; `Anchor` starts a range. Set `Reveal` for one frame to scroll to an ID already present in the displayed hierarchy.
