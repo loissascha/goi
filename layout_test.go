@@ -11,6 +11,43 @@ func layoutRoot(width float32) *UI {
 	}}
 }
 
+func TestBoxAlignment(t *testing.T) {
+	for align, x := range map[TextAlign]float32{AlignLeft: 0, AlignCenter: 60, AlignRight: 120} {
+		for vertical, y := range map[VerticalAlign]float32{AlignTop: 0, AlignMiddle: 40, AlignBottom: 80} {
+			u := layoutRoot(300)
+			u.Box(BoxStyle{Width: 200, Height: 100, ContentWidth: 80, ContentHeight: 20,
+				HorizontalAlign: align, VerticalAlign: vertical}, func(b *UI) {
+				if got := b.next(20); got != (Rect{X: x, Y: y, W: 80, H: 20}) {
+					t.Fatalf("alignment %d,%d: %+v", align, vertical, got)
+				}
+			})
+			if got := u.next(10); got.Y != 100+u.Theme.Gap || got.W != 300 {
+				t.Fatal(got)
+			}
+		}
+	}
+}
+
+func TestBoxFitAndClip(t *testing.T) {
+	u := layoutRoot(200)
+	u.Direction = RightToLeft
+	u.Box(BoxStyle{Width: 150, ContentWidth: 100}, func(b *UI) {
+		if b.x != 100 || b.Width != 100 {
+			t.Fatal(b.x, b.Width)
+		}
+		b.Columns(2)[1].next(30)
+	})
+	top := 30 + u.Theme.Gap
+	u.Box(BoxStyle{Width: 300, Height: 50, ContentWidth: 250}, func(b *UI) {
+		if got := b.visible(b.next(90)); got != (Rect{Y: top, W: 200, H: 50}) {
+			t.Fatal(got)
+		}
+	})
+	if u.y != top+50+u.Theme.Gap {
+		t.Fatal(u.y)
+	}
+}
+
 func TestStackInsideViewport(t *testing.T) {
 	u := layoutRoot(200)
 	u.view = &viewport{clip: Rect{Y: 10, W: 150, H: 100}}

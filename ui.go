@@ -76,6 +76,7 @@ type UI struct {
 
 // All regions contribute to one ordered list of targets and one ID namespace.
 type frameState struct {
+	measuredBoxes       int
 	inspector           *Inspector
 	semantics           *semanticFrame
 	accessibility       AccessibilityOptions

@@ -96,12 +96,7 @@ func (u *UI) AvailableHeight() float32 {
 
 // Center lays out a horizontally centered stack no wider than maxWidth.
 func (u *UI) Center(maxWidth float32, layout func(*UI)) {
-	u.WithTheme(u.Theme, func(body *UI) {
-		w := min(body.w, max(0, maxWidth))
-		body.x += (body.w - w) / 2
-		body.w, body.Width = w, w
-		layout(body)
-	})
+	u.box(BoxStyle{HorizontalAlign: AlignCenter}, max(0, maxWidth), layout)
 }
 
 // SplitVertical allocates clipped stacks from the remaining height. Fixed

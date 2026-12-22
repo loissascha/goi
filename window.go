@@ -47,6 +47,7 @@ type Options struct {
 }
 
 type windowState struct {
+	boxHeights   []float32
 	hideCursor   bool
 	reader       *screenReader
 	layoutScroll float32
@@ -349,6 +350,7 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	s.cache.endImages()
 	s.cache.endSizes()
 	u.ended = true
+	s.boxHeights = s.boxHeights[:u.measuredBoxes]
 	// A compositor can allow several input updates before one draw (Wayland).
 	// Consume queued actions only after widgets have seen them, exactly once.
 	clear(s.actions)

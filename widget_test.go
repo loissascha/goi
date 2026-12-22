@@ -8,6 +8,40 @@ import (
 	"github.com/loissascha/goi/internal/render/software"
 )
 
+func TestBoxMeasuredStack(t *testing.T) {
+	calls := 0
+	height := float32(20)
+	var canvas Rect
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.Box(BoxStyle{Height: u.AvailableHeight(), ContentWidth: 120,
+			HorizontalAlign: AlignCenter, VerticalAlign: AlignMiddle}, func(b *UI) {
+			calls++
+			b.Canvas(height, func(_ *Renderer, r Rect) error {
+				canvas = r
+				return nil
+			})
+			b.Columns(2)[0].Widget("button", 30, nil)
+		})
+	})
+	draw()
+	check := func() {
+		t.Helper()
+		y := 150 - (height+s.theme.Gap+30)/2
+		if canvas != (Rect{X: 140, Y: y, W: 120, H: height}) ||
+			s.hit(145, y+height+s.theme.Gap+5) != "button" || s.hit(145, y) != "" {
+			t.Fatalf("canvas %+v, targets %+v", canvas, s.targets)
+		}
+	}
+	check()
+	height = 70
+	draw()
+	draw()
+	check()
+	if calls != 4 {
+		t.Fatalf("layout ran %d times in four frames", calls)
+	}
+}
+
 func TestScopedComponentFocusAndInput(t *testing.T) {
 	var values [2]string
 	var states [2]WidgetState

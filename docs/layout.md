@@ -66,3 +66,40 @@ the parent, just like columns.
 `Center(maxWidth, layout)` centers a stack horizontally, shrinking it to fit
 narrow windows. It adds no padding or background. To fill a page below ordinary
 widgets, pass `ui.AvailableHeight()` directly to a list, editor or scroll area.
+
+## Aligning a stack with Box
+
+`Box` positions its children as a group. For example, this centers a form
+in the remaining space. The heading and field keep their shared left edge.
+
+```go
+ui.Box(goi.BoxStyle{
+    Height:          ui.AvailableHeight(),
+    ContentWidth:    320,
+    HorizontalAlign: goi.AlignCenter,
+    VerticalAlign:   goi.AlignMiddle,
+}, func(form *goi.UI) {
+    form.Label("Your profile", form.HeadingStyle())
+    form.TextField("name", "Display name", &name)
+})
+```
+
+- `Width` defaults to the available width. A narrower box starts at the
+  leading edge. `ContentWidth` defaults to the box width. Both shrink to fit.
+- `HorizontalAlign` places the stack at the leading edge by default. Choose
+  `AlignLeft`, `AlignCenter` or `AlignRight` to position a narrower stack.
+  To center text within a label, use `LabelStyle{Align: goi.AlignCenter}`.
+- `Height` defaults to fitting the stack. A positive height reserves space
+  and clips drawing and input. `AlignTop` (default), `AlignMiddle` and
+  `AlignBottom` distribute spare height. Oversized stacks start at the top.
+- `Box` adds no padding, background, border or ID scope. Use `Panel` around
+  it for a background, or `Center` for simple horizontal centering.
+
+For automatic middle or bottom alignment, Goi measures the stack once per
+frame and requests a redraw when its position changes. The first frame starts
+at the top. Changes to content height or the order of measured boxes can take
+one frame to settle. In headless tests, draw a second frame before capturing
+the result. Set `ContentHeight` to a known stack height for immediate placement,
+including gaps between rows. With automatic measurement, `AvailableHeight()`
+inside the stack starts at the full box height, so filling it leaves no spare
+space for vertical alignment.
