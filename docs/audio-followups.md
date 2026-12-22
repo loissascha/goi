@@ -15,11 +15,11 @@ Manual [meter](sound.md#microphone-input) passes as of 2026-12-21: Linux, macOS,
 | macOS | Passed (MacBook, Audio Queue/purego) | goffi cross-built |
 | Browser | Passed (Safari 27.0.1 on macOS) | Chromium with a simulated microphone |
 | Android | Passed (Pixel 9 Pro XL, Android 17) | Android 17 emulator with host audio disabled |
-| iOS | Outstanding | After `f9acb9d`, 2026-12-22, Xcode 27.3: simulator builds of Meter, Sound and Stream with Audio Queue Services. No recording or audible playback test. |
+| iOS | Passed (user report) | `011e7eb`, 2026-12-22, iPhone 12 Pro Max, iOS 26.3: Microphone passed. Speaker & streaming was silent. Video audio worked. |
 
 ### Capture checks and follow-ups
 
-- [ ] 2026-12-22, `goiios` after `c48ed7a`: [Goi Hardware](../examples/hardware/README.md) installed and launched on iPhone 12 Pro Max, iOS 26.3. In **Microphone**, check permission, frame count, level, Stop, Home and restart. In **Speaker & streaming**, check chime and tone, headphones, system controls, interruptions and lock. No audible or capture result yet. No Soundi workaround removed.
+- [ ] 2026-12-22, `goiios` `011e7eb`, iPhone 12 Pro Max, iOS 26.3. [Goi Hardware](ios-todos.md#physical-iphone-results) → **Speaker & streaming**: user heard no sound. **Video** had audible output and background playback worked. Separate chime and tone results, route, volume and silent switch position were not recorded. No Soundi workaround removed.
 
 - [x] **iOS silent output.** 2026-12-22, after `1ba0d96`, iPhone 18 Pro simulator, iOS 27.3. `sh scripts/check-ios-playback.sh` submitted silent PCM, rejected a second session, paused and resumed the clip through the Go command callback, stopped it, opened a stream, ignored the stale Stop and ended the stream on a synthetic interruption. No Soundi workaround removed.
 - [ ] **iOS hardware.** [Meter build](ios.md#files-network-and-media): verify denial, retry, default input, Stop, Home, restart, route changes and release. Check audible playback, Control Center, locked playback, competing sessions, latency and wired/Bluetooth interruptions separately.

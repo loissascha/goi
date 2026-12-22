@@ -8,7 +8,7 @@ Scope: the Android phone and tablet APIs through `8b1e920`. The iOS column descr
 
 | Area | Android | iOS |
 |---|---|---|
-| [Goi Hardware](../examples/hardware/README.md) | After `c48ed7a`, installed and launched the nine-check app on iPhone 12 Pro Max, iOS 26.3. Android dual-ABI APK built and passed signature verification. | Manual results on both phones, including camera rotation, microphone, playback and accessibility |
+| [Goi Hardware](../examples/hardware/README.md) | Dual-ABI APK built and signature verified | [Physical iPhone results](#physical-iphone-results): 7 passed, 2 failed |
 | Packaging | Debug APK, configurable minimum API, ARM64, x86-64 and optional ARMv7, physical installs | Signed simulator bundle, ARM64, iOS 15+; [development device build](ios.md#physical-iphone-or-ipad) with automatic signing and `devicectl` |
 | App identity | ID, display name, square PNG, adaptive and legacy launcher images | ID, display name, same PNG, iPhone and iPad asset catalog; both default to the Goi G |
 | Window | Single software surface, fullscreen, rotation, on-demand redraw | Single UIKit scene, same software loop, fullscreen, safe areas, keyboard avoidance, rotation and worker redraw |
@@ -24,6 +24,22 @@ Scope: the Android phone and tablet APIs through `8b1e920`. The iOS column descr
 | Video | Native layer, seek, speed, volume, audio tracks, subtitles, remote controls | AVPlayer layer with corresponding controls, captions, HTTP ranges and interruption handling |
 | Background audio | Build and session opt-in, foreground service, system transport | Same opt-ins, audio session and Control Center commands; one media owner at a time |
 | Beyond phone parity | Production signing, app bundles, GPU and Android CI outstanding | TestFlight, Metal and simulator CI are separate milestones |
+
+## Physical iPhone results
+
+2026-12-22, `011e7eb`, Goi Hardware, `goiios` software, iPhone 12 Pro Max, iOS 26.3. User-reported ratings for all nine screens. A pass records the overall rating; individual steps are listed only where reported.
+
+| Test | Rating | Observations |
+|---|---|---|
+| Touch & rotation | Pass | “Pinch to resize it” suggested resizing the dot, but pinching zoomed the whole view. The white border around the dot area sometimes flickered, especially during scrolling. |
+| Text & clipboard | Pass | No findings reported. |
+| Files & sharing | Pass | No findings reported. |
+| Network | Pass | No findings reported. |
+| Speaker & streaming | Fail | No audible output. Video audio worked on the same phone. |
+| Microphone | Pass | No findings reported. |
+| Camera | Fail | Preview displayed correctly. Tapping **Stop preview** left the entire app unresponsive for a long delay before it returned to the list. |
+| Video | Pass | Audio, subtitles, switching audio languages, seeking, background playback and increased speed worked. |
+| Accessibility | Pass | No findings reported. |
 
 ## What works today
 
@@ -59,5 +75,5 @@ Scope: the Android phone and tablet APIs through `8b1e920`. The iOS column descr
 
 1. **Manual simulator review.** Follow up on input, provider, accessibility and media checks above. Record any differences from Android before moving to hardware.
 2. **Future automation and performance.** Automate simulator builds and repeatable input checks in CI. Measure software frame pacing and memory before prioritizing Metal.
-3. **Physical deployment.** First launch and checkbox taps passed. Check updates, editing, persistence, lifecycle and media on hardware.
+3. **Physical deployment.** First launch and checkbox taps passed. See the [nine hardware ratings](#physical-iphone-results). App updates and data retention still need separate checks.
 4. **Distribution.** Add versions, privacy declarations, release signing and TestFlight validation.
