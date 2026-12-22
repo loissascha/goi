@@ -162,15 +162,14 @@ func (u *UI) StatusBar(items ...StatusItem) {
 	if len(items) == 0 {
 		return
 	}
-	b := u.next(u.Theme.Height)
+	b := u.nextRow(u.Theme.Height)
 	u.rounded(b, u.Theme.Radius, u.Theme.Surface)
+	var natural naturalTracks
 	cols := make([]TableColumn, len(items))
 	for j, item := range items {
-		cols[j].Width = item.Width
-		if item.Width.dynamic {
-			cols[j].Width.value = u.iconTextWidth(item.Icon, item.Text, b.H, 0, 0) + 2*u.Theme.Gap
-		}
+		cols[j].Width = u.labelColumn(&natural, item.Width, item.Icon, item.Text, b.H, u.Theme.Gap, false)
 	}
+	u.prefer(natural.width(len(items), 0))
 	for j, cell := range tableCells(b, cols, u.Theme.Gap) {
 		item := items[j]
 		u.iconLabel(cell.bounds(b), item.Icon, item.Text, LabelStyle{Text: colorOr(item.Color, u.Theme.Muted), Align: item.Align, Ellipsis: true})

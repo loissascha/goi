@@ -18,6 +18,30 @@ case 1:
 
 Place a [ScrollArea](scroll-area.md) below the tabs for a fixed header.
 
+## Fitting a tab strip
+
+Inside a `Dynamic()` column or a [Box with `FitContent`](../layout.md#aligning-a-stack-with-box),
+equal-width tabs each reserve enough room for the widest label. To size each
+tab to its own label, pass `goi.TabsStyle{ContentWidth: true}` to `Tabs`.
+Both modes include icons, padding and gaps.
+
+```go
+ui.Box(goi.BoxStyle{
+    Height:          ui.AvailableHeight(),
+    FitContent:      true,
+    HorizontalAlign: goi.AlignCenter,
+    VerticalAlign:   goi.AlignBottom,
+}, func(b *goi.UI) {
+    b.Tabs("main_menu_tabs", []string{"Home", "Shows", "Movies", "Collections"}, &page)
+})
+```
+
+Leave `ContentHeight` unset so the box measures the strip's height and can
+move it to the bottom. Setting `ContentHeight` equal to `Height` leaves no
+space for vertical alignment.
+
+## Individual tabs
+
 `TabItems` accepts `[]goi.Tab` in place of labels. It skips disabled tabs, returning selection `-1` if all tabs are disabled. `ContentWidth` sizes unspecified widths to their contents. Set a negative `IndicatorWidth` to remove the underline.
 
 ```go

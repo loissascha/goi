@@ -97,10 +97,50 @@ func (u *UI) trackSize(i int, sizes []ColumnSize) ColumnSize {
 	return sizes[i]
 }
 
-// A measured horizontal group must fit its widest weighted flex child at
-// the child's assigned proportion, plus fixed and content-sized siblings.
+// Flex tracks must all fit their contents at the same width per weight.
+type naturalTracks struct {
+	reserved, unit, weights float64
+}
+
+func (m *naturalTracks) add(size ColumnSize, content float32) {
+	switch {
+	case size.dynamic:
+		m.reserved += float64(content)
+	case size.flex:
+		m.unit = max(m.unit, float64(content)/float64(size.value))
+		m.weights += float64(size.value)
+	default:
+		m.reserved += float64(size.value)
+	}
+}
+
+func (m naturalTracks) width(n int, gap float32) float32 {
+	return float32(m.reserved + m.unit*m.weights + float64(n-1)*float64(gap))
+}
+
+// Labelled strips can resolve Dynamic cells immediately. Measure flex cells
+// only when an enclosing layout needs the natural width of the whole strip.
+func (u *UI) labelColumn(m *naturalTracks, size ColumnSize, icon *Icon, label string, height, pad float32, fit bool) ColumnSize {
+	if !size.explicit && !fit {
+		size = Flex(1)
+	}
+	var content float32
+	if !size.explicit || size.dynamic || (size.flex && u.preferred != nil) {
+		content = u.iconTextWidth(icon, label, height, 0, 0) + 2*pad
+		if !size.explicit {
+			size = Fixed(content)
+		} else if size.dynamic {
+			size.value = content
+		}
+	}
+	if u.preferred != nil {
+		m.add(size, content)
+	}
+	return size
+}
+
 func (u *UI) finishMeasurements() {
-	var width, unit, weights float32
+	var natural naturalTracks
 	for i, t := range u.tracks {
 		if u.vertical {
 			if t.size.dynamic {
@@ -109,19 +149,13 @@ func (u *UI) finishMeasurements() {
 			}
 			continue
 		}
-		switch {
-		case t.size.dynamic:
+		if t.size.dynamic {
 			u.record(t.slot, t.width)
-			width += t.width
-		case t.size.flex:
-			unit = max(unit, t.width/t.size.value)
-			weights += t.size.value
-		default:
-			width += t.size.value
 		}
+		natural.add(t.size, t.width)
 	}
 	if !u.vertical {
-		u.prefer(width + unit*weights + float32(len(u.tracks)-1)*u.Theme.Gap)
+		u.prefer(natural.width(len(u.tracks), u.Theme.Gap))
 	}
 	u.tracks = nil
 }

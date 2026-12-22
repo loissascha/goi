@@ -14,9 +14,16 @@ type SpinnerStyle struct {
 // Declare it each frame while work is pending.
 func (u *UI) Spinner(label string, style ...SpinnerStyle) {
 	s := styled(u.styles().Spinner, style)
-	b := u.next(u.Theme.Height)
+	b := u.nextRow(u.Theme.Height)
 	u.semanticLabel(b, "status", label)
-	size := min(b.W, b.H, positive(s.Size, 32))
+	gap := dimension(s.Gap, u.Theme.Gap)
+	size := min(b.H, positive(s.Size, 32))
+	if u.preferred != nil && label != "" {
+		u.prefer(size + gap + u.textWidth(label))
+	} else {
+		u.prefer(size)
+	}
+	size = min(b.W, size)
 	if size <= 0 {
 		return
 	}
@@ -38,7 +45,6 @@ func (u *UI) Spinner(label string, style ...SpinnerStyle) {
 			W: d, H: d,
 		}, d/2, c)
 	}
-	gap := dimension(s.Gap, u.Theme.Gap)
 	b.X += size + gap
 	b.W -= size + gap
 	u.label(b, label, colorOr(s.Text, u.Theme.Text), 0)

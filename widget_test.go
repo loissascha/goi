@@ -8,6 +8,95 @@ import (
 	"github.com/loissascha/goi/internal/render/software"
 )
 
+func TestFitContentTabs(t *testing.T) {
+	selected := 0
+	labels := []string{"Home", "Shows", "Movies", "Collections"}
+	var got, want Rect
+	s, draw := widgetFrames(t, func(u *UI) {
+		body := u.SplitVertical(Fixed(40), Flex(1))[1]
+		body.Box(BoxStyle{Height: body.AvailableHeight(), FitContent: true,
+			HorizontalAlign: AlignCenter, VerticalAlign: AlignBottom}, func(b *UI) {
+			b.Tabs("main_menu_tabs", labels, &selected)
+			got = b.State("main_menu_tabs").Bounds
+		})
+		w := min(body.AvailableWidth(), 4*(u.MeasureText(labels[3]).W+8))
+		want = Rect{X: 200 - w/2, Y: 280 - u.Theme.Height, W: w, H: u.Theme.Height}
+	})
+	draw()
+	if got != want {
+		t.Fatalf("tab strip %+v, want %+v", got, want)
+	}
+	x, y := got.X+got.W*7/8, got.Y+got.H/2
+	s.button(x, y, true)
+	s.button(x, y, false)
+	draw()
+	if selected != 3 {
+		t.Fatalf("click selected tab %d", selected)
+	}
+	labels[3] = "Collections and recommendations"
+	draw()
+	draw()
+	if got != want || got.W != 360 {
+		t.Fatalf("constrained strip %+v, want %+v", got, want)
+	}
+}
+
+func TestDynamicTabItems(t *testing.T) {
+	icon, err := NewSVGIcon([]byte(`<svg viewBox="0 0 16 16"><rect width="16" height="16"/></svg>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got, want [2]float32
+	var selected int
+	_, draw := widgetFrames(t, func(u *UI) {
+		width := func(text string) float32 { return u.MeasureText(text).W + 12 }
+		style := TabsStyle{ContentWidth: true, Gap: 5, Padding: 6}
+		a := u.Split(Dynamic(), Flex(1))[0]
+		a.Tabs("labels", []string{"A", "B"}, &selected, style)
+		got[0], want[0] = a.Width, width("A")+width("B")+5
+		b := u.Split(Dynamic(), Flex(1))[0]
+		b.TabItems("items", []Tab{
+			{Label: "A", Width: Fixed(40)},
+			{Label: "B", Icon: icon, Width: Dynamic()},
+			{Label: "C", Width: Flex(1)},
+			{Label: "D", Width: Flex(2)},
+		}, &selected, style)
+		got[1] = b.Width
+		want[1] = 40 + width("B") + u.Theme.FontSize + u.Theme.Gap + 3*width("C") + 15
+	})
+	draw()
+	if got != want {
+		t.Fatalf("dynamic tab widths %v, want %v", got, want)
+	}
+}
+
+func TestFittedStripsAndSpinner(t *testing.T) {
+	var got, want [4]float32
+	active := "doc"
+	_, draw := widgetFrames(t, func(u *UI) {
+		track := func(i int) *UI {
+			c := u.Split(Dynamic(), Flex(1))[0]
+			got[i] = c.Width
+			return c
+		}
+		track(0).MenuBar("menu", []MenuItem{{Label: "File"}, {Label: "Edit"}})
+		track(1).StatusBar(StatusItem{Text: "Ready"}, StatusItem{Text: "A"})
+		track(2).Spinner("Wait")
+		track(3).DocumentTabs("docs", []DocumentTab{{ID: "doc", Label: "Notes", Dirty: true}},
+			&active, DocumentTabsOptions{MinWidth: 40})
+		want = [4]float32{
+			u.MeasureText("File").W + u.MeasureText("Edit").W + 48,
+			2 * (u.MeasureText("Ready").W + 2*u.Theme.Gap),
+			32 + u.Theme.Gap + u.MeasureText("Wait").W,
+			u.MeasureText("Notes").W + 16 + 14 + 32,
+		}
+	})
+	draw()
+	if got != want {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
 func TestDynamicSearchBar(t *testing.T) {
 	label, query := "Find:", ""
 	var got, want [3]float32

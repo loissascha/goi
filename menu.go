@@ -126,7 +126,7 @@ func (u *UI) MenuBar(id string, menus []MenuItem, style ...MenuStyle) {
 		return
 	}
 	s := styled(u.styles().Menu, style)
-	b := u.next(positive(s.ItemHeight, u.Theme.Height))
+	b := u.nextRow(positive(s.ItemHeight, u.Theme.Height))
 	u.menuShortcuts(menus)
 	padding := dimension(s.Padding, 12)
 	cells := make([]Rect, len(menus))
@@ -135,6 +135,7 @@ func (u *UI) MenuBar(id string, menus []MenuItem, style ...MenuStyle) {
 		cells[j].W = max(1, u.typeface().width(item.Label, u.scale)+2*padding)
 		width += cells[j].W
 	}
+	u.prefer(width)
 	// Compress only when necessary to keep every heading reachable.
 	b.W = min(width, max(0, b.W))
 	factor := b.W / width

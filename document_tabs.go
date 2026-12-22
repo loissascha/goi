@@ -83,7 +83,7 @@ func (u *UI) documentTabs(id string, tabs []DocumentTab, active *string, o Docum
 	}
 	key := u.widgetID(id)
 	style := styled(u.styles().Tabs, []TabsStyle{o.Style})
-	box := u.next(positive(style.Height, u.Theme.Height))
+	box := u.nextRow(positive(style.Height, u.Theme.Height))
 	if _, ok := u.registerControl(key, box, false); !ok {
 		return result
 	}
@@ -119,6 +119,20 @@ func (u *UI) documentTabs(id string, tabs []DocumentTab, active *string, o Docum
 	area := box
 	nav := float32(0)
 	minWidth := positive(o.MinWidth, 132)
+	if u.preferred != nil {
+		widest := minWidth
+		for _, tab := range tabs {
+			w := u.iconTextWidth(tab.Icon, tab.Label, box.H, 0, 0) + 2*dimension(style.Padding, 8)
+			if tab.Dirty {
+				w += 14
+			}
+			if !tab.NoClose && !tab.Disabled {
+				w += 32
+			}
+			widest = max(widest, w)
+		}
+		u.prefer(float32(n) * widest)
+	}
 	if box.W < float32(n)*minWidth {
 		nav = min(box.H, box.W/4)
 		area.X += nav

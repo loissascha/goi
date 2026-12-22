@@ -35,7 +35,7 @@ func (u *UI) TabItems(id string, tabs []Tab, selected *int, style ...TabsStyle) 
 		return false
 	}
 	s := styled(u.styles().Tabs, style)
-	b := u.next(positive(s.Height, u.Theme.Height))
+	b := u.nextRow(positive(s.Height, u.Theme.Height))
 	node := u.semanticControl(id, "tabs", "", b)
 	if _, ok := u.registerControl(id, b, false); !ok {
 		return false
@@ -47,20 +47,13 @@ func (u *UI) TabItems(id string, tabs []Tab, selected *int, style ...TabsStyle) 
 	r := dimension(s.Radius, u.Theme.Radius)
 	u.paintBox(b, p, r)
 	pad := dimension(s.Padding, 4)
-	gap := min(max(0, s.Gap), b.W/float32(n))
+	var natural naturalTracks
 	cols := make([]TableColumn, n)
 	for i, t := range tabs {
-		cols[i].Width = t.Width
-		if t.Width.dynamic {
-			cols[i].Width.value = u.iconTextWidth(t.Icon, t.Label, b.H, 0, 0) + 2*pad
-		} else if !t.Width.explicit && s.ContentWidth {
-			w := u.typeface().width(t.Label, u.scale) + pad*2
-			if t.Icon != nil {
-				w += u.Theme.FontSize + u.Theme.Gap
-			}
-			cols[i].Width = Fixed(w)
-		}
+		cols[i].Width = u.labelColumn(&natural, t.Width, t.Icon, t.Label, b.H, pad, s.ContentWidth)
 	}
+	u.prefer(natural.width(n, max(0, s.Gap)))
+	gap := min(max(0, s.Gap), b.W/float32(n))
 	area := b
 	area.W -= gap * float32(n-1)
 	cells := tableCells(area, cols, pad)
