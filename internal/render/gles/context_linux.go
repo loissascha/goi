@@ -1,4 +1,4 @@
-//go:build !android && !sdl3 && !gogpu
+//go:build !android && !sdl3
 
 // Package gles renders offscreen without creating or borrowing Wayland objects.
 package gles

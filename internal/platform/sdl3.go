@@ -33,6 +33,12 @@ func NewGlyphTexture(r *Renderer, w, h int, pixels []byte) (*Texture, error) {
 	return t, nil
 }
 
+type VulkanContext struct {
+	Instance, PhysicalDevice, Device uintptr
+	GraphicsFamily                   uint32
+	GetInstanceProcAddr              uintptr
+}
+
 func Vulkan(r *Renderer) (ctx VulkanContext, ok bool) {
 	props := r.Properties()
 	ctx.Device = uintptr(props.PointerProperty("SDL.renderer.vulkan.device"))

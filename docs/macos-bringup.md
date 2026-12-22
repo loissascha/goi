@@ -12,7 +12,7 @@ GOI_TEST_COCOA=1 GOI_TEST_METAL=1 MTL_DEBUG_LAYER=1 go test -race -p 1 -count=1 
 
 Work in a logged-in macOS graphical session. Cross-builds cannot validate AppKit thread ownership, Retina scaling or menu events.
 
-Cocoa is the default on macOS. The [platform adapter](../internal/platform/cocoa_darwin.go) connects Goi to [AppKit via purego](../internal/backend/cocoa). The explicit `goicocoa` tag remains compatible. Use `-tags gogpu` for the previous default.
+Cocoa is the default on macOS. The [platform adapter](../internal/platform/cocoa_darwin.go) connects Goi to [AppKit via purego](../internal/backend/cocoa). The explicit `goicocoa` tag remains compatible.
 
 ## 1. Prove a native window
 
@@ -27,7 +27,7 @@ CGO_ENABLED=0 go run ./examples/canvas -renderer software -frames 4
 GOI_TEST_COCOA=1 CGO_ENABLED=0 go test -count=1 -v ./internal/backend/cocoa
 ```
 
-Expect `goicocoa renderer: software` and a clean exit. Rerun without `-frames 4` to inspect resizing and pointer alignment. Check that the selected build excludes GoGPU, wgpu and SDL3 with `CGO_ENABLED=0 go list -deps ./examples/canvas`.
+Expect `goicocoa renderer: software` and a clean exit. Rerun without `-frames 4` to inspect resizing and pointer alignment. Check that the selected build excludes SDL3 with `CGO_ENABLED=0 go list -deps ./examples/canvas`.
 
 ### Direct Metal presentation
 
@@ -97,6 +97,6 @@ For a physical display check, connect screens with different backing scales. Run
 
 ## 5. Record evidence and continue parity
 
-Run `go test ./...`, `go test -tags gogpu ./...`, `go test -tags sdl3 ./...` and `CGO_ENABLED=0 go test ./...`. Record macOS version, architecture, display scale and observed results in the [platform parity checklist](platform-parity.md). Run Wayland regressions on Linux for shared changes.
+Run `go test ./...`, `go test -tags sdl3 ./...` and `CGO_ENABLED=0 go test ./...`. Record macOS version, architecture, display scale and observed results in the [platform parity checklist](platform-parity.md). Run Wayland regressions on Linux for shared changes.
 
 Use the [desktop showcase checks](desktop.md#showcase-checks) for native open/save panels, Finder drops, launching, notifications and tray registration. Follow the [packaging tutorial](macos-packaging.md) for bundled notification permission and identity checks. `go run` does not verify bundle identity.

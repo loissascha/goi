@@ -1,4 +1,4 @@
-//go:build cgo && !gogpu && !sdl3
+//go:build cgo && !sdl3
 
 // Package iosui delivers UIKit work to the main thread, including while
 // that thread is waiting for a synchronous Go frame or input callback.

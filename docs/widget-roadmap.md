@@ -84,14 +84,14 @@ Keep existing simple calls working. Leave filesystem operations, document histor
 - [x] 8A: [Command palette, configurable toolbars and collapsible sidebars](widgets/workspace.md). Try Ctrl/Cmd+K, the View presets and Ctrl/Cmd+I in [Workspace](../examples/workspace/main.go).
 - [x] 8B first checkpoint: [WindowGroup](multiple-windows.md) on native Linux and Win32. Independent window lifetimes, focus and redraw with serialized callbacks. [Postcard editor and preview](../examples/windows/main.go) includes a single-window fallback.
 - [x] 8B Cocoa: shared AppKit event loop, independent software and Metal views, focus, close vetoes, reopening and floating dock tools.
-- [ ] 8B parity: verify live Wayland and Win32 focus, close vetoes and reopening. Extend simultaneous windows to SDL3 and GoGPU with shared event routing.
+- [ ] 8B parity: verify live Wayland and Win32 focus, close vetoes and reopening. Extend simultaneous windows to SDL3 with shared event routing.
 - [x] 8C first checkpoint: [DockSpace](widgets/docking.md) with two resizable tab groups, drag targets, independent floating windows on WindowGroup backends and application-owned layout restoration. [High country](../examples/docking/main.go) recalls detached tools and skips missing panes. The desktop places floating windows on startup.
 - [ ] Verify 8C across real monitor removal and DPI changes, Wayland and Win32. Evaluate nested splits and dragging native windows back into a dock.
 
 ## Round 9 — Performance and efficiency
 
 - [x] 9A: [Idle CPU, wake and animation probe](performance.md), SDL3 and GoGPU on-demand drawing, warm frame benchmarks and lower widget allocation costs. Measured on private X11/Xvfb.
-- [ ] Repeat 9A on physical Wayland, Cocoa and Win32 desktops. Investigate active GoGPU software presentation allocations and revisit X11 polling when the upstream event wait changes.
+- [ ] Repeat 9A on physical Wayland, Cocoa and Win32 desktops.
 - [x] 9B: [Large edits and long lines](performance.md#large-documents), incremental paragraph layout, [collection scrolling and texture/glyph churn](performance.md#collections-and-caches). Run `go run ./examples/largeedit` for live edit timing and use the benchmarks for repeatable comparisons.
 - [x] 9C: [Word and line selection](editor.md#word-and-line-selection), dragging by selection unit and word navigation/deletion. Try `go run ./examples/editor` with standard and custom controls.
 - [ ] Measure edits near the start of one very long paragraph, whole-string replacement costs and large-tree traversal in applications.

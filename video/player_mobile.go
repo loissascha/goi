@@ -1,4 +1,4 @@
-//go:build (android || ios) && cgo && !gogpu && !sdl3
+//go:build (android || ios) && cgo && !sdl3
 
 package video
 

@@ -4,7 +4,7 @@
 
 Run `go run ./examples/windows`. Type a destination, resize the title and toggle the sailboat. Click **Next palette** in the preview to update the editor. Watch the focus labels as you move between windows. Close either view and use **Reopen** in the other. The postcard lives in memory until both windows close.
 
-`goi.SupportsMultiWindow` is true on native Linux (X11 and Wayland), Win32 and macOS (Cocoa). On SDL3 and GoGPU the example uses `goi.Run` with a split view. On those builds `WindowGroup.Open` returns false and `Run` reports an unsupported backend. See [runtime coverage](editor-followups.md#advanced-editor-validation).
+`goi.SupportsMultiWindow` is true on native Linux (X11 and Wayland), Win32 and macOS (Cocoa). On SDL3 the example uses `goi.Run` with a split view. On SDL3 builds `WindowGroup.Open` returns false and `Run` reports an unsupported backend. See [runtime coverage](editor-followups.md#advanced-editor-validation).
 
 On macOS, `WindowGroup.Run` pumps all windows on the main AppKit thread. Each window can use software or Metal. Use the **Window** menu to switch views, **⌘W** to request closing the focused window and **⌘Q** to request closing the group. A file sheet with a `DesktopParent` blocks only its parent. The group shares one application menu and Dock icon.
 

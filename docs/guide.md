@@ -62,7 +62,7 @@ Try [Round 9C text selection](editor.md#word-and-line-selection) with `go run ./
 
 Try [Round 9B large documents](performance.md#large-documents) with `go run ./examples/largeedit`. Click in a paragraph, type and check the edit time below the document. Switch to **100,000 characters** and try Home, End and Shift+Left. See the [scrolling and cache measurements](performance.md#collections-and-caches) for file browsers and image editors.
 
-Try [Round 9A performance checks](performance.md) with `go run ./examples/performance`. Leave the window visible and untouched until it closes. Run again with `-on-demand=false` to compare idle CPU and wake times. `Options.OnDemand` now works with SDL3 and GoGPU too.
+Try [Round 9A performance checks](performance.md) with `go run ./examples/performance`. Leave the window visible and untouched until it closes. Run again with `-on-demand=false` to compare idle CPU and wake times. `Options.OnDemand` now works with SDL3 too.
 
 Try [Round 8C docking](widgets/docking.md) with `go run ./examples/docking`. Drag **Sky** to the opposite edge. Drop **Terrain** in the center to float it on native Linux or Win32. Choose **Save layout**, **Reset**, then **Restore**. To keep the layout between runs, pass `-layout workspace.json` and click **Save layout**.
 

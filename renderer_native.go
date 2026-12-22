@@ -80,14 +80,8 @@ type Vertex struct {
 
 type renderBackend = platform.Graphics
 
-// Vulkan exposes borrowed native handles when the selected API is Vulkan.
-func Vulkan(r *Renderer) (VulkanContext, bool) {
-	if r == nil {
-		return VulkanContext{}, false
-	}
-	ctx, ok := platform.Vulkan(&r.renderBackend)
-	return VulkanContext(ctx), ok
-}
+// Vulkan returns false on Goi's native backends. SDL3 can expose Vulkan handles.
+func Vulkan(*Renderer) (VulkanContext, bool) { return VulkanContext{}, false }
 
 func run(o Options, s *windowState) error {
 	if s.app != nil && s.app.group != nil {
@@ -161,8 +155,7 @@ func run(o Options, s *windowState) error {
 }
 
 // Renderer collects triangles for the current frame. The GPU and software
-// paths consume the same clipped batches in declaration order. The default
-// GoGPU build also exposes Device() for borrowing the window's wgpu device.
+// paths consume the same clipped batches in declaration order.
 type Renderer struct {
 	renderBackend
 	commands render.Encoder

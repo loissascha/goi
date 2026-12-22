@@ -1,4 +1,4 @@
-//go:build amd64 && !gogpu && !sdl3
+//go:build amd64 && !sdl3
 
 package video
 

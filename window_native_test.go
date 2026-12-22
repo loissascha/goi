@@ -1,28 +1,8 @@
-//go:build !sdl3 && (gogpu || (!linux && !darwin && !windows && !js))
+//go:build !sdl3
 
 package goi
 
-import (
-	"testing"
-
-	gc "github.com/gogpu/gpucontext"
-	native "github.com/loissascha/goi/internal/backend/gogpu"
-)
-
-type testEvents []gc.InputEvent
-
-func (*testEvents) Size() (int, int) { return 400, 200 }
-
-func (*testEvents) ClipboardRead() (string, error) { return "", nil }
-
-func (q *testEvents) PollInputEvent() (gc.InputEvent, bool) {
-	if len(*q) == 0 {
-		return nil, false
-	}
-	ev := (*q)[0]
-	*q = (*q)[1:]
-	return ev, true
-}
+import "testing"
 
 func TestNativeInputSurvivesSkippedDraws(t *testing.T) {
 	cache, err := newTextCache(nil)
@@ -45,26 +25,21 @@ func TestNativeInputSurvivesSkippedDraws(t *testing.T) {
 		}
 	}
 	in := s.backendInput()
-	update := func(events ...gc.InputEvent) {
-		q := testEvents(events)
-		if native.Events(&in, &q, 1) != (len(events) > 0) {
-			t.Fatal("wrong input redraw signal")
-		}
-	}
 	draw() // Establish the hit targets.
 	// On Wayland, the compositor can withhold the next frame callback
 	// while the platform continues to deliver input updates.
-	update(gc.PointerEvent{Type: gc.PointerDown, X: 40, Y: 35}, gc.PointerEvent{Type: gc.PointerUp, X: 40, Y: 35})
-	update(gc.CharEvent{Char: 'a'}, gc.CharEvent{Char: 'b'})
-	update(gc.KeyEvent{Key: gc.KeyLeft, Pressed: true}, gc.CharEvent{Char: 'x'})
-	update(gc.PointerEvent{Type: gc.PointerDown, X: 40, Y: 80})
-	update(gc.PointerEvent{Type: gc.PointerUp, X: 40, Y: 80})
-	update()
+	in.Button(40, 35, true)
+	in.Button(40, 35, false)
+	in.Text("a")
+	in.Text("b")
+	in.Key(keyLeft, false)
+	in.Text("x")
+	in.Button(40, 80, true)
+	in.Button(40, 80, false)
 	draw()
 	if text != "axb" || !checked {
 		t.Fatalf("missed input: text=%q checked=%v", text, checked)
 	}
-	update()
 	draw()
 	if text != "axb" || !checked {
 		t.Fatalf("replayed input: text=%q checked=%v", text, checked)

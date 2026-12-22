@@ -1,4 +1,4 @@
-//go:build !android && !sdl3 && !gogpu && (goix11 || !goiwayland)
+//go:build !android && !sdl3 && (goix11 || !goiwayland)
 
 package desktop
 

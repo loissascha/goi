@@ -1,4 +1,4 @@
-//go:build (android || ios) && !gogpu && !sdl3
+//go:build (android || ios) && !sdl3
 
 package platform
 
@@ -13,8 +13,7 @@ const ClientBars = false
 
 type Graphics struct{}
 
-func (*Graphics) Name() (string, error)      { return "software", nil }
-func Vulkan(*Graphics) (VulkanContext, bool) { return VulkanContext{}, false }
+func (*Graphics) Name() (string, error) { return "software", nil }
 
 func Run(o *Window) error {
 	defer func() {

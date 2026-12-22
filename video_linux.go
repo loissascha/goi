@@ -1,4 +1,4 @@
-//go:build !android && !sdl3 && !gogpu
+//go:build !android && !sdl3
 
 package goi
 

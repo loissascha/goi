@@ -2,7 +2,7 @@
 
 [Application guide](guide.md) · [Widgets and layout](widgets/README.md)
 
-`go build .` selects the platform default. Use build tags to override it: `sdl3` takes precedence over `gogpu`, which takes precedence over platform tags. `goi.Backend` reports the compiled backend. Leave `Options.Renderer` empty for its default.
+`go build .` selects the platform default. The `sdl3` tag takes precedence over platform tags. `goi.Backend` reports the compiled backend. Leave `Options.Renderer` empty for its default.
 
 Inside a frame, `ui.Window().State().Backend` reports the backend actually
 serving that window. In a combined Linux build this is `goiwayland` or
@@ -12,7 +12,7 @@ serving that window. In a combined Linux build this is `goiwayland` or
 |---|---|---|
 | None on `js/wasm` | `goiweb` | [WebAssembly](web.md) with WebGL 2 by default and Canvas 2D software fallback. |
 | None on Android | `goiandroid` | [Experimental Android APK](android.md) via the NDK and cgo, software rendering only. |
-| `-tags gogpu` | `native` | GoGPU/wgpu with automatic graphics selection. |
+| None on iOS | `goiios` | [iOS](ios.md) with software rendering. |
 | None on Windows, or `-tags goiwin32` | `goiwin32` | [Win32](win32.md) with software/GDI by default or Direct3D 11. |
 | None on macOS, or `-tags goicocoa` | `goicocoa` | Cocoa with software rendering or opt-in Metal. |
 | `-tags goiwayland` | `goiwayland` | Wayland only. |
@@ -24,7 +24,6 @@ Run these commands in your application module. Replace `.` with your main packag
 
 ```sh
 go build .
-go build -tags gogpu .       # previous desktop default
 go build -tags goiwayland .  # Linux
 go build -tags sdl3 .
 ```
@@ -33,15 +32,15 @@ go build -tags sdl3 .
 
 Use Windows 10 version 1703 or later or Windows 11. Leave `Options.Renderer` empty or use `"software"` or `"d3d11"`. The legacy `goiwin32` tag is optional. See the [Win32 guide](win32.md) for migration and testing.
 
-## GoGPU
+## Migrating from GoGPU
 
-Applications using `Renderer.Device()`, Vulkan handles or GoGPU-specific renderer names should build with `-tags gogpu` on Linux, macOS and Windows. The defaults do not expose `Device()` and `goi.Vulkan` returns `ok == false`. See [custom graphics](graphics.md) for build constraints.
+The GoGPU backend has been removed. Drop `-tags gogpu` from builds and tests. Go accepts unused tags, so leaving it in place can select the platform default while still enabling GoGPU-specific files in your application. Update those build constraints and any checks for the old `native` backend name. Clear `Options.Renderer` or select a renderer supported by your platform.
 
-This backend uses GoGPU for OS windows and wgpu for device access. No SDL code or binary is linked, embedded or extracted. Your machine still needs a desktop session and normal OS libraries/drivers. Linux uses X11 or Wayland (including system libraries such as libX11, libwayland-client and libxkbcommon as appropriate). Windows uses Win32 and macOS uses Cocoa. Graphics selection is automatic; options include Vulkan on Linux/Windows, Metal on macOS, Direct3D 12 on Windows, GLES and software where supported.
+`Renderer.Device()` has no replacement for direct wgpu access. Use [portable canvas drawing](graphics.md) where possible. For Vulkan handles, build with `-tags sdl3` and check `goi.Vulkan` at runtime. On systems without a Goi window backend, the default build reports `unsupported` and opening a window returns an error.
 
 ## macOS (Cocoa)
 
-Build against AppKit without cgo, SDL or GoGPU. Software rendering is the default. Set `Options.Renderer: "metal"` to draw directly into a Metal layer.
+Build against AppKit without cgo, SDL. Software rendering is the default. Set `Options.Renderer: "metal"` to draw directly into a Metal layer.
 
 Call `goi.Run`, `App.Run` or [WindowGroup.Run](multiple-windows.md) from the main goroutine. Windows follow the display’s backing scale and, on macOS 14+, its refresh cadence. By default unchanged windows slow down to 10 callbacks per second after a short grace period. Set a positive `FrameInterval` for a fixed minimum interval and `IdleInterval` for an explicit idle policy. See [Cocoa implementation and tests](macos-bringup.md).
 
@@ -81,6 +80,6 @@ All backends support builds without a C compiler. To guarantee a cgo-free build,
 
 Applications import `github.com/loissascha/goi` for every backend. Build tags select one adapter in [`internal/platform`](../internal/platform). The adapter connects the UI's frame callback, input queues and window state to the selected platform.
 
-- [`internal/backend`](../internal/backend) contains Win32, Cocoa, Wayland, X11, Android, web, GoGPU and SDL3 window and event handling. The UI supplies input callbacks once per window. Widgets consume queued actions when the UI draws.
-- [`internal/render`](../internal/render) holds the native display list, damage tracking and the software, wgpu, GLES and Metal rendering paths. Cocoa owns the Metal drawable and AppKit integration. SDL3 uses SDL's renderer directly.
+- [`internal/backend`](../internal/backend) contains Win32, Cocoa, Wayland, X11, Android, web and SDL3 window and event handling. The UI supplies input callbacks once per window. Widgets consume queued actions when the UI draws.
+- [`internal/render`](../internal/render) holds the native display list, damage tracking and the software, D3D11, GLES and Metal rendering paths. Cocoa owns the Metal drawable and AppKit integration. SDL3 uses SDL's renderer directly.
 - [`internal/titlebar`](../internal/titlebar) lays out client decorations and handles their gestures. The root package paints them using the public style callbacks.

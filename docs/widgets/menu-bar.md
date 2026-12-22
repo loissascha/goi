@@ -34,7 +34,7 @@ if ui.Shortcut(goi.ModShortcut | goi.ModShift, 'Z') { redo() }
 if ui.LocalShortcut("view", goi.ModNone, 'B') { selectBrush() }
 ```
 
-Declare local bindings every frame in the widget's scope. The previous frame's focused binding takes precedence over a window binding. Each press is consumed once. Letters match case-insensitively with exact modifiers. `ModShortcut` means Cmd on macOS and Ctrl elsewhere. Use letters for portability: GoGPU exposes key identifiers, Win32 maps letters and digits, and other backends depend on the active layout. System shortcuts can take precedence.
+Declare local bindings every frame in the widget's scope. The previous frame's focused binding takes precedence over a window binding. Each press is consumed once. Letters match case-insensitively with exact modifiers. `ModShortcut` means Cmd on macOS and Ctrl elsewhere. Use letters for portability: Win32 maps letters and digits, and other backends depend on the active layout. System shortcuts can take precedence.
 
 Text editors reserve typing, clipboard and undo/redo combinations. An active popup blocks application shortcuts and a modal limits shortcuts to its own UI. Keep actions short.
 

@@ -1,4 +1,4 @@
-//go:build (!linux && !js && (!ios || !cgo || sdl3 || gogpu)) || android
+//go:build (!linux && !js && (!ios || !cgo || sdl3)) || android
 
 package a11y
 

@@ -25,7 +25,7 @@ if ui.Button("save", "Save") {
 
 ## Title bars
 
-`goi.DecorationsAuto` (the zero value) uses the native title bar on Win32, Cocoa and X11. On Wayland it asks the compositor for server decorations, falling back to Goi if unavailable or declined. `goi.DecorationsClient` lets Goi draw the title bar outside fullscreen on all four. GoGPU and SDL3 keep their platform decorations.
+`goi.DecorationsAuto` (the zero value) uses the native title bar on Win32, Cocoa and X11. On Wayland it asks the compositor for server decorations, falling back to Goi if unavailable or declined. `goi.DecorationsClient` lets Goi draw the title bar outside fullscreen on all four. SDL3 keeps its platform decorations.
 
 On [Win32](win32.md), the system caption follows the Windows app theme at startup. Custom bars use Windows hit testing for dragging and edge resizing.
 

@@ -14,7 +14,7 @@ go run ./examples/window
 
 The canvas prints `goiwin32 renderer: software`. Both `goi.Backend` and
 `WindowState.Backend` report `goiwin32`. `sdl3` takes precedence over
-`gogpu`, which takes precedence over `goiwin32`. Omit `Renderer` or use
+`goiwin32`. Omit `Renderer` or use
 `software` for GDI. `Vulkan` returns false.
 
 ## Direct3D 11
@@ -41,11 +41,8 @@ With `GOI_TEST_WIN32=1`, add `GOI_TEST_HTTPS=1` to contact MDN's public MP4 fixt
 
 ## Migrating from GoGPU
 
-The old `goiwin32` tag still works. For portable UI and canvas code, remove
-the tag and leave the renderer empty. Check any branches comparing the
-backend name to `native`. For `Renderer.Device()`, Vulkan handles or a
-GoGPU-specific renderer, use `-tags gogpu` for tests, runs and builds.
-Update [graphics build constraints](graphics.md) as well. GoGPU and SDL3
+The old `goiwin32` tag still works. See the [migration guide](backends.md#migrating-from-gogpu)
+for renderer selection and changes to custom graphics. SDL3
 builds on Windows return `desktop.ErrUnsupported` for tray and picker APIs.
 
 ## How it works
@@ -122,7 +119,6 @@ the mouse still for idle measurements and allow test windows to take focus.
 $env:CGO_ENABLED = '0'
 go test ./...
 go test -tags goiwin32 ./...
-go test -tags gogpu ./...
 go test -tags sdl3 ./...
 go vet ./...
 go list -deps ./examples/showcase

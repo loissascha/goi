@@ -1,4 +1,4 @@
-//go:build !sdl3 && !gogpu
+//go:build !sdl3
 
 package web
 

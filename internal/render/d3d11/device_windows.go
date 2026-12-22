@@ -1,4 +1,4 @@
-//go:build !gogpu && !sdl3
+//go:build !sdl3
 
 // Package d3d11 presents Goi display lists directly to a composition swap
 // chain. Only an explicit renderer request loads the D3D compiler.

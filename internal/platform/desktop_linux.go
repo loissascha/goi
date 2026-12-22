@@ -1,4 +1,4 @@
-//go:build !android && !sdl3 && !gogpu
+//go:build !android && !sdl3
 
 package platform
 
@@ -54,8 +54,6 @@ func (r *Graphics) Name() (string, error) {
 	}
 	return "software", nil
 }
-
-func Vulkan(*Graphics) (VulkanContext, bool) { return VulkanContext{}, false }
 
 func Run(o *Window) error {
 	bar, barHeight := o.Bar, o.BarHeight

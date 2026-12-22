@@ -1,4 +1,4 @@
-//go:build cgo && !sdl3 && !gogpu
+//go:build cgo && !sdl3
 
 package a11y
 

@@ -1,4 +1,4 @@
-//go:build !sdl3 && !gogpu
+//go:build !sdl3
 
 // Package webgl draws Goi's display list directly into a WebGL 2 canvas.
 package webgl

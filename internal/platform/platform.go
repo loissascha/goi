@@ -12,9 +12,3 @@ type App struct {
 	HasWake func() bool
 	Quit    func()
 }
-
-type VulkanContext struct {
-	Instance, PhysicalDevice, Device uintptr
-	GraphicsFamily                   uint32
-	GetInstanceProcAddr              uintptr
-}

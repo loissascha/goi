@@ -1,4 +1,4 @@
-//go:build !sdl3 && !gogpu
+//go:build !sdl3
 
 // Package web hosts one Goi window in a browser canvas.
 package web

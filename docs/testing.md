@@ -18,7 +18,7 @@ The test calls the same `counter()` function as the desktop app. It tabs into th
 
 ## Test an interaction
 
-Put this in a `_test.go` file in your application, adjusting the package name. The headless renderer is available in default and GoGPU builds. SDL3 uses its own renderer, so keep the `!sdl3` constraint when running a backend matrix.
+Put this in a `_test.go` file in your application, adjusting the package name. The headless renderer is available in default builds. SDL3 uses its own renderer, so keep the `!sdl3` constraint when running a backend matrix.
 
 ```go
 //go:build !sdl3

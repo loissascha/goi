@@ -12,7 +12,7 @@ Look for `goiwayland renderer: software`. Drag the triangle tip, move the slider
 
 ## What ships with the application
 
-The application builds without a C compiler. It connects directly to the compositor over a Unix socket and presents pixels through Linux shared memory. The executable contains no SDL, GoGPU or wgpu backend. It does **not** need `libwayland-client`.
+The application builds without a C compiler. It connects directly to the compositor over a Unix socket and presents pixels through Linux shared memory. The executable contains no SDL backend. It does **not** need `libwayland-client`.
 
 The host still provides:
 
@@ -98,7 +98,7 @@ The platform code lives in an internal package within Goi's Go module. It has no
 | [`internal/render/encoder.go`](../internal/render/encoder.go), [`internal/render/software/rasterize.go`](../internal/render/software/rasterize.go) | Geometry batches, glyph atlas and CPU rasterizer shared with the default backend |
 | [`internal/render/software/spans.go`](../internal/render/software/spans.go), [`internal/render/history.go`](../internal/render/history.go) | Solid fills and glyphs; display-list comparison and partial redraw |
 
-Use Linux file suffixes and match the build constraint in [wire_linux.go](../internal/backend/wayland/wire_linux.go) for Wayland code. Keep XKB’s `purego` bindings out of GoGPU builds: its `goffi` runtime conflicts with `purego` on Linux without cgo.
+Use Linux file suffixes and match the build constraint in [wire_linux.go](../internal/backend/wayland/wire_linux.go) for Wayland code.
 
 ### One frame, from configure to release
 

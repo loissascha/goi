@@ -1,4 +1,4 @@
-//go:build cgo && !gogpu && !sdl3
+//go:build cgo && !sdl3
 
 package goi
 

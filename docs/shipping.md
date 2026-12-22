@@ -52,7 +52,7 @@ Keep editable settings outside the installation directory. For example, use `os.
 
 ## Windows
 
-The default [Win32 backend](win32.md) uses software rendering and sets the window's AppUserModelID from `Options.AppID`. If you depend on GoGPU, pass `-tags gogpu` to both `go test` and `go build`.
+The default [Win32 backend](win32.md) uses software rendering and sets the window's AppUserModelID from `Options.AppID`.
 
 In PowerShell, build a 64-bit GUI executable. `-H=windowsgui` prevents a console window from appearing when the user double-clicks the app. Omit it while debugging if you want console output.
 

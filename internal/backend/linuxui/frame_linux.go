@@ -1,4 +1,4 @@
-//go:build !android && !sdl3 && !gogpu
+//go:build !android && !sdl3
 
 // Package linuxui shares frame and input semantics between X11 and Wayland.
 package linuxui

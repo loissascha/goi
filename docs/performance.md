@@ -8,10 +8,9 @@
 go run ./examples/performance -renderer software -on-demand=false
 go run ./examples/performance -renderer software -on-demand=true
 go run -tags sdl3 ./examples/performance -renderer software
-go run -tags gogpu ./examples/performance -renderer software
 ```
 
-Keep the window visible and leave it untouched. The probe prints a report and exits. Its default is on-demand; applications still default to periodic drawing. Use the same backend, renderer, scale and machine for each pair. For longer runs use `-idle 10s -samples 100`. SDL3 needs the [SDL runtime](backends.md). GoGPU reports `backend=native` with the renderer on the same line.
+Keep the window visible and leave it untouched. The probe prints a report and exits. Its default is on-demand; applications still default to periodic drawing. Use the same backend, renderer, scale and machine for each pair. For longer runs use `-idle 10s -samples 100`. SDL3 needs the [SDL runtime](backends.md).
 
 1. **Idle:** after four warm-up frames and 500 ms to settle, a worker counts callbacks and measures process user + system CPU for three seconds. A full core costs 1,000 ms/s. This excludes separate compositor and display server processes. CPU is available on Linux, macOS and Windows.
 2. **Worker wake:** the worker publishes a timestamp, then calls `Waker.RequestRedraw`. Each observation measures time until the UI consumes that timestamp. The next publication follows acknowledgment by 105 ms.
@@ -27,11 +26,10 @@ Linux/amd64, Ryzen 7 9800X3D, Go 1.27.5, private Xvfb display, 440×220 window. 
 |---|---:|---:|---:|---:|
 | Goi X11 | 10 → 0 | 0.44 → 0.02 | 4 µs | 1.05 ms |
 | SDL3 | 57.32 → 0 | 55.29 → 0.03 | 36 µs | 0.97 ms |
-| GoGPU | 57.32 → 0 | 17.06 → 1.78 | 19 µs | 1.06 ms |
 
-No scheduled ticks were skipped in these runs. X11 GLES also reached zero idle callbacks with on-demand drawing. Active GoGPU software presentation still allocated about 36 MB across the 15 worker wakes, including follow-up frames. Measure active workloads separately from idle behavior.
+No scheduled ticks were skipped in these runs. X11 GLES also reached zero idle callbacks with on-demand drawing. Measure active workloads separately from idle behavior.
 
-SDL3 waits for an event and wakes through its event queue. GoGPU uses redraw invalidation. In GoGPU v0.56 the X11 event wait checks worker signals between socket polls of up to 100 ms. That produced a 47 ms median worker wake in an initial trial. On X11 Goi keeps GoGPU input updates running at about 60 Hz with an interruptible wait, while idle drawing stops. This costs some CPU and avoids waiting for the socket timeout. Other GoGPU platforms use the upstream event wait. Verify real Wayland, Cocoa, Windows and hardware rendering separately.
+SDL3 waits for an event and wakes through its event queue. Verify real Wayland, Cocoa, Windows and hardware rendering separately.
 
 ## Frame construction
 

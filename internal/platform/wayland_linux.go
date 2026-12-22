@@ -1,4 +1,4 @@
-//go:build !android && !sdl3 && !gogpu && goiwayland && !goix11
+//go:build !android && !sdl3 && goiwayland && !goix11
 
 package platform
 

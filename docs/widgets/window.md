@@ -33,4 +33,4 @@ ui.Modal("close", &confirm, goi.ModalOptions{KeepOnEscape: true}, func(m *goi.UI
 
 For asynchronous saves, call `ConfirmClose` only after a successful result. It bypasses the callback and completes a deferred application quit, including for tray apps. `CancelClose` forgets that quit. A veto cancels a queued replacement window; request it again if needed. Keep `Options.OnClose` for renderer cleanup.
 
-`ui.Close()`, `App.CloseWindow()` and `App.Quit()` request permission while a window is active. Native window requests can be vetoed on Goi's desktop backends and SDL3. GoGPU's native close notification arrives during teardown, too late to veto. Forced termination can bypass application callbacks.
+`ui.Close()`, `App.CloseWindow()` and `App.Quit()` request permission while a window is active. Native window requests can be vetoed on Goi's desktop backends and SDL3. Forced termination can bypass application callbacks.

@@ -1,4 +1,4 @@
-//go:build !gogpu && !sdl3
+//go:build !sdl3
 
 // Package mobile connects a native mobile view to the Go frame goroutine.
 package mobile

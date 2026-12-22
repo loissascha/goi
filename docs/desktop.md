@@ -116,7 +116,7 @@ Supply absolute local paths. The snapshot is limited to 65,536 references and 1 
 | Wayland | Requires `wl_data_device_manager` and the current pointer press serial. Uses implicit copy with data device v1/v2. The compositor controls cancellation. |
 | Cocoa | AppKit drag session with one file URL per item. |
 | Win32 | Explorer shell items and a copy-only `SHDoDragDrop` call. The native drag loop runs synchronously. Paths must resolve. |
-| SDL3 / GoGPU | Use [clipboard file references](#clipboard) where available. No outgoing drag source. |
+| SDL3 | Use [clipboard file references](#clipboard) where available. No outgoing drag source. |
 
 ## Calling desktop services
 

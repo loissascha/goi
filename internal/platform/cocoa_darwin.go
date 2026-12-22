@@ -1,4 +1,4 @@
-//go:build !ios && !sdl3 && !gogpu
+//go:build !ios && !sdl3
 
 package platform
 
@@ -38,8 +38,6 @@ func (r *Graphics) Name() (string, error) {
 	}
 	return "software", nil
 }
-
-func Vulkan(*Graphics) (VulkanContext, bool) { return VulkanContext{}, false }
 
 func (a *App) StartLoop() (wait, stop func(), err error) {
 	stopServices := func() {}

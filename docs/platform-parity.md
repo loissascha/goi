@@ -4,7 +4,7 @@ For video, audio tracks, subtitles, system controls and background behavior, use
 
 See the [macOS checks](macos-bringup.md), [packaging tutorial](macos-packaging.md) and [remaining Wayland gaps compared with Cocoa](wayland.md#remaining-gaps-compared-with-cocoa).
 
-Use `goiwayland` as the behavioral baseline for future Goi-owned backends. Copy the **Port** column for each new target, such as Cocoa or Win32. Record **pass**, **partial**, **missing** or **not applicable** with an OS version and test reference. An empty box means unverified. A cross-build alone is not a runtime pass. Existing GoGPU and SDL3 builds are separate implementations.
+Use `goiwayland` as the behavioral baseline for future Goi-owned backends. Copy the **Port** column for each new target, such as Cocoa or Win32. Record **pass**, **partial**, **missing** or **not applicable** with an OS version and test reference. An empty box means unverified. A cross-build alone is not a runtime pass. SDL3 is a separate implementation.
 
 Run the [showcase](../examples/showcase), [window](../examples/window), [canvas](../examples/canvas) and [TODO](../examples/todo) demos. See [Wayland support and limitations](wayland.md), [recorded tests](wayland-testing.md) and [desktop service checks](desktop.md#showcase-checks). Compare observable behavior; the new port need not reproduce Linux protocols.
 

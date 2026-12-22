@@ -34,13 +34,13 @@ For strokes, enable `Samples: true` and iterate `p.Samples()` in order. Each sam
 Set `Pen: true` for tablet input on Linux. Use `p.Pen.HasPressure` before reading `p.Pen.Pressure` (0–1 including zero). Keep a default brush size when unavailable. IDs are local to the backend and may change after reconnection. Tool buttons, eraser and proximity depend on the driver.
 
 - X11 samples the last active stylus via XI2 once per pointer input frame. This adds a server round trip for detected tablets. Samples in a frame share pressure. Detection relies on the device name and `Abs Pressure` axis. Proximity is inferred from the active device.
-- Wayland uses `zwp_tablet_manager_v2` where advertised. SDL3 consumes pen events directly. Win32 uses pointer pen messages, Cocoa uses tablet-point mouse events and GoGPU depends on its event provider.
+- Wayland uses `zwp_tablet_manager_v2` where advertised. SDL3 consumes pen events directly. Win32 uses pointer pen messages and Cocoa uses tablet-point mouse events.
 - Hardware and compositors can combine events. Test with your intended tablet and retain mouse controls.
 
 `PointerSample.Kind` is `PointerPress`, `PointerMove`, `PointerRelease`, `PointerCancel` or `PointerWheel`. `Button` identifies the changed button or canceled mask; `Buttons` gives the resulting state. Use release coordinates for a final endpoint outside the control. On cancellation discard the stroke. With wheel capture, each wheel sample carries its own local position and `WheelX/Y`; `p.WheelAt` holds the last wheel position. Use either samples or accumulated deltas to avoid applying input twice.
 
 ### Cursors and pixel alignment
 
-Set `CanvasOptions.Cursor` on a `Widget` or `InteractiveCanvas`, for example `goi.CursorCrosshair` or `goi.CursorGrab`. The zero value keeps automatic selection. `CursorDefault` requests an arrow. Resize, move, grabbing, wait and not-allowed shapes use the closest available platform cursor. Cocoa uses cursor rectangles with arrow fallbacks, Wayland requires the cursor-shape protocol, and GoGPU currently ignores the option. Check `Pen.HasTilt` before using `TiltX/Y` in degrees (Wayland, SDL3, Win32 and some GoGPU providers).
+Set `CanvasOptions.Cursor` on a `Widget` or `InteractiveCanvas`, for example `goi.CursorCrosshair` or `goi.CursorGrab`. The zero value keeps automatic selection. `CursorDefault` requests an arrow. Resize, move, grabbing, wait and not-allowed shapes use the closest available platform cursor. Cocoa uses cursor rectangles with arrow fallbacks. Wayland requires the cursor-shape protocol. Check `Pen.HasTilt` before using `TiltX/Y` in degrees (Wayland, SDL3 and Win32).
 
 `ui.Scale()` gives framebuffer pixels per logical unit, including configured scaling. `ui.SnapToPixel(x)` aligns a window coordinate. `ui.SnapRect(b)` rounds both edges independently. Add the canvas origin before snapping. A one-pixel fill is `1/ui.Scale()` logical units wide.

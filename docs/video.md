@@ -2,7 +2,7 @@
 
 [Platform coverage, porting steps and release checks](media-release.md) · [Android background playback](#background-playback)
 
-The optional `github.com/loissascha/goi/video` package plays one video per window on Linux (Wayland and X11), Android, iOS, macOS (Cocoa), Windows amd64 (Win32) and Web. Other targets, including the SDL3 and GoGPU backends, return `video.ErrUnsupported` when opening a player. Each platform's player handles decoding and synchronized audio independently of `goi/sound`. Container and codec support depend on the device.
+The optional `github.com/loissascha/goi/video` package plays one video per window on Linux (Wayland and X11), Android, iOS, macOS (Cocoa), Windows amd64 (Win32) and Web. Other targets, including the SDL3 backend, return `video.ErrUnsupported` when opening a player. Each platform's player handles decoding and synchronized audio independently of `goi/sound`. Container and codec support depend on the device.
 
 ## Linux
 

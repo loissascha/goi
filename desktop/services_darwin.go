@@ -1,4 +1,4 @@
-//go:build !ios && !sdl3 && !gogpu
+//go:build !ios && !sdl3
 
 package desktop
 

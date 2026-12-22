@@ -1,6 +1,6 @@
 # WebAssembly
 
-Goi's experimental `goiweb` backend runs an ordinary `goi.Run` callback in a browser. It tries WebGL 2 by default. If the browser cannot create a WebGL 2 context, Goi automatically switches to software rendering on Canvas 2D. Neither path requires GoGPU, SDL, cgo or a JavaScript package manager.
+Goi's experimental `goiweb` backend runs an ordinary `goi.Run` callback in a browser. It tries WebGL 2 by default. If the browser cannot create a WebGL 2 context, Goi automatically switches to software rendering on Canvas 2D. Neither path requires SDL, cgo or a JavaScript package manager.
 
 ## Run a demo
 

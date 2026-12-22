@@ -1,4 +1,4 @@
-//go:build ((!windows || !amd64) && (!linux || android)) || gogpu || sdl3
+//go:build ((!windows || !amd64) && (!linux || android)) || sdl3
 
 package video
 

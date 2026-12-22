@@ -1,4 +1,4 @@
-//go:build (js || (darwin && !ios)) && !sdl3 && !gogpu
+//go:build (js || (darwin && !ios)) && !sdl3
 
 package video
 
