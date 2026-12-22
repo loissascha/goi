@@ -6,7 +6,7 @@ Soundi reported against v1.1.1 (`4768e1c`), Linux/X11. Work started from `f27710
 
 Win32 amd64 after `5dbb623`: `go test ./sound -run TestWinMM` submitted 60 seconds each of mono and stereo 48 kHz PCM in memory, feeding split blocks into the input queue. It checked sample order, wraparound, invalid headers, final short writes and write errors. Physical microphone, speaker, latency, unplug and restart checks remain outstanding.
 
-Manual [meter](sound.md#microphone-input) passes as of 2026-12-21: Linux, macOS, Safari on macOS and Android. The Linux microphone model and audio server were not recorded.
+Manual [microphone](sound.md#microphone-input) passes as of 2026-12-22: Linux, macOS, Safari on macOS, Android and iOS. The Linux microphone model and audio server were not recorded.
 
 | Platform | Manual microphone test | Other evidence |
 |---|---|---|
@@ -15,16 +15,14 @@ Manual [meter](sound.md#microphone-input) passes as of 2026-12-21: Linux, macOS,
 | macOS | Passed (MacBook, Audio Queue/purego) | goffi cross-built |
 | Browser | Passed (Safari 27.0.1 on macOS) | Chromium with a simulated microphone |
 | Android | Passed (Pixel 9 Pro XL, Android 17) | Android 17 emulator with host audio disabled |
-| iOS | Passed (user report) | `011e7eb`, 2026-12-22, iPhone 12 Pro Max, iOS 26.3: Microphone passed. Speaker & streaming was silent. Video audio worked. |
+| iOS | Passed (user report) | 2026-12-22, iPhone 12 Pro Max, iOS 26.3: Microphone and Video passed on `011e7eb`. Speaker & streaming passed after `85ad64b`. |
 
 ### Capture checks and follow-ups
 
-- [ ] 2026-12-22, `goiios` after `a10a12a`: foreground clips and streams now activate the playback category even in Silent mode. `sh scripts/check-ios-playback.sh` passed on iPhone 18 Pro Simulator: muted clip and stream advanced concurrently, stopping one preserved the category and closing both restored it. Retest both sources audibly on the phone with background playback off, then on. Silent switch position in the original failure is unknown. No Soundi workaround removed.
-
-- [ ] 2026-12-22, `goiios` `011e7eb`, iPhone 12 Pro Max, iOS 26.3. [Goi Hardware](ios-todos.md#physical-iphone-results) → **Speaker & streaming**: user heard no sound. **Video** had audible output and background playback worked. Separate chime and tone results, route, volume and silent switch position were not recorded. No Soundi workaround removed.
+- [x] 2026-12-22, `goiios`, iPhone 12 Pro Max, iOS 26.3. [Goi Hardware](ios-todos.md#physical-iphone-results) → **Speaker & streaming** was silent on `011e7eb` while video audio worked. `85ad64b` activates the playback category for foreground clips and streams. The user confirmed audible playback on retest. Silent switch position and output route were unspecified. `sh scripts/check-ios-playback.sh` also verified concurrent muted playback and category restoration on iPhone 18 Pro Simulator. No Soundi workaround removed.
 
 - [x] **iOS silent output.** 2026-12-22, after `1ba0d96`, iPhone 18 Pro simulator, iOS 27.3. `sh scripts/check-ios-playback.sh` submitted silent PCM, rejected a second session, paused and resumed the clip through the Go command callback, stopped it, opened a stream, ignored the stale Stop and ended the stream on a synthetic interruption. No Soundi workaround removed.
-- [ ] **iOS hardware.** [Meter build](ios.md#files-network-and-media): verify denial, retry, default input, Stop, Home, restart, route changes and release. Check audible playback, Control Center, locked playback, competing sessions, latency and wired/Bluetooth interruptions separately.
+- [ ] **Additional iOS coverage.** [Meter build](ios.md#files-network-and-media): check denial, retry, Home and restart. Exercise Silent mode, Control Center, locked playback, competing sessions, latency and wired/Bluetooth route changes and interruptions separately.
 
 - [x] **Capture, development checkout based on `0330230`.** Linux host, `goiweb`: `node scripts/check-web.cjs --microphone` uses full Chromium with a fake device. Verified 48 kHz mono frames, stop, track release, reopen, late grant after closing and simulated rejection. The regular browser suite passed separately. Headless shell rejects `getUserMedia`. `goiandroid`: `go run ./cmd/goi-android -microphone -id io.goi.mictest -name Meter -o /tmp/opencode/goi-mic.apk ./examples/microphone` built both ABIs. Android 17 x86_64 emulator with host audio disabled: denied access, retried, granted, saw 33,024 frames with zero Go queue drops, backgrounded and restarted capture. No physical input or application workaround verified.
 - [x] **MacBook microphone**, `f31dc50`, macOS 27.0.1, 2026-12-21. User ran `examples/microphone` in an ad hoc signed `goicocoa` Meter bundle (Audio Queue/purego) and `goiweb` on localhost in Safari 27.0.1. Both prompted, responded to speech at 48 kHz mono, showed rising frame counts with zero reported drops, restarted after stop and released on close. Safari also responded after a five-second tab switch and restarted after refreshing devices. No application workaround removed.

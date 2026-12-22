@@ -6,7 +6,7 @@
 
 **2026-12-22:** Xcode 27.3 (27C47), iPhone 18 Pro simulator, iOS 27.3 (24C64). User confirmed checklist taps, reset, basic typing and double-click selection. A synthetic drag test exercised both [selection handles](editor-followups.md#ios-prototype).
 
-On a physical iPhone 12 Pro Max running iOS 26.3, the user opened the Personal Team build of Checklist and checked boxes. `devicectl` also launched the app after developer trust was granted. Webcam compiled for physical iOS; camera capture remains untested.
+On a physical iPhone 12 Pro Max running iOS 26.3, the user opened the Personal Team build of Checklist and checked boxes. `devicectl` also launched the app after developer trust was granted. [All nine Goi Hardware checks passed](ios-todos.md#physical-iphone-results), including live camera preview, responsive shutdown, microphone input and audible playback.
 
 ## Physical iPhone or iPad
 
@@ -103,7 +103,7 @@ An attached controller can navigate with the D-pad, hold to repeat, use A to act
 
 ## Scope and validation
 
-With one booted simulator, `sh scripts/check-ios-playback.sh` builds an isolated, muted Audio Queue probe. It checks pause, resume, stop, stale commands and a simulated interruption, then removes the test app. Control Center and physical audio routes require separate checks.
+With one booted simulator, `sh scripts/check-ios-playback.sh` builds an isolated, muted Audio Queue probe. It checks concurrent foreground playback, audio category restoration, pause, resume, stop, stale commands and a simulated interruption, then removes the test app. Control Center and physical audio routes require separate checks.
 
 UIKit owns the main thread, one scene, the display link and a retained RGBA bitmap. The shared mobile loop runs layout and input on the goroutine that called `goi.Run`. UIKit supplies touches in points and the display scale separately. `UITextInput` handles composition, committed text, Return and Backspace. UIKit can query and replace text in writable, non-password fields and text areas up to 16 KiB. Larger values and passwords support direct input without mirroring the document. The view draws draggable range handles using Goi's editor geometry. Native range geometry is limited to the caret. Core Text supplies missing CJK and emoji glyphs one Unicode scalar at a time; joined emoji can draw separately. See [VoiceOver and Dynamic Type](accessibility.md#ios-voiceover) for accessibility settings.
 

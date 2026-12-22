@@ -8,20 +8,20 @@ Use the [media release checklist](media-release.md) for the Linux and Windows po
 
 **Live** means a real device was reported working for at least one configuration. **Sim** means a virtual device or synthetic source. **Built** means a build only. **API** means implemented with hardware checks open. **Gap** means missing. Web results are browser-specific. Android TV emulator results are tracked separately below.
 
-| Capability | Linux | Windows | macOS | Web | Android |
-|---|---|---|---|---|---|
-| [Clips and PCM streams](sound.md) | Live (PipeWire Pulse) | API | API (muted tests) | Live (browser unspecified) | Live (Pixel 9 Pro XL, Android 17) |
-| [Microphone](audio-followups.md) | Live | Built | Live (Cocoa) | Live (Safari), Sim (Chromium) | Live (Pixel 9 Pro XL) |
-| [Webcam](camera.md) | Live | Built | Live (Cocoa) | Live (Safari), Sim (Chromium) | Live (Pixel 9 Pro XL, front and rear) |
-| [Video playback](video.md) | Live (Wayland and XWayland, software and GLES) | Sim (Win32 amd64 VM, no output device) | Live (Cocoa software and Metal) | Live (Safari), muted (Chromium) | Live (Fire TV Stick AFTSSS) |
-| [Pen and tablet](widgets/interactive-canvas.md) | API (X11/Wayland) | API | API | Verify | Verify |
-| [Display transitions](platform-parity.md) | Verify mixed DPI | Verify mixed DPI | Live (same scale) | Verify density changes | Live (phone rotation) |
+| Capability | Linux | Windows | macOS | Web | Android | iOS |
+|---|---|---|---|---|---|---|
+| [Clips and PCM streams](sound.md) | Live (PipeWire Pulse) | API | API (muted tests) | Live (browser unspecified) | Live (Pixel 9 Pro XL, Android 17) | Live (Audio Queue) |
+| [Microphone](audio-followups.md) | Live | Built | Live (Cocoa) | Live (Safari), Sim (Chromium) | Live (Pixel 9 Pro XL) | Live (default input) |
+| [Webcam](camera.md) | Live | Built | Live (Cocoa) | Live (Safari), Sim (Chromium) | Live (Pixel 9 Pro XL, front and rear) | Live (preview and stop) |
+| [Video playback](video.md) | Live (Wayland and XWayland, software and GLES) | Sim (Win32 amd64 VM, no output device) | Live (Cocoa software and Metal) | Live (Safari), muted (Chromium) | Live (Fire TV Stick AFTSSS) | Live (AVPlayer) |
+| [Pen and tablet](widgets/interactive-canvas.md) | API (X11/Wayland) | API | API | Verify | Verify | Verify |
+| [Display transitions](platform-parity.md) | Verify mixed DPI | Verify mixed DPI | Live (same scale) | Verify density changes | Live (phone rotation) | Live (Touch & rotation) |
 
 For each pass record revision, OS, backend, device or emulator, permissions, reproducer, observed result and remaining hardware work in the linked checklist. A successful build or muted playback does not establish audible quality.
 
 ## iOS prototype
 
-The [UIKit port](ios.md) shares the mobile frame loop and touch handling with Android. On the iPhone 18 Pro simulator with iOS 27.3, checks cover editing, Home and return, Files, HTTPS, muted AVPlayer and silent Audio Queue playback. Microphone capture has build coverage. The camera example handled an empty device list. See the [Android comparison](ios-todos.md#android-comparison) before physical deployment.
+The [UIKit port](ios.md) shares the mobile frame loop and touch handling with Android. [All nine Goi Hardware checks](ios-todos.md#physical-iphone-results) passed on an iPhone 12 Pro Max running iOS 26.3 on 2026-12-22. The update resolved silent playback, camera shutdown delays, pinch routing and canvas border flicker. See the [Android comparison](ios-todos.md#android-comparison) for platform differences and remaining coverage.
 
 ## Android first
 

@@ -26,7 +26,7 @@ From this repository, run `go run ./cmd/goi-web -serve ./examples/showcase` and 
 
 ## iOS prototype
 
-The [iOS builder](docs/ios.md) targets Apple silicon Macs with Xcode. The UIKit backend shares Android's software renderer and touch handling. Both builders accept `-icon ./icon.png`. See the [Android comparison and device checks](docs/ios-todos.md#android-comparison) and [physical device setup](docs/ios.md#physical-iphone-or-ipad). The Checklist example launched and responded to taps on an iPhone 12 Pro Max running iOS 26.3.
+The [iOS builder](docs/ios.md) targets Apple silicon Macs with Xcode. The UIKit backend shares Android's software renderer and touch handling. Both builders accept `-icon ./icon.png`. All nine [Goi Hardware checks](docs/ios-todos.md#physical-iphone-results) passed on an iPhone 12 Pro Max running iOS 26.3. See the [Android comparison](docs/ios-todos.md#android-comparison) and [physical device setup](docs/ios.md#physical-iphone-or-ipad).
 
 ## Try Android
 

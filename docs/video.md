@@ -82,6 +82,8 @@ The default Cocoa renderer and Metal both display an `AVPlayerLayer` beneath the
 
 ## iOS
 
+On an [iPhone 12 Pro Max running iOS 26.3](ios-todos.md#physical-iphone-results), the user confirmed video and audio playback, subtitles, audio language switching, seeking, background audio and increased playback speed.
+
 [Run the simulator example](ios.md#files-network-and-media). AVPlayer handles playback. The active session registers play, pause, toggle, stop, seek and ten-second skips. Interruptions and audio route loss pause playback. Resume explicitly. Without the build flag and per-player background opt-in, leaving the foreground pauses video. With both enabled, the video layer detaches and audio can continue.
 
 ## Android

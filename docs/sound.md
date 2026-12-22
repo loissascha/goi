@@ -59,7 +59,7 @@ For a silent emulator check, build `./cmd/goi-android/testdata/audiocheck` with 
 
 ### Background playback
 
-On [iOS](ios.md#files-network-and-media), use the same build flag and per-session opt-in below. Audio Queue playback registers Play, Pause, Toggle and Stop with Control Center. Foreground-only output stops on backgrounding. A system interruption or disconnected output ends playback; restart explicitly. Video and background PCM share one set of system controls.
+On [iOS](ios.md#files-network-and-media), foreground clips and streams use the playback category, which allows audio in Silent mode. Foreground-only output stops on backgrounding. For background playback, use the same build flag and per-session opt-in below. Background Audio Queue playback registers Play, Pause, Toggle and Stop with Control Center. A system interruption or disconnected output ends playback; restart explicitly. Video and background PCM share one set of system controls. See [iPhone playback and microphone results](audio-followups.md#capture-checks-and-follow-ups).
 
 On Android, build with `-background-playback` and check `sound.BackgroundPlaybackSupported()` before offering the option. In `examples/sound`, check **Background audio (next Play)** and **Repeat**, then play and press Home. Ordinary playback still stops on Activity pause.
 
