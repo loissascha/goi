@@ -26,7 +26,7 @@ From this repository, run `go run ./cmd/goi-web -serve ./examples/showcase` and 
 
 ## iOS prototype
 
-The [iOS Simulator builder](docs/ios.md) targets Apple silicon Macs with Xcode. Checklist and Text Counter launched and rendered on an iPhone 18 Pro simulator with iOS 27.3. Physical devices remain untested.
+The [iOS Simulator builder](docs/ios.md) targets Apple silicon Macs with Xcode. The UIKit backend shares Android's software renderer and touch handling. Both builders accept `-icon ./icon.png`. See the [Android comparison and simulator checks](docs/ios-todos.md#android-comparison) for editing, Files, accessibility, networking and media. Physical iPhone deployment is deferred.
 
 ## Try Android
 
