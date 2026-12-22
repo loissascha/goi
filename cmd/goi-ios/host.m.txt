@@ -202,6 +202,12 @@ int GoiClipboard(const void *src, int length, void **out, int limit) {
 
 - (void)layoutSubviews {
     [super layoutSubviews];
+    static UIInterfaceOrientation previous;
+    UIInterfaceOrientation orientation = self.window.windowScene.interfaceOrientation;
+    if (orientation && orientation != previous) {
+        previous = orientation;
+        [NSNotificationCenter.defaultCenter postNotificationName:@"GoiCameraOrientation" object:@(orientation)];
+    }
     if (self.active) self.link.paused = NO;
 }
 

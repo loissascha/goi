@@ -19,6 +19,8 @@ Manual [meter](sound.md#microphone-input) passes as of 2026-12-21: Linux, macOS,
 
 ### Capture checks and follow-ups
 
+- [ ] 2026-12-22, `goiios` after `c48ed7a`: [Goi Hardware](../examples/hardware/README.md) installed and launched on iPhone 12 Pro Max, iOS 26.3. In **Microphone**, check permission, frame count, level, Stop, Home and restart. In **Speaker & streaming**, check chime and tone, headphones, system controls, interruptions and lock. No audible or capture result yet. No Soundi workaround removed.
+
 - [x] **iOS silent output.** 2026-12-22, after `1ba0d96`, iPhone 18 Pro simulator, iOS 27.3. `sh scripts/check-ios-playback.sh` submitted silent PCM, rejected a second session, paused and resumed the clip through the Go command callback, stopped it, opened a stream, ignored the stale Stop and ended the stream on a synthetic interruption. No Soundi workaround removed.
 - [ ] **iOS hardware.** [Meter build](ios.md#files-network-and-media): verify denial, retry, default input, Stop, Home, restart, route changes and release. Check audible playback, Control Center, locked playback, competing sessions, latency and wired/Bluetooth interruptions separately.
 

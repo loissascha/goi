@@ -1,0 +1,66 @@
+//go:build !sdl3
+
+package main
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/loissascha/goi"
+	"github.com/loissascha/goi/storage"
+)
+
+func TestHardwareNavigation(t *testing.T) {
+	a := newLab()
+	a.store = storage.Session("test.hardware.navigation")
+	defer a.stop()
+	h, err := goi.NewHeadless(goi.HeadlessOptions{Width: 390, Height: 790}, a.frame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	draw := func() {
+		t.Helper()
+		if _, err := h.Draw(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	click := func(id string) {
+		t.Helper()
+		if err := h.Click(id); err != nil {
+			t.Fatal(err)
+		}
+		draw()
+		draw()
+	}
+	draw()
+	for i, c := range checks {
+		if c.title == "Camera" {
+			continue
+		} // avoid device discovery
+		click(c.title)
+		if a.page != i+1 || a.stream != nil || a.input != nil || a.clip != nil || a.player != nil || a.task != nil {
+			t.Fatal(c.title)
+		}
+		click("Back")
+		if a.page != 0 || len(a.results) != 0 {
+			t.Fatal(c.title)
+		}
+	}
+	click("Text & clipboard")
+	a.password = "test-private"
+	a.draft = "test-draft"
+	click("Pass")
+	if a.password != "" || a.results["Text & clipboard"] != "Pass" {
+		t.Fatal(a.results)
+	}
+	click("Text & clipboard")
+	click("Fail")
+	a.flush()
+	b := newLab()
+	b.store = a.store
+	b.load()
+	if b.results["Text & clipboard"] != "Fail" || strings.Contains(a.report(), "test-") {
+		t.Fatal(a.report())
+	}
+}

@@ -6,6 +6,8 @@
 
 **Current output: signed debug APKs for testing.** See [Android releases](android-release.md) before planning distribution. If you already have `tasks.apk`, skip the build and use [ADB](#usb-phone) or [install directly](#install-without-adb).
 
+For one APK covering camera, microphone, playback, input, storage and networking, use [Goi Hardware](../examples/hardware/README.md).
+
 ## Launcher icon
 
 Pass `-icon ./icon.png` before the package name in `goi-android` or `goi-ios`. Use a square PNG up to 4096 pixels per side, preferably 1024×1024, with important details near the center. Without a file, both builders use the Goi development icon. The installed icon comes from the package, independently of `Options.Icon`.

@@ -10,6 +10,8 @@ On a physical iPhone 12 Pro Max running iOS 26.3, the user opened the Personal T
 
 ## Physical iPhone or iPad
 
+For one installation covering camera, microphone, playback, input, storage, networking and accessibility, use [Goi Hardware](../examples/hardware/README.md).
+
 1. Sign in under **Xcode → Settings → Apple Accounts**. A free Personal Team works for local testing, with limits on app IDs, installed apps and profile lifetime. Reuse a unique bundle ID for updates to the same test app.
 2. Connect by USB, unlock the device, approve pairing and trust the Mac. Open Xcode's device manager and let preparation finish. On iOS 16 or later enable **Settings → Privacy & Security → Developer Mode** after pairing, restart and confirm.
 3. Use the physical UDID from **Devices** in `xcrun xctrace list devices` and the ten-character development team ID. If needed, select the team under Signing & Capabilities in an Xcode app project and check its Development Team build setting. Keep credentials in Xcode.

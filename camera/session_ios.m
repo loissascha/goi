@@ -1,6 +1,7 @@
 //go:build cgo
 
 #import <AVFoundation/AVFoundation.h>
+#import <UIKit/UIKit.h>
 
 extern void goiCameraFrame(unsigned long long, void *, size_t, int, int, int);
 
@@ -43,6 +44,26 @@ char *goiCameras(void) {
 - (void)failed:(NSNotification *)note {
     goiCameraFrame(token,NULL,0,0,0,0);
 }
+- (void)rotate:(NSNotification *)note {
+    // UIInterfaceOrientation and AVCaptureVideoOrientation use the same
+    // landscape convention. Update on the capture queue, never during layout.
+    UIInterfaceOrientation orientation = [note.object integerValue];
+    if (!orientation) return;
+    dispatch_async(queue, ^{
+        if (self->closed) return;
+        AVCaptureConnection *c = [self->output connectionWithMediaType:AVMediaTypeVideo];
+        if (c.isVideoOrientationSupported) c.videoOrientation = (AVCaptureVideoOrientation)orientation;
+    });
+}
+- (void)background:(NSNotification *)note {
+    dispatch_async(queue, ^{
+        if (!self->closed) {
+            self->closed = YES;
+            [self->session stopRunning];
+            goiCameraFrame(self->token,NULL,1,0,0,0);
+        }
+    });
+}
 - (void)captureOutput:(AVCaptureOutput *)source didOutputSampleBuffer:(CMSampleBufferRef)sample
         fromConnection:(AVCaptureConnection *)connection {
     CVPixelBufferRef b = CMSampleBufferGetImageBuffer(sample);
@@ -66,6 +87,17 @@ char *goiCameras(void) {
     if (![session canAddOutput:output]) return NO;
     [session addOutput:output];
     [output setSampleBufferDelegate:self queue:queue];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(rotate:)
+        name:@"GoiCameraOrientation" object:nil];
+    dispatch_async(dispatch_get_main_queue(), ^{
+        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+            if ([scene isKindOfClass:UIWindowScene.class] && scene.activationState == UISceneActivationStateForegroundActive) {
+                NSNumber *value = @(((UIWindowScene *)scene).interfaceOrientation);
+                [self rotate:[NSNotification notificationWithName:@"GoiCameraOrientation" object:value]];
+                break;
+            }
+        }
+    });
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(failed:)
         name:AVCaptureSessionRuntimeErrorNotification object:session];
     [session startRunning];
@@ -86,6 +118,8 @@ void *goiOpenCamera(unsigned long long token, const char *idString, int width, i
         GoiCamera *cam = [GoiCamera new];
         cam->token = token;
         cam->queue = dispatch_queue_create("goi.camera",DISPATCH_QUEUE_SERIAL);
+        [NSNotificationCenter.defaultCenter addObserver:cam selector:@selector(background:)
+            name:UIApplicationDidEnterBackgroundNotification object:nil];
         [AVCaptureDevice requestAccessForMediaType:AVMediaTypeVideo completionHandler:^(BOOL granted) {
             dispatch_async(cam->queue, ^{
                 @autoreleasepool {

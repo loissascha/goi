@@ -3,7 +3,7 @@
 package camera
 
 /*
-#cgo LDFLAGS: -framework AVFoundation -framework CoreVideo -framework CoreMedia -framework Foundation
+#cgo LDFLAGS: -framework AVFoundation -framework CoreVideo -framework CoreMedia -framework Foundation -framework UIKit
 #include <stdlib.h>
 char *goiCameras(void);
 void *goiOpenCamera(unsigned long long token, const char *id, int width, int height);
@@ -65,6 +65,10 @@ func goiCameraFrame(token C.ulonglong, data unsafe.Pointer, length C.size_t, w, 
 		return
 	}
 	f := v.(*feed)
+	if data == nil && length == 1 {
+		f.fail(errors.New("camera: stopped in background; start preview again"))
+		return
+	}
 	if data == nil || length > 256<<20 {
 		f.fail(errors.New("camera: permission denied or capture unavailable"))
 		return

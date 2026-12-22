@@ -8,6 +8,7 @@ Scope: the Android phone and tablet APIs through `8b1e920`. The iOS column descr
 
 | Area | Android | iOS |
 |---|---|---|
+| [Goi Hardware](../examples/hardware/README.md) | After `c48ed7a`, installed and launched the nine-check app on iPhone 12 Pro Max, iOS 26.3. Android dual-ABI APK built and passed signature verification. | Manual results on both phones, including camera rotation, microphone, playback and accessibility |
 | Packaging | Debug APK, configurable minimum API, ARM64, x86-64 and optional ARMv7, physical installs | Signed simulator bundle, ARM64, iOS 15+; [development device build](ios.md#physical-iphone-or-ipad) with automatic signing and `devicectl` |
 | App identity | ID, display name, square PNG, adaptive and legacy launcher images | ID, display name, same PNG, iPhone and iPad asset catalog; both default to the Goi G |
 | Window | Single software surface, fullscreen, rotation, on-demand redraw | Single UIKit scene, same software loop, fullscreen, safe areas, keyboard avoidance, rotation and worker redraw |

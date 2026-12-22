@@ -26,6 +26,17 @@ extern int GoiAccessibleAction(const char *identifier, int length, const char *a
 
 static void updateAccessibility(UIView *view) {
     static float scale;
+    static CGPoint origin;
+    static __weak UIView *lastContainer;
+    // UIKit exposes a UITextInput view as a single text view. Publish the
+    // controls on the parent instead, using its coordinate system.
+    UIView *container = view.superview;
+    if (!container) return;
+    if (container != lastContainer || !CGPointEqualToPoint(origin,view.frame.origin)) {
+        origin = view.frame.origin;
+        lastContainer = container;
+        scale = -1;
+    }
     char *data = GoiAccessibility(&scale);
     if (!data) return;
     NSData *json = [NSData dataWithBytesNoCopy:data length:strlen(data) freeWhenDone:YES];
@@ -34,19 +45,19 @@ static void updateAccessibility(UIView *view) {
     if (![nodes isKindOfClass:NSArray.class]) nodes = @[];
     // Keep objects stable so changing a value does not reset VoiceOver focus.
     NSMutableDictionary *old = [NSMutableDictionary dictionary];
-    for (GoiElement *element in view.accessibilityElements) old[element.widget] = element;
+    for (GoiElement *element in container.accessibilityElements) old[element.widget] = element;
     NSMutableArray *elements = [NSMutableArray array];
     for (NSDictionary *n in nodes) {
         if ([n[@"Hidden"] boolValue]) continue;
         NSString *widget = n[@"ID"], *role = n[@"Role"];
         GoiElement *element = old[widget];
         if (![element.role isEqual:role]) {
-            element = [[GoiElement alloc] initWithAccessibilityContainer:view];
+            element = [[GoiElement alloc] initWithAccessibilityContainer:container];
             element.widget = widget;
             element.role = role;
         }
-        element.accessibilityFrameInContainerSpace = CGRectMake([n[@"X"] floatValue]*scale,
-            [n[@"Y"] floatValue]*scale,[n[@"Width"] floatValue]*scale,[n[@"Height"] floatValue]*scale);
+        element.accessibilityFrameInContainerSpace = CGRectMake(origin.x+[n[@"X"] floatValue]*scale,
+            origin.y+[n[@"Y"] floatValue]*scale,[n[@"Width"] floatValue]*scale,[n[@"Height"] floatValue]*scale);
         element.actions = [n[@"Actions"] isKindOfClass:NSArray.class] ? n[@"Actions"] : @[];
         element.accessibilityLabel = [n[@"Name"] length] ? n[@"Name"] : role;
         element.accessibilityHint = n[@"Description"];
@@ -64,10 +75,10 @@ static void updateAccessibility(UIView *view) {
         element.accessibilityTraits = traits;
         [elements addObject:element];
     }
-    BOOL changed = ![view.accessibilityElements isEqual:elements];
+    BOOL changed = ![container.accessibilityElements isEqual:elements];
     view.isAccessibilityElement = NO;
-    view.accessibilityViewIsModal = [snapshot[@"Modal"] boolValue];
-    view.accessibilityElements = elements;
+    container.accessibilityViewIsModal = [snapshot[@"Modal"] boolValue];
+    container.accessibilityElements = elements;
     if (changed && UIAccessibilityIsVoiceOverRunning())
         UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification,nil);
 }
