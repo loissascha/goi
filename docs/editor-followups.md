@@ -34,6 +34,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## iOS prototype
 
+- [x] 2026-12-22, `011e7eb`, `goiios` software, iPhone 18 Pro simulator, iOS 27.3. In [Goi Hardware](../examples/hardware/README.md), XCTest initially saw a single text view because the canvas conforms to `UITextInput`. Exposing controls from its parent and including the safe-area offset restored named taps. The test visited all nine screens, restored a synthetic rating after relaunch, loaded the video, toggled contrast and received HTTPS 200 with verified TLS. The app launched on iPhone 12 Pro Max, iOS 26.3. Physical test ratings and spoken VoiceOver checks remain open. No Pici workaround removed.
+
 - [x] 2026-12-22, `goiios` software, `8284e5b`, physical iPhone 12 Pro Max, iOS 26.3. After trusting the Personal Team, the user opened `examples/starterchecklist` and checked boxes. Launch via `devicectl` also succeeded. Text editing remains a separate hardware check. No Pici workaround removed.
 
 - [x] 2026-12-22, `goiios` software through `8b1e920`, iPhone 18 Pro simulator, iOS 27.3. Repeated the multiline rotation and Home test with `UITextInput`; the last line remained `Eleven more resumed back!`. `TestBridge/startertext` sends controller Down, Select, Back and checks the editor and keyboard flags. Physical controller repeat remains open. No Pici workaround removed.
