@@ -18,6 +18,50 @@ case 1:
 
 Place a [ScrollArea](scroll-area.md) below the tabs for a fixed header.
 
+## Using Tabs with a router
+
+When tabs are your main navigation, let the [router](../routing.md) own the current page. Derive `selected` from `nav.Path()` on every frame and call `Push` only when `Tabs` returns true. Reloading a page or using Back and Forward then updates the highlight without adding a history entry.
+
+```go
+nav := goi.NewRouter("/")
+labels := []string{"Home", "Movies", "Shows"}
+paths := []string{"/", "/movies", "/shows"}
+
+err := goi.Run(goi.Options{Router: nav}, func(ui *goi.UI) {
+    selected := 0
+    path := nav.Path()
+    for i, root := range paths[1:] {
+        if path == root || strings.HasPrefix(path, root+"/") {
+            selected = i + 1
+            break
+        }
+    }
+
+    if ui.Tabs("main", labels, &selected) {
+        nav.Push(paths[selected])
+    }
+
+    // Render from the current route, even if a navigation guard vetoed Push.
+    if params, ok := nav.Match("/movies/:id"); ok {
+        ui.Label("Movie " + params["id"])
+        ui.RouteLink("all-movies", "All movies", "/movies")
+        return
+    }
+    switch nav.Path() {
+    case "/":
+        ui.Label("Home")
+    case "/movies":
+        ui.RouteLink("movie", "Movie 42", "/movies/42")
+    case "/shows":
+        ui.Label("Shows")
+    default:
+        ui.Label("Page not found")
+    }
+})
+```
+
+Import `strings` for `HasPrefix`. The trailing slash in `root+"/"` keeps Movies highlighted on `/movies/42` without matching `/movies-extra`. Unmatched paths highlight Home in this example. Clicking an already selected tab leaves the selection unchanged, so the detail page provides an explicit **All movies** link.
+
 ## Keyboard and D-pad focus
 
 `Tabs` and `TabItems` outline one tab at a time. Keyboard arrows select the page immediately. D-pad Left/Right browse without wrapping; Select opens the focused page. The underline stays on the active page while you browse.

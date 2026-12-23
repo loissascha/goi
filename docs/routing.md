@@ -27,6 +27,8 @@ err := goi.Run(goi.Options{Router: nav, OnDemand: true}, func(u *goi.UI) {
 
 Keep the router outside the frame callback. Use it on the window's UI goroutine. A sidebar, a phone tab bar and a TV grid can all call `nav.Push` with the same destinations. Only navigate on an action or a transition. Drawing the same page repeatedly needs no history writes.
 
+For tab navigation, [derive the selected tab from the current route](widgets/tabs.md#using-tabs-with-a-router) each frame. This keeps the highlight in sync with nested URLs, reloads and browser history.
+
 ## Choosing an operation
 
 - `Push("/profile")` adds a visit and drops forward history. `Replace("/dashboard")` removes the current visit from the Back path, useful after login. Replacing just the query preserves focus, scroll and visit data. Both return false for invalid, unchanged or vetoed destinations.
