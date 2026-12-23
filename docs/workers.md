@@ -44,7 +44,7 @@ Drain `results` with a nonblocking select in the frame and update UI state there
 
 | Target | Concurrent tasks by default | Execution |
 |---|---:|---|
-| Browser | 1 | Dedicated Web Worker, created on demand |
+| Browser | 2 | Dedicated Web Workers, created on demand |
 | Android and iOS | `GOMAXPROCS - 1` clamped to 2–4 | Goroutines |
 | Other native targets | `max(1, GOMAXPROCS - 1)` | Goroutines |
 

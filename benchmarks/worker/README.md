@@ -86,7 +86,7 @@ Median elapsed ms over five batches after one warm-up. Native direct uses eight 
 
 | Platform | One slot | Two slots | Default (limit) | Direct or local |
 |---|---:|---:|---:|---:|
-| Chromium | 122.4 | 61.9 | 122.4 (1) | 120.1 |
+| Chromium | 122.4 | 61.9 | 61.9 (2) | 120.1 |
 | Linux | 82.528 | 41.323 | 10.835 (15) | 11.619 |
 | Windows via Wine | 82.144 | 40.251 | 10.080 (15) | 13.048 |
 | Android emulator | 83.147 | 42.593 | 31.661 (3) | 22.218 |

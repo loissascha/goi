@@ -35,7 +35,7 @@ async function check(page) {
     await page.waitForFunction(() => counts()[0] === 0);
     assert.equal(await page.evaluate(args => configure(...args), [n,mode,idle]), "");
   };
-  assert.deepEqual(await page.evaluate(() => counts()), [0,0,0,1]);
+  assert.deepEqual(await page.evaluate(() => counts()), [0,0,0,2]);
   assert.equal(await submit("default"), "remote");
   assert.equal(await submit("error"), "test error");
   assert.match(await submit("panic"), /task panicked/);

@@ -15,7 +15,7 @@ func TestDefaults(t *testing.T) {
 		os      string
 		n, want int
 	}{
-		{"js", 8, 1}, {"linux", 1, 1}, {"linux", 16, 15}, {"windows", 8, 7},
+		{"js", 1, 2}, {"js", 8, 2}, {"linux", 1, 1}, {"linux", 16, 15}, {"windows", 8, 7},
 		{"darwin", 6, 5}, {"ios", 2, 2}, {"android", 4, 3}, {"android", 8, 4},
 	} {
 		o := defaults(tc.os, tc.n)

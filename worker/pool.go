@@ -31,7 +31,7 @@ func defaults(platform string, cpus int) Options {
 	n := max(1, cpus-1)
 	switch platform {
 	case "js":
-		n = 1
+		n = 2
 	case "android", "ios":
 		n = min(4, max(2, n))
 	}
