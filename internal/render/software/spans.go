@@ -161,6 +161,19 @@ func (c spanColor) fill(dst *image.RGBA, y, x0, x1 int) {
 			binary.LittleEndian.PutUint32(row, pixel)
 			row = row[4:]
 		}
+	} else if c.A > 0 && c.A < 1 && c.R >= 0 && c.R <= 1 && c.G >= 0 && c.G <= 1 && c.B >= 0 && c.B <= 1 {
+		// For normalized colors each output is already in [0,255].
+		// Hoist the products and clamps out of the scanline loop; float
+		// min/max per channel are particularly expensive on WASM.
+		inv, a := 1-c.A, 255*c.A
+		r, g, b := a*c.R, a*c.G, a*c.B
+		for len(row) >= 4 {
+			row[0] = uint8(float32(row[0])*inv + r + .5)
+			row[1] = uint8(float32(row[1])*inv + g + .5)
+			row[2] = uint8(float32(row[2])*inv + b + .5)
+			row[3] = overAlpha(row[3], c.A)
+			row = row[4:]
+		}
 	} else if c.A != 0 {
 		for len(row) >= 4 {
 			c.blend(row[:4], c.A)

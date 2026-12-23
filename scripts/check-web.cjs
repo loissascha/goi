@@ -509,6 +509,22 @@ async function check(dir, server) {
     const software = await sample();
     await run("canvas");
     assert.equal(await activeRenderer(), "webgl2");
+    const calls = await page.evaluate(() => {
+      const log = [];
+      const gl = {TRIANGLES: 4, COLOR_BUFFER_BIT: 16384};
+      for (const name of ["scissor", "uniform4i", "drawArrays", "clearColor", "clear"]) {
+        gl[name] = (...args) => log.push([name, ...args]);
+      }
+      const commands = new Int32Array([15, 30, 45, 50, 1, 2, 3, 4, 6, 12,
+        30, 60, 10, 10, 0, 0, 0, 0, 18, -1]);
+      document.querySelector("#goi").goiDrawBatches(gl, "bounds", new Uint8Array(commands.buffer));
+      return log;
+    });
+    assert.deepEqual(calls, [
+      ["scissor", 15, 30, 45, 50], ["uniform4i", "bounds", 1, 2, 3, 4], ["drawArrays", 4, 6, 12],
+      ["scissor", 30, 60, 10, 10], ["clearColor", 0, 0, 0, 0], ["clear", 16384],
+      ["uniform4i", "bounds", 0, 0, 0, 0],
+    ]);
     assert.equal(await page.evaluate(() => document.querySelector("#goi").getContext("webgl2")?.getError()), 0);
     const gpu = await sample();
     assert.ok(gpu.every((v, i) => Math.abs(v - software[i]) <= 2), `${gpu} vs ${software}`);

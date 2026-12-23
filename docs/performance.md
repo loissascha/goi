@@ -4,6 +4,8 @@
 
 ## Run a comparison
 
+For repeatable [browser and CPU benchmarks](../benchmarks/README.md), start with the `benchmarks` directory. The interactive probe below measures idle scheduling and wake latency.
+
 ```sh
 go run ./examples/performance -renderer software -on-demand=false
 go run ./examples/performance -renderer software -on-demand=true

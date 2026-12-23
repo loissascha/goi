@@ -4,10 +4,38 @@ package webgl
 
 import (
 	"bytes"
+	"encoding/binary"
 	"image"
+	"slices"
 	"syscall/js"
 	"testing"
+
+	"github.com/loissascha/goi/internal/render"
 )
+
+func TestDrawBatches(t *testing.T) {
+	var got []int32
+	replay := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		data := make([]byte, args[2].Length())
+		js.CopyBytesToGo(data, args[2])
+		for len(data) > 0 {
+			got = append(got, int32(binary.LittleEndian.Uint32(data)))
+			data = data[4:]
+		}
+		return nil
+	})
+	defer replay.Release()
+	d := Device{replay: replay.Value}
+	d.drawBatches([]render.Batch{
+		{Clip: image.Rect(0, 0, 10, 10), First: 0, Count: 6},
+		{Clip: image.Rect(15, 20, 90, 90), Linear: image.Rect(1, 2, 3, 4), First: 6, Count: 12},
+		{Clip: image.Rect(30, 30, 40, 40), First: 18, Count: 6, Clear: true},
+	}, image.Rect(10, 10, 60, 70), 100)
+	want := []int32{15, 30, 45, 50, 1, 2, 3, 4, 6, 12, 30, 60, 10, 10, 0, 0, 0, 0, 18, -1}
+	if !slices.Equal(got, want) {
+		t.Fatalf("batch commands %v, want %v", got, want)
+	}
+}
 
 func TestUploadRegion(t *testing.T) {
 	a := image.NewRGBA(image.Rect(0, 0, 1024, 1100))

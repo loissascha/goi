@@ -41,6 +41,8 @@ type Frame struct {
 	// WebGL opts into stable atlas slots and a bounded list of smaller
 	// uploads to reduce copies between WASM, JavaScript and the GPU.
 	AtlasRegions []image.Rectangle
+	// WebGL reports the hardware limit before packing the first frame.
+	MaxTexture int
 }
 
 // VideoFrame is separate from the atlas. Box is the full fitted picture,

@@ -258,6 +258,13 @@ const imageAtlasLimit = 8192
 // when they lead to an exact hit in the existing texture.
 func (r *Encoder) imageSlot(size image.Point, previous image.Rectangle) image.Rectangle {
 	width := max(4096, r.Frame.Atlas.Rect.Dx())
+	// A nearly full shelf can waste most of its last image's width.
+	// Allow one extra storage tile on WebGL when that fits another
+	// image, avoiding a much larger vertical resize on the next scroll.
+	if width == 4096 && r.Frame.MaxTexture >= 4096+256 && r.images.x <= width &&
+		r.images.x+size.X > width && r.images.x+size.X <= width+min(256, size.X/2) {
+		width += 256
+	}
 	next := r.images
 	b := next.nextImage(size, width)
 	if r.Frame.AtlasRegions != nil && b != previous {
@@ -319,13 +326,18 @@ func (r *Encoder) PlaceImage(src image.Image, previous, dirty image.Rectangle) (
 		update = dirty.Sub(src.Bounds().Min).Add(b.Min).Intersect(b)
 	}
 	start := src.Bounds().Min.Add(update.Min.Sub(b.Min))
-	if pixels, ok := src.(*image.NRGBA); ok {
+	switch pixels := src.(type) {
+	case *image.NRGBA:
 		for row := 0; row < update.Dy(); row++ {
 			to := atlas.PixOffset(update.Min.X, update.Min.Y+row)
 			from := pixels.PixOffset(start.X, start.Y+row)
 			copy(atlas.Pix[to:to+4*update.Dx()], pixels.Pix[from:])
 		}
-	} else {
+	case *image.YCbCr, *image.Gray:
+		// Opaque pixels have identical straight and premultiplied bytes.
+		// RGBA destinations enable image/draw's optimized JPEG conversion.
+		draw.Draw(atlas, update, src, start, draw.Src)
+	default:
 		dst := &image.NRGBA{Pix: atlas.Pix, Stride: atlas.Stride, Rect: atlas.Rect}
 		draw.Draw(dst, update, src, start, draw.Src)
 	}

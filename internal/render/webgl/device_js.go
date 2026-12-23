@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image"
 	"syscall/js"
+	"unsafe"
 
 	"github.com/loissascha/goi/internal/render"
 )
@@ -30,10 +31,13 @@ type Device struct {
 	maxTexture                                          int
 	atlas                                               image.Point
 	packed                                              []byte
+	replay                                              js.Value
+	commands                                            []int32
 }
 
 func (d *Device) Init(gl js.Value) error {
 	*d = Device{gl: gl, program: gl.Call("createProgram")}
+	d.replay = gl.Get("canvas").Get("goiDrawBatches")
 	for kind, src := range map[int]string{0x8b31: vertex, 0x8b30: render.ESFragmentShader} {
 		s := gl.Call("createShader", kind)
 		defer gl.Call("deleteShader", s)
@@ -68,6 +72,8 @@ func (d *Device) Init(gl js.Value) error {
 	gl.Call("blendFuncSeparate", 0x302, 0x303, 1, 0x303)
 	return nil
 }
+
+func (d *Device) MaxTexture() int { return d.maxTexture }
 
 func (d *Device) Close() {
 	d.gl.Call("useProgram", js.Null())
@@ -152,6 +158,12 @@ func (d *Device) Draw(f *render.Frame) error {
 	c := f.Background
 	g.Call("clearColor", c.R, c.G, c.B, 1)
 	g.Call("clear", 0x4000)
+	if d.replay.Type() == js.TypeFunction && len(f.Batches) >= 8 {
+		d.drawBatches(f.Batches, damage, height)
+		d.history.Save(f)
+		return nil
+	}
+	// Small frames and custom HTML hosts can draw directly.
 	var filter image.Rectangle
 	for _, b := range f.Batches {
 		r := b.Clip.Intersect(damage)
@@ -176,4 +188,28 @@ func (d *Device) Draw(f *render.Frame) error {
 	}
 	d.history.Save(f)
 	return nil
+}
+
+// drawBatches sends the clipped display list in paint order in one call.
+// The generated page reads the native little-endian WASM words synchronously.
+func (d *Device) drawBatches(batches []render.Batch, damage image.Rectangle, height int) {
+	cmd := d.commands[:0]
+	for _, b := range batches {
+		r := b.Clip.Intersect(damage)
+		if r.Empty() {
+			continue
+		}
+		count := b.Count
+		if b.Clear {
+			count = -1
+		}
+		cmd = append(cmd, int32(r.Min.X), int32(height-r.Max.Y), int32(r.Dx()), int32(r.Dy()),
+			int32(b.Linear.Min.X), int32(b.Linear.Min.Y), int32(b.Linear.Max.X), int32(b.Linear.Max.Y),
+			int32(b.First), int32(count))
+	}
+	d.commands = cmd
+	if len(cmd) != 0 {
+		data := unsafe.Slice((*byte)(unsafe.Pointer(&cmd[0])), 4*len(cmd))
+		d.replay.Invoke(d.gl, d.bounds, d.upload(data))
+	}
 }

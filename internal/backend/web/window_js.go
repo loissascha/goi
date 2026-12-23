@@ -92,6 +92,7 @@ func (w *Window) Run(display *render.Frame, draw func(int, int, float32) (bool, 
 			if err := gpu.Init(w.ctx); err != nil {
 				return err
 			}
+			display.MaxTexture = gpu.MaxTexture()
 			w.listen(w.canvas, "webglcontextlost", func(e js.Value) { e.Call("preventDefault"); lost = true })
 			w.listen(w.canvas, "webglcontextrestored", func(js.Value) { lost = false; restore = true })
 		}
@@ -175,6 +176,7 @@ func (w *Window) Run(display *render.Frame, draw func(int, int, float32) (bool, 
 					return err
 				}
 				restore = false
+				display.MaxTexture = gpu.MaxTexture()
 			}
 			scale := float32(dpr) * w.Scale
 			h := float32(height) / scale

@@ -5,8 +5,56 @@ package render
 import (
 	"image"
 	"image/color"
+	"image/draw"
 	"testing"
 )
+
+func TestWebShelfWidth(t *testing.T) {
+	for _, limit := range []int{0, 4096, 8192} {
+		var r Encoder
+		r.Frame.MaxTexture = limit
+		r.ResetAtlas()
+		r.Begin(1800, 1200, 1)
+		var last image.Rectangle
+		for range 12 {
+			last = r.imageSlot(image.Pt(342, 513), image.Rectangle{})
+		}
+		if (last.Min.Y == AtlasSize) != (limit == 8192) {
+			t.Fatalf("limit %d: unexpected twelfth slot %v", limit, last)
+		}
+	}
+}
+
+func TestOpaqueAtlasConversion(t *testing.T) {
+	bounds := image.Rect(2, 4, 17, 15)
+	jpeg := image.NewYCbCr(bounds, image.YCbCrSubsampleRatio420)
+	gray := image.NewGray(bounds)
+	for _, plane := range [][]byte{jpeg.Y, jpeg.Cb, jpeg.Cr, gray.Pix} {
+		for i := range plane {
+			plane[i] = byte(i * 43)
+		}
+	}
+	crop := image.Rect(5, 7, 14, 14)
+	for _, src := range []image.Image{jpeg.SubImage(crop), gray.SubImage(crop)} {
+		var r Encoder
+		r.ResetAtlas()
+		r.Begin(100, 100, 1)
+		slot, err := r.PlaceImage(src, image.Rectangle{}, image.Rectangle{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := image.NewNRGBA(crop)
+		draw.Draw(want, crop, src, crop.Min, draw.Src)
+		for p := crop.Min; p.Y < crop.Max.Y; p.Y++ {
+			for p.X = crop.Min.X; p.X < crop.Max.X; p.X++ {
+				q := p.Sub(crop.Min).Add(slot.Min)
+				if got := r.Frame.Atlas.RGBAAt(q.X, q.Y); got != color.RGBA(want.NRGBAAt(p.X, p.Y)) {
+					t.Fatalf("%T at %v: got %v, want %v", src, p, got, want.NRGBAAt(p.X, p.Y))
+				}
+			}
+		}
+	}
+}
 
 func TestScrollingImageSlots(t *testing.T) {
 	var r Encoder

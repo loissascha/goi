@@ -307,7 +307,12 @@ func (u *UI) ImageTexture(src image.Image) (*Texture, error) {
 		if d, ok := base.(*DynamicImage); ok {
 			base = d.src
 		}
-		if p, ok := base.(*image.NRGBA); ok {
+		switch p := base.(type) {
+		case *image.NRGBA:
+			pixels = p.SubImage(region.bounds)
+		case *image.YCbCr:
+			pixels = p.SubImage(region.bounds)
+		case *image.Gray:
 			pixels = p.SubImage(region.bounds)
 		}
 	}

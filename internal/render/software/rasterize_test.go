@@ -11,6 +11,26 @@ import (
 	"github.com/loissascha/goi/internal/render"
 )
 
+func TestTranslucentFillMatchesBlend(t *testing.T) {
+	row := image.NewRGBA(image.Rect(0, 0, 256, 1))
+	for _, c := range []spanColor{
+		{0, 1, .5, 1.0 / 255}, {.01, .7, .99, .5}, {1, 0, .2, 254.0 / 255},
+		{1.1, -.2, .5, .3},
+	} {
+		for i := range row.Pix {
+			row.Pix[i] = byte(i / 4)
+		}
+		want := bytes.Clone(row.Pix)
+		for i := 0; i < len(want); i += 4 {
+			c.blend(want[i:i+4], c.A)
+		}
+		c.fill(row, 0, 0, 256)
+		if !bytes.Equal(row.Pix, want) {
+			t.Fatalf("fill differs from per-pixel blending for %+v", c)
+		}
+	}
+}
+
 func TestSoftwareQuadCoverageAndGlyph(t *testing.T) {
 	var r render.Encoder
 	r.Begin(9, 8, 1)
