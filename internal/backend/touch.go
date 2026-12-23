@@ -22,6 +22,27 @@ func (t *Touch) Reset() {
 
 func (t *Touch) Active() bool { return len(t.points) != 0 }
 
+// ReleaseScroll lets Android take over inertia for an established drag.
+// The up sample can include movement since the last batched move.
+func (t *Touch) ReleaseScroll(w *Config, id int, x, y float32) bool {
+	prev, held := t.points[id]
+	if !held || !t.scrolling || t.multi || t.direct {
+		return false
+	}
+	delete(t.points, id)
+	t.scrolling = false
+	t.ScrollBy(w, prev.x-x, prev.y-y)
+	return !t.Reduced
+}
+
+// ScrollBy routes native fling deltas in dp to the original touch target.
+func (t *Touch) ScrollBy(w *Config, dx, dy float32) {
+	if dx != 0 || dy != 0 {
+		w.Input.SetPosition(t.start.x/w.Scale, t.start.y/w.Scale)
+		w.Input.Scroll(dx/w.Scale, dy/w.Scale)
+	}
+}
+
 // Hold is called by the platform long-press timer. Leave non-editor holds
 // alone so their context click can still be delivered on release.
 func (t *Touch) Hold(w *Config) bool {

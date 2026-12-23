@@ -14,6 +14,10 @@ Set `goi.Options{Renderer: "auto"}` to try OpenGL ES 3 with the usual `goi-andro
 
 GLES draws into an offscreen EGL surface and reads changed pixels into the Activity's bitmap. A new bitmap gets the entire frame. This preserves native video underlays and input handling. Readback cost varies by device; compare both modes on target hardware. `Renderer.Name()` inside a canvas reports the active renderer.
 
+## Touch scrolling
+
+Dragging follows the finger. On release, Android's `VelocityTracker` measures the swipe speed and `OverScroller` supplies the remaining movement using the device's fling settings. A new touch stops the motion. To pick up this behavior, rebuild the APK with the `goi-android` command from the same version as the app's Goi dependency.
+
 ## Launcher icon
 
 Pass `-icon ./icon.png` before the package name in `goi-android` or `goi-ios`. Use a square PNG up to 4096 pixels per side, preferably 1024×1024, with important details near the center. Without a file, both builders use the Goi development icon. The installed icon comes from the package, independently of `Options.Icon`.

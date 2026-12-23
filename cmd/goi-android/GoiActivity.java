@@ -28,6 +28,8 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
+import android.widget.OverScroller;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowInsets;
@@ -48,7 +50,7 @@ public final class GoiActivity extends Activity {
     private static native void initMicrophone();
     private static native void initPlayback();
     private static native int draw(Bitmap bitmap, float density, boolean fresh, boolean focused, int[] handles);
-    private static native void event(int kind, int id, float x, float y, byte[] text);
+    private static native boolean event(int kind, int id, float x, float y, byte[] text);
     private static native void deleteSurrounding(int before, int after, boolean codePoints);
     private static native String editorText(int[] selection);
 
@@ -268,6 +270,7 @@ public final class GoiActivity extends Activity {
 
     @Override protected void onPause() {
         surface.paused = true;
+        surface.stopFling();
         if (surface.video != null) {
             surface.video.leaveActivity(isFinishing());
             surface.video = null;
@@ -319,6 +322,10 @@ public final class GoiActivity extends Activity {
         final Drawable left, right, insertion;
         ActionMode menu;
         boolean showHandles, menuRequested, held, touching;
+        final OverScroller scroller;
+        final ViewConfiguration config;
+        VelocityTracker velocity;
+        int flingX, flingY;
         int dragging, menuFlags;
         float offsetX, offsetY;
         Bitmap bitmap;
@@ -335,6 +342,8 @@ public final class GoiActivity extends Activity {
         };
         Surface(Activity activity) {
             super(activity);
+            scroller = new OverScroller(activity);
+            config = ViewConfiguration.get(activity);
             television = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_TYPE_MASK)
                 == Configuration.UI_MODE_TYPE_TELEVISION;
             clipboard = activity.getSystemService(ClipboardManager.class);
@@ -476,6 +485,7 @@ public final class GoiActivity extends Activity {
             if (!focused) {
                 remoteEditor = false;
                 dismissEditing();
+                stopFling();
                 event(4, 0, 0, 0, null);
             } else if (television) {
                 event(12, 0, 0, 0, null);
@@ -488,7 +498,15 @@ public final class GoiActivity extends Activity {
             if (paused || w <= 0 || h <= 0) return;
             boolean fresh = bitmap == null || bitmap.getWidth() != w || bitmap.getHeight() != h;
             if (fresh) bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            int flags = GoiActivity.draw(bitmap, getResources().getDisplayMetrics().density, fresh, hasWindowFocus(), handles);
+            float density = getResources().getDisplayMetrics().density;
+            if (scroller.computeScrollOffset()) {
+                int x = scroller.getCurrX(), y = scroller.getCurrY();
+                event(14, 0, (x-flingX)/density, (y-flingY)/density, null);
+                flingX = x;
+                flingY = y;
+                if (!scroller.isFinished()) postInvalidateOnAnimation();
+            }
+            int flags = GoiActivity.draw(bitmap, density, fresh, hasWindowFocus(), handles);
             if (flags < 0) throw new IllegalStateException("Goi: invalid bitmap");
             if (immersive != ((flags & 64) != 0)) {
                 immersive = !immersive;
@@ -531,23 +549,53 @@ public final class GoiActivity extends Activity {
             }
         }
 
+        void stopFling() {
+            scroller.forceFinished(true);
+            if (velocity != null) velocity.recycle();
+            velocity = null;
+        }
+
+        private void fling(int id) {
+            velocity.computeCurrentVelocity(1000, config.getScaledMaximumFlingVelocity());
+            int vx = -Math.round(velocity.getXVelocity(id));
+            int vy = -Math.round(velocity.getYVelocity(id));
+            int min = config.getScaledMinimumFlingVelocity();
+            if (Math.abs(vx) < min) vx = 0;
+            if (Math.abs(vy) < min) vy = 0;
+            if (vx == 0 && vy == 0) return;
+            // Goi owns the scroll limits. Android supplies the displacement in pixels.
+            flingX = flingY = 0;
+            scroller.fling(0, 0, vx, vy, Integer.MIN_VALUE, Integer.MAX_VALUE,
+                           Integer.MIN_VALUE, Integer.MAX_VALUE);
+        }
+
         @Override public boolean onTouchEvent(MotionEvent e) {
             int a = e.getActionMasked(), index = e.getActionIndex();
             float d = getResources().getDisplayMetrics().density;
+            if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_CANCEL) stopFling();
             if (dragHandle(e,d)) return true;
             if (a == MotionEvent.ACTION_DOWN) {
+                velocity = VelocityTracker.obtain();
                 remoteEditor = false;
                 dismissEditing();
                 touching = true;
             }
+            if (velocity != null) velocity.addMovement(e);
             if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) touching = false;
             if (a != MotionEvent.ACTION_MOVE) removeCallbacks(hold);
             if (a == MotionEvent.ACTION_DOWN) postDelayed(hold, ViewConfiguration.getLongPressTimeout());
             if (a == MotionEvent.ACTION_POINTER_DOWN) a = MotionEvent.ACTION_DOWN;
             if (a == MotionEvent.ACTION_POINTER_UP) a = MotionEvent.ACTION_UP;
             for (int i = 0; i < e.getPointerCount(); i++) {
-                if (a == MotionEvent.ACTION_MOVE || i == index)
-                    event(a, e.getPointerId(i), e.getX(i)/d, e.getY(i)/d, null);
+                if (a != MotionEvent.ACTION_MOVE && i != index) continue;
+                int id = e.getPointerId(i);
+                boolean release = e.getActionMasked() == MotionEvent.ACTION_UP;
+                if (event(release ? 13 : a, id, e.getX(i)/d, e.getY(i)/d, null)
+                        && release && velocity != null) fling(id);
+            }
+            if (e.getActionMasked() == MotionEvent.ACTION_UP && velocity != null) {
+                velocity.recycle();
+                velocity = null;
             }
             postInvalidateOnAnimation();
             return true;

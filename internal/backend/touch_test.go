@@ -5,6 +5,41 @@ import (
 	"time"
 )
 
+func TestNativeFlingHandoff(t *testing.T) {
+	var moved, anchor float32
+	w := Config{Scale: 2, Input: Input{
+		DirectTouch: func(float32, float32) bool { return false },
+		SetPosition: func(_, y float32) { anchor = y },
+		Wheel:       func(y float32) { moved += y },
+	}}
+	var touch Touch
+	now := time.Unix(1, 0)
+	touch.Handle(&w, nil, "pointerdown", 7, 0, 300, now)
+	if touch.ReleaseScroll(&w, 7, 0, 300) || !touch.Active() {
+		t.Fatal("tap should still be delivered to the widget")
+	}
+	touch.Handle(&w, nil, "pointermove", 7, 0, 220, now.Add(30*time.Millisecond))
+	if touch.ReleaseScroll(&w, 8, 0, 210) || !touch.ReleaseScroll(&w, 7, 0, 200) {
+		t.Fatal("only the scrolling contact can start a fling")
+	}
+	touch.Inertia(&w, now.Add(50*time.Millisecond))
+	if touch.Active() || touch.Coasting || moved != 50 {
+		t.Fatal("missing final movement or double inertia", moved)
+	}
+	anchor = 0
+	touch.ScrollBy(&w, 0, 80)
+	if moved != 90 || anchor != 150 {
+		t.Fatal("native movement lost zoom or original target", moved, anchor)
+	}
+	for _, gesture := range []Touch{{multi: true}, {direct: true}, {Reduced: true}} {
+		gesture.points = map[int]contact{7: {}}
+		gesture.scrolling = true
+		if gesture.ReleaseScroll(&w, 7, 0, 0) {
+			t.Fatal("unexpected fling", gesture)
+		}
+	}
+}
+
 func TestTouchInertiaAndCancellation(t *testing.T) {
 	var moved, anchor float32
 	var cancels int

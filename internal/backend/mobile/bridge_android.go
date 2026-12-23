@@ -131,7 +131,7 @@ func Java_io_goi_GoiVideo_status(env *C.JNIEnv, cls C.jclass, id, flags, positio
 }
 
 //export Java_io_goi_GoiActivity_event
-func Java_io_goi_GoiActivity_event(env *C.JNIEnv, cls C.jclass, kind, id C.jint, x, y C.jfloat, bytes C.jbyteArray) {
+func Java_io_goi_GoiActivity_event(env *C.JNIEnv, cls C.jclass, kind, id C.jint, x, y C.jfloat, bytes C.jbyteArray) C.jboolean {
 	var text string
 	if bytes != 0 {
 		n := C.textLength(env, bytes)
@@ -141,7 +141,22 @@ func Java_io_goi_GoiActivity_event(env *C.JNIEnv, cls C.jclass, kind, id C.jint,
 			text = string(b)
 		}
 	}
-	dispatch(func(w *Window) (bool, error) { return w.event(int(kind), int(id), float32(x), float32(y), text) })
+	var fling C.jboolean
+	dispatch(func(w *Window) (bool, error) {
+		switch kind {
+		case 13: // Android release: taps, pinch and direct controls still need pointerup.
+			if w.touch.ReleaseScroll(&w.Config, int(id), float32(x), float32(y)) {
+				fling = 1
+				return false, nil
+			}
+			kind = 1
+		case 14:
+			w.touch.ScrollBy(&w.Config, float32(x), float32(y))
+			return false, nil
+		}
+		return w.event(int(kind), int(id), float32(x), float32(y), text)
+	})
+	return fling
 }
 
 //export Java_io_goi_GoiActivity_deleteSurrounding
