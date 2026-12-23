@@ -13,6 +13,7 @@ npm install --prefix "$tools" playwright@1.59.1
 export NODE_PATH="$tools/node_modules"
 node benchmarks/web.cjs
 GPU=1 node benchmarks/web.cjs posters wheel reverse > webgl.jsonl
+GPU=1 node benchmarks/web.cjs decode-go decode-fallback decode-worker
 RENDERER=software FRAMES=180 node benchmarks/web.cjs text tiles
 ```
 
@@ -26,10 +27,15 @@ The runner builds Goi once, serves the generated files on loopback and opens a f
 | `posters` | Scroll a grid of 400-pixel posters by 10 pixels, exposing new rows. |
 | `wheel` | Send a 100-pixel wheel event to the poster grid each frame, exercising smoothing. |
 | `reverse` | Scroll 47 pixels and change direction every 16 frames. |
+| `decode-go` | Scroll while three Go goroutines decode JPEGs with `image.Decode` and convert with `draw.Draw` into NRGBA. |
+| `decode-fallback` | Run the same workload with `goi.ReadImageNRGBA` and Web Workers disabled. |
+| `decode-worker` | Use `goi.ReadImageNRGBA` and verify all 36 pixel buffers arrive from a Web Worker. |
+
+The six scrolling and idle scenarios run by default. Request the three `decode-` scenarios explicitly with at least 70 frames. They model six batches of six completed downloads, ten frames apart, using 342×513 JPEGs encoded before startup. `burstMaxMs` measures the longest time from the start of a batch's triggering callback to the end of the callback that consumed its last result. It includes waiting for a frame. Compare `gapsOver25ms` and `intervalMaxMs` to see whether image loading interrupts scrolling at 60 Hz.
 
 Each grid has 10,000 items. The viewport is 1800×1200 at 1×. After 12 warm-up callbacks, the runner records 120 samples by default. Keep the same `FRAMES` (minimum 10), browser, GPU and viewport when comparing runs. Save stdout as JSON Lines; build messages go to stderr.
 
-- `work*Ms` measures synchronous event dispatch, Go/WASM frame processing and submission, including the measurement hooks. GPU completion, display latency, downloads and decoding are outside this measurement.
+- `work*Ms` measures synchronous event dispatch, Go/WASM frame processing and submission, including the measurement hooks. It includes any decoding that runs during the callback. Worker execution, GPU completion, display latency and network time are outside this measurement.
 - `interval*Ms` measures browser animation timestamps. Compare p95 with the median to spot missed refreshes. `over16ms` counts callbacks taking longer than 1000/60 ms. A fast callback can still miss a refresh.
 - `textureBytes`, `draws` and `canvasPaints` are totals over the measured callbacks. `positions` counts distinct first-cell IDs and offsets. The wheel run ends with the last input; easing can continue afterwards.
 
@@ -66,4 +72,4 @@ Linux, Chromium 147, Radeon RX 7900 XT, `GPU=1`, 120 measured callbacks per case
 | `wheel` | 1.3 → 1.0 | 14.4 → 2.2 | 136.1 → 97.1 |
 | `reverse` | 0.9 → 0.9 | 13.9 → 2.7 | 72.8 → 33.8 |
 
-For applications that stutter while fetching new images, compare an already populated grid with a cold cache. In Node/WASM, decoding one synthetic JPEG took about 3–4 ms. Multiple decodes in a single frame could consume the entire frame budget. The browser scenarios deliberately reuse decoded sources, so they cannot establish whether this happens in an application.
+For applications that stutter while fetching new images, compare an already populated grid with a cold cache. In Node/WASM, decoding one synthetic JPEG took about 3–4 ms. Multiple decodes in a single frame could consume the entire frame budget. The `decode-` scenarios isolate this from network latency and server response timing.

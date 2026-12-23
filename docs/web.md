@@ -97,6 +97,14 @@ func load(ctx context.Context) ([]byte, error) {
 - `desktop.OpenURL` requests an HTTP(S) tab. Popup blocking can be silent. `desktop.Notify` checks permission and requests it if undecided. It uses the active service worker when available. Denial returns an error.
 - `desktop.ReadText`, `WriteText`, `ReadImage` and `WriteImage` use the browser clipboard when supported. Try **Copy PNG** and **Paste PNG** in `exchange`. File-reference clipboard exchange and outbound file dragging require desktop support.
 
+## Image decoding
+
+Browser Go goroutines share the browser UI thread. A cache avoids repeat work, but several new JPEGs can delay the next frame. In a background goroutine, use [`goi.ReadImageNRGBA`](widgets/images.md#loading-thumbnails-in-a-worker) in place of `image.Decode` plus conversion to straight-alpha pixels. Existing calls to `image.Decode` and `goi.DecodeImage` keep their behavior.
+
+Goi checks the header in Go and sends JPEG and PNG bytes to one reusable Web Worker per WASM instance. The worker uses `createImageBitmap` and `OffscreenCanvas`, then transfers the pixel buffer back for a copy into Go memory. This works with WebGL 2 and Canvas 2D. The worker is embedded in WASM. Sites that disallow `blob:` workers through Content Security Policy, browsers missing the required APIs, and other registered image formats use Go decoding. A failed browser decode also retries in Go. No headers or extra files are required for the fallback.
+
+Use the [decode benchmarks](../benchmarks/README.md#browser) to check frame intervals while images arrive.
+
 ## Rendering, input and accessibility
 
 To compare renderers with one build, run `go run ./cmd/goi-web -serve ./examples/studio`. Open [the default page](http://127.0.0.1:8080/) and [the software version](http://127.0.0.1:8080/?goi-renderer=software). Check `document.querySelector("#goi").dataset.activeRenderer` in the browser console or `Renderer.Name()` in Go.

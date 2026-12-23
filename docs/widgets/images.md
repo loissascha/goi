@@ -26,6 +26,25 @@ ui.StyledImage(sprite, 120, goi.ImageOptions{Radius: 8, Filter: goi.ImageFilterN
 
 Use `ui.StyledImage(photo, 180, goi.ImageOptions{Fit: goi.ImageCover, Radius: 12, BorderWidth: 1, BorderColor: ui.Theme.Muted})` for rounded images. `Tint` multiplies image colors. The border follows the fitted image.
 
+### Loading thumbnails in a worker
+
+For downloaded posters or photos, call `goi.ReadImageNRGBA` from an existing background goroutine. It returns `*image.NRGBA` ready for the image cache. For example, after checking the HTTP status:
+
+```go
+defer resp.Body.Close()
+poster, err := goi.ReadImageNRGBA(resp.Body)
+if err != nil {
+    return nil, err
+}
+return poster, nil
+```
+
+Keep network requests and cache eviction in your application. Decode outside the cache lock, publish the result safely and request a redraw for on-demand windows. Reuse the same pointer across frames. No second pixel conversion is needed.
+
+The reader buffers up to 16 MiB of encoded data and accepts at most 16,777,216 pixels. On the [web](../web.md#image-decoding), the call can wait for a browser worker. **Never wait for it in a frame or JavaScript event callback.** For pixel-exact editing, prefer `DecodeImage`: browser decoders can handle color profiles, orientation and transparent pixels differently.
+
+### Loading a local file
+
 Decode the file **once**, before `goi.Run`. `LoadImage` reads PNG, JPEG, GIF and other registered raster formats. Use `goi.DecodeImage(data)` for embedded bytes.
 
 ```go
