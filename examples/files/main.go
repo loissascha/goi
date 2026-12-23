@@ -184,7 +184,7 @@ func (b *browser) frame(u *goi.UI) {
 		}
 	}
 	var switchView bool
-	region(u, "toolbar", func(u *goi.UI) {
+	u.RegionPanel("toolbar", func(u *goi.UI) {
 		bar := u.Split(goi.Fixed(68), goi.Flex(1), goi.Fixed(234))
 		bar[0].Disabled(b.dir == b.root, func(v *goi.UI) {
 			if v.Button("up", "Up") {
@@ -194,10 +194,12 @@ func (b *browser) frame(u *goi.UI) {
 		bar[1].Label(b.dir, goi.LabelStyle{Ellipsis: true})
 		switchView = bar[2].Tabs("view", []string{"List", "Grid", "Details"}, &b.view)
 	})
-	h := max(260, u.AvailableHeight()-2*(u.Theme.Height+u.Theme.Gap))
+	status := u.Theme.Region("statusbar")
+	reserve := u.Theme.Gap + 2*status.Padding + max(status.Height, status.FontSize+4)
 	cols := u.Split(goi.Fixed(224), goi.Flex(1))
-	region(cols[0], "sidebar", func(left *goi.UI) {
+	cols[0].RegionPanel("sidebar", func(left *goi.UI) {
 		left.Label("Folders")
+		h := max(100, left.AvailableHeight()-reserve-max(left.Theme.Height, left.Theme.FontSize+4)-2*left.Theme.Gap)
 		tree := left.TreeCollection("folders", b.tree, &b.directory, h*.48)
 		if tree.Toggled != "" {
 			b.expand(tree.Toggled)
@@ -208,7 +210,7 @@ func (b *browser) frame(u *goi.UI) {
 			b.open(tree.Activated)
 		}
 		left.Label("Bookmarks")
-		marks := left.ListCollection("marks", b.bookmarks, &b.marked, h*.52-left.Theme.Height-left.Theme.Gap,
+		marks := left.ListCollection("marks", b.bookmarks, &b.marked, h*.52,
 			goi.CollectionOptions{Multi: true, DragGroup: "paths", DropGroup: "paths", Layout: b.bookmarkRow})
 		b.bookmark(marks.Drop)
 		b.open(marks.Activated)
@@ -226,8 +228,9 @@ func (b *browser) frame(u *goi.UI) {
 			}},
 		})
 	})
-	region(cols[1], "content", func(right *goi.UI) {
+	cols[1].RegionPanel("content", func(right *goi.UI) {
 		right.TextField("filter", "Filter this folder", &b.filter, goi.TextFieldOptions{Clearable: true})
+		h := max(100, right.AvailableHeight()-reserve)
 		if right.State("filter").Changed {
 			b.filterItems()
 		}
@@ -249,7 +252,7 @@ func (b *browser) frame(u *goi.UI) {
 		})
 		b.open(result.Activated)
 	})
-	region(u, "statusbar", func(u *goi.UI) {
+	u.RegionPanel("statusbar", func(u *goi.UI) {
 		if b.status != "" {
 			u.Label(b.status, goi.LabelStyle{Ellipsis: true})
 		} else {
@@ -258,15 +261,9 @@ func (b *browser) frame(u *goi.UI) {
 	})
 }
 
-func region(u *goi.UI, name string, layout func(*goi.UI)) {
-	u.Region(name, func(v *goi.UI) {
-		v.Panel(goi.PanelStyle{Background: goi.Solid(v.Theme.Background)}, layout)
-	})
-}
-
 func (b *browser) bookmarkRow(u *goi.UI, c goi.CollectionCell) {
 	if c.Item.ID != b.rename {
-		u.IconLabel(c.Item.Icon, c.Item.Label, goi.LabelStyle{Text: c.Text, Ellipsis: true})
+		u.IconLabel(c.Item.Icon, c.Item.Label, goi.LabelStyle{Height: c.Bounds.H, Text: c.Text, Ellipsis: true})
 		return
 	}
 	submit := u.TextField("name", "Name", &b.draft)
@@ -312,7 +309,10 @@ func main() {
 	if err != nil {
 		log.Print(err)
 	}
-	if err := goi.Run(goi.Options{Theme: t, Title: "Goi files", Width: 960, Height: 640, MinWidth: 560, MinHeight: 420}, b.frame); err != nil {
+	if err := goi.Run(goi.Options{
+		Theme: t, Title: "Goi files", Decorations: goi.DecorationsClient,
+		Width: 960, Height: 640, MinWidth: 560, MinHeight: 420,
+	}, b.frame); err != nil {
 		log.Fatal(err)
 	}
 }

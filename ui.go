@@ -37,11 +37,42 @@ type Theme struct {
 	Radius                                          float32 // corner radius of control surfaces; zero for square corners
 }
 
-// TouchTheme increases small control targets and spacing for touch screens.
+// TouchTheme increases small control targets and spacing for touch screens,
+// including named regions. Per-widget options can still override the theme.
 func TouchTheme(t Theme) Theme {
+	if t.Regions != nil {
+		regions := make(Regions, len(*t.Regions))
+		for name, apply := range *t.Regions {
+			if apply != nil {
+				regions[name] = func(parent Theme) Theme { return touchMetrics(apply(parent)) }
+			}
+		}
+		t.Regions = &regions
+	}
+	return touchMetrics(t)
+}
+
+func touchMetrics(t Theme) Theme {
 	t.Height = max(48, t.Height)
+	// Zero keeps following Height, including when a region makes it taller.
+	if t.RowHeight > 0 {
+		t.RowHeight = max(48, t.RowHeight)
+	}
 	t.Gap = max(10, t.Gap)
 	t.FontSize = max(17, t.FontSize)
+	if t.Styles != nil {
+		s := *t.Styles
+		changed := false
+		for _, h := range []*float32{&s.Button.Height, &s.Tabs.Height, &s.Menu.ItemHeight,
+			&s.Table.HeaderHeight, &s.Table.RowHeight, &s.List.RowHeight, &s.Tree.Rows.RowHeight} {
+			if *h > 0 && *h < 48 {
+				*h, changed = 48, true
+			}
+		}
+		if changed {
+			t.Styles = &s
+		}
+	}
 	return t
 }
 

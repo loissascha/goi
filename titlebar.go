@@ -58,9 +58,9 @@ func DefaultTitleBar(t Theme) TitleBarStyle {
 		Height: 40, Padding: 8, ResizeMargin: 5,
 		ButtonWidth: 32, ButtonHeight: 28, ButtonGap: 4, ButtonRadius: t.Radius,
 		Right:      []WindowButton{MinimizeButton, MaximizeButton, CloseButton},
-		Background: t.Surface, InactiveBackground: t.Background,
+		Background: colorOr(t.Header, t.Surface), InactiveBackground: t.Background,
 		Foreground: t.Text, InactiveForeground: t.Muted,
-		Accent: t.Accent, Divider: t.Hover, Hover: t.Hover, Pressed: t.Muted,
+		Accent: t.Accent, Divider: colorOr(t.Divider, t.Hover), Hover: t.Hover, Pressed: t.Muted,
 		CloseHover: Color{R: 209, G: 55, B: 72, A: 255},
 	}
 }

@@ -4,6 +4,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Shared themes
 
+- [x] 2026-12-23, Linux X11/Xvfb and headless software: the playground's Places and search panels ignored radius; `examples/files` also omitted padding. Checked the themed panels in `cmd/goi-theme` and the files example with Iris and Glacier, including client decorations. `TestRegionPanelGeometry`, `TestSelectedCollectionCorners`, `TestTouchThemeRegions` and `TestPlayground` cover regional geometry, selection paint, touch minimums, numeric entry and values outside slider ranges. Removed the two example-specific panel wrappers. Physical touch checks remain open.
+
 - [x] 2026-12-23, Linux headless software: put a default button on a panel; previously both used `Theme.Surface`. `TestRegionSurfaces` checks distinct fills, scoped fields and buttons, spacing and IDs. `TestPlayground` switches presets, edits sidebar height, rejects invalid TOML, opens a modal and saves/reloads in a temporary config directory. `TestGlobal` checks XDG lookup and fallback. X11/Xvfb: viewed the playground and selected Paper in a temporary XDG config directory; `examples/files` showed the cream toolbar, green sidebar selection and square controls. No application workaround removed.
 
 ## Routing

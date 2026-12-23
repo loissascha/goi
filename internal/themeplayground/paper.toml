@@ -34,6 +34,10 @@ on-selection = "#FFFFFF"
 
 [regions.toolbar.metrics]
 border-width = 0
+padding = 6
+
+[regions.statusbar.metrics]
+padding = 4
 
 [regions.statusbar.colors]
 background = "#E1DBCC"

@@ -32,6 +32,17 @@ func (u *UI) Region(name string, layout func(*UI)) {
 	u.WithTheme(u.Theme.Region(name), layout)
 }
 
+// RegionPanel paints a named region using its local background, radius
+// and padding. Use Region for a transparent scope or a custom panel.
+func (u *UI) RegionPanel(name string, layout func(*UI)) {
+	u.Region(name, func(v *UI) {
+		t := v.Theme
+		v.Panel(PanelStyle{Background: Solid(t.Background), Radius: t.Radius, Padding: t.Padding}, layout)
+	})
+}
+
+func (t Theme) rowHeight() float32 { return positive(t.RowHeight, t.Height) }
+
 // PanelColor defaults to a midpoint between window and control fills.
 func (t Theme) PanelColor() Color {
 	if t.Panel != (Color{}) {

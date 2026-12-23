@@ -11,6 +11,87 @@ import (
 	"github.com/loissascha/goi/internal/render/software"
 )
 
+func TestTouchThemeRegions(t *testing.T) {
+	base := Dark()
+	base.RowHeight = 24
+	base.Styles = &WidgetStyles{List: ListStyle{RowHeight: 20}, Button: ButtonStyle{Height: 58}}
+	base.Regions = &Regions{"compact": func(local Theme) Theme {
+		local.Height, local.Gap, local.FontSize, local.RowHeight = 26, 3, 10, 22
+		return local
+	}}
+	touch := TouchTheme(base)
+	local := touch.Region("compact").Region("compact")
+	if touch.RowHeight != 48 || local.Height != 48 || local.RowHeight != 48 || local.Gap != 10 || local.FontSize != 17 ||
+		local.Styles.List.RowHeight != 48 || local.Styles.Button.Height != 58 {
+		t.Fatal("touch minimums or larger targets lost", local)
+	}
+	if base.Styles.List.RowHeight != 20 || base.Region("compact").RowHeight != 22 {
+		t.Fatal("modified shared defaults")
+	}
+	base.RowHeight, base.Height = 0, 60
+	if TouchTheme(base).rowHeight() != 60 {
+		t.Fatal("inherited row height lost")
+	}
+	base.RowHeight = 54
+	if TouchTheme(base).RowHeight != 54 {
+		t.Fatal("larger row reduced")
+	}
+	if h, total := (ComboBoxOptions{}).size(&UI{Theme: base}, 3); h != 54 || total != 162 {
+		t.Fatal("suggestion sizes", h, total)
+	}
+}
+
+func TestRegionPanelGeometry(t *testing.T) {
+	base := Dark()
+	base.Header, base.Divider = base.Accent, base.Danger
+	bar := DefaultTitleBar(base)
+	if bar.Background != base.Header || bar.Divider != base.Divider {
+		t.Fatal("title bar ignored palette")
+	}
+	base.Regions = &Regions{"sidebar": func(local Theme) Theme {
+		local.Radius, local.Padding, local.Background = 12, 9, base.Accent
+		return local
+	}}
+	var r *Renderer
+	s, _ := widgetFrames(t, func(u *UI) {
+		r = u.r
+		u.Theme = base
+		u.RegionPanel("sidebar", func(v *UI) { v.Button("item", "Item") })
+	})
+	if b := s.targets[0].box; b.X != 29 || b.Y != 29 {
+		t.Fatal("region padding", b)
+	}
+	software.Rasterize(&r.commands.Frame)
+	img := r.commands.Frame.Pixels
+	if img.RGBAAt(20, 20) == color.RGBA(base.Accent) || img.RGBAAt(50, 22) != color.RGBA(base.Accent) {
+		t.Fatal("region background or radius ignored")
+	}
+}
+
+func TestSelectedCollectionCorners(t *testing.T) {
+	base := Dark()
+	base.Radius = 12
+	base.Selection = base.Accent
+	base.OnSelection = base.Background
+	var selected Selection
+	selected.Set("one")
+	item := CollectionItem{ID: "one"}
+	var r *Renderer
+	var text Color
+	widgetFrames(t, func(u *UI) {
+		r = u.r
+		u.Theme = base
+		u.ListCollection("items", []CollectionItem{item}, &selected, 80)
+		u.DataGrid("details", []GridColumn{{ID: "name", Width: 160, Layout: func(v *UI, _ GridCell) { text = v.Theme.Text }}},
+			GridSource{Count: 1, Row: func(int) CollectionItem { return item }, Text: func(int, string) string { return "" }}, &selected, 100)
+	})
+	software.Rasterize(&r.commands.Frame)
+	img := r.commands.Frame.Pixels
+	if img.RGBAAt(20, 20) == color.RGBA(base.Selection) || img.RGBAAt(65, 22) != color.RGBA(base.Selection) || text != base.OnSelection {
+		t.Fatal("selection ignored rounded bounds or foreground", text)
+	}
+}
+
 func TestRegionSurfaces(t *testing.T) {
 	var r *Renderer
 	var draft string

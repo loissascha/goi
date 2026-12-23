@@ -33,7 +33,7 @@ func (s TableStyle) resolve(t Theme) TableStyle {
 		s.HeaderHeight = t.Height
 	}
 	if s.RowHeight <= 0 {
-		s.RowHeight = positive(t.RowHeight, t.Height)
+		s.RowHeight = t.rowHeight()
 	}
 	if s.HoverBackground.kind == 0 {
 		s.HoverBackground = Solid(t.Hover)

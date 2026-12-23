@@ -30,9 +30,11 @@ Use [NewTypeface, FontPicker and Theme.Typeface](widgets/studio.md#fontpicker) t
 
 ## Shared themes
 
-Run `go run ./examples/themes` to start the playground. Choose [Harbor](../examples/themes/harbor.toml), [Paper](../examples/themes/paper.toml) or High contrast. Change a swatch or metric and try the preview controls. Type `sidebar` into the region field to edit just the navigation area. Clear the field to edit the whole theme. **Reset** removes an individual override. The TOML tab accepts hand edits and keeps the last valid preview on errors. Visual edits rewrite TOML formatting and remove comments.
+Run `go run ./cmd/goi-theme` or install `goi-theme` using `go install ./cmd/goi-theme`. The old `go run ./examples/themes` shortcut opens the same tool. Choose [Harbor](../internal/themeplayground/harbor.toml), [Paper](../internal/themeplayground/paper.toml) or High contrast. Drag a slider or type a value in the adjacent field. Numeric fields accept fractions and the full TOML range, even beyond the slider endpoints.
 
-Enter a name such as `Ocean` and choose **Save copy**. This creates `themes/Ocean.toml` under the Goi config directory. It refuses to overwrite an existing theme. Use **Load** with the name, or `go run ./examples/themes Ocean`, to reopen it. To select the theme for participating applications, put this line in `appearance.toml` alongside the `themes` directory:
+Type `sidebar` into the region field to edit just the navigation area. Try changing **radius** and **padding** around Places, then enter `toolbar` for the search strip. Clear the field to edit the whole theme. **Reset** removes an individual override. The TOML tab accepts hand edits and keeps the last valid preview on errors. Visual edits rewrite TOML formatting and remove comments.
+
+Enter a name such as `Ocean` and choose **Save copy**. This creates `themes/Ocean.toml` under the Goi config directory. It refuses to overwrite an existing theme. Use **Load** with the name, or `go run ./cmd/goi-theme Ocean`, to reopen it. To select the theme for participating applications, put this line in `appearance.toml` alongside the `themes` directory:
 
 ```toml
 theme = "Ocean"
@@ -62,6 +64,8 @@ return goi.Run(goi.Options{Title: "Library", Theme: selected}, frame)
 
 Missing `appearance.toml` returns `nil, nil`. Invalid settings or a missing selected file return a nil theme and an error. Passing nil keeps Goi's usual system appearance and touch sizing. Explicit themes supply their own metrics. Restart the application to pick up file changes.
 
+Use `mobile := goi.TouchTheme(t)` when supplying your own touch theme. It enforces minimums of 48 for control and row height, 10 for gap and 17 for font size, including after applying region overrides. An unset row height still follows control height. It also raises undersized button, tab, menu, table, list and tree heights in shared widget styles without changing the source theme. Explicit per-call widget dimensions still take precedence.
+
 For a private look, use `theme.Parse(embeddedTOML)` or `theme.Load(path)` and pass the resulting `goi.Theme` by address. Neither reads the global selection. Applications can also use just the core Go API below. The TOML dependency is confined to the optional `theme` package.
 
 ### Theme file
@@ -88,7 +92,7 @@ on-selection = "#12292A"
 gap = 0
 ```
 
-Start from `dark` (default), `light` or `high-contrast`. All other keys are optional. Both the root and every region accept the same `colors` and `metrics` tables. Use hex RGB or RGBA strings, including short forms; all-zero RGBA is reserved for inheritance. Unknown properties, invalid colors and out-of-range dimensions produce errors. Use the TOML tab for exact values outside the visual sliders' ranges.
+Start from `dark` (default), `light` or `high-contrast`. All other keys are optional. Both the root and every region accept the same `colors` and `metrics` tables. Use hex RGB or RGBA strings, including short forms; all-zero RGBA is reserved for inheritance. Unknown properties, invalid colors and out-of-range dimensions produce errors.
 
 | Color keys | Where they apply |
 |---|---|
@@ -105,16 +109,11 @@ Metrics are logical units: `padding` (0–256), `gap` (0–128), `height` and `r
 
 ## Named regions
 
-`UI.Region` applies the current theme's named override with the same layout and ID semantics as `WithTheme`. It adds no padding, clipping or background. Paint the local background explicitly where needed:
+`UI.RegionPanel` paints the region's background with its local radius and padding. The playground and files example use it for the toolbar, sidebar, content and status bar. For a transparent scope or custom panel, `UI.Region` applies the same named override with the layout and ID semantics of `WithTheme`, adding no padding, clipping or background.
 
 ```go
-ui.Region("sidebar", func(side *goi.UI) {
-    side.Panel(goi.PanelStyle{
-        Background: goi.Solid(side.Theme.Background),
-        Padding: side.Theme.Gap,
-    }, func(body *goi.UI) {
-        body.Button("home", "Home")
-    })
+ui.RegionPanel("sidebar", func(side *goi.UI) {
+    side.Button("home", "Home")
 })
 ```
 

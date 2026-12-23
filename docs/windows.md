@@ -29,7 +29,7 @@ if ui.Button("save", "Save") {
 
 On [Win32](win32.md), the system caption follows the Windows app theme at startup. Custom bars use Windows hit testing for dragging and edge resizing.
 
-Try the [window demo](../examples/window/main.go) with a custom gradient bar and left-hand controls, the standard Goi style, or automatic decorations.
+Try the [window demo](../examples/window/main.go) with a custom gradient bar and left-hand controls, the standard Goi style, or automatic decorations. The [files example](../examples/files/main.go) requests client decorations and loads the [shared theme](style.md#shared-themes). Its default title bar uses `Theme.Header` and `Theme.Divider` when set, falling back to `Surface` and `Hover`.
 
 ```sh
 CGO_ENABLED=0 go run ./examples/window

@@ -125,6 +125,13 @@ type metric struct {
 	field    func(*goi.Theme) *float32
 }
 
+// MetricRange returns the inclusive bounds for a TOML metric, or (0, 0)
+// for an unknown name.
+func MetricRange(name string) (low, high float32) {
+	m := metrics[name]
+	return float32(m.min), float32(m.max)
+}
+
 var metrics = map[string]metric{
 	"padding":      {0, 256, func(t *goi.Theme) *float32 { return &t.Padding }},
 	"gap":          {0, 128, func(t *goi.Theme) *float32 { return &t.Gap }},

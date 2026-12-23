@@ -33,6 +33,10 @@ on-selection = "#12292A"
 
 [regions.toolbar.metrics]
 height = 32
+padding = 8
+
+[regions.statusbar.metrics]
+padding = 4
 
 [regions.statusbar.colors]
 text = "#A5CAD5"

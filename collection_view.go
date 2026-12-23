@@ -151,21 +151,21 @@ func (u *UI) collectionBackground(b Rect, paint *TableStyle, row int, disabled, 
 	case disabled:
 		text = u.Theme.disabledColor()
 	case selected:
-		u.paintBox(b, paint.SelectionBackground, 0)
+		u.tablePaint(u.view.box, b, paint.SelectionBackground)
 		text = paint.SelectionText
 		if !paint.HideSelectionIndicator {
-			u.fill(Rect{X: b.X, Y: b.Y, W: min(3, b.W), H: b.H}, paint.SelectionIndicator)
+			u.tablePaint(u.view.box, Rect{X: b.X, Y: b.Y, W: min(3, b.W), H: b.H}, Solid(paint.SelectionIndicator))
 		}
 	case hover:
-		u.paintBox(b, paint.HoverBackground, 0)
+		u.tablePaint(u.view.box, b, paint.HoverBackground)
 	case row%2 == 1:
-		u.paintBox(b, paint.AlternateBackground, 0)
+		u.tablePaint(u.view.box, b, paint.AlternateBackground)
 	}
 	if focused {
 		u.border(b, 0, 1, u.Theme.focusColor())
 	}
 	if paint.RowSeparator.A != 0 {
-		u.fill(Rect{X: b.X, Y: b.Y + b.H - paint.SeparatorWidth, W: b.W, H: paint.SeparatorWidth}, paint.RowSeparator)
+		u.tableRule(u.view.box, b, paint.SeparatorWidth, paint.RowSeparator)
 	}
 	return text
 }

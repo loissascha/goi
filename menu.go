@@ -200,7 +200,7 @@ func (u *UI) MenuBar(id string, menus []MenuItem, style ...MenuStyle) {
 		u.label(inset(cell, padding), item.Label, c, 0)
 	}
 	u.focusMark(id, b)
-	u.border(b, r, s.BorderWidth, s.BorderColor)
+	u.border(b, r, dimension(s.BorderWidth, u.Theme.BorderWidth), colorOr(s.BorderColor, u.Theme.borderColor()))
 }
 
 func (m *popup) level(root []MenuItem) []MenuItem {
@@ -235,7 +235,7 @@ func (u *UI) preparePopup(root, menus []MenuItem, s MenuStyle) {
 	i := u.input
 	m := i.popup
 	items := m.level(root)
-	h := positive(s.ItemHeight, u.Theme.Height)
+	h := positive(s.ItemHeight, u.Theme.rowHeight())
 	m.reveal = false
 	for _, e := range m.events {
 		if len(items) == 0 {
@@ -322,7 +322,8 @@ func (u *UI) drawPopup() {
 	i := u.input
 	m := i.popup
 	items := u.menuItems
-	h := positive(s.ItemHeight, u.Theme.Height)
+	h := positive(s.ItemHeight, u.Theme.rowHeight())
+	s.Radius = dimension(s.Radius, u.Theme.Radius)
 	pad := dimension(s.Padding, 12)
 	w := positive(s.MinWidth, 160)
 	for _, item := range items {
@@ -383,5 +384,5 @@ func (u *UI) drawPopup() {
 		}
 		body.label(content, label, c, 0)
 	}
-	u.border(m.box, s.Radius, s.BorderWidth, s.BorderColor)
+	u.border(m.box, s.Radius, dimension(s.BorderWidth, u.Theme.BorderWidth), colorOr(s.BorderColor, u.Theme.borderColor()))
 }

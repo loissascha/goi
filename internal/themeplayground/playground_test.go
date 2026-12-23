@@ -1,6 +1,6 @@
 //go:build !sdl3
 
-package main
+package themeplayground
 
 import (
 	"runtime"
@@ -45,6 +45,23 @@ func TestPlayground(t *testing.T) {
 	click("metric/height")
 	if p.preview.Region("sidebar").Height == p.preview.Height {
 		t.Fatal("scoped edit failed")
+	}
+	click("number/radius")
+	w.Press('a', goi.ModCtrl)
+	w.Text("12.5")
+	w.Press(goi.KeyEnter, 0)
+	draw()
+	if p.preview.Region("sidebar").Radius != 12.5 || p.preview.Radius != 0 {
+		t.Fatal("numeric edit lost precision or escaped region", p.source)
+	}
+	click("number/gap")
+	w.Press('a', goi.ModCtrl)
+	w.Text("36.1")
+	w.Press(goi.KeyEnter, 0)
+	draw()
+	draw()
+	if p.doc.Regions["sidebar"].Metrics["gap"] != 36.1 {
+		t.Fatal("slider clamped a valid typed metric", p.source)
 	}
 	p.tab = 2
 	draw()

@@ -45,7 +45,7 @@ func (o ComboBoxOptions) size(u *UI, n int) (float32, float32) {
 	if count <= 0 {
 		count = 6
 	}
-	h := positive(o.RowHeight, u.Theme.Height)
+	h := positive(o.RowHeight, u.Theme.rowHeight())
 	return h, h * float32(max(1, min(n, count)))
 }
 

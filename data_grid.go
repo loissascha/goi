@@ -71,7 +71,7 @@ func (u *UI) DataGrid(local string, columns []GridColumn, source GridSource, sel
 	id := u.widgetID(local)
 	var result GridResult
 	b := u.next(max(0, height))
-	header := b
+	outer, header := b, b
 	header.H = min(b.H, style.HeaderHeight)
 	b.Y += header.H
 	b.H -= header.H
@@ -132,8 +132,8 @@ func (u *UI) DataGrid(local string, columns []GridColumn, source GridSource, sel
 	}
 	x.measure(width - frozen)
 	v.xAxis = x
-	u.fill(b, u.Theme.Surface)
-	u.paintBox(header, paintOr(style.HeaderBackground, Solid(u.Theme.Hover)), 0)
+	u.tablePaint(outer, b, Solid(u.Theme.Surface))
+	u.tablePaint(outer, header, paintOr(style.HeaderBackground, Solid(u.Theme.Hover)))
 	for j := range tracks {
 		tr := &tracks[j]
 		clip := header
@@ -212,7 +212,7 @@ func (u *UI) DataGrid(local string, columns []GridColumn, source GridSource, sel
 		}
 		it := source.Row(j)
 		hits.cells = append(hits.cells, itemHit{id: it.ID, box: row, disabled: it.Disabled})
-		text := body.rowBackground(b, row, j, set[it.ID], it.Disabled, style)
+		text := body.rowBackground(outer, row, j, set[it.ID], it.Disabled, style)
 		if i.focus == id && it.ID == selected.Cursor {
 			body.border(row, 0, 1, u.Theme.focusColor())
 		}
@@ -241,6 +241,7 @@ func (u *UI) DataGrid(local string, columns []GridColumn, source GridSource, sel
 								editVisible = true
 								field.gridEditor(id, g, &result)
 							} else {
+								field.Theme.Text = text
 								col.Layout(field, GridCell{j, it, col.ID, value, set[it.ID]})
 							}
 						})
@@ -254,7 +255,7 @@ func (u *UI) DataGrid(local string, columns []GridColumn, source GridSource, sel
 			}
 		}
 		if style.RowSeparator.A != 0 {
-			body.tableRule(b, row, style.SeparatorWidth, style.RowSeparator)
+			body.tableRule(outer, row, style.SeparatorWidth, style.RowSeparator)
 		}
 	}
 	if !editVisible {
