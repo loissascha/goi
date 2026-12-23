@@ -15,7 +15,7 @@ import (
 )
 
 func renderer(w *sdl.Window, requested string) (*sdl.Renderer, error) {
-	if requested != "" {
+	if requested != "" && requested != "auto" {
 		return w.CreateRenderer(requested)
 	}
 	names := []string{"vulkan"}

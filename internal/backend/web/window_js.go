@@ -78,7 +78,7 @@ func (w *Window) Run(display *render.Frame, draw func(int, int, float32) (bool, 
 		}
 	}()
 	var gpu webgl.Device
-	if w.Renderer == "" && w.canvas.Get("dataset").Get("renderer").String() != "software" {
+	if (w.Renderer == "" || w.Renderer == "auto") && w.canvas.Get("dataset").Get("renderer").String() != "software" {
 		w.Renderer = "webgl2"
 	}
 	var history render.History

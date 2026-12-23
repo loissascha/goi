@@ -76,8 +76,8 @@ func Run(o *Window) (runErr error) {
 }
 
 func openCocoa(o *Window) (*cocoa.Loop, error) {
-	if o.Renderer != "" && o.Renderer != "software" && o.Renderer != "metal" {
-		return nil, fmt.Errorf("goi: goicocoa supports software or metal, got %q", o.Renderer)
+	if err := o.checkRenderer("metal"); err != nil {
+		return nil, err
 	}
 	bar, barHeight := o.Bar, o.BarHeight
 
@@ -108,13 +108,10 @@ func openCocoa(o *Window) (*cocoa.Loop, error) {
 	l := &cocoa.Loop{Window: w, Clock: cocoa.NewClock(o.FrameInterval, o.IdleInterval)}
 	in := &o.Input
 	r := o.Graphics
-	if o.Renderer == "metal" {
-		o.Frame.LinearImages = true
-		r.gpu, err = w.NewMetal()
-		if err != nil {
-			w.Close()
-			return nil, err
-		}
+	r.gpu, err = openDesktopGPU(o, w.NewMetal)
+	if err != nil {
+		w.Close()
+		return nil, err
 	}
 	if o.App != nil {
 		l.Dispatch = o.Dispatch

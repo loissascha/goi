@@ -104,7 +104,7 @@ func dispatch(fn func(*Window) (bool, error)) {
 }
 
 func Run(w *Window) error {
-	if w.Renderer != "" && w.Renderer != "software" {
+	if w.Renderer != "" && w.Renderer != "auto" && w.Renderer != "software" {
 		return errors.New("goi mobile: only software rendering is available")
 	}
 	w.requests = make(chan request)

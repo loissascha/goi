@@ -4,6 +4,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Grid scrolling
 
+- [x] 2026-12-23, Linux Wayland and X11: Localstream reported smoother poster scrolling with explicit GLES. `go run ./examples/canvas -renderer auto -frames 4` selected GLES on both backends and Vulkan with `-tags sdl3`. On Wayland, setting `__EGL_VENDOR_LIBRARY_FILENAMES=/dev/null` selected software with `auto` and returned an initialization error with `gles`. `TestDesktopRenderer` checks device selection and fallback. No application workaround removed.
+
 - [ ] 2026-12-23, Localstream (backend unreported): turn a mouse wheel slowly over the poster grid, then spin and reverse. Motion still looked choppy after the column fix. Goi now eases discrete wheel steps over 120 ms. Linux headless software: `TestGridWheelMotion`, `TestWheelMotionHandoff` and `TestWheelMotionRedraw` cover timing, reversal, precise input, nested views and on-demand redraws. Physical mouse feel and Localstream frame times remain unverified. No application workaround removed.
 
 - [x] 2026-12-23, Linux headless software: scroll a 12-item `GridView` two rows high at a width where the scrollbar reduces three columns to two. The fifth 25-unit wheel step stalled at 100 instead of reaching 125. `TestGridWheelAcrossScrollbarReflow` failed before the fix and now checks scrolling to the last row, redrawing and reversing direction. Physical mouse feel remains unverified. No application workaround removed.

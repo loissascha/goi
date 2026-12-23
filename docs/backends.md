@@ -4,6 +4,10 @@
 
 `go build .` selects the platform default. The `sdl3` tag takes precedence over platform tags. `goi.Backend` reports the compiled backend. Leave `Options.Renderer` empty for its default.
 
+Set `goi.Options{Renderer: "auto"}` to prefer acceleration across platforms without changing build flags. Native desktop windows try OpenGL ES 3 on Linux, Direct3D 11 on Windows (hardware, then WARP), or Metal on macOS. If device initialization fails, the same window uses software rendering. Explicit desktop renderer names still report initialization errors. Errors after startup are returned to the application.
+
+On the web, `"auto"` follows the existing WebGL 2 default with Canvas 2D fallback if the context is unavailable. SDL3 uses its normal driver order with software last. Android and iOS use software. Run `go run ./examples/canvas -renderer auto -frames 4` to see the active backend and renderer.
+
 Inside a frame, `ui.Window().State().Backend` reports the backend actually
 serving that window. In a combined Linux build this is `goiwayland` or
 `goix11`, while `goi.Backend` remains `goilinux`.
@@ -30,7 +34,7 @@ go build -tags sdl3 .
 
 ## Windows (Win32)
 
-Use Windows 10 version 1703 or later or Windows 11. Leave `Options.Renderer` empty or use `"software"` or `"d3d11"`. The legacy `goiwin32` tag is optional. See the [Win32 guide](win32.md) for migration and testing.
+Use Windows 10 version 1703 or later or Windows 11. Leave `Options.Renderer` empty or use `"auto"`, `"software"` or `"d3d11"`. The legacy `goiwin32` tag is optional. See the [Win32 guide](win32.md) for migration and testing.
 
 ## Migrating from GoGPU
 

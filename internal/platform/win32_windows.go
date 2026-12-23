@@ -40,8 +40,8 @@ func (g *Graphics) Name() (string, error) {
 }
 
 func Run(o *Window) error {
-	if o.Renderer != "" && o.Renderer != "software" && o.Renderer != "d3d11" {
-		return fmt.Errorf("goi: goiwin32 supports software or d3d11, got %q", o.Renderer)
+	if err := o.checkRenderer("d3d11"); err != nil {
+		return err
 	}
 	w := win32.Window{Config: o.Config, AppID: o.AppID, DarkCaption: desktop.PrefersDark(),
 		OnDemand:      o.OnDemand,
@@ -56,13 +56,12 @@ func Run(o *Window) error {
 		return fmt.Errorf("goi: goiwin32: %w", err)
 	}
 	defer w.Destroy()
-	if o.Renderer == "d3d11" {
-		gpu, err := d3d11.Open(w.Handle())
-		if err != nil {
-			return err
-		}
+	gpu, err := openDesktopGPU(o, func() (*d3d11.Device, error) { return d3d11.Open(w.Handle()) })
+	if err != nil {
+		return err
+	}
+	if gpu != nil {
 		w.Direct = true
-		o.Frame.LinearImages = true
 		o.Graphics.gpu = gpu
 		defer gpu.Close()
 		defer w.CloseVideo()

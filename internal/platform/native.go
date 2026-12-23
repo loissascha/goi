@@ -3,6 +3,7 @@
 package platform
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/loissascha/goi/desktop"
@@ -51,4 +52,29 @@ type Window struct {
 	PasteTarget     func() string
 	Cursor          func() Cursor
 	Target          func(int) (Target, bool)
+}
+
+func (o *Window) checkRenderer(accelerated string) error {
+	switch o.Renderer {
+	case "", "auto", "software", accelerated:
+		return nil
+	}
+	return fmt.Errorf("goi: %s supports auto, software or %s, got %q", Backend, accelerated, o.Renderer)
+}
+
+// Call after checkRenderer. Only device creation may fall back: retrying
+// a window after drawing could repeat application callbacks.
+func openDesktopGPU[T any](o *Window, open func() (*T, error)) (*T, error) {
+	if o.Renderer == "" || o.Renderer == "software" {
+		return nil, nil
+	}
+	gpu, err := open()
+	if err != nil {
+		if o.Renderer == "auto" {
+			return nil, nil
+		}
+		return nil, err
+	}
+	o.Frame.LinearImages = true
+	return gpu, nil
 }

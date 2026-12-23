@@ -34,7 +34,7 @@ type Options struct {
 	Theme               *Theme                   // nil selects the system theme when the window opens
 	Scale               float32                  // multiplier for the OS display scale
 	Font                []byte                   // optional TrueType/OpenType font
-	Renderer            string                   // Web defaults to "webgl2"; native defaults to software with optional Linux "gles", Win32 "d3d11" or Cocoa "metal"
+	Renderer            string                   // "auto" prefers acceleration with software fallback. Empty keeps the backend default.
 	FrameInterval       time.Duration            // Goi Linux, Cocoa and Win32: minimum time between frame starts
 	IdleInterval        time.Duration            // longer interval after unchanged frames; see backend defaults
 	OnDemand            bool                     // Stop periodic draws when idle. Schedule animations with RequestRedrawAt.

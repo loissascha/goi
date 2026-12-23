@@ -32,8 +32,8 @@ func (g *Graphics) Name() (string, error) {
 }
 
 func Run(o *Window) error {
-	if o.Renderer != "" && o.Renderer != "software" && o.Renderer != "webgl2" {
-		return fmt.Errorf("goi: goiweb supports software and webgl2, got %q", o.Renderer)
+	if err := o.checkRenderer("webgl2"); err != nil {
+		return err
 	}
 	defer func() {
 		if o.Frame.Atlas != nil {

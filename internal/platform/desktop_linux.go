@@ -61,17 +61,15 @@ func Run(o *Window) error {
 	in := &o.Input
 	r := o.Graphics
 	defer r.closeVideo()
-	switch o.Renderer {
-	case "", "software":
-	case "gles":
-		r.gpu, err = gles.Open()
-		if err != nil {
-			return fmt.Errorf("goi: "+Backend+" gles: %w", err)
-		}
+	if err := o.checkRenderer("gles"); err != nil {
+		return err
+	}
+	r.gpu, err = openDesktopGPU(o, gles.Open)
+	if err != nil {
+		return fmt.Errorf("goi: "+Backend+" gles: %w", err)
+	}
+	if r.gpu != nil {
 		defer r.gpu.Close()
-		o.Frame.LinearImages = true
-	default:
-		return fmt.Errorf("goi: "+Backend+" supports software or gles, got %q", o.Renderer)
 	}
 	defer func() {
 		if o.Frame.Atlas != nil {
