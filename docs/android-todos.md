@@ -2,7 +2,7 @@
 
 [Development guide](android.md) · [Device checks](android.md#device-checks) · [Device and TV roadmap](device-roadmap.md) · [Distribution checklist](android-release.md)
 
-**Baseline: [v1.10.0](releases/v1.10.0.md).** The experimental `goiandroid` backend supports a single software-rendered window, touch and D-pad input, basic text editing, plain-text clipboard, app-private storage, document pickers, sharing and optional media playback and capture. The builder produces signed debug APKs for ARM64 and x86_64 by default, with 32-bit ARM available through `-abi armeabi-v7a`.
+**Baseline: [v1.11.0](releases/v1.11.0.md).** The experimental `goiandroid` backend supports a single window with [software or GLES rendering](android.md#rendering), touch and D-pad input, basic text editing, plain-text clipboard, app-private storage, document pickers, sharing and optional media playback and capture. The builder produces signed debug APKs for ARM64 and x86_64 by default, with 32-bit ARM available through `-abi armeabi-v7a`.
 
 ## App development
 
@@ -11,6 +11,7 @@
 - [ ] **Network reliability on hardware.** Try the [network check](android.md#test-a-connection) on Wi-Fi and mobile data. Disable connectivity, verify a useful error and retry after reconnecting. Check an existing app's API calls after backgrounding and resuming.
 - [x] **Documents and sharing.** [Open, Save as and Share](android.md#open-save-and-share-documents) passed on an Android 17 emulator with Downloads, multiple selection, cancellation, an 8 MiB project and a separate receiver. [Test details](editor-followups.md#android-prototype).
 - [ ] **Provider coverage.** Test physical devices, cloud providers, offline errors, revoked access, picker recreation and low storage. Explore persistent URI grants for reopening and saving in place, and folder selection.
+- [x] **Routing on the emulator.** [Custom links and Back](editor-followups.md#routing) passed on an x86_64 phone emulator with `-tv -scheme goiroutes`. Check physical TV remotes separately.
 - [ ] **Lifecycle and navigation.** Handle predictive Back, close requests, activity recreation and process death. Verify recovery of saved work after rotation, backgrounding and low-memory termination.
 - [ ] **Text and accessibility.** Support full IME composition, combined emoji sequences and TalkBack semantics. Verify focus traversal, text scaling, hardware keyboards and the [remaining editor checks](editor-followups.md#android-prototype).
 

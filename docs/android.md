@@ -78,6 +78,7 @@ The first build creates a debug signing key in `goi/android/debug.keystore` unde
 | `-background-playback` | `false` | Package the foreground service for [background audio](sound.md#background-playback) and [video soundtracks](video.md#background-playback). |
 | `-http-host` | unset | With `-internet`, opt one development hostname or IPv4 address into Android's cleartext policy for [native video playback](video.md). No scheme, port or wildcard. |
 | `-tv` | `false` | Also list the app in the [Android TV launcher](#android-tv-and-remote-navigation). |
+| `-scheme` | unset | Register a lowercase custom scheme for [deep links](routing.md#native-input-and-links). For example, pair `-scheme goiroutes` with `nav.LinkOrigin = "goiroutes://app"`. |
 | `-tv-banner` | Generated from `-name` | Custom 16:9 PNG launcher banner. Requires `-tv`. |
 
 Put flags before the main package (default `.`). A plain `go build` does not package an Activity, manifest or signed APK.
@@ -261,7 +262,8 @@ adb -e shell input dpad keyevent DPAD_DOWN DPAD_CENTER
 - On TV, use `ui.Focus` for a specific initial control or let Goi select the first enabled tab stop. On phones, the first D-pad direction establishes focus if none exists.
 - Directions move spatially, skip disabled controls and reveal scrolled targets. A slider uses its own axis for adjustments. Popups handle their own arrow keys. Holding Select does not repeat activation.
 - In `Tabs` and `TabItems`, Left/Right move the outline between enabled tabs. The underline stays on the active page until you press Select. At either end, another press moves to a neighboring control if available. Up/Down leave the strip without activating a tab. Mouse clicks and keyboard arrows still activate immediately.
-- Moving over a text field does not summon the keyboard. Select enters editing. Back dismisses the keyboard or active overlay before a normal close request. Try `examples/stream`: move down to Frequency, open and dismiss the keyboard, then move down to Gain.
+- In a [GridView](widgets/collections.md), arrows move the cursor and reveal the tile. Select activates it. At a grid edge, focus can move to a neighboring control.
+- Moving over a text field does not summon the keyboard. Select enters editing. Back dismisses the keyboard or active overlay before stepping through [route history](routing.md#native-input-and-links). At the root, normal fullscreen and close handling resumes. Try `examples/stream`: move down to Frequency, open and dismiss the keyboard, then move down to Gain.
 - On TV the keyboard can preview ordinary single-line fields up to 16 KiB of UTF-8. Passwords and multiline text are excluded. [Fire TV keyboard checks](editor-followups.md#android-prototype) cover single delete, clear, submit and Back.
 
 ### Remote regression check

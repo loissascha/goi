@@ -1,6 +1,6 @@
 # iOS development
 
-[v1.10.0 release notes](releases/v1.10.0.md) · [Coverage, missing features and next checks](ios-todos.md)
+[v1.11.0 release notes](releases/v1.11.0.md) · [iOS introduction in v1.10.0](releases/v1.10.0.md) · [Coverage, missing features and next checks](ios-todos.md)
 
 `goi-ios` requires an Apple silicon Mac and full Xcode. It targets the iOS 15+ simulator by default. Use `-device` for a physical device build. It builds one Go `main` package as a C archive and links a UIKit host. A temporary Go overlay calls the existing `main()` without changing the app's sources. The backend reports `goiios`.
 
@@ -61,6 +61,17 @@ go run ./cmd/goi-ios -run -id io.goi.showcase -name Showcase ./examples/showcase
 2. In the counter, tap the draft. Disconnect Simulator's hardware keyboard if needed. Type `one été three`, double-click or hold `été`, then drag the upper and lower blue handles to select the entire line. Delete it, add two lines, then hide the keyboard. Check the counter and available height as the keyboard moves.
 
 `-run` installs a temporary ad hoc signed simulator bundle and launches it. Use a distinct `-id` per app; reinstalling the same identifier replaces that simulator app. `-name` sets the Home Screen label (default `Goi`). To keep the bundle, specify a new path with `-o Checklist.app`. Without `-run` the default output is `Goi.app`.
+
+## Navigation and deep links
+
+Attach a [router](routing.md) to enable controller Back and a left-edge swipe when a previous visit is available. To open a route from another app, set `nav.LinkOrigin = "goiroutes://app"` and pass `-scheme goiroutes` to `goi-ios`. For example, with a simulator booted:
+
+```sh
+go run ./cmd/goi-ios -run -scheme goiroutes -id io.goi.routes -name Routes ./examples/router
+xcrun simctl openurl booted 'goiroutes://app/movies/42?tab=cast'
+```
+
+Use your own lowercase scheme for your app. Treat incoming URLs as untrusted. See [native input and links](routing.md#native-input-and-links) for origin matching and the limits of custom schemes.
 
 ## Rendering and scrolling
 

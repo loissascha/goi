@@ -51,6 +51,8 @@ Use one goroutine per window. `Draw` runs the callback once, consumes queued inp
 
 - `Click("save", "project", "row")` targets `save` inside nested `Scope` keys `project`, then `row`. It uses the center of the visible bounds. Missing, disabled, clipped-out and covered targets return an error. For a canvas or a particular cell, use `Move(x, y)` followed by `Button(true)` and `Button(false)`. Insert motion and draws between press and release for a drag. `Scroll(dx, dy)` acts at the pointer. Coordinates are logical window units.
 - `Press(goi.KeyTab, goi.ModShift)` sends a press and release. Use `goi.ModShortcut` for platform commands. The harness keeps clipboard text private; draw after copying or cutting before pasting. `Text("café")` commits text directly. For focus and selection assertions, record `ui.State(id)` or `ui.Focused(id)` in the callback.
+- Set `HeadlessOptions.Router` to test [navigation](routing.md). `win.Back()` returns true when Goi handles Back and false when the host should handle it. Draw again to inspect the restored page, focus and scroll position.
+- For [content-sized layouts](layout.md#content-sizing), draw again after changing labels or adding controls. Nested layouts may take several frames to settle before a screenshot or click.
 - `ui.Close()` produces a final frame and sets `win.Closed()`. Further draws return an error. Always call `win.Close()` to release resources.
 
 ## Control the inputs

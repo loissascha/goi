@@ -142,6 +142,8 @@ GOOS=js GOARCH=wasm go test -exec="node $(go env GOROOT)/lib/wasm/wasm_exec_node
 
 For automated browser checks, make Playwright available to Node and install its Chromium browser. From the repository root run `node scripts/check-web.cjs` or `node scripts/check-web.cjs --extended`. Set `CHROMIUM` to use an existing compatible executable. The suite uses a temporary directory, loopback HTTP server, isolated browser profile, test files and clipboard writes. It reports when notification delivery uses a stub. The extended pass also launches additional examples and exercises basic keyboard and wheel input.
 
+For [routing](routing.md#browser-hosting), run `node scripts/check-router.cjs` to check clean paths, hash URLs, navigation and offline reloads. For [CPU workers](workers.md), run `node benchmarks/worker/run.cjs --check`. This suite deliberately crashes a worker to check recovery; look for `Browser worker checks passed` at the end.
+
 ### Manual checks by example
 
 Run `go run ./cmd/goi-web -serve ./examples/NAME` and substitute the example below. Stop with Ctrl+C before switching.
@@ -157,5 +159,7 @@ Run `go run ./cmd/goi-web -serve ./examples/NAME` and substitute the example bel
 | `docking`, `inspector`, `envelope`, `window`, `windows` | Splitters, drag handles, docking inside the canvas, focus, title and fullscreen. Desktop layout files and detached windows require native builds; `windows` shows the single-window fallback. |
 | `accessibility` | Tab and Shift+Tab, toggles, slider values, modal isolation and focus announcements with actual screen readers. |
 | `performance` | Leave the tab visible and untouched. Check idle callbacks, worker wakes and timed redraws in the browser console. |
+| `router` | Add `-routes /app/ -pwa` before the package. Open `/app/movies/42?tab=cast`, reload, visit Profile, then use browser Back and Forward. |
+| `workers` | Choose **Scan source**, check the token count and repeat. Try **Cancel** while a scan is running. |
 
 Use physical iOS and Android devices to check the keyboard, orientation, notches, inertial scrolling, installation and offline relaunch. Check Safari and Firefox separately for clipboard, picker and notification permissions.

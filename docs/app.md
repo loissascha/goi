@@ -30,7 +30,7 @@ func main() {
 }
 ```
 
-Call `Run` from `main`. The frame callback runs on the rendering thread; don't block it with I/O. For background work, send results through a channel and apply them in the frame callback. The `*UI` is valid for one frame.
+Call `Run` from `main`. The frame callback runs on the rendering thread; don't block it with I/O. For background work, send results through a channel and apply them in the frame callback. The `*UI` is valid for one frame. For CPU-heavy work, see [background tasks and Web Workers](workers.md) for a channel and redraw example.
 
 ## Controls and layout
 
@@ -40,7 +40,7 @@ The first string on each interactive control is its **ID**. Give each control a 
 
 In a text field, click to place the caret or drag to select. Hold Shift with Left, Right, Home or End to extend the selection. Use Ctrl+A/C/X/V to select all, copy, cut and paste (Command on macOS). Typing or pasting replaces the selection. `TextField` strips pasted newlines; `TextArea` preserves them.
 
-Keep the page and its values outside the frame callback. Here the tabs stay above a scrollable stack, with a separate scroll position for each page:
+For pages that need shareable URLs, Back and Forward or deep links, attach a [router](routing.md) to the window. For local tabs, keep the page and its values outside the frame callback. Here the tabs stay above a scrollable stack, with a separate scroll position for each page:
 
 ```go
 var page int

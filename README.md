@@ -4,7 +4,7 @@ Goi is an immediate-mode GUI library for Go desktop applications with experiment
 
 **[Widgets and layout](docs/widgets/README.md)** · **[Application guide](docs/guide.md)** · [Shipping an app](docs/shipping.md) · [Desktop roadmap](docs/widget-roadmap.md#round-6--desktop-integration)
 
-**[v1.10.0: Experimental iOS support](docs/releases/v1.10.0.md)** · [Migrating from GoGPU](docs/backends.md#migrating-from-gogpu) · [Earlier releases](docs/releases/)
+**[v1.11.0: Routing, background workers and smoother scrolling](docs/releases/v1.11.0.md)** · [Upgrading from v1.10.x](docs/releases/v1.11.0.md#upgrading) · [Migrating from GoGPU](docs/backends.md#migrating-from-gogpu) · [Earlier releases](docs/releases/)
 
 [Video playback](docs/video.md) · [Sound and microphone](docs/sound.md) · [Camera](docs/camera.md) · [Device coverage](docs/device-roadmap.md) · [Media release checklist](docs/media-release.md)
 
@@ -108,7 +108,7 @@ For a new project, [copy a starter into a fresh Go module](docs/starters.md). Th
 | `go run ./examples/accessibility -screen-reader` | [Inspect controls and invoke actions through Linux AT-SPI](docs/accessibility.md#linux-screen-reader-support). |
 | `go run ./examples/preferences` | [Remap shortcuts, switch languages and mirror the reading preferences layout](docs/preferences.md). |
 | `go run ./examples/inspector` | [Resize a mixer and inspector](examples/inspector/main.go), edit a range, drag numeric values and scroll in two dimensions. |
-| `go run ./examples/images` | [Compare fit modes](examples/images/main.go) or pass a PNG or JPEG path. |
+| `go run ./examples/images` | [Compare fit modes and sampling](docs/widgets/images.md) or pass a PNG, JPEG or SVG path. |
 | `go run ./examples/fonts` | [Edit a multilingual sample](examples/fonts/main.go), toggle [font fallback](docs/widgets/studio.md#font-fallback) and inspect missing Unicode characters. |
 | `go run ./examples/layers` | [Reveal a sunset](examples/layers/main.go) with a draggable [alpha mask, opacity and blend modes](docs/widgets/surfaces.md). |
 | `go run ./examples/vector` | [Bend a shooting star’s trail](examples/vector/main.go), rotate and zoom with [paths and transforms](docs/widgets/canvas.md#paths-and-transforms). |

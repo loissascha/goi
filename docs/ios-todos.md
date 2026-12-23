@@ -4,7 +4,7 @@
 
 ## Android comparison
 
-Scope: Android phone and tablet APIs through `8b1e920`, with iOS hardware fixes through `85ad64b`. The evidence below distinguishes physical device results, simulator checks and host tests.
+Scope: [v1.11.0](releases/v1.11.0.md) mobile features. The physical iPhone results below cover software rendering through `85ad64b`. See the separate [Metal simulator checks](editor-followups.md#grid-scrolling) and [routing checks](editor-followups.md#routing).
 
 | Area | Android | iOS |
 |---|---|---|
@@ -13,6 +13,7 @@ Scope: Android phone and tablet APIs through `8b1e920`, with iOS hardware fixes 
 | App identity | ID, display name, square PNG, adaptive and legacy launcher images | ID, display name, same PNG, iPhone and iPad asset catalog; both default to the Goi G |
 | Window | Software or GLES, fullscreen, rotation, on-demand redraw | Single UIKit scene, [software or Metal](ios.md#rendering-and-scrolling), fullscreen, safe areas, keyboard avoidance, rotation and worker redraw |
 | Gestures | Tap, hold, drag, scroll, Android fling, cancellation and pinch | Shared touch routing with UIKit pan velocity and scroll deceleration; Reduce Motion and Dynamic Type follow system changes |
+| [Routing](routing.md#native-input-and-links) | System and remote Back, custom URL schemes | Controller Back, left-edge swipe and custom URL schemes; device checks pending |
 | Navigation | Keyboard, D-pad, gamepad, Back and Android TV launcher | Keyboard, controller D-pad with repeat, select and back within the app; no tvOS target or system Back button |
 | Editing | Fields, text areas, selection handles, edit actions, plain text, TV preview | Same core controls, UIKit edit menu, marked text and UTF-16 replacement; surrounding text limited to 16 KiB, excluding passwords |
 | Fonts and accessibility | Single emoji fallback; TalkBack adapter outstanding | Core Text wide glyph and color emoji fallback, opt-in VoiceOver controls and modal isolation. Neither renderer shapes all joined emoji |
