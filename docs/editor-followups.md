@@ -4,6 +4,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Shared themes
 
+- [x] Linux headless: reopening a theme could show the previous preview collection. `TestIconRecommendation` checks loading, independent previews and missing sets. `TestMissingDesktopTheme` checks `Global()` fallback and user precedence. `TestSharedFileIconBudget` covers repeated high-DPI file icons. No application workaround removed.
+
 - [x] Linux desktop selection: `TestDesktopSources` covers conflicting session hints and desktop settings; `TestDesktopWatch` and `TestWatchAfterStartup` check live changes and atomic replacement with temporary Plasma configs. Confirmed WhiteSur-dark in Plasma and Papirus-Dark with an isolated GNOME GSettings keyfile. Other desktops have fixture coverage only. No application workaround removed.
 
 - [x] Linux, Plasma 6: the playground's System collection fell back to Breeze when WhiteSur-dark came from `kdedefaults/kdeglobals`. `TestKDEIconTheme` covers config precedence and reload. Verified `icons.System()` against `kreadconfig6` for folder, home, search, settings and trash at 16, 32 and 48 px. No application workaround removed.

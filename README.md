@@ -4,7 +4,7 @@ Goi is an immediate-mode GUI library for Go desktop applications with experiment
 
 **[Widgets and layout](docs/widgets/README.md)** · **[Application guide](docs/guide.md)** · **[Theme playground](docs/style.md#shared-themes)** · [Shipping an app](docs/shipping.md) · [Desktop roadmap](docs/widget-roadmap.md#round-6--desktop-integration)
 
-**[v1.11.0: Routing, background workers and smoother scrolling](docs/releases/v1.11.0.md)** · [Upgrading from v1.10.x](docs/releases/v1.11.0.md#upgrading) · [Migrating from GoGPU](docs/backends.md#migrating-from-gogpu) · [Earlier releases](docs/releases/)
+**[Upcoming v1.12.0: Shared themes and system icons](docs/releases/v1.12.0.md)** · [Upgrading from v1.11.x](docs/releases/v1.12.0.md#upgrading) · [Migrating from GoGPU](docs/backends.md#migrating-from-gogpu) · [Earlier releases](docs/releases/)
 
 [Video playback](docs/video.md) · [Sound and microphone](docs/sound.md) · [Camera](docs/camera.md) · [Device coverage](docs/device-roadmap.md) · [Media release checklist](docs/media-release.md)
 
@@ -20,7 +20,7 @@ Starting from an empty directory? Run `go mod init example.com/hello` first. By 
 
 ## Theme playground
 
-Run `go run ./cmd/goi-theme` from this checkout or install with `go install ./cmd/goi-theme`. Edit colors, type exact dimensions and preview [shared themes and named regions](docs/style.md#shared-themes). Run `go run ./examples/files` to see the selected theme with Goi's client-side title bar.
+Run `go run ./cmd/goi-theme` from this checkout or install with `go install ./cmd/goi-theme`. Edit colors, type exact dimensions and preview [shared themes and named regions](docs/style.md#shared-themes). The **Icons** tab compares [system icons, installed themes and bundled Lucide artwork](docs/widgets/icons.md). Run `go run ./examples/files` to see both preferences in a file browser with Goi's client-side title bar.
 
 ## Try the web showcase
 

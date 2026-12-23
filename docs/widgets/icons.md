@@ -52,7 +52,9 @@ icons_dark = "lucide"
 
 All three keys are optional. A matching light/dark setting wins, followed
 by `icons`, the selected theme document's `icons` recommendation, then
-system defaults. The Icons tab in `goi-theme` previews, filters and sets
+system defaults. If the chosen collection is unavailable, `Global()` uses
+the system provider. `Open(name)` requests that exact theme and its
+fallbacks. The Icons tab in `goi-theme` previews, filters and sets
 recommendations. `theme.Global()` works independently. Call `set.Reload()`
 outside layout and request a redraw after changing preferences or assets.
 

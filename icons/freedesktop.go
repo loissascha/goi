@@ -34,6 +34,18 @@ func validName(s string) bool {
 	return s != "" && s != "." && s != ".." && !strings.ContainsAny(s, "/\\:\x00") && filepath.IsLocal(s)
 }
 
+func installed(name string, dirs []string) bool {
+	if !validName(name) {
+		return false
+	}
+	for _, root := range dirs {
+		if regular(filepath.Join(root, name, "index.theme")) {
+			return true
+		}
+	}
+	return false
+}
+
 // Themes lists installed indexed themes in search order-independent spelling.
 func Themes() []string {
 	var names []string

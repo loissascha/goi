@@ -25,4 +25,4 @@ opts := goi.Options{
 
 If the desktop lacks runtime icon support, the app still opens. The desktop decides where icons appear. For an installed launcher, supply its icon separately through a Linux `.desktop` entry, Windows executable resource or macOS app bundle. On `goiwayland`, match the launcher filename to `AppID` (e.g. `io.example.Sketch.desktop`) and set `Icon=` in that file.
 
-See [shipping an application](shipping.md) for installed launchers, [tray icons](tray.md) for background apps and [SVG icons](widgets/icons.md) for controls.
+See [shipping an application](shipping.md) for installed launchers, [tray icons](tray.md) for background apps and [system, file, raster and SVG icons](widgets/icons.md) for controls.

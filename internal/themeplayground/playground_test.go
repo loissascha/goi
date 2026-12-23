@@ -34,6 +34,26 @@ func TestIconBrowser(t *testing.T) {
 	}
 }
 
+func TestIconRecommendation(t *testing.T) {
+	p := playground{}
+	p.browser.system = icons.Lucide()
+	p.browser.sets = []string{"system", "lucide", "Installed"}
+	p.edit(`icons="Installed"`)
+	if p.invalid != nil || p.browser.index != 2 || p.browser.set.Name() != "Installed" {
+		t.Fatal("recommendation not selected")
+	}
+	p.browser.index = 1
+	p.browser.selectSet()
+	p.edit("icons=\"Installed\"\nbase=\"light\"")
+	if p.browser.index != 1 || p.doc.Icons != "Installed" {
+		t.Fatal("preview changed saved preference")
+	}
+	p.edit(`icons="Absent"`)
+	if p.browser.index != 0 || p.browser.set != p.browser.system || p.doc.Icons != "Absent" {
+		t.Fatal("unavailable recommendation")
+	}
+}
+
 func TestPlayground(t *testing.T) {
 	p := playground{name: "Sample"}
 	p.edit(harbor)

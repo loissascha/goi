@@ -93,6 +93,23 @@ func TestMissingDesktopTheme(t *testing.T) {
 	if got := linuxTheme(); got != "breeze" {
 		t.Fatal(got)
 	}
+	write(t, filepath.Join(dir, "goi/appearance.toml"), `theme="Ocean"`)
+	path := filepath.Join(dir, "goi/themes/Ocean.toml")
+	write(t, path, `icons="MissingThemeForTest"`)
+	set := Global()
+	if set.Name() != "system" {
+		t.Fatal("missing recommendation", set.Name())
+	}
+	write(t, path, `icons="breeze"`)
+	set.Reload()
+	if set.Name() != "breeze" {
+		t.Fatal("available recommendation", set.Name())
+	}
+	write(t, filepath.Join(dir, "goi/appearance.toml"), "theme=\"Ocean\"\nicons=\"lucide\"")
+	set.Reload()
+	if set.Name() != "lucide" {
+		t.Fatal("user override", set.Name())
+	}
 }
 
 func TestDesktopWatch(t *testing.T) {

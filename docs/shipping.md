@@ -4,6 +4,8 @@
 
 For browsers, publish one static build. For desktop, build one package for each operating system and CPU architecture you support. Your users don't need Go installed. These examples package an app called **Notes**, version `1.2.0`, with its main package in the current directory. Substitute your own name and replace `.` with `./cmd/notes` if that's where `main` lives.
 
+If you import `goi/icons` or `goi/icons/lucide`, include the [Lucide and Feather license notices](../icons/lucide/LICENSE) with your distribution. The system resolver includes bundled fallback artwork. Check separate redistribution rights before packaging third-party icon themes. See [shared appearance settings](style.md#shared-themes) and [widget icons](widgets/icons.md) for user configuration.
+
 | Target | Deliverable | Build environment |
 |---|---|---|
 | [Browser](#browser) | Contents of `dist/web/` | Go with `js/wasm` support |

@@ -115,7 +115,7 @@ err = goi.Run(goi.Options{Title: "Logo"}, func(ui *goi.UI) {
 colors and rasterize at display scale. The longest side is limited to 4096
 pixels to bound memory use. Other `image.Image` consumers see a raster
 based on the viewBox. `currentColor` defaults to black. For theme-aware
-controls, see [SVG icons](icons.md).
+controls, see [widget icons](icons.md).
 
 ## Window backgrounds
 

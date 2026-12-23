@@ -135,6 +135,30 @@ func TestPendingAndEviction(t *testing.T) {
 	}
 }
 
+func TestSharedFileIconBudget(t *testing.T) {
+	s := fixtureSet(fixture(t))
+	var first *goi.Icon
+	for i := range 48 {
+		v := s.Resolve(Request{Path: filepath.Join("missing", fmt.Sprintf("%d.pdf", i)), Size: 512})
+		if i == 0 {
+			first = v.Icon
+		}
+		if v.Source != "B" || v.Icon != first {
+			t.Fatal("expected a shared PDF icon", v)
+		}
+	}
+	c := &s.current.Load().cache
+	if c.cost != 512*512*8 || len(c.index) != 48 {
+		t.Fatal(c.cost, len(c.index))
+	}
+	for i := range 512 {
+		s.FileType(fmt.Sprintf("test/%d", i), 32)
+	}
+	if len(c.refs) != 0 || c.cost != 0 {
+		t.Fatal("retained evicted artwork", c.cost)
+	}
+}
+
 func BenchmarkResolver(b *testing.B) {
 	root := fixture(b)
 	s := fixtureSet(root)

@@ -15,7 +15,7 @@ See [widget defaults and scoped styles](../style.md#widget-styles-and-scoped-def
 | Accessibility | [Keyboard traversal, high contrast and reduced motion](../accessibility.md), [accessible names, roles and actions](../accessibility.md#names-and-custom-controls) |
 | Advanced editors | [ImageViewer](image-viewer.md), [FontPicker, GradientEditor and DrawGradient](studio.md), [font fallback](studio.md#font-fallback), [selection, search, indentation and styled spans](text-area.md#search-and-highlighting), [TextComposition](../editor.md#composition) |
 | Desktop workspaces | [DockSpace and saved layouts](docking.md), [DocumentTabs](document-tabs.md), [CommandPalette, ConfiguredToolbar and Sidebar](workspace.md#command-palette), [Toolbar, StatusBar and properties](workspace.md), [MixedCheckbox](checkbox.md#mixed-values), [Popover](popover.md) |
-| Display | [Label](label.md), [SVG icons](icons.md), [Separator](separator.md), [Progress](progress.md), [Spinner](spinner.md), [Toast](toast.md) |
+| Display | [Label](label.md), [System, raster and SVG icons](icons.md), [Separator](separator.md), [Progress](progress.md), [Spinner](spinner.md), [Toast](toast.md) |
 | Images and backgrounds | [Image](images.md), [ImageRatio](images.md#size-an-image-by-aspect-ratio), [DrawImageLinear](images.md#bilinear-filtering), [Surface, masks and blend modes](surfaces.md), [Background and gradients](images.md#window-backgrounds) |
 | Actions and help | [Button](button.md), [IconButton](icons.md), [Dialog](dialog.md), [Tooltip](tooltip.md) |
 | Choices | [Checkbox](checkbox.md), [Toggle](toggle.md), [Radio](radio.md), [Select](select.md), [Slider and RangeSlider](slider.md) |

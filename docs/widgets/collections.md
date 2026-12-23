@@ -37,6 +37,25 @@ func frame(ui *goi.UI) {
 
 Give each item a stable nonempty ID unique across the collection, including descendants. The default content supports `Label`, `Subtitle`, `Icon` and `Thumbnail` (`image.Image`, fitted inside the cell). Set `Disabled` to block interaction. `Style` uses `ListStyle`. The grid fits as many columns as possible after reserving the scrollbar. `MinCellWidth` defaults to 120 and fixed grid row height to 112 logical units.
 
+For large folders, construct `set := icons.Global()` before opening the
+window. In the frame, supply icons only for visible entries. This example
+uses trusted absolute paths as IDs and marks directories with `Branch`:
+
+```go
+wake, scale := ui.Waker(), ui.Scale()
+ui.ListCollection("files", items, &selected, ui.AvailableHeight(), goi.CollectionOptions{
+    Icon: func(item goi.CollectionItem) *goi.Icon {
+        return set.Preview(icons.Request{
+            Path: item.ID, Directory: item.Branch, Size: 32, Scale: scale,
+        }, wake).Icon
+    },
+})
+```
+
+The callback also supplies `Layout` with the resolved `cell.Item.Icon`.
+Returning nil preserves the original icon. An existing thumbnail skips the
+callback. See [file icons and fallbacks](icons.md#system-and-file-icons).
+
 ## Automatic grid row heights
 
 Set `AutoRowHeight` to give each row the height of its tallest cell. The grid's `height` argument still sets the scrolling viewport. For example, reserve a portrait poster above a title that can wrap:

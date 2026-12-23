@@ -27,10 +27,28 @@ func (b *iconBrowser) init() {
 
 func (b *iconBrowser) search() {
 	b.items = b.items[:0]
+	filter := strings.ToLower(b.filter)
 	for _, name := range icons.Names() {
-		if strings.Contains(string(name), strings.ToLower(b.filter)) {
+		if strings.Contains(string(name), filter) {
 			b.items = append(b.items, goi.CollectionItem{ID: string(name), Label: string(name)})
 		}
+	}
+}
+
+// Select the recommendation when opening a document, while allowing a
+// different collection to be auditioned without changing the saved theme.
+func (b *iconBrowser) recommend(name string) {
+	if b.system == nil {
+		return
+	}
+	b.index = max(0, slices.Index(b.sets, name))
+	b.selectSet()
+}
+
+func (b *iconBrowser) selectSet() {
+	b.set = b.system
+	if b.index > 0 {
+		b.set = icons.Open(b.sets[b.index])
 	}
 }
 
@@ -38,15 +56,9 @@ func (b *iconBrowser) controls(u *goi.UI, p *playground) {
 	if b.set == nil {
 		return
 	}
-	if p.doc.Icons != "" && slices.Index(b.sets, p.doc.Icons) < 0 {
-		b.sets = append(b.sets, p.doc.Icons)
-	}
 	u.Label("Preview collection")
 	if u.Select("icon-set", "Choose icons", b.sets, &b.index, &b.open, goi.SelectOptions{Mode: goi.SelectPopup}) {
-		b.set = b.system
-		if b.index > 0 {
-			b.set = icons.Open(b.sets[b.index])
-		}
+		b.selectSet()
 	}
 	u.TextField("icon-filter", "Search icon names", &b.filter, goi.TextFieldOptions{Clearable: true})
 	if u.State("icon-filter").Changed {
@@ -57,16 +69,19 @@ func (b *iconBrowser) controls(u *goi.UI, p *playground) {
 	recommendation := p.doc.Icons
 	if recommendation == "" {
 		recommendation = "User default"
+	} else if !slices.Contains(b.sets, recommendation) {
+		recommendation += " (unavailable)"
 	}
 	u.Label("Theme recommends: "+recommendation, goi.LabelStyle{Ellipsis: true})
 	cols := u.Columns(2)
 	set, reset := cols[0].Button("recommend", "Recommend set"), cols[1].Button("reset-set", "Clear recommendation")
 	if set || reset {
-		p.doc.Icons = ""
+		doc := p.doc
+		doc.Icons = ""
 		if set {
-			p.doc.Icons = b.set.Name()
+			doc.Icons = b.set.Name()
 		}
-		data, err := p.doc.Marshal()
+		data, err := doc.Marshal()
 		if err != nil {
 			p.message = err.Error()
 			return
@@ -93,7 +108,11 @@ func (b *iconBrowser) preview(u *goi.UI) {
 				r := b.set.Preview(icons.Request{Name: icons.Name(c.Item.ID), Size: size, Scale: row.Scale()}, row.Waker())
 				parts[j].Space((64 - float32(size)) / 2)
 				parts[j].Icon(r.Icon, float32(size), goi.IconStyle{Mode: mode, Tint: c.Text, Align: goi.AlignCenter})
-				source = r.Source
+				if source == "" {
+					source = r.Source
+				} else if source != r.Source && source != "Loading…" {
+					source = "Mixed"
+				}
 				if r.Pending {
 					source = "Loading…"
 				}

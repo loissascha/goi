@@ -252,22 +252,14 @@ func busTheme(ctx context.Context, desktop string) string {
 func linuxTheme() string {
 	name := detectTheme(gsettings, busTheme)
 	dirs := roots()
-	installed := func(candidate string) bool {
-		for _, root := range dirs {
-			if regular(filepath.Join(root, candidate, "index.theme")) {
-				return true
-			}
-		}
-		return false
-	}
-	if installed(name) {
+	if installed(name, dirs) {
 		return name
 	}
-	if session() == "kde" && name != "breeze" && installed("breeze") {
+	if session() == "kde" && name != "breeze" && installed("breeze", dirs) {
 		return "breeze"
 	}
 	for _, candidate := range []string{"Adwaita", "breeze", "hicolor"} {
-		if name != candidate && installed(candidate) {
+		if name != candidate && installed(candidate, dirs) {
 			return candidate
 		}
 	}

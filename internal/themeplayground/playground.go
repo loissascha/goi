@@ -38,6 +38,9 @@ func (p *playground) edit(source string) {
 		var t goi.Theme
 		t, err = d.Resolve()
 		if err == nil {
+			if d.Icons != p.doc.Icons {
+				p.browser.recommend(d.Icons)
+			}
 			p.doc, p.preview = d, t
 		}
 	}
@@ -56,6 +59,8 @@ func (p *playground) load() error {
 	p.edit(string(data))
 	if p.invalid != nil {
 		p.tab = 2
+	} else if p.browser.set != nil && p.browser.set.Name() != p.doc.Icons {
+		p.browser.recommend(p.doc.Icons)
 	}
 	return p.invalid
 }

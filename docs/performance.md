@@ -4,6 +4,19 @@
 
 ## System icons, 2026-12-23
 
+### Release review
+
+Repeated `go test ./icons -run '^$' -bench '^BenchmarkResolver$' -benchmem
+-benchtime=250ms -count=3` on the same host before and after counting shared
+artwork once in the request cache. Median Lookup 55.42 → 55.45 ns, Preview
+45.31 → 44.53 ns, 48 cached paths 2.379 → 2.427 µs, all zero allocations.
+Cold fixture 14.171 → 14.175 µs, 58,080 → 58,288 B, 113 → 115 allocations.
+The extra map tracks references on insertion and eviction. With a 32 MiB
+budget and 512 px requests the prior estimate evicted shared artwork after
+16 paths. `TestSharedFileIconBudget` checks that all 48 PDF paths remain
+cached and the last eviction releases the icon. Distinct assets still
+consume separate budgets.
+
 ### KDE global theme detection
 
 On the Linux host below, Plasma 6 selected WhiteSur-dark through

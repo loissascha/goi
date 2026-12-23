@@ -40,7 +40,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Edit precise values | [FloatField and edit lifecycle](widgets/float-field.md), [nonlinear sliders](widgets/slider.md), [text undo and redo](editor.md#undo-and-redo) |
 | Build an inspector | [Vertical, bipolar and range sliders](widgets/slider.md), [numeric dragging](widgets/number-field.md), [stacked panes](widgets/splitter.md), [two-axis scrolling](widgets/scroll-area.md#two-axis-scrolling) |
 | Build a draggable curve | [Envelope, grouped undo and keyboard editing](../examples/envelope/main.go), [save with overwrite confirmation](../examples/envelope/save.go) |
-| Style the interface | [Themes, fonts and scaling](style.md), [button and label presets](style.md#presets), [images and backgrounds](widgets/images.md) |
+| Style the interface | [Theme playground and shared settings](style.md#shared-themes), [named regions](style.md#named-regions), [fonts and scaling](style.md), [button and label presets](style.md#presets), [images and backgrounds](widgets/images.md) |
 | Manage windows | [Sizing, fullscreen and titles](windows.md), [custom title bars](windows.md#title-bars), [window and launcher icons](icons.md) |
 | Protect unsaved work | [Intercept close requests and prompt to save, discard or cancel](widgets/window.md#protect-unsaved-changes) |
 | Save settings, drafts and documents | [Persistent and session storage](storage.md), [Android files and sharing](android.md#open-save-and-share-documents), [iOS Files and sharing](ios.md#files-network-and-media), [browser documents](web.md#files-and-browser-services) |

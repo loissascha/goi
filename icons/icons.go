@@ -18,7 +18,8 @@ import (
 	"github.com/loissascha/goi/theme"
 )
 
-// Request identifies an icon. Path takes precedence over MIME and Name.
+// Request identifies an icon. Use one of Name, Path, MIME or App.
+// A MIME hint can accompany a Path. MIME also accepts a dotted extension.
 // Supply Directory for known folders to avoid a stat and get a folder placeholder.
 // App is a desktop entry ID, bundle ID, package name or executable path.
 type Request struct {
@@ -51,11 +52,12 @@ func Lucide() *Set { return Open("lucide") }
 // Open selects system, lucide or an installed freedesktop theme.
 func Open(name string) *Set { return newSet(func() string { return name }) }
 
-// Global follows appearance.toml, falling back to System on missing or invalid settings.
+// Global follows appearance.toml. Invalid settings and unavailable theme
+// recommendations fall back to System.
 func Global() *Set {
 	return newSet(func() string {
 		name, err := theme.IconTheme()
-		if err != nil {
+		if err != nil || (name != "" && name != "system" && name != "lucide" && !installed(name, roots())) {
 			return "system"
 		}
 		return name
@@ -115,19 +117,32 @@ func (s *Set) Watch(w goi.Waker) func() {
 	})
 	return cancel
 }
+
+// Name returns the selection, including "system" for desktop-managed sets.
+// Result.Source identifies the provider that supplied an individual icon.
 func (s *Set) Name() string { return s.current.Load().name }
+
+// Lookup resolves a semantic name synchronously at the requested pixel size.
 func (s *Set) Lookup(name Name, size int) *goi.Icon {
 	return s.Resolve(Request{Name: name, Size: size}).Icon
 }
+
+// File resolves an individual file or directory synchronously.
 func (s *Set) File(path string, size int) *goi.Icon {
 	return s.Resolve(Request{Path: path, Size: size}).Icon
 }
+
+// FileType resolves a MIME type or dotted extension without opening a file.
 func (s *Set) FileType(mimeType string, size int) *goi.Icon {
 	return s.Resolve(Request{MIME: mimeType, Size: size}).Icon
 }
+
+// Application resolves a platform application identifier synchronously.
 func (s *Set) Application(id string, size int) *goi.Icon {
 	return s.Resolve(Request{App: id, Size: size}).Icon
 }
+
+// Volume resolves a mounted volume synchronously.
 func (s *Set) Volume(path string, size int) *goi.Icon {
 	return s.Resolve(Request{Name: Drive, Path: path, Directory: true, Size: size}).Icon
 }
@@ -365,6 +380,9 @@ type cache[K comparable] struct {
 	index map[K]*list.Element
 	order list.List
 	cost  int
+	// Many file paths can reference one decoded theme asset. Charge its
+	// pixels once, until the last path leaves this cache.
+	refs map[*goi.Icon]int
 }
 type entry[K comparable] struct {
 	key    K
@@ -395,16 +413,27 @@ func (c *cache[K]) put(k K, v Result) Result {
 		switch key := any(k).(type) {
 		case Request:
 			cost = key.Size * key.Size * 8
+			if c.refs == nil {
+				c.refs = make(map[*goi.Icon]int)
+			}
+			c.refs[v.Icon]++
 		case asset:
 			cost = key.size * key.size * 8
 		}
 	}
 	c.index[k] = c.order.PushFront(entry[K]{k, v, cost})
-	c.cost += cost
+	if c.refs[v.Icon] <= 1 {
+		c.cost += cost
+	}
 	for c.order.Len() > 512 || c.cost > 32<<20 {
 		last := c.order.Remove(c.order.Back()).(entry[K])
 		delete(c.index, last.key)
-		c.cost -= last.cost
+		if n := c.refs[last.result.Icon]; n > 1 {
+			c.refs[last.result.Icon] = n - 1
+		} else {
+			delete(c.refs, last.result.Icon)
+			c.cost -= last.cost
+		}
 	}
 	return v
 }

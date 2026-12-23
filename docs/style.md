@@ -45,11 +45,26 @@ For automatic selection at startup, install both themes and use:
 ```toml
 theme_light = "Paper"
 theme_dark = "Harbor"
+icons = "system"
+icons_dark = "lucide"
 ```
 
 `theme.Global()` uses `goi.PrefersDark()` when either override is set. The matching override wins. If omitted, `theme` supplies the fallback, so `theme = "Paper"` plus `theme_dark = "Harbor"` also works. A mode with neither a matching override nor a fallback uses Goi's built-in appearance. Only the selected file is loaded. A fixed `theme` alone skips the OS lookup. Open windows keep their theme until restart.
 
 The directory is `os.UserConfigDir()/goi`, normally `~/.config/goi` on Linux, respecting `XDG_CONFIG_HOME`. Names exclude the `.toml` extension and cannot contain path separators. Each application owns its settings, layout and behavior.
+
+The icon lines are optional. `icons.Global()` chooses `icons_light` or
+`icons_dark`, then `icons`, then the selected theme file's `icons`
+recommendation, then the desktop provider. Omit the icon lines to follow a
+theme recommendation. An explicit `icons = "system"` overrides it.
+Applications opt into colors and icons independently. An icon-only
+`appearance.toml` leaves `theme.Global()` at the built-in defaults.
+
+In the **Icons** tab, choose a collection and filter by icon name. **Recommend
+set** writes the choice into the editable theme; **Clear recommendation**
+removes it. **Save copy** preserves the recommendation without changing
+`appearance.toml`. Reopening a theme previews its recommendation when
+installed. See [icon selection and live desktop updates](widgets/icons.md).
 
 Run `go run ./examples/files` to see the selected theme. Applications opt in at startup:
 
@@ -72,6 +87,7 @@ For a private look, use `theme.Parse(embeddedTOML)` or `theme.Load(path)` and pa
 
 ```toml
 base = "dark"
+icons = "lucide" # optional recommendation, before the first table
 
 [colors]
 accent = "#78DFCA"

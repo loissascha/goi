@@ -96,11 +96,15 @@ func selectName(base, light, dark string, prefersDark func() bool) string {
 
 // IconTheme reads icon preferences without importing a platform provider.
 func IconTheme() (string, error) {
+	return iconTheme(goi.PrefersDark)
+}
+
+func iconTheme(prefersDark func() bool) (string, error) {
 	c, err := appearance()
 	if err != nil {
 		return "", err
 	}
-	dark := sync.OnceValue(goi.PrefersDark)
+	dark := sync.OnceValue(prefersDark)
 	if name := selectName(c.Icons, c.IconsLight, c.IconsDark, dark); name != "" {
 		return name, nil
 	}
@@ -117,7 +121,13 @@ func IconTheme() (string, error) {
 		return "", err
 	}
 	d, err := Decode(data)
-	return d.Icons, err
+	if err == nil && d.Icons != "" {
+		_, err = d.Resolve()
+	}
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", path, err)
+	}
+	return d.Icons, nil
 }
 
 func appearance() (*preferences, error) {

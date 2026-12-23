@@ -97,8 +97,23 @@ func TestGlobal(t *testing.T) {
 		t.Fatal(n, err)
 	}
 	write(config, "theme = \"Ocean blue\"\nicons_dark = \"black\"\nicons_light = \"white\"")
-	if n, err := IconTheme(); (n != "black" && n != "white") || err != nil {
+	for dark, want := range map[bool]string{true: "black", false: "white"} {
+		if n, err := iconTheme(func() bool { return dark }); n != want || err != nil {
+			t.Fatal(n, err)
+		}
+	}
+	write(config, "theme_light=\"Ocean blue\"\nicons_dark=\"lucide\"")
+	write(path, `icons="Suggested"`)
+	calls := 0
+	if n, err := iconTheme(func() bool { calls++; return false }); n != "Suggested" || err != nil || calls != 1 {
+		t.Fatal(n, err, calls)
+	}
+	write(path, "base=\"bad\"\nicons=\"Ignored\"")
+	if n, err := iconTheme(func() bool { return false }); n != "" || err == nil {
 		t.Fatal(n, err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
 	}
 	write(config, `theme = "Ocean blue"`)
 	if th, err := Global(); th != nil || err == nil {
