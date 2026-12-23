@@ -167,6 +167,17 @@ func TestGridFocusIndicator(t *testing.T) {
 	prefs.AlwaysShowFocus = false
 	s.tab(false, 300)
 	check(color.RGBA{A: 255}, color.RGBA{255, 255, 255, 255})
+	style.KeyboardFocus = FocusNone
+	check(surface, surface)
+	style.KeyboardFocus = FocusBar
+	check(accent, surface)
+	style.KeyboardFocus = FocusOutline
+	check(surface, accent)
+	s.dpad(keyNone, 300)
+	style.KeyboardFocus = FocusNone
+	check(surface, surface)
+	prefs.AlwaysShowFocus = true
+	check(color.RGBA{A: 255}, color.RGBA{255, 255, 255, 255})
 }
 
 func TestFocusRingPixels(t *testing.T) {

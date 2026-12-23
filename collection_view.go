@@ -33,6 +33,9 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 	}
 	v.measure(float32((r.len()+cols-1)/cols) * h)
 	hits := &collectionHits{local: local, grid: grid, drag: o.DragGroup, drop: o.DropGroup}
+	if grid {
+		hits.keyboardFocus = style.KeyboardFocus
+	}
 	var result CollectionResult
 	if !u.disabled {
 		t := &u.targets[len(u.targets)-1]

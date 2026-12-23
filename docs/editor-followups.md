@@ -4,6 +4,7 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Pointer focus
 
+- [x] 2026-12-23, Linux headless software: Tab into a `GridView` with `FocusIndicator: FocusNone` or navigate with a D-pad. The outer ring remains by default. `TestGridFocusIndicator` checks `KeyboardFocus` overrides and `AlwaysShowFocus` precedence. Physical Android TV verification remains open. No application workaround removed.
 - [x] 2026-12-22, Linux headless software: click a `GridView` and inspect the short accent bar halfway down its left edge. `TestGridFocusIndicator` checks theme and list overrides, the accent outline, Tab and `AlwaysShowFocus`. No application workaround removed.
 
 ## Image scaling

@@ -61,6 +61,10 @@ func (u *UI) drawFocusRing() {
 		if b.W < 4 || b.H < 4 {
 			return
 		}
+		if c := t.collection; c != nil && c.keyboardFocus != FocusDefault && !u.accessibility.AlwaysShowFocus {
+			u.drawFocusMark(b, c.keyboardFocus)
+			return
+		}
 		w := min(2, min(b.W, b.H)/6)
 		u.border(b, 0, w, Color{R: 255, G: 255, B: 255, A: 255})
 		b.X += w

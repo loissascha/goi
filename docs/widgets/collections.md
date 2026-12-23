@@ -43,18 +43,18 @@ Set `CollectionOptions.ActivateOnSingleClick` to `true` to open an item with one
 
 In a focused `GridView`, D-pad arrows move between tiles and scroll the cursor into view. If there is no cursor, the first arrow selects the first enabled tile. At an edge, focus can move to a neighboring control. D-pad navigation works with either activation setting.
 
-To hide the short focus bar on the left of the grid after a click, use `FocusNone`. The stripe on each selected cell has its own setting:
+To hide the grid's pointer bar and outer keyboard or D-pad ring independently, use `FocusNone`:
 
 ```go
 opts := goi.CollectionOptions{
     Style: goi.ListStyle{
-        FocusIndicator:         goi.FocusNone,
-        HideSelectionIndicator: true,
+        FocusIndicator: goi.FocusNone,
+        KeyboardFocus:  goi.FocusNone,
     },
 }
 ```
 
-These settings preserve selection, the cursor cell border and the keyboard focus ring. See [focus preferences](../accessibility.md#set-visual-preferences) for theme defaults.
+These settings preserve the cursor cell border and selection stripe. Set `HideSelectionIndicator: true` to hide the stripe. `KeyboardFocus` applies only to `GridView` and defaults to the two-tone ring. Use `FocusBar` or `FocusOutline` for an accent mark. [AlwaysShowFocus](../accessibility.md#set-visual-preferences) restores the two-tone ring even with `FocusNone`.
 
 For a checkable list, set both `Multi` and `ToggleOnClick` in `CollectionOptions`. A plain click toggles one item and arrow keys move the cursor without clearing other choices. [MultiSelect](combo-box.md) uses this behavior in a popup. The file browser's Details view shares its selection with [DataGrid](data-grid.md).
 

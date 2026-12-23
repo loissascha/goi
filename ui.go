@@ -11,12 +11,12 @@ import (
 
 type Color = color.NRGBA
 
-// FocusIndicator styles the pointer focus mark independently of keyboard focus.
+// FocusIndicator styles a focus mark. Pointer and keyboard settings are independent.
 type FocusIndicator uint8
 
 const (
-	FocusDefault FocusIndicator = iota // Inherit the theme; themes default to FocusBar.
-	FocusNone                          // Hide the pointer focus mark.
+	FocusDefault FocusIndicator = iota // Theme bar for pointer focus, accessibility ring for keyboard focus.
+	FocusNone                          // Hide the focus mark.
 	FocusBar                           // Draw a short accent bar at the left edge.
 	FocusOutline                       // Outline the control in the accent color.
 )
@@ -336,6 +336,10 @@ func (u *UI) styledFocusMark(id string, b Rect, indicator FocusIndicator) {
 	if indicator == FocusDefault {
 		indicator = u.Theme.FocusIndicator
 	}
+	u.drawFocusMark(b, indicator)
+}
+
+func (u *UI) drawFocusMark(b Rect, indicator FocusIndicator) {
 	switch indicator {
 	case FocusNone:
 		return
