@@ -25,6 +25,7 @@ type Encoder struct {
 	glyphSeed  maphash.Seed
 	glyphSlots map[uint64]image.Rectangle
 	images     glyphAtlas
+	gaps       []image.Rectangle
 	linear     image.Rectangle
 }
 
@@ -34,6 +35,7 @@ func (r *Encoder) Begin(w, h int, scale float32) {
 	r.Clip = r.Frame.Bounds
 	r.Scale = scale
 	r.images = glyphAtlas{y: AtlasSize, bottom: AtlasSize}
+	r.gaps = r.gaps[:0]
 	r.Frame.Vertices = r.Frame.Vertices[:0]
 	r.Frame.Batches = r.Frame.Batches[:0]
 }
@@ -155,10 +157,25 @@ func (r *Encoder) ResetAtlas() {
 func (r *Encoder) changedAtlas(area image.Rectangle) {
 	if !r.Frame.AtlasDirty {
 		r.Frame.AtlasUpdate = area
+		r.Frame.AtlasRegions = r.Frame.AtlasRegions[:0]
 	} else if !r.Frame.AtlasUpdate.Empty() {
 		r.Frame.AtlasUpdate = r.Frame.AtlasUpdate.Union(area)
 	}
 	r.Frame.AtlasDirty = true
+	regions := r.Frame.AtlasRegions
+	if regions == nil || r.Frame.AtlasUpdate.Empty() {
+		return
+	}
+	// Coalesce neighboring posters on the same shelf, without including
+	// empty rows between glyphs and images. Bound the number of JS calls.
+	if n := len(regions); n > 0 {
+		last := regions[n-1]
+		if n == cap(regions) || last.Min.Y == area.Min.Y && last.Max.Y == area.Max.Y && last.Max.X+1 == area.Min.X {
+			regions[n-1] = last.Union(area)
+			return
+		}
+	}
+	r.Frame.AtlasRegions = append(regions, area)
 }
 
 func (r *Encoder) Glyph(w, h int, pixels []byte) (Rect, error) {
@@ -224,22 +241,65 @@ func (r *Encoder) DrawLinearImage(bounds image.Rectangle, uv, dst Rect) error {
 	return err
 }
 
+func (a *glyphAtlas) nextImage(size image.Point, width int) image.Rectangle {
+	if a.x+size.X > width {
+		a.x, a.y = 0, a.bottom
+	}
+	b := image.Rectangle{Min: image.Pt(a.x, a.y), Max: image.Pt(a.x+size.X, a.y+size.Y)}
+	a.x, a.bottom = b.Max.X+1, max(a.bottom, b.Max.Y+1)
+	return b
+}
+
+const imageAtlasLimit = 8192
+
+// When the first row scrolls away, leave its slots available for incoming
+// images instead of shifting and uploading every remaining poster. Only
+// skip whole slots that the normal packer would have allocated, and only
+// when they lead to an exact hit in the existing texture.
+func (r *Encoder) imageSlot(size image.Point, previous image.Rectangle) image.Rectangle {
+	width := max(4096, r.Frame.Atlas.Rect.Dx())
+	next := r.images
+	b := next.nextImage(size, width)
+	if r.Frame.AtlasRegions != nil && b != previous {
+		for i, gap := range r.gaps {
+			if gap.Size() == size && (gap == previous || previous.Empty()) {
+				r.gaps = append(r.gaps[:i], r.gaps[i+1:]...)
+				return gap
+			}
+		}
+		if previous.Size() == size && previous.In(r.Frame.Atlas.Rect) {
+			probe, slot := next, b
+			n := len(r.gaps)
+			for len(r.gaps) < 64 && (slot.Min.Y < previous.Min.Y || slot.Min.Y == previous.Min.Y && slot.Min.X < previous.Min.X) {
+				r.gaps = append(r.gaps, slot)
+				slot = probe.nextImage(size, width)
+				if slot == previous {
+					r.images = probe
+					return slot
+				}
+			}
+			r.gaps = r.gaps[:n]
+		}
+	}
+	if b.Max.X <= imageAtlasLimit && b.Max.Y <= imageAtlasLimit {
+		r.images = next
+	}
+	return b
+}
+
 // PlaceImage packs the current frame's images below the glyphs. Reusing the
 // same rectangle on consecutive frames needs no upload: earlier placements
 // in this frame cannot overlap it. UVs use the same units as cached glyphs.
 func (r *Encoder) PlaceImage(src image.Image, previous, dirty image.Rectangle) (image.Rectangle, error) {
-	const limit = 8192
+	const limit = imageAtlasLimit
 	size := src.Bounds().Size()
-	a := r.images
-	if a.x+size.X > max(4096, r.Frame.Atlas.Rect.Dx()) {
-		a.x, a.y = 0, a.bottom
+	var b image.Rectangle
+	if size.X > 0 && size.Y > 0 && size.X <= limit && size.Y <= limit {
+		b = r.imageSlot(size, previous)
 	}
-	if size.X <= 0 || size.Y <= 0 || size.X > limit-a.x || size.Y > limit-a.y {
+	if b.Empty() || b.Max.X > limit || b.Max.Y > limit {
 		return image.Rectangle{}, fmt.Errorf("goi: image atlas full: cannot fit %dx%d (maximum %dx%d)", size.X, size.Y, limit, limit)
 	}
-	b := image.Rectangle{Min: image.Pt(a.x, a.y), Max: image.Pt(a.x+size.X, a.y+size.Y)}
-	a.x, a.bottom = b.Max.X+1, max(a.bottom, b.Max.Y+1)
-	r.images = a
 	if b == previous && dirty.Empty() {
 		return b, nil
 	}

@@ -136,4 +136,35 @@ func TestLogicalPointerAndWheel(t *testing.T) {
 	if dy != 120 {
 		t.Fatalf("line wheel = %v", dy)
 	}
+	var stepped bool
+	w.Input.WheelSteps = func(_, y float32) { dy, stepped = y, true }
+	e.Set("deltaMode", 0)
+	for _, tc := range []struct {
+		pixels, legacy float64
+		step           bool
+	}{
+		{100, -120, true}, {-200, 240, true}, {120, 0, true},
+		{2.25, -6, false}, {100, -300, false}, {60.5, -120, false},
+	} {
+		e.Set("deltaY", tc.pixels)
+		e.Set("wheelDeltaY", tc.legacy)
+		stepped = false
+		w.pointer(e)
+		if stepped != tc.step || dy != float32(tc.pixels)/2 {
+			t.Fatalf("pixel wheel %+v: stepped=%v distance=%v", tc, stepped, dy)
+		}
+	}
+	e.Set("deltaY", 100)
+	e.Set("wheelDeltaY", -120)
+	e.Set("deltaX", 3)
+	w.pointer(e)
+	if stepped {
+		t.Fatal("smoothed diagonal trackpad input")
+	}
+	e.Set("deltaX", 0)
+	w.touch.Reduced = true
+	w.pointer(e)
+	if stepped || dy != 50 {
+		t.Fatal("reduced motion should preserve the direct pixel distance")
+	}
 }

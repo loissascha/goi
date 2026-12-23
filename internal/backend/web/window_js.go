@@ -87,6 +87,7 @@ func (w *Window) Run(display *render.Frame, draw func(int, int, float32) (bool, 
 		w.ctx = w.canvas.Call("getContext", "webgl2", map[string]any{"alpha": true, "antialias": false, "preserveDrawingBuffer": true})
 		if w.ctx.Truthy() {
 			display.LinearImages = true
+			display.AtlasRegions = make([]image.Rectangle, 0, 16)
 			defer gpu.Close()
 			if err := gpu.Init(w.ctx); err != nil {
 				return err

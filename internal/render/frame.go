@@ -37,6 +37,10 @@ type Frame struct {
 	ImageVersion uint64
 	gpuVertices  []Vertex
 	Pixels       *image.RGBA
+
+	// WebGL opts into stable atlas slots and a bounded list of smaller
+	// uploads to reduce copies between WASM, JavaScript and the GPU.
+	AtlasRegions []image.Rectangle
 }
 
 // VideoFrame is separate from the atlas. Box is the full fitted picture,

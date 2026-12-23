@@ -4,6 +4,7 @@ package web
 
 import (
 	"fmt"
+	"math"
 	"syscall/js"
 	"time"
 	"unicode"
@@ -140,6 +141,32 @@ func modifiers(e js.Value) backend.Modifiers {
 	return backend.Mods(e.Get("shiftKey").Bool(), e.Get("ctrlKey").Bool() || e.Get("metaKey").Bool(), e.Get("altKey").Bool(), false)
 }
 
+// Chromium reports ordinary mouse wheels in pixel mode too. A single
+// notch typically has deltaY=100 and wheelDeltaY=-120. Keep small,
+// fractional and diagonal trackpad gestures on the direct path.
+func pixelWheelStep(e js.Value, x, y float64) bool {
+	if x != 0 && y != 0 || e.Get("ctrlKey").Truthy() {
+		return false
+	}
+	delta, legacy := math.Abs(y), "wheelDeltaY"
+	if x != 0 {
+		delta, legacy = math.Abs(x), "wheelDeltaX"
+	}
+	if delta < 48 || math.Trunc(delta) != delta {
+		return false
+	}
+	if v := e.Get(legacy); v.Type() == js.TypeNumber && v.Float() != 0 {
+		ticks := math.Abs(v.Float())
+		if ticks == 3*delta {
+			return false // Chromium's continuous pixel-to-wheel conversion
+		}
+		if math.Mod(ticks, 120) == 0 {
+			return true
+		}
+	}
+	return math.Mod(delta, 100) == 0 || math.Mod(delta, 120) == 0
+}
+
 func (w *Window) pointer(e js.Value) {
 	kind := e.Get("type").String()
 	touch := e.Get("pointerType").String() == "touch"
@@ -177,7 +204,13 @@ func (w *Window) pointer(e js.Value) {
 		in.SetPosition(x, y)
 		unit := 1 / w.Scale
 		scroll := in.Scroll
-		switch e.Get("deltaMode").Int() {
+		mode := e.Get("deltaMode").Int()
+		dx, dy := e.Get("deltaX").Float(), e.Get("deltaY").Float()
+		switch mode {
+		case 0:
+			if pixelWheelStep(e, dx, dy) {
+				scroll = in.ScrollSteps
+			}
 		case 1:
 			unit = in.LineHeight
 			scroll = in.ScrollSteps
@@ -185,7 +218,10 @@ func (w *Window) pointer(e js.Value) {
 			unit = w.logicalHeight
 			scroll = in.ScrollSteps
 		}
-		scroll(float32(e.Get("deltaX").Float())*unit, float32(e.Get("deltaY").Float())*unit)
+		if w.touch.Reduced {
+			scroll = in.Scroll
+		}
+		scroll(float32(dx)*unit, float32(dy)*unit)
 	default:
 		e.Call("preventDefault")
 		down := kind == "pointerdown"

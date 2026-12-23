@@ -29,6 +29,7 @@ type Device struct {
 	history                                             render.History
 	maxTexture                                          int
 	atlas                                               image.Point
+	packed                                              []byte
 }
 
 func (d *Device) Init(gl js.Value) error {
@@ -87,6 +88,36 @@ func (d *Device) upload(b []byte) js.Value {
 	return d.staging.Call("subarray", 0, len(b))
 }
 
+func (d *Device) uploadRegion(a *image.RGBA, r image.Rectangle) {
+	if r.Empty() {
+		return
+	}
+	if r.Dx() == a.Rect.Dx() {
+		d.uploadPixels(r, a.Pix[r.Min.Y*a.Stride:r.Max.Y*a.Stride])
+		return
+	}
+	// Pack narrow regions inside WASM to avoid a bridge call per row.
+	// Bound the extra scratch space even for a nearly full atlas.
+	stride := r.Dx() * 4
+	rows := min(r.Dy(), (4<<20)/stride)
+	if cap(d.packed) < rows*stride {
+		d.packed = make([]byte, rows*stride)
+	}
+	for band := r; band.Min.Y < r.Max.Y; band.Min.Y = band.Max.Y {
+		band.Max.Y = min(band.Min.Y+rows, r.Max.Y)
+		pixels := d.packed[:band.Dy()*stride]
+		for i := range band.Dy() {
+			start := a.PixOffset(band.Min.X, band.Min.Y+i)
+			copy(pixels[i*stride:], a.Pix[start:start+stride])
+		}
+		d.uploadPixels(band, pixels)
+	}
+}
+
+func (d *Device) uploadPixels(r image.Rectangle, pixels []byte) {
+	d.gl.Call("texSubImage2D", 0x0de1, 0, r.Min.X, r.Min.Y, r.Dx(), r.Dy(), 0x1908, 0x1401, d.upload(pixels))
+}
+
 func (d *Device) Draw(f *render.Frame) error {
 	g := d.gl
 	damage := d.history.SurfaceDamage(f)
@@ -102,8 +133,13 @@ func (d *Device) Draw(f *render.Frame) error {
 			return fmt.Errorf("webgl2: atlas exceeds texture limit %d", d.maxTexture)
 		}
 		if r := f.AtlasUpdate; !r.Empty() && d.atlas == a.Rect.Size() {
-			// A full-width row band avoids one JS call per row.
-			g.Call("texSubImage2D", 0x0de1, 0, 0, r.Min.Y, a.Rect.Dx(), r.Dy(), 0x1908, 0x1401, d.upload(a.Pix[r.Min.Y*a.Stride:r.Max.Y*a.Stride]))
+			if len(f.AtlasRegions) == 0 {
+				d.uploadRegion(a, r)
+			} else {
+				for _, area := range f.AtlasRegions {
+					d.uploadRegion(a, area)
+				}
+			}
 		} else {
 			g.Call("texImage2D", 0x0de1, 0, 0x1908, a.Rect.Dx(), a.Rect.Dy(), 0, 0x1908, 0x1401, d.upload(a.Pix))
 			d.atlas = a.Rect.Size()
