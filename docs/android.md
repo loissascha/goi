@@ -67,7 +67,8 @@ The first build creates a debug signing key in `goi/android/debug.keystore` unde
 | `-camera` | `false` | Allow runtime permission requests for [camera capture](camera.md). |
 | `-background-playback` | `false` | Package the foreground service for [background audio](sound.md#background-playback) and [video soundtracks](video.md#background-playback). |
 | `-http-host` | unset | With `-internet`, opt one development hostname or IPv4 address into Android's cleartext policy for [native video playback](video.md). No scheme, port or wildcard. |
-| `-tv` | `false` | Also list the app in the [Android TV launcher](#android-tv-and-remote-navigation) with a generated debug banner. |
+| `-tv` | `false` | Also list the app in the [Android TV launcher](#android-tv-and-remote-navigation). |
+| `-tv-banner` | Generated from `-name` | Custom 16:9 PNG launcher banner. Requires `-tv`. |
 
 Put flags before the main package (default `.`). A plain `go build` does not package an Activity, manifest or signed APK.
 
@@ -219,7 +220,9 @@ Use `-s emulator-5554` with the actual serial if more than one emulator or TCP d
 
 ## Android TV and remote navigation
 
-The experimental `-tv` option keeps the phone launcher entry, adds `LEANBACK_LAUNCHER` and generates a 320×180 debug banner from `-name`. Leanback and touchscreen hardware are both optional. Apps must provide a complete remote-only workflow themselves. See [TV readiness](device-roadmap.md#android-tv-readiness).
+The experimental `-tv` option keeps the phone launcher entry and adds `LEANBACK_LAUNCHER`. Leanback and touchscreen hardware are both optional. Apps must provide a complete remote-only workflow themselves. See [TV readiness](device-roadmap.md#android-tv-readiness).
+
+Use `-tv -tv-banner ./assets/banner.png` before the package name to supply your own artwork. Include the app name in the image because TV launchers can display the banner alone. The builder scales a 16:9 PNG (up to 4096×2304) to 320×180 without adding text. Omit `-tv-banner` to generate a debug banner from `-name`.
 
 Some Android TV and Fire OS devices support only 32-bit apps even on a 64-bit CPU. Check `adb shell getprop ro.product.cpu.abilist` for supported app architectures and `adb shell getprop ro.build.version.sdk` for the API level ([default minimum 24](#minimum-android-version)). For a single APK covering both ARM variants and x86_64, add `-abi armeabi-v7a,arm64-v8a,x86_64` before the package path. A Fire TV Stick (AFTSSS, API 28) selected `armeabi-v7a` from this APK and passed the physical remote checklist.
 

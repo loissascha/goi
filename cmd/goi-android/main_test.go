@@ -3,6 +3,9 @@ package main
 import (
 	"bytes"
 	"encoding/xml"
+	"image"
+	"image/color"
+	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -124,6 +127,49 @@ func TestMicrophonePermission(t *testing.T) {
 		if err != nil || bytes.Contains(data, []byte("android.permission.RECORD_AUDIO")) != enabled || bytes.Contains(data, []byte("android.permission.INTERNET")) {
 			t.Fatal(string(data), err)
 		}
+	}
+}
+
+func TestTVBanner(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "custom.png")
+	write := func(w, h int) {
+		t.Helper()
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, image.NewGray(image.Rect(0, 0, w, h))); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(src, buf.Bytes(), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(640, 360)
+	for _, path := range []string{"", src} {
+		if err := tvBanner(dir, "Tasks", path); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(filepath.Join(dir, "goi_banner.png"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		img, err := png.Decode(bytes.NewReader(data))
+		if err != nil || img.Bounds() != image.Rect(0, 0, 320, 180) {
+			t.Fatal("invalid banner", err)
+		}
+		want := color.RGBA{0, 0, 0, 255}
+		if path == "" {
+			want = color.RGBA{93, 207, 187, 255}
+		}
+		if got := color.RGBAModel.Convert(img.At(160, 175)); got != want {
+			t.Fatalf("banner %q: got %v, want %v", path, got, want)
+		}
+	}
+	write(320, 320)
+	if err := tvBanner(dir, "Tasks", src); err == nil {
+		t.Fatal("accepted square banner")
+	}
+	if err := build(".", manifestOptions{}, "", nil, "", src); err == nil || err.Error() != "-tv-banner requires -tv" {
+		t.Fatal("expected -tv requirement, got", err)
 	}
 }
 

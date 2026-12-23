@@ -70,7 +70,8 @@ func main() {
 	httpHost := flag.String("http-host", "", "allow cleartext HTTP to one development host (requires -internet)")
 	microphone := flag.Bool("microphone", false, "enable runtime microphone permission requests")
 	camera := flag.Bool("camera", false, "enable runtime camera permission requests")
-	tv := flag.Bool("tv", false, "also expose the app in the Android TV launcher with a debug banner")
+	tv := flag.Bool("tv", false, "also expose the app in the Android TV launcher")
+	banner := flag.String("tv-banner", "", "16:9 PNG launcher banner (requires -tv; default generated from -name)")
 	background := flag.Bool("background-playback", false, "allow user-started media playback in a foreground service")
 	flag.Parse()
 	pkg := "."
@@ -80,7 +81,7 @@ func main() {
 		log.Fatal("usage: goi-android [options] [main-package]")
 	}
 	app := manifestOptions{ID: *id, Name: *name, MinSDK: *minSDK, Internet: *internet, HTTPHost: *httpHost, Microphone: *microphone, Camera: *camera, TV: *tv, BackgroundPlayback: *background}
-	if err := build(pkg, app, *out, strings.Split(*abi, ","), *icon); err != nil {
+	if err := build(pkg, app, *out, strings.Split(*abi, ","), *icon, *banner); err != nil {
 		log.Fatal(err)
 	}
 	fmt.Println("Built debug APK:", *out)
@@ -177,7 +178,10 @@ func launcherIcons(res, icon string) error {
 	return os.WriteFile(filepath.Join(dir, "goi_icon.xml"), []byte(adaptive), 0644)
 }
 
-func build(pkg string, app manifestOptions, out string, targets []string, icon string) error {
+func build(pkg string, app manifestOptions, out string, targets []string, icon, banner string) error {
+	if banner != "" && !app.TV {
+		return fmt.Errorf("-tv-banner requires -tv")
+	}
 	xmlFile, err := app.render()
 	if err != nil {
 		return err
@@ -206,6 +210,11 @@ func build(pkg string, app manifestOptions, out string, targets []string, icon s
 	path := func(s string) string { return filepath.Join(tmp, s) }
 	if err := launcherIcons(path("res"), icon); err != nil {
 		return err
+	}
+	if app.TV {
+		if err := tvBanner(path("res/drawable-xhdpi"), app.Name, banner); err != nil {
+			return err
+		}
 	}
 	java := activity
 	if app.Microphone {
@@ -294,11 +303,6 @@ func build(pkg string, app manifestOptions, out string, targets []string, icon s
 		return err
 	}
 	link := []string{"link", "-I", jar, "--manifest", path("AndroidManifest.xml"), "-o", path("base.apk")}
-	if app.TV {
-		if err = tvBanner(path("res/drawable-xhdpi"), app.Name); err != nil {
-			return err
-		}
-	}
 	if app.HTTPHost != "" {
 		if err = os.MkdirAll(path("res/xml"), 0700); err != nil {
 			return err
