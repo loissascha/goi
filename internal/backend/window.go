@@ -122,6 +122,7 @@ type Input struct {
 	Wheel                    func(float32)
 	WheelSteps               func(float32, float32)
 	CanvasScroll             func(float32, float32) bool
+	Fling                    func(float32, float32) bool // false when neither axis can move farther
 	Aux                      func(x, y float32, middle, down bool)
 	Modifiers                func(Modifiers)
 	Shortcut                 func(rune, Modifiers)

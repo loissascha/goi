@@ -25,6 +25,9 @@ var entry []byte
 //go:embed host.m.txt
 var host []byte
 
+//go:embed metal.m.txt
+var metal []byte
+
 //go:embed documents.m.txt
 var documents []byte
 
@@ -248,7 +251,7 @@ func build(pkg, id, name, out, icon string, launch bool, d deployment, p permiss
 	if err := os.WriteFile(filepath.Join(dir, "input.inc"), input, 0600); err != nil {
 		return err
 	}
-	if err := os.WriteFile(src, bytes.Join([][]byte{host, documents, video, accessibility}, []byte("\n")), 0600); err != nil {
+	if err := os.WriteFile(src, bytes.Join([][]byte{host, metal, documents, video, accessibility}, []byte("\n")), 0600); err != nil {
 		return err
 	}
 	app := filepath.Join(dir, "Goi.app")
@@ -282,7 +285,7 @@ func build(pkg, id, name, out, icon string, launch bool, d deployment, p permiss
 	return nil
 }
 
-var linkFlags = []string{"-framework", "UIKit", "-framework", "QuartzCore",
+var linkFlags = []string{"-framework", "UIKit", "-framework", "QuartzCore", "-framework", "Metal",
 	"-framework", "Foundation", "-framework", "CoreGraphics", "-framework", "CoreFoundation", "-framework", "CoreText",
 	"-framework", "AudioToolbox", "-framework", "AVFoundation", "-framework", "CoreMedia", "-framework", "CoreVideo", "-framework", "MediaPlayer",
 	"-framework", "Security", "-framework", "UniformTypeIdentifiers", "-framework", "GameController", "-lresolv"}

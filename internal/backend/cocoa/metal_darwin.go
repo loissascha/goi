@@ -3,7 +3,6 @@
 package cocoa
 
 import (
-	_ "embed"
 	"errors"
 	"fmt"
 	"image"
@@ -13,10 +12,8 @@ import (
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
 	"github.com/loissascha/goi/internal/render"
+	"github.com/loissascha/goi/internal/render/metal/shader"
 )
-
-//go:embed goi.metal
-var shader string
 
 const (
 	rgba8 = 70 // MTLPixelFormatRGBA8Unorm, glyph atlas
@@ -113,7 +110,7 @@ func (m *Metal) Name() string { return m.name }
 
 func (m *Metal) compile() error {
 	var failure id
-	lib := msg(m.device, "newLibraryWithSource:options:error:", str(shader), 0, &failure)
+	lib := msg(m.device, "newLibraryWithSource:options:error:", str(shader.Source), 0, &failure)
 	if lib == 0 {
 		return fmt.Errorf("goicocoa: compile Metal shaders: %s", text(msg(failure, "localizedDescription")))
 	}

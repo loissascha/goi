@@ -470,6 +470,7 @@ func (s *windowState) backendInput() backend.Input {
 		KeyState: s.keyState,
 		Aux:      s.auxiliary, Modifiers: func(m backend.Modifiers) { s.mods = m }, Shortcut: s.keyPress,
 		CanvasScroll: s.scrollAxes,
+		Fling:        s.scrollPrecise,
 		WheelSteps:   s.wheelSteps,
 		Pen:          func(p backend.PenState) { s.pen = p },
 		Wheel:        s.wheel, Tab: s.tab, Escape: func() {

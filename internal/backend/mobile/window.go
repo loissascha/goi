@@ -107,14 +107,34 @@ func dispatch(fn func(*Window) (bool, error)) {
 
 type graphicsDevice interface {
 	Name() string
+	Present(*render.Frame, *render.History, *image.RGBA, bool) (bool, error)
+	Close()
+}
+
+type surfaceDevice interface {
+	Name() string
 	RenderSurface(*render.Frame, *render.History) (image.Rectangle, error)
 	Read(*image.RGBA, image.Rectangle) error
 	Close()
 }
 
+// Android's view consumes a bitmap; UIKit can present directly to a layer.
+type bitmapGPU struct{ surfaceDevice }
+
+func (d bitmapGPU) Present(f *render.Frame, h *render.History, dst *image.RGBA, fresh bool) (bool, error) {
+	damage, err := d.RenderSurface(f, h)
+	if fresh {
+		damage = dst.Rect
+	}
+	if err == nil && !damage.Empty() {
+		err = d.Read(dst, damage)
+	}
+	return !damage.Empty(), err
+}
+
 func (w *Window) RendererName() string {
 	if w.gpu != nil {
-		return "gles: " + w.gpu.Name()
+		return gpuAPI + ": " + w.gpu.Name()
 	}
 	return "software"
 }
@@ -123,7 +143,7 @@ func (w *Window) initGraphics(open func() (graphicsDevice, error)) error {
 	switch w.Renderer {
 	case "", "software":
 		return nil
-	case "auto", "gles":
+	case "auto", gpuAPI:
 	default:
 		return fmt.Errorf("goi mobile: unsupported renderer %q", w.Renderer)
 	}
@@ -132,7 +152,7 @@ func (w *Window) initGraphics(open func() (graphicsDevice, error)) error {
 		if w.Renderer == "auto" {
 			return nil
 		}
-		return fmt.Errorf("goi mobile: gles: %w", err)
+		return fmt.Errorf("goi mobile: %s: %w", gpuAPI, err)
 	}
 	w.gpu = gpu
 	w.Frame.LinearImages = true
@@ -263,15 +283,9 @@ func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, no
 
 func (w *Window) present(dst *image.RGBA, fresh bool) (bool, error) {
 	if w.gpu != nil {
-		damage, err := w.gpu.RenderSurface(w.Frame, &w.history)
-		if fresh {
-			damage = dst.Rect
-		}
-		if err == nil && !damage.Empty() {
-			err = w.gpu.Read(dst, damage)
-		}
+		changed, err := w.gpu.Present(w.Frame, &w.history, dst, fresh)
 		if err == nil || w.Renderer != "auto" {
-			return !damage.Empty(), err
+			return changed, err
 		}
 		// A full-size surface or atlas may exceed device limits even if
 		// the initial context worked. Rebuild on the next native frame:

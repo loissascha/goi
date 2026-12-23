@@ -10,6 +10,7 @@ extern int GoiKey(int usage, int modifiers);
 extern void GoiControllerButton(int button);
 extern void GoiService(void);
 extern void GoiTouch(int kind, long long id, float x, float y);
+extern void GoiPanEnded(long long id, float x, float y, float vx, float vy, double rate);
 extern void GoiText(const char *text, int length);
 extern char *GoiPreview(int *selection);
 extern void GoiMarked(const char *text,int length,int start,int end);
@@ -19,6 +20,7 @@ extern int GoiDraw(void *pixels, int width, int height, float scale, int fresh, 
 static void updateVideo(UIView *view);
 static void updateAccessibility(UIView *view);
 static void suspendVideo(void);
+static CAMetalLayer *metalLayer;
 enum { Again = 1, Editor = 2, ShowIME = 8, VideoChanged = 32, Immersive = 64, PixelsChanged = 128,
        TextChanged = 16, Selected = 256, HasText = 512, Password = 1024, ReadOnly = 2048, Composing = 4096 };
 
@@ -71,6 +73,8 @@ int GoiClipboard(const void *src, int length, void **out, int limit) {
     CAShapeLayer *_selection;
     float _handles[6];
     __weak UITouch *_drag;
+    CGPoint _panVelocity;
+    NSTimeInterval _lastMove;
     int _endpoint;
     CGPoint _offset;
     int _edit;
@@ -236,9 +240,14 @@ int GoiClipboard(const void *src, int length, void **out, int limit) {
     if (w <= 0 || h <= 0 || w > (256 << 20) / 4 / h) return;
     BOOL fresh = w != _width || h != _height;
     if (fresh) {
-        _pixels = [NSMutableData dataWithLength:4*w*h];
+        _pixels = nil;
         _width = w;
         _height = h;
+    }
+    if (metalLayer) _pixels = nil;
+    else if (!_pixels) {
+        _pixels = [NSMutableData dataWithLength:4*w*h];
+        fresh = YES;
     }
     float handles[6];
     int flags = GoiDraw(_pixels.mutableBytes, w, h, scale, fresh, handles);
@@ -294,6 +303,11 @@ int GoiClipboard(const void *src, int length, void **out, int limit) {
     if (rest.count) [super pressesBegan:rest withEvent:event];
 }
 
+- (void)measurePan:(UIPanGestureRecognizer *)pan {
+    // UIKit can reset velocity before touchesEnded: reaches the view.
+    if (pan.state == UIGestureRecognizerStateBegan || pan.state == UIGestureRecognizerStateChanged)
+        _panVelocity = [pan velocityInView:self];
+}
 - (void)send:(NSSet<UITouch *> *)touches kind:(int)kind {
     for (UITouch *touch in touches) {
         CGPoint p = [touch locationInView:self];
@@ -310,7 +324,15 @@ int GoiClipboard(const void *src, int length, void **out, int limit) {
             continue;
         }
         if (kind == 0 && [self beginDrag:touch at:p]) continue;
-        GoiTouch(kind, (long long)(uintptr_t)(__bridge void *)touch, p.x, p.y);
+        long long key = (long long)(uintptr_t)(__bridge void *)touch;
+        if (kind == 1) {
+            CGPoint v = touch.timestamp - _lastMove < .08 ? _panVelocity : CGPointZero;
+            GoiPanEnded(key, p.x, p.y, v.x, v.y, UIScrollViewDecelerationRateNormal);
+        } else {
+            if (kind == 0) _panVelocity = CGPointZero;
+            if (kind == 2) _lastMove = touch.timestamp;
+            GoiTouch(kind, key, p.x, p.y);
+        }
         if (kind == 1 || kind == 3) {
             _requestMenu = kind == 1 && _held;
             _held = NO;
@@ -404,6 +426,12 @@ static void bindController(GCController *controller) {
         for (NSString *name in @[UIContentSizeCategoryDidChangeNotification,UIAccessibilityReduceMotionStatusDidChangeNotification])
             [NSNotificationCenter.defaultCenter addObserver:canvas selector:@selector(preferencesChanged:) name:name object:nil];
         canvas.multipleTouchEnabled = YES;
+        UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc]
+            initWithTarget:canvas action:@selector(measurePan:)];
+        pan.maximumNumberOfTouches = 1;
+        pan.cancelsTouchesInView = NO;
+        pan.delaysTouchesEnded = NO;
+        [canvas addGestureRecognizer:pan];
         UILongPressGestureRecognizer *hold = [[UILongPressGestureRecognizer alloc]
             initWithTarget:canvas action:@selector(hold:)];
         hold.cancelsTouchesInView = NO;

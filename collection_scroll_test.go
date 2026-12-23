@@ -50,6 +50,29 @@ func TestGridWheelMotion(t *testing.T) {
 	check(time.Second, 40, false)
 }
 
+func TestFlingEdges(t *testing.T) {
+	var state ScrollState
+	var inner float32
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.ScrollArea2D("outer", 150, 600, &state, func(c *UI) {
+			c.ScrollArea("inner", 100, &inner, func(list *UI) { list.Space(300) })
+			c.Space(400)
+		})
+	})
+	in := s.backendInput()
+	in.SetPosition(40, 40)
+	if in.Fling(-1, -1) || !in.Fling(0, 250) {
+		t.Fatal("expected to move only toward the bottom")
+	}
+	draw()
+	if inner <= 0 || state.Offset.Y <= 0 || inner+state.Offset.Y != 250 {
+		t.Fatal("nested fling lost excess movement", inner, state.Offset)
+	}
+	if !in.Fling(0, 1000) || in.Fling(0, 1) || !in.Fling(1000, 1) || in.Fling(1, 1) {
+		t.Fatal("fling should stop when both axes reach their limits")
+	}
+}
+
 func TestWheelMotionHandoff(t *testing.T) {
 	if Backend == "goiweb" {
 		t.Skip("browser wheel units")

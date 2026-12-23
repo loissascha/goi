@@ -1,7 +1,7 @@
 #include <metal_stdlib>
 using namespace metal;
 
-// Matches goi.Vertex byte for byte, including the unaligned color.
+// Matches render.Vertex byte for byte, including the unaligned color.
 struct Vertex {
     packed_float2 position;
     packed_float4 color;

@@ -1,9 +1,41 @@
 package backend
 
 import (
+	"math"
 	"testing"
 	"time"
 )
+
+func TestPanEnded(t *testing.T) {
+	for _, step := range []time.Duration{8 * time.Millisecond, 20 * time.Millisecond} {
+		var moved, anchor float32
+		w := Config{Scale: 2, Input: Input{
+			DirectTouch: func(float32, float32) bool { return false },
+			SetPosition: func(_, y float32) { anchor = y },
+			Wheel:       func(y float32) { moved += y },
+			Button:      func(float32, float32, bool) { t.Fatal("stopping a fling tapped a row") },
+		}}
+		var touch Touch
+		now := time.Unix(1, 0)
+		touch.Handle(&w, nil, "pointerdown", 7, 0, 300, now)
+		touch.Handle(&w, nil, "pointermove", 7, 0, 220, now)
+		if !touch.PanEnded(&w, 7, 0, 200, 0, -2000, .998, now) || moved != 50 || !touch.Coasting {
+			t.Fatal("lost release movement or velocity", moved)
+		}
+		for dt := step; dt <= time.Second; dt += step {
+			touch.Inertia(&w, now.Add(dt))
+		}
+		want := 50 + (1-math.Pow(.998, 1000))/-math.Log(.998)
+		if math.Abs(float64(moved)-want) > .01 || anchor != 150 {
+			t.Fatal("unexpected pan distance or target", step, moved, anchor)
+		}
+		touch.Handle(&w, nil, "pointerdown", 8, 0, 100, now.Add(time.Second))
+		touch.Handle(&w, nil, "pointerup", 8, 0, 100, now.Add(time.Second))
+		if touch.Coasting || touch.Active() {
+			t.Fatal("touch did not stop inertia")
+		}
+	}
+}
 
 func TestNativeFlingHandoff(t *testing.T) {
 	var moved, anchor float32

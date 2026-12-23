@@ -2,7 +2,7 @@
 
 [v1.10.0 release notes](releases/v1.10.0.md) · [Coverage, missing features and next checks](ios-todos.md)
 
-`goi-ios` requires an Apple silicon Mac and full Xcode. It targets the iOS 15+ simulator by default. Use `-device` for a physical device build. It builds one Go `main` package as a C archive and links a UIKit host. A temporary Go overlay calls the existing `main()` without changing the app's sources. The backend reports `goiios` and accepts the default renderer or `software`.
+`goi-ios` requires an Apple silicon Mac and full Xcode. It targets the iOS 15+ simulator by default. Use `-device` for a physical device build. It builds one Go `main` package as a C archive and links a UIKit host. A temporary Go overlay calls the existing `main()` without changing the app's sources. The backend reports `goiios`.
 
 **2026-12-22:** Xcode 27.3 (27C47), iPhone 18 Pro simulator, iOS 27.3 (24C64). User confirmed checklist taps, reset, basic typing and double-click selection. A synthetic drag test exercised both [selection handles](editor-followups.md#ios-prototype).
 
@@ -62,6 +62,21 @@ go run ./cmd/goi-ios -run -id io.goi.showcase -name Showcase ./examples/showcase
 
 `-run` installs a temporary ad hoc signed simulator bundle and launches it. Use a distinct `-id` per app; reinstalling the same identifier replaces that simulator app. `-name` sets the Home Screen label (default `Goi`). To keep the bundle, specify a new path with `-o Checklist.app`. Without `-run` the default output is `Goi.app`.
 
+## Rendering and scrolling
+
+Set `goi.Options{Renderer: "auto"}` to try Metal and fall back to software if initialization or frame submission fails. `"metal"` requires Metal and returns errors to the app. An empty renderer or `"software"` keeps the bitmap path. Rebuild with the matching `goi-ios` builder.
+
+Metal presents directly to a `CAMetalLayer` under the selection handles. It shares the macOS shaders for clipped geometry, text, filtered images and transparent video regions. Unchanged frames skip drawable acquisition.
+
+Both renderers use UIKit pan velocity and the normal `UIScrollView` deceleration rate. Touch again to stop a fling. Reduce Motion disables momentum.
+
+```sh
+go run ./cmd/goi-ios -run -id io.goi.metalprobe -name MetalProbe ./cmd/goi-ios/testdata/scroll
+SIMCTL_CHILD_GOI_RENDERER=software xcrun simctl launch --terminate-running-process --console booted io.goi.metalprobe
+```
+
+The probe defaults to `auto` and prints the active renderer, offset and tap count. Check that the four colors blend, then swipe the same distance slowly and quickly. The quick swipe should travel farther. Tap during motion to stop without activating a row, tap again to increment the count, then rotate and return from Home.
+
 ## Launcher icon
 
 ```sh
@@ -111,7 +126,7 @@ An attached controller can navigate with the D-pad, hold to repeat, use A to act
 
 With one booted simulator, `sh scripts/check-ios-playback.sh` builds an isolated, muted Audio Queue probe. It checks concurrent foreground playback, audio category restoration, pause, resume, stop, stale commands and a simulated interruption, then removes the test app. Control Center and physical audio routes require separate checks.
 
-UIKit owns the main thread, one scene, the display link and a retained RGBA bitmap. The shared mobile loop runs layout and input on the goroutine that called `goi.Run`. UIKit supplies touches in points and the display scale separately. `UITextInput` handles composition, committed text, Return and Backspace. UIKit can query and replace text in writable, non-password fields and text areas up to 16 KiB. Larger values and passwords support direct input without mirroring the document. The view draws draggable range handles using Goi's editor geometry. Native range geometry is limited to the caret. Core Text supplies missing CJK and emoji glyphs one Unicode scalar at a time; joined emoji can draw separately. See [VoiceOver and Dynamic Type](accessibility.md#ios-voiceover) for accessibility settings.
+UIKit owns the main thread, one scene, the display link and the Metal layer or retained RGBA bitmap. The shared mobile loop runs layout and input on the goroutine that called `goi.Run`. UIKit supplies touches in points and the display scale separately. `UITextInput` handles composition, committed text, Return and Backspace. UIKit can query and replace text in writable, non-password fields and text areas up to 16 KiB. Larger values and passwords support direct input without mirroring the document. The view draws draggable range handles using Goi's editor geometry. Native range geometry is limited to the caret. Core Text supplies missing CJK and emoji glyphs one Unicode scalar at a time; joined emoji can draw separately. See [VoiceOver and Dynamic Type](accessibility.md#ios-voiceover) for accessibility settings.
 
 On Apple silicon with the command-line tools, the following check uses `GOOS=ios` with **macOS C objects** and a C test driver. It exercises startup, a retained frame, taps, progress and counter changes, Unicode deletion and resizing. The linker may warn that it assumes macOS for `go.o`. This test never loads UIKit.
 

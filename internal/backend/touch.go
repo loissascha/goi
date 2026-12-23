@@ -13,6 +13,8 @@ type Touch struct {
 	start                                       contact
 	pressed, last                               time.Time
 	vx, vy, Base                                float32
+	decay                                       float64
+	stopping                                    bool
 	direct, scrolling, multi, Coasting, Reduced bool
 }
 
@@ -22,7 +24,7 @@ func (t *Touch) Reset() {
 
 func (t *Touch) Active() bool { return len(t.points) != 0 }
 
-// ReleaseScroll lets Android take over inertia for an established drag.
+// ReleaseScroll lets the host take over inertia for an established drag.
 // The up sample can include movement since the last batched move.
 func (t *Touch) ReleaseScroll(w *Config, id int, x, y float32) bool {
 	prev, held := t.points[id]
@@ -33,6 +35,20 @@ func (t *Touch) ReleaseScroll(w *Config, id int, x, y float32) bool {
 	t.scrolling = false
 	t.ScrollBy(w, prev.x-x, prev.y-y)
 	return !t.Reduced
+}
+
+// PanEnded uses UIKit's finger velocity (points/s) and UIScrollView's
+// per-millisecond deceleration rate. Keep the existing touch target and zoom.
+func (t *Touch) PanEnded(w *Config, id int, x, y, vx, vy float32, rate float64, now time.Time) bool {
+	if !t.ReleaseScroll(w, id, x, y) {
+		return false
+	}
+	if rate > 0 && rate < 1 && math.Hypot(float64(vx), float64(vy)) >= 50 {
+		t.vx, t.vy = -vx/w.Scale, -vy/w.Scale
+		t.decay = -1000 * math.Log(rate)
+		t.last, t.Coasting = now, true
+	}
+	return true
 }
 
 // ScrollBy routes native fling deltas in dp to the original touch target.
@@ -66,7 +82,9 @@ func (t *Touch) Handle(w *Config, focus func(), kind string, id int, x, y float3
 	lx, ly := x/w.Scale, y/w.Scale
 	if kind == "pointerdown" {
 		if len(t.points) == 0 {
+			stopping := t.Coasting && t.decay != 0
 			t.Reset()
+			t.stopping = stopping
 			t.points = map[int]contact{id: p}
 			t.start, t.last, t.pressed = p, now, now
 			t.direct = in.DirectTouch(lx, ly)
@@ -101,6 +119,7 @@ func (t *Touch) Handle(w *Config, focus func(), kind string, id int, x, y float3
 		case t.scrolling:
 			t.Coasting = !t.Reduced && now.Sub(t.last) < 80*time.Millisecond
 			t.last = now
+		case t.stopping:
 		case distance(p, t.start) > 8:
 		case now.Sub(t.pressed) > 550*time.Millisecond:
 			in.ContextClick(lx, ly)
@@ -160,9 +179,20 @@ func (t *Touch) Inertia(w *Config, now time.Time) {
 		t.Coasting = false
 		return
 	}
-	decay := float32(math.Exp(-7 * dt))
+	k := t.decay
+	if k == 0 {
+		k = 7
+	}
+	decay := float32(math.Exp(-k * dt))
 	w.Input.SetPosition(t.start.x/w.Scale, t.start.y/w.Scale)
-	w.Input.Scroll(t.vx*(1-decay)/7, t.vy*(1-decay)/7)
+	dx, dy := t.vx*(1-decay)/float32(k), t.vy*(1-decay)/float32(k)
+	if t.decay != 0 && w.Input.Fling != nil {
+		if dx != 0 || dy != 0 {
+			t.Coasting = w.Input.Fling(dx, dy)
+		}
+	} else {
+		w.Input.Scroll(dx, dy)
+	}
 	t.vx *= decay
 	t.vy *= decay
 }

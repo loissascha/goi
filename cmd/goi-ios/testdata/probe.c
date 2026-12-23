@@ -25,6 +25,11 @@ static pthread_t ui;
 static char clipboard[128];
 static int failWrite, reads;
 void GoiSchedule(void) {}
+const char *GoiMetalOpen(const char *source) { return NULL; }
+void GoiMetalClose(void) {}
+int GoiMetalPresent(int w, int h, float r, float g, float b,
+                    const void *vertices, int bytes, const unsigned *batches, int count,
+                    const void *atlas, int aw, int ah, int stride, int x, int y, int dx, int dy) { abort(); }
 int GoiDocuments(unsigned long long id, const void *json, int length) { return 0; }
 void GoiCancelDocuments(unsigned long long id) {}
 int GoiClipboard(const void *src, int length, void **out, int limit) {

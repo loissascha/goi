@@ -1,0 +1,124 @@
+#import <Metal/Metal.h>
+
+// Like canvas, these belong to the single UIKit scene. All calls run on the
+// main thread. Submitted commands retain their buffers and textures.
+static id<MTLCommandQueue> metalQueue;
+static id<MTLRenderPipelineState> metalBlend, metalClear;
+static id<MTLTexture> metalAtlas;
+static id<MTLCommandBuffer> metalLast;
+
+void GoiMetalClose(void) {
+    [metalLayer removeFromSuperlayer];
+    metalLayer = nil;
+    metalLast = nil;
+    metalAtlas = nil;
+    metalBlend = metalClear = nil;
+    metalQueue = nil;
+}
+
+const char *GoiMetalOpen(const char *source) {
+    if (!canvas || metalLayer) return NULL;
+    id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+    if (!device) return NULL;
+    NSError *error = nil;
+    id<MTLLibrary> lib = [device newLibraryWithSource:@(source) options:nil error:&error];
+    MTLRenderPipelineDescriptor *desc = [MTLRenderPipelineDescriptor new];
+    desc.vertexFunction = [lib newFunctionWithName:@"goiVertex"];
+    desc.fragmentFunction = [lib newFunctionWithName:@"goiFragment"];
+    if (!desc.vertexFunction || !desc.fragmentFunction) {
+        NSLog(@"Goi Metal shader: %@", error);
+        return NULL;
+    }
+    MTLRenderPipelineColorAttachmentDescriptor *color = desc.colorAttachments[0];
+    color.pixelFormat = MTLPixelFormatBGRA8Unorm;
+    metalClear = [device newRenderPipelineStateWithDescriptor:desc error:&error];
+    color.blendingEnabled = YES;
+    color.sourceRGBBlendFactor = MTLBlendFactorSourceAlpha;
+    color.sourceAlphaBlendFactor = MTLBlendFactorOne;
+    color.destinationRGBBlendFactor = color.destinationAlphaBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
+    metalBlend = [device newRenderPipelineStateWithDescriptor:desc error:&error];
+    metalQueue = [device newCommandQueue];
+    metalLayer = [CAMetalLayer layer];
+    if (!metalClear || !metalBlend || !metalQueue || !metalLayer) {
+        NSLog(@"Goi Metal setup: %@", error);
+        GoiMetalClose();
+        return NULL;
+    }
+    metalLayer.device = device;
+    metalLayer.pixelFormat = color.pixelFormat;
+    metalLayer.opaque = NO;
+    canvas.opaque = NO;
+    canvas.layer.contents = nil;
+    [canvas.layer insertSublayer:metalLayer atIndex:0];
+    return device.name.UTF8String;
+}
+
+// 1: submitted, 0: retry on the next display tick, -1: device failure.
+int GoiMetalPresent(int w, int h, float r, float g, float b,
+                    const void *vertices, int bytes, const unsigned *batches, int count,
+                    const void *atlas, int aw, int ah, int stride, int x, int y, int dx, int dy) {
+    if (metalLast.status == MTLCommandBufferStatusError) {
+        NSLog(@"Goi Metal command: %@", metalLast.error);
+        return -1;
+    }
+    if (!CGSizeEqualToSize(metalLayer.drawableSize, CGSizeMake(w,h)) ||
+        !CGRectEqualToRect(metalLayer.frame, canvas.bounds)) {
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        metalLayer.frame = canvas.bounds;
+        metalLayer.contentsScale = canvas.contentScaleFactor;
+        metalLayer.drawableSize = CGSizeMake(w,h);
+        [CATransaction commit];
+    }
+    id<CAMetalDrawable> drawable = [metalLayer nextDrawable];
+    if (!drawable) return 0;
+    id<MTLDevice> device = metalLayer.device;
+    if (atlas) {
+        // The last command on this serial queue fences all previous readers.
+        // Never modify an atlas that an in-flight frame can still sample.
+        if (metalAtlas.width != aw || metalAtlas.height != ah ||
+            metalLast.status != MTLCommandBufferStatusCompleted) {
+            MTLTextureDescriptor *desc = [MTLTextureDescriptor
+                texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:aw height:ah mipmapped:NO];
+            desc.usage = MTLTextureUsageShaderRead;
+            metalAtlas = [device newTextureWithDescriptor:desc];
+            dx = dy = 0;
+        }
+        if (!dx || !dy) { x = y = 0; dx = aw; dy = ah; }
+        [metalAtlas replaceRegion:MTLRegionMake2D(x,y,dx,dy) mipmapLevel:0
+                        withBytes:(const char *)atlas + y*stride + 4*x bytesPerRow:stride];
+    }
+    if (!metalAtlas) return -1;
+    MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
+    pass.colorAttachments[0].texture = drawable.texture;
+    pass.colorAttachments[0].loadAction = MTLLoadActionClear;
+    pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+    pass.colorAttachments[0].clearColor = MTLClearColorMake(r,g,b,1);
+    id<MTLBuffer> buffer = nil;
+    if (bytes) {
+        buffer = [device newBufferWithBytes:vertices length:bytes options:MTLResourceStorageModeShared];
+        if (!buffer) return -1;
+    }
+    id<MTLCommandBuffer> cmd = [metalQueue commandBuffer];
+    id<MTLRenderCommandEncoder> enc = [cmd renderCommandEncoderWithDescriptor:pass];
+    if (!enc) return -1;
+    if (buffer) {
+        float size[] = {w,h};
+        [enc setVertexBuffer:buffer offset:0 atIndex:0];
+        [enc setVertexBytes:size length:sizeof(size) atIndex:1];
+        [enc setFragmentTexture:metalAtlas atIndex:0];
+        // Packed by metalDevice.Present: scissor, sampling bounds, range, clear.
+        for (int i = 0; i < count; i++) {
+            const unsigned *p = batches + 11*i;
+            [enc setScissorRect:(MTLScissorRect){p[0],p[1],p[2],p[3]}];
+            [enc setFragmentBytes:p+4 length:4*sizeof(unsigned) atIndex:0];
+            [enc setRenderPipelineState:p[10] ? metalClear : metalBlend];
+            [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:p[8] vertexCount:p[9]];
+        }
+    }
+    [enc endEncoding];
+    [cmd presentDrawable:drawable];
+    [cmd commit];
+    metalLast = cmd;
+    return 1;
+}

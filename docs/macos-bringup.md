@@ -36,7 +36,7 @@ CGO_ENABLED=0 go run ./examples/canvas -renderer metal -frames 4
 MTL_DEBUG_LAYER=1 GOI_TEST_METAL=1 CGO_ENABLED=0 go test -count=1 -v ./internal/backend/cocoa
 ```
 
-`Options.Renderer: "metal"` compiles [embedded shaders](../internal/backend/cocoa/goi.metal) with the system Metal framework. The [renderer](../internal/backend/cocoa/metal_darwin.go) copies Goi's packed vertices into three rotating buffers. Commands retain their atlas until completion. Each changed frame redraws every clipped batch into a new `CAMetalLayer` drawable. Identical frames skip drawable acquisition. Only the pixel test reads GPU data back to the CPU.
+`Options.Renderer: "metal"` compiles [embedded shaders](../internal/render/metal/shader/goi.metal) with the system Metal framework. The [renderer](../internal/backend/cocoa/metal_darwin.go) copies Goi's packed vertices into three rotating buffers. Commands retain their atlas until completion. Each changed frame redraws every clipped batch into a new `CAMetalLayer` drawable. Identical frames skip drawable acquisition. Only the pixel test reads GPU data back to the CPU.
 
 For glyph additions and dynamic image edits, Metal uploads only the dirty rectangle when all earlier submissions have completed. A busy atlas, resize of the texture or full reset uses a new texture so CPU writes cannot race GPU reads. `TestMetal` checks partial updates by reading back both changed and untouched texels and verifies replacement with an incomplete command buffer.
 

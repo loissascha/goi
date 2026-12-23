@@ -45,7 +45,7 @@ static int playbackSession(BOOL background, BOOL enable) {
 int GoiBackgroundAudio(int enable) { return playbackSession(YES,enable); }
 int GoiForegroundAudio(int enable) { return playbackSession(NO,enable); }
 
-// One clipped player below the transparent part of the software bitmap.
+// One clipped player below the transparent part of the Goi surface.
 // The display link can sleep while AVPlayerLayer presents decoded frames.
 @interface GoiMovie : NSObject
 @property(nonatomic) int identifier, serial, audio;

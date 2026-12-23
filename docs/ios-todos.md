@@ -11,8 +11,8 @@ Scope: Android phone and tablet APIs through `8b1e920`, with iOS hardware fixes 
 | [Goi Hardware](../examples/hardware/README.md) | Dual-ABI APK built and signature verified | [Physical iPhone results](#physical-iphone-results): 9/9 passed |
 | Packaging | Debug APK, configurable minimum API, ARM64, x86-64 and optional ARMv7, physical installs | Signed simulator bundle, ARM64, iOS 15+; [development device build](ios.md#physical-iphone-or-ipad) with automatic signing and `devicectl` |
 | App identity | ID, display name, square PNG, adaptive and legacy launcher images | ID, display name, same PNG, iPhone and iPad asset catalog; both default to the Goi G |
-| Window | Single software surface, fullscreen, rotation, on-demand redraw | Single UIKit scene, same software loop, fullscreen, safe areas, keyboard avoidance, rotation and worker redraw |
-| Gestures | Tap, hold, drag, scroll, inertia, cancellation and pinch | Shared touch implementation; Reduce Motion and Dynamic Type follow system changes |
+| Window | Software or GLES, fullscreen, rotation, on-demand redraw | Single UIKit scene, [software or Metal](ios.md#rendering-and-scrolling), fullscreen, safe areas, keyboard avoidance, rotation and worker redraw |
+| Gestures | Tap, hold, drag, scroll, Android fling, cancellation and pinch | Shared touch routing with UIKit pan velocity and scroll deceleration; Reduce Motion and Dynamic Type follow system changes |
 | Navigation | Keyboard, D-pad, gamepad, Back and Android TV launcher | Keyboard, controller D-pad with repeat, select and back within the app; no tvOS target or system Back button |
 | Editing | Fields, text areas, selection handles, edit actions, plain text, TV preview | Same core controls, UIKit edit menu, marked text and UTF-16 replacement; surrounding text limited to 16 KiB, excluding passwords |
 | Fonts and accessibility | Single emoji fallback; TalkBack adapter outstanding | Core Text wide glyph and color emoji fallback, opt-in VoiceOver controls and modal isolation. Neither renderer shapes all joined emoji |
@@ -23,7 +23,7 @@ Scope: Android phone and tablet APIs through `8b1e920`, with iOS hardware fixes 
 | Camera | Camera2, front and rear verified on phone | AVFoundation preview and responsive shutdown verified on iPhone |
 | Video | Native layer, seek, speed, volume, audio tracks, subtitles, remote controls | AVPlayer layer with corresponding controls, captions, HTTP ranges and interruption handling |
 | Background audio | Build and session opt-in, foreground service, system transport | Same opt-ins, audio session and Control Center commands; one media owner at a time |
-| Beyond phone parity | Production signing, app bundles and GPU rendering | Release signing, TestFlight and Metal rendering |
+| Beyond phone parity | Production signing and app bundles | Release signing and TestFlight |
 
 ## Physical iPhone results
 
@@ -82,5 +82,5 @@ Scope: Android phone and tablet APIs through `8b1e920`, with iOS hardware fixes 
 ## Next milestones
 
 1. **Broader coverage.** Check the remaining input, provider, accessibility and media cases above, plus iPad multitasking and data retention across upgrades.
-2. **Performance.** Measure software frame pacing and memory before prioritizing Metal.
+2. **Performance.** Compare software and Metal frame pacing, memory and scrolling on a physical iPhone.
 3. **Distribution.** Add versions, privacy declarations, release signing and TestFlight validation.

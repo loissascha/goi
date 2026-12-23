@@ -4,6 +4,12 @@ package mobile
 
 import "github.com/loissascha/goi/internal/render/gles"
 
+const gpuAPI = "gles"
+
 func openGPU() (graphicsDevice, error) {
-	return gles.Open()
+	d, err := gles.Open()
+	if err != nil {
+		return nil, err
+	}
+	return bitmapGPU{d}, nil
 }

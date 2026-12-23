@@ -29,7 +29,7 @@ func (d *testDevice) Read(_ *image.RGBA, damage image.Rectangle) error {
 
 func TestMobileGraphics(t *testing.T) {
 	fail := errors.New("GPU unavailable")
-	for _, mode := range []string{"", "software", "auto", "gles"} {
+	for _, mode := range []string{"", "software", "auto", gpuAPI} {
 		w := &Window{Frame: new(render.Frame)}
 		w.Renderer = mode
 		attempted := false
@@ -37,7 +37,7 @@ func TestMobileGraphics(t *testing.T) {
 			attempted = true
 			return nil, fail
 		})
-		if attempted != (mode == "auto" || mode == "gles") || errors.Is(err, fail) != (mode == "gles") ||
+		if attempted != (mode == "auto" || mode == gpuAPI) || errors.Is(err, fail) != (mode == gpuAPI) ||
 			w.Frame.LinearImages || w.RendererName() != "software" {
 			t.Fatalf("mode %q: attempted=%v err=%v", mode, attempted, err)
 		}
@@ -45,7 +45,7 @@ func TestMobileGraphics(t *testing.T) {
 }
 
 func TestMobileReadback(t *testing.T) {
-	for _, mode := range []string{"auto", "gles"} {
+	for _, mode := range []string{"auto", gpuAPI} {
 		var enc render.Encoder
 		enc.ResetAtlas()
 		enc.Begin(16, 8, 1)
@@ -53,8 +53,8 @@ func TestMobileReadback(t *testing.T) {
 		w := &Window{Frame: &enc.Frame}
 		w.Renderer = mode
 		d := &testDevice{}
-		if err := w.initGraphics(func() (graphicsDevice, error) { return d, nil }); err != nil ||
-			!w.Frame.LinearImages || w.RendererName() != "gles: test" {
+		if err := w.initGraphics(func() (graphicsDevice, error) { return bitmapGPU{d}, nil }); err != nil ||
+			!w.Frame.LinearImages || w.RendererName() != gpuAPI+": test" {
 			t.Fatal("GLES selection", err)
 		}
 		if changed, err := w.present(dst, false); changed || err != nil || !d.read.Empty() {
@@ -69,7 +69,7 @@ func TestMobileReadback(t *testing.T) {
 		if d.read != d.damage {
 			t.Fatal("unexpected readback", d.read)
 		}
-		if mode == "gles" {
+		if mode == gpuAPI {
 			if err != d.failure || d.closed {
 				t.Fatal("explicit GLES should report failure", err)
 			}

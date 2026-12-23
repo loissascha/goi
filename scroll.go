@@ -127,60 +127,78 @@ func (s *windowState) wheelSteps(dx, dy float32) {
 
 func (s *windowState) wheel(dy float32) { s.verticalWheel(dy, nil) }
 
-func (s *windowState) verticalWheel(dy float32, at *time.Time) {
+func (s *windowState) verticalWheel(dy float32, at *time.Time) (moved bool) {
 	s.hoverID = ""
 	if m := s.popup; m != nil {
 		if contains(m.box, s.x, s.y) {
 			m.scroll += dy
+			moved = true
 		}
 		return
 	}
 	// Children are registered after parents. Pass excess motion up at edges.
 	if s.canvasScroll(0, dy) {
-		return
+		return true
 	}
-	if s.mods.Shift() && s.horizontalWheel(dy, at) {
-		return
+	if s.mods.Shift() {
+		if used, changed := s.horizontalWheel(dy, at); used {
+			return changed
+		}
 	}
 	for j := len(s.views) - 1; j >= 0 && dy != 0; j-- {
 		v := s.views[j]
 		if !v.disabled && contains(v.clip, s.x, s.y) {
+			before := v.offset
 			dy = v.wheelMotion.move(&v.offset, v.limit, dy, at)
+			moved = moved || before != v.offset
 		}
 	}
 	if dy != 0 && s.modalID == "" && s.panel == nil {
+		before := s.scroll
 		s.wheelMotion.move(&s.scroll, s.limit, dy, at)
+		moved = moved || before != s.scroll
 	}
+	return moved
+}
+
+// Report actual movement so a fling at the outermost edge releases the next tap.
+func (s *windowState) scrollPrecise(dx, dy float32) bool {
+	if s.canvasScroll(dx, dy) {
+		return true
+	}
+	var moved bool
+	if dx != 0 && s.popup == nil {
+		_, moved = s.horizontalWheel(dx, nil)
+	}
+	if dy != 0 {
+		moved = s.verticalWheel(dy, nil) || moved
+	}
+	return moved
 }
 
 // Route both axes before the backend falls back to vertical scrolling.
 // A canvas that explicitly captures the wheel takes precedence.
 func (s *windowState) scrollAxes(dx, dy float32) bool {
-	if s.canvasScroll(dx, dy) {
-		return true
-	}
 	if dx == 0 || s.popup != nil {
-		return false
+		return s.canvasScroll(dx, dy)
 	}
-	s.horizontalWheel(dx, nil)
-	if dy != 0 {
-		s.wheel(dy)
-	}
+	s.scrollPrecise(dx, dy)
 	return true
 }
 
-func (s *windowState) horizontalWheel(dx float32, at *time.Time) bool {
-	used := false
+func (s *windowState) horizontalWheel(dx float32, at *time.Time) (used, moved bool) {
 	for j := len(s.views) - 1; j >= 0 && dx != 0; j-- {
 		v := s.views[j]
 		x := v.xAxis
 		if x == nil || v.disabled || x.limit <= 0 || !contains(x.clip, s.x, s.y) {
 			continue
 		}
+		before := x.offset
 		dx = x.wheelMotion.move(&x.offset, x.limit, dx, at)
+		moved = moved || before != x.offset
 		used = true
 	}
-	return used
+	return used, moved
 }
 
 func (v *viewport) axisLength() float32 {

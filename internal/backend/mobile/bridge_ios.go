@@ -140,6 +140,16 @@ func GoiSuspend(editing C.int) {
 	})
 }
 
+//export GoiPanEnded
+func GoiPanEnded(id C.longlong, x, y, vx, vy C.float, rate C.double) {
+	dispatch(func(w *Window) (bool, error) {
+		if w.touch.PanEnded(&w.Config, int(id), float32(x), float32(y), float32(vx), float32(vy), float64(rate), time.Now()) {
+			return false, nil
+		}
+		return w.event(1, int(id), float32(x), float32(y), "")
+	})
+}
+
 //export GoiTouch
 func GoiTouch(kind C.int, id C.longlong, x, y C.float) {
 	dispatch(func(w *Window) (bool, error) {
@@ -232,12 +242,18 @@ func GoiDraw(p unsafe.Pointer, width, height C.int, scale C.float, fresh C.int, 
 	points := unsafe.Slice(handles, 6)
 	clear(points)
 	w, h := int(width), int(height)
-	if p == nil || w <= 0 || h <= 0 || scale <= 0 || w > (256<<20)/4/h {
+	if w <= 0 || h <= 0 || scale <= 0 || w > (256<<20)/4/h {
 		return 0
 	}
-	dst := &image.RGBA{Rect: image.Rect(0, 0, w, h), Stride: 4 * w, Pix: unsafe.Slice((*byte)(p), 4*w*h)}
+	dst := &image.RGBA{Rect: image.Rect(0, 0, w, h), Stride: 4 * w}
+	if p != nil {
+		dst.Pix = unsafe.Slice((*byte)(p), 4*w*h)
+	}
 	var flags int
 	dispatch(func(win *Window) (bool, error) {
+		if p == nil && win.gpu == nil {
+			return false, nil
+		}
 		var closed bool
 		var err error
 		win.touch.Reduced = preferences.reduced
