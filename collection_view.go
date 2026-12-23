@@ -149,7 +149,7 @@ func (u *UI) collectionBackground(b Rect, paint *TableStyle, row int, disabled, 
 	text := u.Theme.Text
 	switch {
 	case disabled:
-		text = u.Theme.Muted
+		text = u.Theme.disabledColor()
 	case selected:
 		u.paintBox(b, paint.SelectionBackground, 0)
 		text = paint.SelectionText
@@ -162,7 +162,7 @@ func (u *UI) collectionBackground(b Rect, paint *TableStyle, row int, disabled, 
 		u.paintBox(b, paint.AlternateBackground, 0)
 	}
 	if focused {
-		u.border(b, 0, 1, u.Theme.Accent)
+		u.border(b, 0, 1, u.Theme.focusColor())
 	}
 	if paint.RowSeparator.A != 0 {
 		u.fill(Rect{X: b.X, Y: b.Y + b.H - paint.SeparatorWidth, W: b.W, H: paint.SeparatorWidth}, paint.RowSeparator)

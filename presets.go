@@ -25,7 +25,7 @@ func (u *UI) filledButton(bg, fg Color) ButtonStyle {
 	mix := func(a, b uint8) uint8 { return uint8((int(a)*9 + int(b)) / 10) }
 	hover := Color{R: mix(bg.R, fg.R), G: mix(bg.G, fg.G), B: mix(bg.B, fg.B), A: bg.A}
 	return ButtonStyle{Background: Solid(bg), Text: fg, Align: AlignCenter, HoverBackground: Solid(hover),
-		PressedBackground: Solid(bg), DisabledBackground: Solid(u.Theme.Surface), DisabledText: u.Theme.Muted}
+		PressedBackground: Solid(bg), DisabledBackground: Solid(u.Theme.Surface), DisabledText: u.Theme.disabledColor()}
 }
 
 // PrimaryButton returns a customizable accent-filled button style.
@@ -44,7 +44,7 @@ func (u *UI) GhostButton() ButtonStyle {
 // OutlineButton adds a thin outline to GhostButton.
 func (u *UI) OutlineButton() ButtonStyle {
 	s := u.GhostButton()
-	s.BorderWidth, s.BorderColor = 1, u.Theme.Muted
+	s.BorderWidth, s.BorderColor = 1, u.Theme.borderColor()
 	return s
 }
 

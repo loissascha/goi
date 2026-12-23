@@ -10,10 +10,10 @@ type TableStyle struct {
 
 	AlternateBackground Paint   // Applied to odd row indices.
 	HoverBackground     Paint   // Defaults to Theme.Hover.
-	RowHeight           float32 // Defaults to Theme.Height.
+	RowHeight           float32 // Defaults to Theme.RowHeight, then Theme.Height.
 
 	SelectionBackground    Paint
-	SelectionText          Color // Defaults to Theme.Text.
+	SelectionText          Color // Defaults to Theme.OnSelection, then Theme.Text.
 	SelectionIndicator     Color // Defaults to Theme.Accent.
 	HideSelectionIndicator bool
 
@@ -23,6 +23,9 @@ type TableStyle struct {
 }
 
 func (s TableStyle) resolve(t Theme) TableStyle {
+	if t.Header != (Color{}) {
+		s.HeaderBackground = paintOr(s.HeaderBackground, Solid(t.Header))
+	}
 	if s.HeaderText == (Color{}) {
 		s.HeaderText = t.Accent
 	}
@@ -30,18 +33,16 @@ func (s TableStyle) resolve(t Theme) TableStyle {
 		s.HeaderHeight = t.Height
 	}
 	if s.RowHeight <= 0 {
-		s.RowHeight = t.Height
+		s.RowHeight = positive(t.RowHeight, t.Height)
 	}
 	if s.HoverBackground.kind == 0 {
 		s.HoverBackground = Solid(t.Hover)
 	}
 	if s.SelectionBackground.kind == 0 {
-		c := t.Accent
-		c.A = 65
-		s.SelectionBackground = Solid(c)
+		s.SelectionBackground = Solid(t.selectionColor(65))
 	}
 	if s.SelectionText == (Color{}) {
-		s.SelectionText = t.Text
+		s.SelectionText = colorOr(t.OnSelection, t.Text)
 	}
 	if s.SelectionIndicator == (Color{}) {
 		s.SelectionIndicator = t.Accent

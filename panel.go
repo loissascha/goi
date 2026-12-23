@@ -1,7 +1,7 @@
 package goi
 
 // PanelStyle describes a panel's fill, border, corner radius and interior spacing.
-// Background defaults to Theme.Surface; use Solid(c) for a custom color
+// Background defaults to Theme.PanelColor(); use Solid(c) for a custom color
 // or Solid(Color{}) for transparency.
 type PanelStyle struct {
 	Background      Paint
@@ -30,7 +30,7 @@ func (u *UI) panel(style PanelStyle, horizontalPadding float32, layout func(*UI)
 	}
 	u.finishColumns()
 	if style.Background.kind == 0 {
-		style.Background = Solid(u.Theme.Surface)
+		style.Background = Solid(u.Theme.PanelColor())
 	}
 	pad := max(0, dimension(style.PaddingY, style.Padding))
 	left := min(max(0, horizontalPadding), u.w/2)
@@ -54,6 +54,7 @@ func (u *UI) panel(style PanelStyle, horizontalPadding float32, layout func(*UI)
 	}
 	body.finished = true
 	b.H = max(style.MinHeight, 2*pad+max(0, body.y-b.Y-pad-body.trailingGap))
+	style.BorderColor = colorOr(style.BorderColor, u.Theme.Border)
 	if style.BorderWidth > 0 && style.BorderColor.A > 0 {
 		u.canvas(b, func(_ *Renderer, b Rect) error {
 			return u.panelBorder(b, style.Radius, style.BorderWidth, style.BorderColor)

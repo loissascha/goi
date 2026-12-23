@@ -12,10 +12,19 @@ type ListStyle struct {
 }
 
 func (s ListStyle) resolve(t Theme) TableStyle {
-	return TableStyle{AlternateBackground: s.AlternateBackground, HoverBackground: paintOr(s.HoverBackground, Solid(t.Surface)),
+	return TableStyle{AlternateBackground: s.AlternateBackground, HoverBackground: s.HoverBackground,
 		SelectionBackground: s.SelectionBackground, SelectionText: s.SelectionText, SelectionIndicator: s.SelectionIndicator,
 		HideSelectionIndicator: s.HideSelectionIndicator, RowSeparator: s.RowSeparator, RowHeight: s.RowHeight,
 		CellPadding: s.Padding, SeparatorWidth: s.SeparatorWidth}.resolve(t)
+}
+
+// Keep the list surface steady while individual rows respond to hover.
+func (u *UI) listSurface(id string, b Rect, focus FocusIndicator) []action {
+	base := paintOr(u.styles().Surface.Background, Solid(u.Theme.Surface))
+	events, _, _ := u.surface(id, b, false, SurfaceStyle{
+		FocusIndicator: focus, Background: base, HoverBackground: base, PressedBackground: base,
+	})
+	return events
 }
 
 type ListItem struct {
@@ -40,7 +49,7 @@ func (u *UI) list(id string, count int, item func(int) ListItem, selected *int, 
 	o := styled(u.styles().List, style)
 	s := o.resolve(u.Theme)
 	b := u.next(max(0, height))
-	events, _, _ := u.surface(id, b, false, SurfaceStyle{FocusIndicator: o.FocusIndicator})
+	events := u.listSurface(id, b, o.FocusIndicator)
 	v := u.beginRows(id, b, count, s.RowHeight)
 	return u.rows(v, events, selected, count, s.RowHeight, func(i int) bool { return item(i).Disabled }, func(body *UI, j int, row Rect, active bool) {
 		it := item(j)
@@ -148,7 +157,7 @@ func (u *UI) rowBackground(b, row Rect, j int, selected, disabled bool, s TableS
 		u.tablePaint(b, row, s.AlternateBackground)
 	}
 	if disabled {
-		return u.Theme.Muted
+		return u.Theme.disabledColor()
 	}
 	row.X += 5
 	row.W -= 5

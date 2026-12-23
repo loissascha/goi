@@ -28,7 +28,12 @@ type Theme struct {
 	Styles                                          *WidgetStyles
 	Background, Surface, Hover, Accent, Text, Muted Color
 	Danger, OnAccent                                Color // OnAccent defaults to contrasting black or white.
+	Panel, Raised, Sunken, Overlay, Sidebar, Header Color
+	Border, Divider, Disabled, Focus                Color
+	Selection, OnSelection, Success, Warning        Color
+	Regions                                         *Regions
 	Padding, Gap, Height, FontSize                  float32
+	RowHeight, BorderWidth                          float32 // Zero uses Height for rows and no control border.
 	Radius                                          float32 // corner radius of control surfaces; zero for square corners
 }
 
@@ -42,6 +47,8 @@ func TouchTheme(t Theme) Theme {
 
 func Dark() Theme {
 	return Theme{
+		Success:    Color{R: 111, G: 213, B: 145, A: 255},
+		Warning:    Color{R: 249, G: 192, B: 89, A: 255},
 		Background: Color{R: 22, G: 25, B: 32, A: 255},
 		Surface:    Color{R: 42, G: 48, B: 60, A: 255},
 		Hover:      Color{R: 58, G: 68, B: 84, A: 255},
@@ -56,6 +63,8 @@ func Dark() Theme {
 
 func Light() Theme {
 	t := Dark()
+	t.Success = Color{R: 17, G: 108, B: 54, A: 255}
+	t.Warning = Color{R: 147, G: 83, B: 0, A: 255}
 	t.Background = Color{R: 245, G: 247, B: 250, A: 255}
 	t.Surface = Color{R: 228, G: 233, B: 241, A: 255}
 	t.Hover = Color{R: 213, G: 222, B: 234, A: 255}
@@ -344,9 +353,9 @@ func (u *UI) drawFocusMark(b Rect, indicator FocusIndicator) {
 	case FocusNone:
 		return
 	case FocusOutline:
-		u.border(b, 0, 2, u.Theme.Accent)
+		u.border(b, 0, 2, u.Theme.focusColor())
 	default:
-		u.fill(Rect{X: b.X + 2, Y: b.Y + b.H/4, W: 2, H: b.H / 2}, u.Theme.Accent)
+		u.fill(Rect{X: b.X + 2, Y: b.Y + b.H/4, W: 2, H: b.H / 2}, u.Theme.focusColor())
 	}
 }
 
@@ -413,7 +422,7 @@ func (u *UI) choice(id, label string, selected *bool, radio, mixed bool, style [
 	radius = dimension(s.IndicatorRadius, radius)
 	border := min(size/2, dimension(s.BorderWidth, 2))
 	if border > 0 {
-		u.rounded(box, radius, colorOr(s.BorderColor, u.Theme.Muted))
+		u.rounded(box, radius, colorOr(s.BorderColor, u.Theme.borderColor()))
 	}
 	box.X += border
 	box.Y += border
@@ -691,7 +700,7 @@ type SeparatorStyle struct {
 
 func (u *UI) Separator(style ...SeparatorStyle) {
 	s := styled(u.styles().Separator, style)
-	u.fill(inset(u.nextRow(positive(s.Thickness, 1)), max(0, s.Inset)), colorOr(s.Color, u.Theme.Surface))
+	u.fill(inset(u.nextRow(positive(s.Thickness, 1)), max(0, s.Inset)), colorOr(s.Color, colorOr(u.Theme.Divider, u.Theme.Surface)))
 }
 
 type DisclosureOptions struct {

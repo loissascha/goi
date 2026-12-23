@@ -358,7 +358,7 @@ func (u *UI) buttonContent(id string, icon *Icon, label string, arrow bool, styl
 	}
 	if u.disabled {
 		s.Background = paintOr(s.DisabledBackground, s.Background)
-		s.Text = colorOr(s.DisabledText, u.Theme.Muted)
+		s.Text = colorOr(s.DisabledText, u.Theme.disabledColor())
 	}
 	events, hover, pressed := u.surface(id, b, false, SurfaceStyle{
 		Background: s.Background, HoverBackground: s.HoverBackground, PressedBackground: s.PressedBackground,

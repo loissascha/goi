@@ -52,7 +52,7 @@ func (u *UI) TreeView(id string, nodes []TreeNode, selected *string, height floa
 	h := s.RowHeight
 	indent, markerWidth := positive(o.Indent, 18), positive(o.MarkerSize, 18)
 	b := u.next(max(0, height))
-	events, _, _ := u.surface(id, b, false, SurfaceStyle{FocusIndicator: list.FocusIndicator})
+	events := u.listSurface(id, b, list.FocusIndicator)
 	before := *selected
 	rows := treeRows(nodes)
 	v := u.beginRows(id, b, len(rows), h)

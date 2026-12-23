@@ -2,6 +2,10 @@
 
 Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5b` (v1.1.1 plus one commit). See [application guide](guide.md) for available APIs. Check off work only with evidence. Pici is a separate application; its tests and workaround removals have **not** been verified here.
 
+## Shared themes
+
+- [x] 2026-12-23, Linux headless software: put a default button on a panel; previously both used `Theme.Surface`. `TestRegionSurfaces` checks distinct fills, scoped fields and buttons, spacing and IDs. `TestPlayground` switches presets, edits sidebar height, rejects invalid TOML, opens a modal and saves/reloads in a temporary config directory. `TestGlobal` checks XDG lookup and fallback. X11/Xvfb: viewed the playground and selected Paper in a temporary XDG config directory; `examples/files` showed the cream toolbar, green sidebar selection and square controls. No application workaround removed.
+
 ## Routing
 
 - [x] 2026-12-23, [router example](routing.md). Chromium `node scripts/check-router.cjs`: nested movie under `/app/`, query replacement, reload, browser and app traversal, veto, new tab, offline PWA reload and hash navigation. Android x86_64 phone emulator with `-tv -scheme goiroutes`: cold movie URL, warm profile URL, system Back and D-pad Down/Select/Back restored the movie and focused Profile. Xvfb with native X11 and SDL3: mouse buttons 8/9 and Alt+Left/Right changed the window title between Dashboard and Profile. `TestRouterWindow` and `TestRouterInputOptIn` cover history, focus, scroll, modal and editor priority. No Localstream workaround removed.

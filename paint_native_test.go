@@ -235,7 +235,7 @@ func TestStyledTable(t *testing.T) {
 		x, y int
 		want Color
 	}{
-		{20, 20, Dark().Surface}, {40, 25, red}, {40, 49, blue}, {119, 65, green},
+		{20, 20, Dark().PanelColor()}, {40, 25, red}, {40, 49, blue}, {119, 65, green},
 		{26, 60, blue}, {40, 79, green}, {40, 85, red}, {40, 115, Dark().Surface},
 	} {
 		if got := img.RGBAAt(pt.x, pt.y); got != color.RGBA(pt.want) {

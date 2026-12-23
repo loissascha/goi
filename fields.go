@@ -69,6 +69,9 @@ func (u *UI) field(id string, b Rect, style TextFieldStyle, readOnly bool) (Text
 		s.Selection = u.Theme.Accent
 		s.Selection.A = 100
 	}
+	if u.Theme.Sunken != (Color{}) && u.styles().Surface.Background.kind == 0 {
+		s.Background = paintOr(s.Background, Solid(u.Theme.Sunken))
+	}
 	if u.input.focus == id {
 		s.BorderColor = colorOr(s.FocusBorderColor, s.BorderColor)
 		if s.FocusBackground.kind != 0 {

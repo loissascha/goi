@@ -214,7 +214,7 @@ func (u *UI) DataGrid(local string, columns []GridColumn, source GridSource, sel
 		hits.cells = append(hits.cells, itemHit{id: it.ID, box: row, disabled: it.Disabled})
 		text := body.rowBackground(b, row, j, set[it.ID], it.Disabled, style)
 		if i.focus == id && it.ID == selected.Cursor {
-			body.border(row, 0, 1, u.Theme.Accent)
+			body.border(row, 0, 1, u.Theme.focusColor())
 		}
 		for _, tr := range tracks {
 			if tr.clip.W <= 0 {

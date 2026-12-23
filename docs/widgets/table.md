@@ -51,11 +51,11 @@ The table uses `Theme.Surface` and `Theme.Radius`. A [Panel](panel.md) adds an o
 
 | Style fields | Defaults |
 |---|---|
-| `HeaderBackground`, `AlternateBackground` | No fill. Alternating paint applies to the second, fourth, etc. rows. |
+| `HeaderBackground`, `AlternateBackground` | `Theme.Header` when set; alternating fill is off by default and applies to the second, fourth, etc. rows. |
 | `HeaderText`, `SelectionIndicator` | `Theme.Accent`. Set `HideSelectionIndicator` to hide the stripe. |
-| `HoverBackground`, `SelectionBackground` | `Theme.Hover` and `Theme.Accent` with alpha 65, respectively. Use `goi.Solid(goi.Color{})` for a transparent fill. |
-| `SelectionText` | `Theme.Text` |
-| `HeaderHeight`, `RowHeight` | `Theme.Height` |
+| `HoverBackground`, `SelectionBackground` | `Theme.Hover` and `Theme.Selection` (fallback: accent with alpha 65). Use `goi.Solid(goi.Color{})` for a transparent fill. |
+| `SelectionText` | `Theme.OnSelection`, falling back to `Theme.Text` |
+| `HeaderHeight`, `RowHeight` | `Theme.Height` and `Theme.RowHeight` (fallback: `Theme.Height`) |
 | `HeaderSeparator`, `RowSeparator`, `ColumnSeparator` | Off until a color is supplied. `SeparatorWidth` defaults to 1 logical unit. |
 | `CellPadding` | 10 logical units on each side. Use a negative value for no padding. |
 

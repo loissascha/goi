@@ -258,7 +258,7 @@ func (strip *documentStrip) draw(u *UI, box, area Rect, tabs []DocumentTab, coun
 			u.paintBox(b, style.HoverBackground, 0)
 		}
 		if hover && strip.pressed != "" && !strip.closing && strip.pressed != tab.ID {
-			u.border(b, 0, 2, u.Theme.Accent)
+			u.border(b, 0, 2, u.Theme.focusColor())
 		}
 		cell := documentCell{id: tab.ID, box: b}
 		if !tab.NoClose && !tab.Disabled {

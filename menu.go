@@ -187,12 +187,12 @@ func (u *UI) MenuBar(id string, menus []MenuItem, style ...MenuStyle) {
 		}
 	}
 	r := dimension(s.Radius, u.Theme.Radius)
-	u.paintBox(b, paintOr(s.Background, Solid(u.Theme.Surface)), r)
+	u.paintBox(b, paintOr(s.Background, Solid(colorOr(u.Theme.Header, u.Theme.Surface))), r)
 	for j, item := range menus {
 		cell := cells[j]
 		c := colorOr(s.Text, u.Theme.Text)
 		if item.Disabled {
-			c = colorOr(s.DisabledText, u.Theme.Muted)
+			c = colorOr(s.DisabledText, u.Theme.disabledColor())
 		} else if active == j || contains(u.visible(cell), i.x, i.y) {
 			u.paintBox(cell, paintOr(s.HoverBackground, Solid(u.Theme.Hover)), r)
 			c = colorOr(s.HoverText, u.Theme.Accent)
@@ -347,7 +347,7 @@ func (u *UI) drawPopup() {
 		v.reveal(float32(m.index)*h, h)
 	}
 	m.scroll = v.offset
-	u.paintBox(m.box, paintOr(s.Background, Solid(u.Theme.Surface)), s.Radius)
+	u.paintBox(m.box, paintOr(s.Background, Solid(colorOr(u.Theme.Overlay, u.Theme.Surface))), s.Radius)
 	body := *u
 	body.view = v
 	for j := int(m.scroll / h); j < len(items); j++ {
@@ -359,7 +359,7 @@ func (u *UI) drawPopup() {
 		if item.Separator {
 			row.Y += h / 2
 			row.H = 1
-			body.fill(inset(row, 10), colorOr(s.Separator, u.Theme.Muted))
+			body.fill(inset(row, 10), colorOr(s.Separator, colorOr(u.Theme.Divider, u.Theme.Muted)))
 			continue
 		}
 		label := item.Label
@@ -371,7 +371,7 @@ func (u *UI) drawPopup() {
 		}
 		c := colorOr(s.Text, u.Theme.Text)
 		if item.Disabled {
-			c = colorOr(s.DisabledText, u.Theme.Muted)
+			c = colorOr(s.DisabledText, u.Theme.disabledColor())
 		} else if j == m.index || contains(body.visible(row), i.x, i.y) {
 			body.paintBox(row, paintOr(s.HoverBackground, Solid(u.Theme.Hover)), s.Radius)
 			c = colorOr(s.HoverText, u.Theme.Accent)

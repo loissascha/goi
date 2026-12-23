@@ -3,12 +3,52 @@
 package goi
 
 import (
+	"image/color"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/loissascha/goi/internal/render/software"
 )
+
+func TestRegionSurfaces(t *testing.T) {
+	var r *Renderer
+	var draft string
+	base := Dark()
+	if base.PanelColor() == base.Surface {
+		t.Fatal("panel and button have identical defaults")
+	}
+	base.Regions = &Regions{"custom": func(t Theme) Theme {
+		t.Panel, t.Raised, t.Sunken = Color{R: 220, A: 255}, Color{G: 220, A: 255}, Color{B: 220, A: 255}
+		t.Gap, t.Height = 0, 30
+		return t
+	}}
+	s, _ := widgetFrames(t, func(u *UI) {
+		r = u.r
+		u.Theme = base
+		u.Region("custom", func(v *UI) {
+			v.Panel(PanelStyle{Padding: 5}, func(b *UI) {
+				b.Button("inside", "")
+				b.TextField("field", "", &draft)
+			})
+		})
+		if u.Theme != base {
+			t.Fatal("theme escaped region")
+		}
+		u.Button("outside", "")
+	})
+	if len(s.targets) != 3 || s.targets[0].id != "inside" || s.targets[2].box.Y != 98 {
+		t.Fatal("region changed IDs or spacing", s.targets)
+	}
+	software.Rasterize(&r.commands.Frame)
+	img := r.commands.Frame.Pixels
+	local := base.Region("custom")
+	for y, want := range map[int]Color{22: local.Panel, 40: local.Raised, 70: local.Sunken, 110: base.Surface} {
+		if got := img.RGBAAt(60, y); got != color.RGBA(want) {
+			t.Errorf("y=%d: %v want %v", y, got, want)
+		}
+	}
+}
 
 func TestScopedStylesAndTypography(t *testing.T) {
 	var renderer *Renderer

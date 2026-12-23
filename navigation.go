@@ -158,7 +158,7 @@ func (u *UI) TabItems(id string, tabs []Tab, selected *int, style ...TabsStyle) 
 			u.fill(Rect{X: tab.X + 3, Y: tab.Y + tab.H - h, W: tab.W - 6, H: h}, colorOr(s.IndicatorColor, u.Theme.Accent))
 		}
 		if item.Disabled {
-			c = u.Theme.Muted
+			c = u.Theme.disabledColor()
 		}
 		u.iconLabel(cells[j].bounds(tab), item.Icon, item.Label, LabelStyle{Text: c, Align: s.Align, Ellipsis: true})
 	}

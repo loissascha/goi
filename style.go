@@ -121,7 +121,7 @@ func (u *UI) Disabled(disabled bool, layout func(*UI)) {
 		return
 	}
 	t := u.Theme
-	t.Text, t.Accent = t.Muted, t.Muted
+	t.Text, t.Accent = t.disabledColor(), t.disabledColor()
 	u.WithTheme(t, func(body *UI) {
 		body.disabled = true
 		// Isolate input while retaining the last scroll positions.
@@ -174,7 +174,7 @@ func (u *UI) surface(id string, b Rect, edit bool, s SurfaceStyle) (events []act
 	}
 	pressed = u.input.capture == id
 	hover = pressed || contains(box, u.input.x, u.input.y)
-	p := paintOr(s.Background, Solid(u.Theme.Surface))
+	p := paintOr(s.Background, Solid(colorOr(u.Theme.Raised, u.Theme.Surface)))
 	if hover {
 		p = paintOr(s.HoverBackground, Solid(u.Theme.Hover))
 	}
@@ -183,7 +183,7 @@ func (u *UI) surface(id string, b Rect, edit bool, s SurfaceStyle) (events []act
 	}
 	r := dimension(s.Radius, u.Theme.Radius)
 	u.paintBox(b, p, r)
-	u.border(b, r, s.BorderWidth, s.BorderColor)
+	u.border(b, r, dimension(s.BorderWidth, u.Theme.BorderWidth), colorOr(s.BorderColor, u.Theme.borderColor()))
 	u.styledFocusMark(id, b, s.FocusIndicator)
 	return u.input.actions[id], hover, pressed
 }

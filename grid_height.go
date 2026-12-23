@@ -193,7 +193,7 @@ func (u *UI) autoGridRow(items []CollectionItem, hits *collectionHits, s *Select
 			Focused: u.input.focus == v.id && s.Cursor == it.ID, Text: u.Theme.Text,
 			Hovered: contains(u.visible(b), u.input.x, u.input.y)}
 		if it.Disabled {
-			cell.Text = u.Theme.Muted
+			cell.Text = u.Theme.disabledColor()
 		} else if cell.Selected {
 			cell.Text = paint.SelectionText
 		}

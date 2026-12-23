@@ -28,6 +28,115 @@ Use `Options.Scale` for an extra zoom factor. `Options.Font` accepts font bytes 
 
 Use [NewTypeface, FontPicker and Theme.Typeface](widgets/studio.md#fontpicker) to switch fonts within a window. Set `theme.Typeface = primary.WithFallbacks(symbols, other)` to supply [additional glyphs](widgets/studio.md#font-fallback). Build the stack once before the frame loop.
 
+## Shared themes
+
+Run `go run ./examples/themes` to start the playground. Choose [Harbor](../examples/themes/harbor.toml), [Paper](../examples/themes/paper.toml) or High contrast. Change a swatch or metric and try the preview controls. Type `sidebar` into the region field to edit just the navigation area. Clear the field to edit the whole theme. **Reset** removes an individual override. The TOML tab accepts hand edits and keeps the last valid preview on errors. Visual edits rewrite TOML formatting and remove comments.
+
+Enter a name such as `Ocean` and choose **Save copy**. This creates `themes/Ocean.toml` under the Goi config directory. It refuses to overwrite an existing theme. Use **Load** with the name, or `go run ./examples/themes Ocean`, to reopen it. To select the theme for participating applications, put this line in `appearance.toml` alongside the `themes` directory:
+
+```toml
+theme = "Ocean"
+```
+
+The directory is `os.UserConfigDir()/goi`, normally `~/.config/goi` on Linux, respecting `XDG_CONFIG_HOME`. Names exclude the `.toml` extension and cannot contain path separators. The selector holds only the theme name. Each application owns its settings, layout and behavior.
+
+Run `go run ./examples/files` to see the selected theme. Applications opt in at startup:
+
+```go
+// import "github.com/loissascha/goi/theme"
+selected, err := theme.Global()
+if err != nil {
+    log.Print(err)
+}
+return goi.Run(goi.Options{Title: "Library", Theme: selected}, frame)
+```
+
+Missing `appearance.toml` returns `nil, nil`. Invalid settings or a missing selected file return a nil theme and an error. Passing nil keeps Goi's usual system appearance and touch sizing. Explicit themes supply their own metrics. Restart the application to pick up file changes.
+
+For a private look, use `theme.Parse(embeddedTOML)` or `theme.Load(path)` and pass the resulting `goi.Theme` by address. Neither reads the global selection. Applications can also use just the core Go API below. The TOML dependency is confined to the optional `theme` package.
+
+### Theme file
+
+```toml
+base = "dark"
+
+[colors]
+accent = "#78DFCA"
+panel = "#1D2D38"
+raised = "#34505E"
+sunken = "#14232C"
+
+[metrics]
+radius = 4
+row-height = 28
+
+[regions.sidebar.colors]
+background = "#14232C"
+selection = "#78DFCA"
+on-selection = "#12292A"
+
+[regions."library.preview".metrics]
+gap = 0
+```
+
+Start from `dark` (default), `light` or `high-contrast`. All other keys are optional. Both the root and every region accept the same `colors` and `metrics` tables. Use hex RGB or RGBA strings, including short forms; all-zero RGBA is reserved for inheritance. Unknown properties, invalid colors and out-of-range dimensions produce errors. Use the TOML tab for exact values outside the visual sliders' ranges.
+
+| Color keys | Where they apply |
+|---|---|
+| `background`, `surface`, `hover` | Window, base surfaces and hover fills |
+| `panel`, `raised`, `sunken` | Panels, interactive controls and text inputs. Panels default to the midpoint of background and surface. Raised inherits surface; sunken inherits raised. |
+| `overlay`, `header`, `sidebar` | Menus, modals and popovers; menu/table headers and the `header` and `toolbar` regions; the `sidebar` region |
+| `text`, `muted`, `disabled` | Primary, secondary and disabled text |
+| `accent`, `on-accent`, `focus` | Accent, primary button text and focus marks. Keyboard navigation retains its contrasting accessibility ring. |
+| `selection`, `on-selection` | Selected rows and their text in lists, trees, collections and tables. Text editing has its own `TextFieldStyle.Selection`. |
+| `border`, `divider` | Control outlines and separators |
+| `success`, `warning`, `danger` | Application feedback; danger also supplies destructive buttons and error labels |
+
+Metrics are logical units: `padding` (0–256), `gap` (0–128), `height` and `row-height` (8–256), `font-size` (6–128), `radius` (0–128), `border-width` (0–16). Choose heights that fit your font. `row-height` defaults to `height`; grid tiles keep independent sizing. Explicit widget styles take precedence, including the high-contrast base's outlined controls.
+
+## Named regions
+
+`UI.Region` applies the current theme's named override with the same layout and ID semantics as `WithTheme`. It adds no padding, clipping or background. Paint the local background explicitly where needed:
+
+```go
+ui.Region("sidebar", func(side *goi.UI) {
+    side.Panel(goi.PanelStyle{
+        Background: goi.Solid(side.Theme.Background),
+        Padding: side.Theme.Gap,
+    }, func(body *goi.UI) {
+        body.Button("home", "Home")
+    })
+})
+```
+
+Names are exact, case-sensitive strings. Quote names containing dots in TOML. Nested regions inherit the current values, including local Go changes. Unknown names inherit unchanged. `sidebar` uses `Theme.Sidebar` and `header`/`toolbar` use `Theme.Header` as local background and panel defaults when set. Explicit region overrides apply afterward. For a custom widget, `ui.Theme.ResolvedColors()` supplies a snapshot with palette fallbacks filled in. Keep the original theme for further inheritance.
+
+| Suggested name | Purpose |
+|---|---|
+| `toolbar` | Commands and navigation |
+| `sidebar` | Folders, bookmarks or other navigation |
+| `content` | Main working area |
+| `statusbar` | Status and summary information |
+| `header` | Window or section heading |
+| `inspector` | Properties or details pane |
+| `preview` | Secondary content preview |
+| `dialog` | Application-defined dialog content |
+
+The playground and file browser use the first four names. Applications choose which regions to expose; widgets do not infer them from layout. Document additional names alongside the application. For private Go overrides, assign the map once before opening a window:
+
+```go
+t := goi.Dark()
+t.Regions = &goi.Regions{
+    "library.preview": func(local goi.Theme) goi.Theme {
+        local.Gap = 2
+        local.Raised = local.Hover
+        return local
+    },
+}
+```
+
+`t.Region("library.preview")` returns the same local theme without laying out anything. Treat shared region maps and style sheets as immutable. Keep region functions cheap: they run during layout. The TOML loader parses colors and validates dimensions before rendering.
+
 ## Presets
 
 Presets return ordinary `LabelStyle` or `ButtonStyle` values using the current

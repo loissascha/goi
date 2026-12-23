@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/loissascha/goi"
+	"github.com/loissascha/goi/theme"
 )
 
 func icon(path string) *goi.Icon {
@@ -182,71 +183,85 @@ func (b *browser) frame(u *goi.UI) {
 			return
 		}
 	}
-	bar := u.Split(goi.Fixed(68), goi.Flex(1), goi.Fixed(234))
-	bar[0].Disabled(b.dir == b.root, func(v *goi.UI) {
-		if v.Button("up", "Up") {
-			b.open(filepath.Dir(b.dir))
-		}
+	var switchView bool
+	region(u, "toolbar", func(u *goi.UI) {
+		bar := u.Split(goi.Fixed(68), goi.Flex(1), goi.Fixed(234))
+		bar[0].Disabled(b.dir == b.root, func(v *goi.UI) {
+			if v.Button("up", "Up") {
+				b.open(filepath.Dir(b.dir))
+			}
+		})
+		bar[1].Label(b.dir, goi.LabelStyle{Ellipsis: true})
+		switchView = bar[2].Tabs("view", []string{"List", "Grid", "Details"}, &b.view)
 	})
-	bar[1].Label(b.dir, goi.LabelStyle{Ellipsis: true})
-	switchView := bar[2].Tabs("view", []string{"List", "Grid", "Details"}, &b.view)
 	h := max(260, u.AvailableHeight()-2*(u.Theme.Height+u.Theme.Gap))
 	cols := u.Split(goi.Fixed(224), goi.Flex(1))
-	left, right := cols[0], cols[1]
-	left.Label("Folders")
-	tree := left.TreeCollection("folders", b.tree, &b.directory, h*.48)
-	if tree.Toggled != "" {
-		b.expand(tree.Toggled)
-	}
-	if tree.Changed {
-		b.open(b.directory.Cursor)
-	} else if tree.Activated != "" {
-		b.open(tree.Activated)
-	}
-	left.Label("Bookmarks")
-	marks := left.ListCollection("marks", b.bookmarks, &b.marked, h*.52-u.Theme.Height-u.Theme.Gap,
-		goi.CollectionOptions{Multi: true, DragGroup: "paths", DropGroup: "paths", Layout: b.bookmarkRow})
-	b.bookmark(marks.Drop)
-	b.open(marks.Activated)
-	left.ContextMenu("marks", []goi.MenuItem{
-		{Label: "Rename bookmark", Disabled: len(b.marked.IDs) != 1, Action: func() {
-			if len(b.marked.IDs) == 1 {
-				if it := find(b.bookmarks, b.marked.IDs[0]); it != nil {
-					b.rename, b.draft = it.ID, it.Label
+	region(cols[0], "sidebar", func(left *goi.UI) {
+		left.Label("Folders")
+		tree := left.TreeCollection("folders", b.tree, &b.directory, h*.48)
+		if tree.Toggled != "" {
+			b.expand(tree.Toggled)
+		}
+		if tree.Changed {
+			b.open(b.directory.Cursor)
+		} else if tree.Activated != "" {
+			b.open(tree.Activated)
+		}
+		left.Label("Bookmarks")
+		marks := left.ListCollection("marks", b.bookmarks, &b.marked, h*.52-left.Theme.Height-left.Theme.Gap,
+			goi.CollectionOptions{Multi: true, DragGroup: "paths", DropGroup: "paths", Layout: b.bookmarkRow})
+		b.bookmark(marks.Drop)
+		b.open(marks.Activated)
+		left.ContextMenu("marks", []goi.MenuItem{
+			{Label: "Rename bookmark", Disabled: len(b.marked.IDs) != 1, Action: func() {
+				if len(b.marked.IDs) == 1 {
+					if it := find(b.bookmarks, b.marked.IDs[0]); it != nil {
+						b.rename, b.draft = it.ID, it.Label
+					}
 				}
+			}},
+			{Label: "Remove bookmarks", Disabled: len(b.marked.IDs) == 0, Action: func() {
+				b.bookmarks = slices.DeleteFunc(b.bookmarks, func(it goi.CollectionItem) bool { return b.marked.Contains(it.ID) })
+				b.marked.Set()
+			}},
+		})
+	})
+	region(cols[1], "content", func(right *goi.UI) {
+		right.TextField("filter", "Filter this folder", &b.filter, goi.TextFieldOptions{Clearable: true})
+		if right.State("filter").Changed {
+			b.filterItems()
+		}
+		o := goi.CollectionOptions{Multi: true, DragGroup: "paths"}
+		if switchView {
+			o.Reveal = b.selection.Cursor
+		}
+		var result goi.CollectionResult
+		right.Scope(b.dir, func(v *goi.UI) {
+			if b.view == 2 {
+				result = b.details.frame(v, b, h, o)
+				return
 			}
-		}},
-		{Label: "Remove bookmarks", Disabled: len(b.marked.IDs) == 0, Action: func() {
-			b.bookmarks = slices.DeleteFunc(b.bookmarks, func(it goi.CollectionItem) bool { return b.marked.Contains(it.ID) })
-			b.marked.Set()
-		}},
+			view := v.ListCollection
+			if b.view == 1 {
+				view = v.GridView
+			}
+			result = view("entries", b.shown, &b.selection, h, o)
+		})
+		b.open(result.Activated)
 	})
-	right.TextField("filter", "Filter this folder", &b.filter, goi.TextFieldOptions{Clearable: true})
-	if right.State("filter").Changed {
-		b.filterItems()
-	}
-	o := goi.CollectionOptions{Multi: true, DragGroup: "paths"}
-	if switchView {
-		o.Reveal = b.selection.Cursor
-	}
-	var result goi.CollectionResult
-	right.Scope(b.dir, func(v *goi.UI) {
-		if b.view == 2 {
-			result = b.details.frame(v, b, h, o)
-			return
+	region(u, "statusbar", func(u *goi.UI) {
+		if b.status != "" {
+			u.Label(b.status, goi.LabelStyle{Ellipsis: true})
+		} else {
+			u.Label(fmt.Sprintf("%d shown   /   %d selected      Drag to Bookmarks. Right-click a bookmark for actions.", len(b.shown), len(b.selection.IDs)))
 		}
-		view := v.ListCollection
-		if b.view == 1 {
-			view = v.GridView
-		}
-		result = view("entries", b.shown, &b.selection, h, o)
 	})
-	b.open(result.Activated)
-	if b.status != "" {
-		u.Label(b.status, goi.LabelStyle{Ellipsis: true})
-	} else {
-		u.Label(fmt.Sprintf("%d shown   /   %d selected      Drag to Bookmarks. Right-click a bookmark for actions.", len(b.shown), len(b.selection.IDs)))
-	}
+}
+
+func region(u *goi.UI, name string, layout func(*goi.UI)) {
+	u.Region(name, func(v *goi.UI) {
+		v.Panel(goi.PanelStyle{Background: goi.Solid(v.Theme.Background)}, layout)
+	})
 }
 
 func (b *browser) bookmarkRow(u *goi.UI, c goi.CollectionCell) {
@@ -293,7 +308,11 @@ func main() {
 		log.Fatalf("Cannot browse %s: %s", root, b.status)
 	}
 	b.expand(root)
-	if err := goi.Run(goi.Options{Title: "Goi files", Width: 960, Height: 640, MinWidth: 560, MinHeight: 420}, b.frame); err != nil {
+	t, err := theme.Global()
+	if err != nil {
+		log.Print(err)
+	}
+	if err := goi.Run(goi.Options{Theme: t, Title: "Goi files", Width: 960, Height: 640, MinWidth: 560, MinHeight: 420}, b.frame); err != nil {
 		log.Fatal(err)
 	}
 }

@@ -99,6 +99,7 @@ func (u *UI) Modal(id string, open *bool, o ModalOptions, layout func(*UI)) {
 		body.w, body.Width = w, w
 		i.modalBox = Rect{X: body.x, Y: body.y, W: w, H: h}
 		panel := o.Panel
+		panel.Background = paintOr(panel.Background, Solid(colorOr(theme.Overlay, theme.Surface)))
 		panel.Radius = dimension(panel.Radius, theme.Radius)
 		panel.Padding = dimension(panel.Padding, theme.Padding)
 		panel.MinHeight = h

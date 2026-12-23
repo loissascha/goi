@@ -33,4 +33,4 @@ Panels can nest inside other panels, [columns](columns.md) and [scroll areas](sc
 - `Padding` adds space on all sides of the contents. It defaults to zero.
 - `Radius` rounds the background and border. It defaults to zero and does not clip children.
 - Set `BorderColor` and a positive `BorderWidth` to draw a border. The default width is zero. The border draws inside the panel over its contents without changing layout. Use padding to keep widgets clear of the border and corners.
-- `Background` defaults to `Theme.Surface`. Choose a [solid color, gradient or image](images.md#window-backgrounds), or use `goi.Solid(goi.Color{})` for a transparent group.
+- `Background` defaults to `Theme.PanelColor()`, the explicit panel fill or the midpoint between window and control surfaces. Choose a [solid color, gradient or image](images.md#window-backgrounds), or use `goi.Solid(goi.Color{})` for a transparent group.

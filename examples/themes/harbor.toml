@@ -1,0 +1,38 @@
+base = "dark"
+
+[colors]
+background = "#121E26"
+panel = "#1D2D38"
+surface = "#273C48"
+raised = "#34505E"
+sunken = "#14232C"
+hover = "#416271"
+accent = "#78DFCA"
+text = "#EFF7F8"
+muted = "#B1C9D0"
+header = "#203540"
+sidebar = "#192A33"
+border = "#496470"
+divider = "#39535E"
+selection = "#275B5A"
+on-selection = "#D0FFF4"
+focus = "#FFD18D"
+
+[metrics]
+radius = 8
+gap = 8
+height = 36
+row-height = 32
+padding = 16
+font-size = 15
+
+[regions.sidebar.colors]
+surface = "#192A33"
+selection = "#78DFCA"
+on-selection = "#12292A"
+
+[regions.toolbar.metrics]
+height = 32
+
+[regions.statusbar.colors]
+text = "#A5CAD5"
