@@ -75,6 +75,79 @@ func TestDPadSpatialFocus(t *testing.T) {
 	}
 }
 
+func TestDPadTabs(t *testing.T) {
+	page := 1
+	var changed, profile bool
+	s, draw := widgetFrames(t, func(u *UI) {
+		c := u.Columns(3)
+		c[0].Button("logo", "Logo")
+		changed = c[1].Tabs("pages", []string{"A", "B", "C"}, &page)
+		profile = c[2].Button("profile", "Profile")
+		u.Button("content", "Content")
+	})
+	in := s.backendInput()
+	check := func(focus string, index, active int, change bool, keys ...key) {
+		t.Helper()
+		for _, k := range keys {
+			in.DPad(k, 300)
+		}
+		draw()
+		if s.focus != focus || page != active || changed != change ||
+			index >= 0 && (s.remoteTabID != focus || s.remoteTabIndex != index) {
+			t.Fatalf("focus %q, browsing %q[%d], page %d, changed %v", s.focus, s.remoteTabID, s.remoteTabIndex, page, changed)
+		}
+	}
+	check("logo", -1, 1, false, keyNone)
+	check("pages", 0, 1, false, keyRight)
+	check("pages", 2, 1, false, keyRight, keyRight)
+	check("profile", -1, 1, false, keyRight, keyEnter)
+	if !profile {
+		t.Fatal("Select did not reach Profile")
+	}
+	check("pages", 2, 1, false, keyLeft)
+	check("pages", 1, 2, true, keyEnter, keyLeft)
+	check("content", -1, 2, false, keyDown)
+	check("pages", 2, 2, false, keyUp)
+	check("logo", -1, 2, false, keyLeft, keyLeft, keyLeft)
+	check("pages", 2, 1, true, keyRight, keyRight, keyEnter, keyRight)
+	in.Key(keyRight, false)
+	draw()
+	if page != 2 || !changed {
+		t.Fatal("keyboard arrow should immediately activate the next page")
+	}
+	box := s.targets[1].tabs[0].box
+	s.button(box.X+5, box.Y+5, true)
+	s.button(box.X+5, box.Y+5, false)
+	draw()
+	if page != 0 || !changed {
+		t.Fatal("one click should activate the tab")
+	}
+}
+
+func TestDPadTabItemsRTL(t *testing.T) {
+	page := 0
+	tabs := []Tab{{Label: "A"}, {Label: "B", Disabled: true}, {Label: "C"}}
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.Direction = RightToLeft
+		u.TabItems("pages", tabs, &page)
+	})
+	in := s.backendInput()
+	in.DPad(keyNone, 300)
+	draw()
+	in.DPad(keyLeft, 300)
+	in.DPad(keyLeft, 300) // No neighbor: stay at the visual left edge.
+	draw()
+	if page != 0 || s.remoteTabIndex != 2 {
+		t.Fatal(page, s.remoteTabIndex)
+	}
+	in.DPad(keyEnter, 300)
+	tabs[2].Disabled = true
+	draw()
+	if page != 0 || s.remoteTabIndex != 0 {
+		t.Fatal("disabled before activation", page, s.remoteTabIndex)
+	}
+}
+
 func TestDPadEditorSliderAndBack(t *testing.T) {
 	var text string
 	var level float32

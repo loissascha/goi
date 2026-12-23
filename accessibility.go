@@ -41,6 +41,9 @@ func HighContrast() Theme {
 // strokes so the indicator survives both light and dark application content.
 func (u *UI) drawFocusRing() {
 	i := u.input
+	if !i.remoteFocus || i.remoteTabID != i.focus {
+		i.remoteTabID = ""
+	}
 	if i.focus == "" || !(i.keyboardFocus || u.accessibility.AlwaysShowFocus) {
 		return
 	}
@@ -50,6 +53,11 @@ func (u *UI) drawFocusRing() {
 			continue
 		}
 		b := intersectRect(t.box, Rect{W: u.windowWidth, H: u.Height})
+		if i.remoteFocus && len(t.tabs) > 0 {
+			tab := t.tabs[i.tabPosition(*t)]
+			i.remoteTabID, i.remoteTabIndex = t.id, tab.index
+			b = intersectRect(b, tab.box)
+		}
 		if b.W < 4 || b.H < 4 {
 			return
 		}

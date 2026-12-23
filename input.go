@@ -39,6 +39,7 @@ type target struct {
 	preview     *viewerPreview
 	indent      bool
 	documents   *documentStrip
+	tabs        []remoteTab // enabled tabs in visual left-to-right order
 	rangeSlider bool
 	collection  *collectionHits
 	skipTab     bool
@@ -70,6 +71,7 @@ type action struct {
 	double, right                      bool
 	key                                key
 	dpad                               bool
+	tabIndex                           int
 	text                               string
 	click, drag                        bool
 	press, shift                       bool
@@ -81,6 +83,8 @@ type input struct {
 	clock                    *time.Time // fixed per headless window; nil uses the desktop clock
 	keyboardFocus            bool
 	remoteFocus              bool // browse controls without opening the soft keyboard
+	remoteTabID              string
+	remoteTabIndex           int
 	tabResume                string
 	textClicks               clickSequence
 	textDrag                 textDrag

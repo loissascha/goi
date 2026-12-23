@@ -1,6 +1,9 @@
 package goi
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 type Tab struct {
 	Label    string
@@ -18,7 +21,8 @@ type TabsStyle struct {
 }
 
 // Tabs draws one focusable tab strip and reports a change of selection.
-// Render the selected page after calling Tabs. Left and Right wrap around.
+// Render the selected page after calling Tabs. Keyboard arrows select and wrap.
+// D-pad Left/Right browse without wrapping; Select activates the focused tab.
 func (u *UI) Tabs(id string, labels []string, selected *int, style ...TabsStyle) bool {
 	tabs := make([]Tab, len(labels))
 	for i, label := range labels {
@@ -74,7 +78,14 @@ func (u *UI) TabItems(id string, tabs []Tab, selected *int, style ...TabsStyle) 
 	}
 	*selected = find(min(n-1, max(0, before)), 1)
 	for _, e := range u.input.actions[id] {
+		if !e.dpad && u.input.remoteTabID == id && (e.click || e.key != keyNone) {
+			u.input.remoteTabID = ""
+		}
 		switch {
+		case e.dpad && e.key == keyEnter:
+			if j := e.tabIndex; j >= 0 && j < n && !tabs[j].Disabled {
+				*selected = j
+			}
 		case e.click && contains(b, e.x, e.y):
 			for j, c := range cells {
 				if !tabs[j].Disabled && e.x >= c.x && e.x < c.x+c.width {
@@ -100,6 +111,10 @@ func (u *UI) TabItems(id string, tabs []Tab, selected *int, style ...TabsStyle) 
 	if s.Align == AlignDefault {
 		s.Align = AlignCenter
 	}
+	var enabled []remoteTab
+	if !u.disabled {
+		enabled = make([]remoteTab, 0, n)
+	}
 	for j, item := range tabs {
 		tab := Rect{X: cells[j].x, Y: b.Y, W: cells[j].width, H: b.H}
 		c := colorOr(s.Text, u.Theme.Muted)
@@ -114,7 +129,19 @@ func (u *UI) TabItems(id string, tabs []Tab, selected *int, style ...TabsStyle) 
 			u.paintBox(tab, s.HoverBackground, r)
 			c = colorOr(s.HoverText, u.Theme.Accent)
 		}
+		if !u.disabled && !item.Disabled {
+			// Keep the selection underline visible below the remote outline.
+			box := tab
+			box.H -= min(tab.H/3, dimension(s.IndicatorWidth, 3))
+			enabled = append(enabled, remoteTab{index: j, box: box, selected: j == *selected})
+		}
 		u.iconLabel(cells[j].bounds(tab), item.Icon, item.Label, LabelStyle{Text: c, Align: s.Align, Ellipsis: true})
+	}
+	if !u.disabled {
+		if u.Direction == RightToLeft {
+			slices.Reverse(enabled)
+		}
+		u.targets[len(u.targets)-1].tabs = enabled
 	}
 	u.focusMark(id, b)
 	return u.markChanged(id, *selected != before)

@@ -1,5 +1,46 @@
 package goi
 
+type remoteTab struct {
+	index    int
+	box      Rect
+	selected bool
+}
+
+// Fall back to the active page on vertical entry or if the browsed tab vanished.
+func (i *input) tabPosition(t target) int {
+	pos := 0
+	for j, tab := range t.tabs {
+		if i.remoteTabID == t.id && i.remoteTabIndex == tab.index {
+			return j
+		}
+		if tab.selected {
+			pos = j
+		}
+	}
+	return pos
+}
+
+func (s *windowState) moveRemoteFocus(from target, k key, height float32) {
+	next := directionalStop(s.targets, from, k)
+	if next != from.id {
+		s.remoteTabID = ""
+		if k == keyLeft || k == keyRight {
+			for _, t := range s.targets {
+				if t.id == next && len(t.tabs) > 0 {
+					pos := 0
+					if k == keyLeft {
+						pos = len(t.tabs) - 1
+					}
+					s.remoteTabID, s.remoteTabIndex = next, t.tabs[pos].index
+					break
+				}
+			}
+		}
+	}
+	s.focus = next
+	s.revealFocus(height)
+}
+
 // Remote navigation uses the active layer's last layout, just like Tab.
 // Focus on a text field is separate from entering it with Select.
 func (s *windowState) dpad(k key, height float32) {
@@ -23,6 +64,24 @@ func (s *windowState) dpad(k key, height float32) {
 			s.send(t.id, action{key: k, dpad: true})
 			return
 		}
+		horizontal := k == keyLeft || k == keyRight
+		if len(t.tabs) > 0 && (horizontal || k == keyEnter) {
+			pos := s.tabPosition(t)
+			if k == keyEnter {
+				// Snapshot the choice: more directions may arrive before draw.
+				s.send(t.id, action{key: k, dpad: true, tabIndex: t.tabs[pos].index})
+				return
+			}
+			if k == keyLeft {
+				pos--
+			} else {
+				pos++
+			}
+			if pos >= 0 && pos < len(t.tabs) {
+				s.remoteTabID, s.remoteTabIndex = t.id, t.tabs[pos].index
+				return
+			}
+		}
 		if k == keyEnter {
 			if t.edit {
 				s.remoteFocus = false
@@ -33,13 +92,11 @@ func (s *windowState) dpad(k key, height float32) {
 		}
 		// Keep the slider's own axis for adjustments. The other axis
 		// navigates out, even when the value is at a limit.
-		horizontal := k == keyLeft || k == keyRight
 		if t.slider && horizontal != (t.canvas.Cursor == CursorResizeVertical) {
 			s.send(t.id, action{key: k})
 			return
 		}
-		s.focus = directionalStop(s.targets, t, k)
-		s.revealFocus(height)
+		s.moveRemoteFocus(t, k, height)
 		return
 	}
 	s.focus = nextTabStop(s.targets, "", false)
