@@ -27,9 +27,11 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 	if grid {
 		minWidth := positive(o.MinCellWidth, 120)
 		cols = max(1, int(box.W/minWidth))
-		// If the full width overflows, reserving a gutter can only add rows.
-		v.measure(float32((r.len()+cols-1)/cols) * h)
-		cols = max(1, int(v.contentWidth()/minWidth))
+		// Probe for overflow without clamping the offset. The scrollbar
+		// can remove a column and put the last rows beyond this estimate.
+		if v.showScrollbar(float32((r.len()+cols-1)/cols)*h > box.H) {
+			cols = max(1, int((box.W-v.bar.Width)/minWidth))
+		}
 	}
 	v.measure(float32((r.len()+cols-1)/cols) * h)
 	hits := &collectionHits{local: local, grid: grid, drag: o.DragGroup, drop: o.DropGroup}

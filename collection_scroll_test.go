@@ -33,6 +33,35 @@ func TestTreeBufferReuse(t *testing.T) {
 	}
 }
 
+func TestGridWheelAcrossScrollbarReflow(t *testing.T) {
+	// Three columns fit before reserving the scrollbar, only two after.
+	items := testItems(12)
+	var sel Selection
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.GridView("g", items, &sel, 100, CollectionOptions{
+			MinCellWidth: 120, Style: ListStyle{RowHeight: 50},
+		})
+	})
+	s.motion(35, 40)
+	for step := 1; step <= 8; step++ {
+		s.wheel(25)
+		draw()
+		if got := s.views[0].offset; got != float32(step*25) {
+			t.Fatalf("step %d: offset %v, want %d", step, got, step*25)
+		}
+	}
+	draw()
+	cells := s.collectionAt("g").cells
+	if cells[len(cells)-1].id != "item11" {
+		t.Fatal("last row disappeared on redraw")
+	}
+	s.wheel(-25)
+	draw()
+	if got := s.views[0].offset; got != 175 {
+		t.Fatalf("reverse wheel: offset %v, want 175", got)
+	}
+}
+
 func TestGridDragSelectionIndex(t *testing.T) {
 	items := testItems(100000)
 	items[5].Disabled = true

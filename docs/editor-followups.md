@@ -2,6 +2,10 @@
 
 Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5b` (v1.1.1 plus one commit). See [application guide](guide.md) for available APIs. Check off work only with evidence. Pici is a separate application; its tests and workaround removals have **not** been verified here.
 
+## Grid scrolling
+
+- [x] 2026-12-23, Linux headless software: scroll a 12-item `GridView` two rows high at a width where the scrollbar reduces three columns to two. The fifth 25-unit wheel step stalled at 100 instead of reaching 125. `TestGridWheelAcrossScrollbarReflow` failed before the fix and now checks scrolling to the last row, redrawing and reversing direction. Physical mouse feel remains unverified. No application workaround removed.
+
 ## Pointer focus
 
 - [x] 2026-12-23, Linux headless software: Tab into a three-page `Tabs` strip and press Right. The outline previously covered the entire strip. `TestTabFocusPixels` checks individual outlines, custom highlights, D-pad browsing, the active underline and `AlwaysShowFocus`. Physical TV verification remains open below. No application workaround removed.
