@@ -101,4 +101,32 @@ func TestGlobal(t *testing.T) {
 	if th, err := Global(); th != nil || err == nil {
 		t.Fatal("invalid selector")
 	}
+	write(filepath.Join(dir, "themes", "Night.toml"), `base = "dark"`)
+	light, dark := goi.Light(), goi.Dark()
+	for _, tc := range []struct {
+		settings    string
+		light, dark *goi.Theme
+	}{
+		{"theme_light = 'Ocean blue'\ntheme_dark = 'Night'", &light, &dark},
+		{"theme = 'Ocean blue'\ntheme_dark = 'Night'", &light, &dark},
+		{"theme = 'Night'\ntheme_light = 'Ocean blue'", &light, &dark},
+		{"theme_light = 'Ocean blue'", &light, nil},
+		{"theme_dark = 'Night'", nil, &dark},
+	} {
+		write(config, tc.settings)
+		for mode, want := range map[bool]*goi.Theme{false: tc.light, true: tc.dark} {
+			got, err := global(func() bool { return mode })
+			if err != nil || (got == nil) != (want == nil) || got != nil && *got != *want {
+				t.Errorf("%s (dark=%t): got %v, %v; want %v", tc.settings, mode, got, err, want)
+			}
+		}
+	}
+	write(config, `theme = "Night"`)
+	if _, err := global(func() bool { t.Fatal("fixed theme queried OS"); return false }); err != nil {
+		t.Fatal(err)
+	}
+	write(config, "theme = 'Night'\ntheme_light = 'Missing'")
+	if _, err := global(func() bool { return false }); err == nil {
+		t.Fatal("missing selected override should report an error")
+	}
 }

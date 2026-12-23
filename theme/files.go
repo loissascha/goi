@@ -1,6 +1,7 @@
 package theme
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -45,10 +46,15 @@ func Load(path string) (goi.Theme, error) {
 	return t, nil
 }
 
-// Global reads appearance.toml and the named theme once. A missing selector
-// returns nil, nil so Options.Theme keeps its system and touch defaults.
+// Global reads appearance.toml once. The OS preference selects theme_dark
+// or theme_light when present, falling back to theme. A missing selector or
+// unconfigured mode returns nil, nil to keep the system and touch defaults.
 // Errors also return a nil theme; callers can log and continue.
 func Global() (*goi.Theme, error) {
+	return global(goi.PrefersDark)
+}
+
+func global(prefersDark func() bool) (*goi.Theme, error) {
 	dir, err := Dir()
 	if err != nil {
 		return nil, err
@@ -63,11 +69,26 @@ func Global() (*goi.Theme, error) {
 	}
 	var config struct {
 		Theme string `toml:"theme"`
+		Light string `toml:"theme_light"`
+		Dark  string `toml:"theme_dark"`
 	}
 	if err := decode(data, &config); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	file, err := Path(config.Theme)
+	name := config.Theme
+	if config.Light != "" || config.Dark != "" {
+		override := config.Light
+		if prefersDark() {
+			override = config.Dark
+		}
+		name = cmp.Or(override, name)
+		if name == "" {
+			return nil, nil
+		}
+	} else if name == "" {
+		return nil, fmt.Errorf("%s: expected theme, theme_light or theme_dark", path)
+	}
+	file, err := Path(name)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}

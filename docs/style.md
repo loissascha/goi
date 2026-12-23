@@ -38,7 +38,16 @@ Enter a name such as `Ocean` and choose **Save copy**. This creates `themes/Ocea
 theme = "Ocean"
 ```
 
-The directory is `os.UserConfigDir()/goi`, normally `~/.config/goi` on Linux, respecting `XDG_CONFIG_HOME`. Names exclude the `.toml` extension and cannot contain path separators. The selector holds only the theme name. Each application owns its settings, layout and behavior.
+For automatic selection at startup, install both themes and use:
+
+```toml
+theme_light = "Paper"
+theme_dark = "Harbor"
+```
+
+`theme.Global()` uses `goi.PrefersDark()` when either override is set. The matching override wins. If omitted, `theme` supplies the fallback, so `theme = "Paper"` plus `theme_dark = "Harbor"` also works. A mode with neither a matching override nor a fallback uses Goi's built-in appearance. Only the selected file is loaded. A fixed `theme` alone skips the OS lookup. Open windows keep their theme until restart.
+
+The directory is `os.UserConfigDir()/goi`, normally `~/.config/goi` on Linux, respecting `XDG_CONFIG_HOME`. Names exclude the `.toml` extension and cannot contain path separators. Each application owns its settings, layout and behavior.
 
 Run `go run ./examples/files` to see the selected theme. Applications opt in at startup:
 
