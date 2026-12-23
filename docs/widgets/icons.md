@@ -1,6 +1,86 @@
-# SVG icons
+# Widget icons
 
 [Widgets](README.md) · [Label](label.md) · [Button](button.md) · [Canvas](canvas.md)
+
+## System and file icons
+
+Import `github.com/loissascha/goi/icons`. Construct a set before `goi.Run`.
+Use `Preview` in a frame, including on-demand windows:
+
+```go
+set := icons.Global()
+err := goi.Run(goi.Options{Title: "Files", OnDemand: true}, func(u *goi.UI) {
+    result := set.Preview(icons.Request{
+        Name: icons.Folder, Size: 24, Scale: u.Scale(),
+    }, u.Waker())
+    u.IconLabel(result.Icon, "Projects", goi.LabelStyle{IconSize: 24})
+})
+```
+
+`Preview` immediately supplies a Lucide placeholder on a miss. The set
+coalesces duplicate requests, processes up to 128 queued keys on a worker
+and wakes interested windows. Query again on redraw. `Pending` distinguishes
+loading from a final fallback; `Source` reports the provider or theme.
+For long lists use `CollectionOptions.Icon` as in [files](../../examples/files/main.go).
+It runs for visible cells, preserves explicit thumbnails and leaves the model
+unchanged. Set `Directory` for known folders. Supply only trusted local paths
+or Android content URIs in `Path`. Use `MIME` for browser picks and other
+virtual documents. File icons do not decode document thumbnails.
+
+`Resolve` and these convenience methods can perform I/O. Use them during
+setup or on workers:
+
+```go
+folder := set.Lookup(icons.Folder, 24)
+pdf := set.FileType("application/pdf", 32) // also accepts ".pdf"
+file := set.File(path, 32)
+app := set.Application(id, 48)
+disk := set.Volume(mount, 48)
+place := set.SpecialFolder(directory, 32)
+```
+
+`System()` uses the platform provider. `Lucide()` always uses embedded
+artwork. `Open("MyIcons")` selects an installed freedesktop theme.
+`Names()` lists portable names. `Themes()` enumerates indexed themes.
+`Global()` reads `appearance.toml` beside the `themes` directory:
+
+```toml
+icons = "system"
+icons_light = "MyIcons"
+icons_dark = "lucide"
+```
+
+All three keys are optional. A matching light/dark setting wins, followed
+by `icons`, the selected theme document's `icons` recommendation, then
+system defaults. The Icons tab in `goi-theme` previews, filters and sets
+recommendations. `theme.Global()` works independently. Call `set.Reload()`
+outside layout and request a redraw after changing preferences or assets.
+
+Install trusted themes under `<goi config>/icons/MyIcons/index.theme`.
+The loader searches indexed fixed, threshold and scalable directories by
+physical size (logical size × scale, capped at 512), follows inheritance
+and checks hicolor. PNG and SVG are supported. Symbolic variants use
+the widget tint. Missing artwork falls back to Lucide.
+
+* Linux checks KDE, GTK or portal settings, XDG theme directories, desktop
+  entries and MIME mappings. On amd64/arm64, optional librsvg handles
+  fixed-color SVG artwork; other SVGs use Goi's portable subset.
+* Windows uses Shell stock and file icons and Segoe Fluent/MDL2 glyphs.
+  Supply an executable path for applications.
+* macOS uses NSWorkspace (including bundle IDs) and SF Symbols.
+  iOS uses SF Symbols where available.
+* Android uses framework drawables, package names, MIME handlers and
+  document provider icons subject to visibility and URI permissions.
+  Rebuild with `goi-android` to include the bridge.
+* Web and builds without a native provider use bundled symbols by default.
+
+## Raster artwork
+
+`icon, err := goi.NewImageIcon(img)` snapshots a nonempty `image.Image`
+up to 4096 pixels per side. Auto and Original preserve colors. Monochrome
+tints its alpha mask. `icon.Symbolic()` makes that the default for a copy.
+
+## SVG artwork
 
 Import `_ "embed"` and put an SVG file next to your Go source. Parse it once
 before calling `goi.Run`, then reuse the icon in every frame.

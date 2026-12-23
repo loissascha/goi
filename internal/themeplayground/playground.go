@@ -20,6 +20,7 @@ var harbor string
 var paper string
 
 type playground struct {
+	browser                       iconBrowser
 	doc                           theme.Document
 	preview                       goi.Theme
 	source, name, region, message string
@@ -112,12 +113,14 @@ func (p *playground) controls(u *goi.UI) {
 			p.message = err.Error()
 		}
 	}
-	u.Tabs("tools", []string{"Colors", "Metrics", "TOML"}, &p.tab)
+	u.Tabs("tools", []string{"Colors", "Metrics", "TOML", "Icons"}, &p.tab)
 	h := max(180, u.AvailableHeight()-106)
 	if p.tab == 2 {
 		if u.TextArea("source", "base = \"dark\"", &p.source, h, goi.TextAreaOptions{LineNumbers: true, Indent: 2}) {
 			p.edit(p.source)
 		}
+	} else if p.tab == 3 && p.invalid == nil {
+		p.browser.controls(u, p)
 	} else if p.invalid == nil {
 		u.TextField("region", "Region name · blank edits whole theme", &p.region)
 		u.ScrollArea("properties", h-u.Theme.Height-u.Theme.Gap, nil, p.properties)
@@ -271,6 +274,11 @@ func (p *playground) frame(u *goi.UI) {
 	cols := u.Split(goi.Fixed(398), goi.Flex(1))
 	p.controls(cols[0])
 	v := cols[1]
+	if p.tab == 3 && p.invalid == nil && p.browser.set != nil {
+		v.Label("Icon browser", v.HeadingStyle())
+		v.WithTheme(p.preview, p.browser.preview)
+		return
+	}
 	v.Label("Live preview", v.HeadingStyle())
 	h := max(300, v.AvailableHeight())
 	v.WithTheme(p.preview, func(b *goi.UI) {
@@ -283,6 +291,7 @@ func (p *playground) frame(u *goi.UI) {
 // Run starts the desktop theme editor.
 func Run() {
 	p := playground{name: "My theme", enabled: true, zoom: .65}
+	p.browser.init()
 	p.edit(harbor)
 	if len(os.Args) > 1 {
 		p.name = os.Args[1]

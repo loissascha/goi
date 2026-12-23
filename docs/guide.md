@@ -20,7 +20,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Build an app | [Frames and state](app.md), [widget IDs and keyboard input](app.md#controls-and-layout), [responsive layouts](layout.md), [panels](widgets/panel.md) |
 | Fit controls to their contents | [Dynamic rows and columns](layout.md#content-sizing), [align a stack with Box](layout.md#aligning-a-stack-with-box) |
 | Navigate with a remote | [Tab focus and activation](widgets/tabs.md#keyboard-and-d-pad-focus), [grid navigation](widgets/collections.md), [Android TV launcher and controls](android.md#android-tv-and-remote-navigation) |
-| Display icons and photos | [SVG colors and Lucide icons](widgets/icons.md), [image sampling](widgets/images.md#display-a-picture), [decode thumbnails in the background](widgets/images.md#loading-thumbnails-in-a-worker) |
+| Display icons and photos | [System, file, raster and SVG icons](widgets/icons.md), [image sampling](widgets/images.md#display-a-picture), [decode thumbnails in the background](widgets/images.md#loading-thumbnails-in-a-worker) |
 | Share a document between windows | [WindowGroup, focus, redraw and close requests](multiple-windows.md), [postcard editor and preview](../examples/windows/main.go) |
 | Arrange detachable tools | [DockSpace, tab groups and saved layouts](widgets/docking.md), [High country print studio](../examples/docking/main.go) |
 | Build reusable controls | [Local IDs, widget state and focus](widgets/widget.md), [custom widgets](widgets/widget.md#custom-widgets) |

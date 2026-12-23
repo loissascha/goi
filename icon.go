@@ -5,24 +5,58 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	"math"
 	"slices"
+	"sync"
 
 	"github.com/srwiley/oksvg"
 	"github.com/srwiley/rasterx"
 )
 
-// Icon is a reusable SVG. Create it once outside the frame callback.
+// Icon is a reusable SVG or raster image. Create it outside the frame callback.
 type Icon struct {
+	raster         *image.NRGBA
+	silhouette     func() *image.NRGBA
+	symbolic       bool
 	svg            *oksvg.SvgIcon
 	themed         []svgPaint
 	gradientSource []byte
 	maskOnly       bool
 }
 
+// NewImageIcon snapshots a raster icon. Auto and Original preserve its colors.
+func NewImageIcon(src image.Image) (*Icon, error) {
+	if src == nil || src.Bounds().Empty() || src.Bounds().Dx() > 4096 || src.Bounds().Dy() > 4096 {
+		return nil, fmt.Errorf("goi: expected an icon between 1 and 4096 pixels per side")
+	}
+	b := src.Bounds()
+	img := image.NewNRGBA(image.Rectangle{Max: b.Size()})
+	draw.Draw(img, img.Bounds(), src, b.Min, draw.Src)
+	return &Icon{raster: img, silhouette: sync.OnceValue(func() *image.NRGBA {
+		m := image.NewNRGBA(img.Bounds())
+		for i := 0; i < len(m.Pix); i += 4 {
+			m.Pix[i], m.Pix[i+1], m.Pix[i+2], m.Pix[i+3] = 255, 255, 255, img.Pix[i+3]
+		}
+		return m
+	})}, nil
+}
+
+// Symbolic returns a copy whose automatic mode tints the whole silhouette.
+func (i *Icon) Symbolic() *Icon {
+	if i == nil {
+		return nil
+	}
+	copy := *i
+	copy.symbolic = true
+	return &copy
+}
+
+func (i *Icon) valid() bool { return i != nil && (i.svg != nil || i.raster != nil) }
+
 type svgPaint struct{ fill, stroke bool }
 
-// IconMode controls how SVG paints respond to a widget's tint.
+// IconMode controls how SVG and raster icons respond to a widget's tint.
 type IconMode uint8
 
 const (
@@ -129,11 +163,23 @@ func (u *UI) DrawIcon(icon *Icon, b Rect, tint Color) error {
 }
 
 func (u *UI) drawIcon(icon *Icon, b Rect, tint Color, mode IconMode) error {
-	if !u.canDraw() || icon == nil || icon.svg == nil || b.W <= 0 || b.H <= 0 {
+	if !u.canDraw() || !icon.valid() || b.W <= 0 || b.H <= 0 {
 		return nil
 	}
 	side := min(b.W, b.H)
 	dst := Rect{X: b.X + (b.W-side)/2, Y: b.Y + (b.H-side)/2, W: side, H: side}
+	if mode == IconAuto && icon.symbolic {
+		mode = IconMonochrome
+	}
+	if icon.raster != nil {
+		if mode == IconMonochrome {
+			if tint.A == 0 {
+				return nil
+			}
+			return u.drawTintedImage(icon.silhouette(), dst, ImageOptions{Fit: ImageContain, Tint: tint})
+		}
+		return u.DrawImageLinear(icon.raster, dst, ImageContain)
+	}
 	if mode == IconOriginal || (mode == IconAuto && len(icon.themed) == 0 && icon.gradientSource == nil) {
 		tint = Color{A: 255}
 	}
@@ -153,6 +199,14 @@ func (u *UI) drawIcon(icon *Icon, b Rect, tint Color, mode IconMode) error {
 	key := iconKey{icon, size}
 	t := u.font.icons[key]
 	if t == nil {
+		// Defer destruction until all draws for this frame have completed.
+		if len(u.font.icons) >= 512 {
+			for k, old := range u.font.icons {
+				u.font.transient = append(u.font.transient, old)
+				delete(u.font.icons, k)
+				break
+			}
+		}
 		var err error
 		t, err = newGlyphTexture(u.r, size, size, icon.mask(size))
 		if err != nil {
@@ -235,7 +289,7 @@ func (u *UI) iconLabel(b Rect, icon *Icon, text string, s LabelStyle) {
 		return
 	}
 	c := colorOr(s.Text, u.Theme.Text)
-	if icon != nil && icon.svg != nil {
+	if icon.valid() {
 		size := min(positive(s.IconSize, u.Theme.FontSize), b.H, b.W)
 		gap := dimension(s.IconGap, u.Theme.Gap)
 		width := float32(0)

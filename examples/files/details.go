@@ -63,7 +63,7 @@ func (d *fileDetails) frame(u *goi.UI, b *browser, h float32, o goi.CollectionOp
 	if d.columns == nil {
 		d.columns = []goi.GridColumn{
 			{ID: "name", Title: "Name", Width: 230, Sortable: true, Layout: func(v *goi.UI, c goi.GridCell) {
-				v.IconLabel(c.Item.Icon, c.Text, goi.LabelStyle{Height: v.AvailableHeight(), Ellipsis: true})
+				v.IconLabel(b.rowIcon(c.Item), c.Text, goi.LabelStyle{Height: v.AvailableHeight(), Ellipsis: true})
 			}},
 			{ID: "type", Title: "Kind", Width: 108, Sortable: true},
 			{ID: "size", Title: "Bytes", Width: 116, Align: goi.AlignRight, Sortable: true},

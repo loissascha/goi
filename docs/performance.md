@@ -2,6 +2,59 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## System icons, 2026-12-23
+
+Linux amd64, Ryzen 7 9800X3D, Go 1.27.5, 16 logical workers, default
+backend. Medians of three runs. Commands:
+
+```sh
+go test . -run '^$' -bench '^BenchmarkCollectionScroll$/^Grid|^BenchmarkBuildFrame$' -benchmem -benchtime=500ms -count=3
+GOI_BENCH_ICONS=breeze go test ./icons -run '^$' -bench 'BenchmarkInstalled|BenchmarkResolver' -benchtime=250ms -benchmem -count=3
+```
+
+The resolver is new; its initial implementation is the only direct baseline.
+Cold means a new set with warm OS file caches. Allocation figures exclude
+native library memory. The fixture has two indexed themes and a tiny PNG.
+
+| Resolver workload | Initial | Final | Final B/op | Final allocs/op |
+|---|---:|---:|---:|---:|
+| Cached Lookup | 56.93 ns | 55.34 ns | 0 | 0 |
+| Cached Preview | 44.77 ns | 45.17 ns | 0 | 0 |
+| 48 cached path previews | 2.405 µs | 2.402 µs | 0 | 0 |
+| Cold fixture folder | 14.34 µs | 14.46 µs | 58,080 | 113 |
+| Cold Breeze, all portable names at 32 px | 6.57 ms | 7.76 ms | 4,240,513 | 42,013 |
+
+Installed-theme resolution now also rasterizes fixed-color SVGs through
+librsvg for CSS/filter support. This moves work ahead of drawing and costs
+1.19 ms more per cold set here. After profiling, reusing sorted directories
+and avoiding empty numeric parses helped reduce Go allocations from
+4,961,196 bytes and 50,789 allocations. Keep this off the frame thread.
+Request and asset caches each limit entries to 512 and budget 32 MiB by
+estimated pixel cost; this is not a process memory cap. Vector complexity,
+native buffers, displayed textures and caller-held icons are separate.
+`TestVisibleIcons` checks callback counts with 50,000 entries. The 48-path
+benchmark isolates lookup overhead; it excludes drawing, queue misses,
+presentation and device I/O.
+
+Warm frame construction with the optional callback unset, 100,000 grid
+items or the stated button count. No rasterization or presentation.
+
+| Workload | Older record | Before this change | Final | Final B/op | allocs/op before → final |
+|---|---:|---:|---:|---:|---:|
+| Grid fixed | 7.50 µs | 7.772 µs | 7.942 µs | 15,395 | 85 → 85 |
+| Grid auto | 7.26 µs | 7.258 µs | 7.551 µs | 14,857 | 78 → 78 |
+| Grid variable | 7.60 µs | 7.556 µs | 7.827 µs | 14,550 | 76 → 76 |
+| 20 buttons | — | 14.767 µs | 15.219 µs | 1,216 | 2 → 2 |
+| 200 buttons | — | 31.806 µs | 31.415 µs | 1,216 | 2 → 2 |
+
+The first auto/variable run grew to 90/88 allocations. Escape analysis
+(`go build -gcflags=-m=2 .`) showed captured cells escaping after a pointer
+receiver call. Returning the icon by value restored the counts. A further
+run passing options by pointer and skipping the helper for nil callbacks
+gave the final values above. Grids still measured 2–4% slower than the
+matched baseline; three samples are insufficient to isolate the cause.
+The older grid byte counts already differed before this change.
+
 ## Run a comparison
 
 For repeatable [browser and CPU benchmarks](../benchmarks/README.md), start with the `benchmarks` directory. The interactive probe below measures idle scheduling and wake latency.

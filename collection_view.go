@@ -74,7 +74,7 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 	body := *u
 	body.view = v
 	if v.grid != nil {
-		body.autoGrid(items, hits, s, membership, o.Layout, paint, style.Align)
+		body.autoGrid(items, hits, s, membership, &o, paint, style.Align)
 	} else {
 		body.fixedCollection(r, hits, s, membership, o, paint, style.Align, layout, cols)
 	}
@@ -130,6 +130,9 @@ func (u *UI) fixedCollection(r collectionRows, hits *collectionHits, s *Selectio
 		}
 		hits.cells = append(hits.cells, hit)
 		cell := CollectionCell{Item: *it, Bounds: content, Text: text, Selected: selected, Focused: focused, Hovered: hover}
+		if o.Icon != nil {
+			cell.Item.Icon = displayIcon(*it, o.Icon)
+		}
 		if o.Layout != nil {
 			clip := &viewport{box: content, clip: body.visible(content), parent: v}
 			if clip.clip.W > 0 && clip.clip.H > 0 {
@@ -143,6 +146,15 @@ func (u *UI) fixedCollection(r collectionRows, hits *collectionHits, s *Selectio
 			body.drawCollectionItem(cell, grid, align)
 		}
 	}
+}
+
+func displayIcon(item CollectionItem, resolve func(CollectionItem) *Icon) *Icon {
+	if item.Thumbnail == nil {
+		if i := resolve(item); i != nil {
+			return i
+		}
+	}
+	return item.Icon
 }
 
 func (u *UI) collectionBackground(b Rect, paint *TableStyle, row int, disabled, selected, focused, hover bool) Color {

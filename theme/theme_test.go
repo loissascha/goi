@@ -89,6 +89,17 @@ func TestGlobal(t *testing.T) {
 		}
 	}
 	config := filepath.Join(dir, "appearance.toml")
+	write(config, `icons = "lucide"`)
+	if th, err := Global(); th != nil || err != nil {
+		t.Fatal(th, err)
+	}
+	if n, err := IconTheme(); n != "lucide" || err != nil {
+		t.Fatal(n, err)
+	}
+	write(config, "theme = \"Ocean blue\"\nicons_dark = \"black\"\nicons_light = \"white\"")
+	if n, err := IconTheme(); (n != "black" && n != "white") || err != nil {
+		t.Fatal(n, err)
+	}
 	write(config, `theme = "Ocean blue"`)
 	if th, err := Global(); th != nil || err == nil {
 		t.Fatal("missing selected theme")

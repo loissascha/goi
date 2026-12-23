@@ -46,6 +46,9 @@ type CollectionOptions struct {
 	Indent                float32 // Tree only.
 	Reveal                string  // Scroll to a visible ID. Clear after one frame.
 	DragGroup, DropGroup  string  // Nonempty matching groups enable in-window drops.
+	// Icon supplies a display icon for visible rows only. Keep the callback
+	// nonblocking; nil preserves the item's own icon.
+	Icon func(CollectionItem) *Icon
 	// Layout replaces the default content. Each visible item gets a clipped,
 	// ID-scoped region for ordinary widgets or a canvas.
 	Layout func(*UI, CollectionCell)

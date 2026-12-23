@@ -7,7 +7,32 @@ import (
 	"testing"
 
 	"github.com/loissascha/goi"
+	"github.com/loissascha/goi/icons"
 )
+
+func TestIconBrowser(t *testing.T) {
+	p := playground{tab: 3}
+	p.edit(harbor)
+	p.browser = iconBrowser{sets: []string{"lucide"}, set: icons.Lucide(), filter: "folder"}
+	p.browser.search()
+	if len(p.browser.items) == 0 || len(p.browser.items) >= len(icons.Names()) {
+		t.Fatal("filter")
+	}
+	w, err := goi.NewHeadless(goi.HeadlessOptions{Width: 1180, Height: 790}, p.frame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Close()
+	if _, err = w.Draw(); err != nil {
+		t.Fatal(err)
+	}
+	if err = w.Click("recommend"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = w.Draw(); err != nil || p.doc.Icons != "lucide" {
+		t.Fatal(err, p.invalid, p.doc.Icons)
+	}
+}
 
 func TestPlayground(t *testing.T) {
 	p := playground{name: "Sample"}

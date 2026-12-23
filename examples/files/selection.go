@@ -76,7 +76,7 @@ func (b *browser) selectFiles(docs []desktop.Document) {
 	if items := s.dirs[root]; len(items) == 1 && items[0].Branch {
 		root = items[0].ID
 	}
-	*b = browser{picked: s, root: root, view: b.view, tree: []goi.CollectionItem{{ID: root, Label: path.Base(root), Icon: folder, Branch: true, Expanded: true}}}
+	*b = browser{picked: s, root: root, view: b.view, icons: b.icons, tree: []goi.CollectionItem{{ID: root, Label: path.Base(root), Icon: folder, Branch: true, Expanded: true}}}
 	b.open(root)
 	b.expand(root)
 	b.status = fmt.Sprintf("Selected %d file(s)", len(s.files))

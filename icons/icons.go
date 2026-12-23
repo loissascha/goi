@@ -1,0 +1,378 @@
+// Package icons resolves platform and freedesktop icons with Lucide fallbacks.
+// Construct a Set outside layout. Use Preview in frames and Resolve on workers.
+package icons
+
+import (
+	"container/list"
+	"math"
+	"mime"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+
+	"github.com/loissascha/goi"
+	"github.com/loissascha/goi/icons/lucide"
+	"github.com/loissascha/goi/theme"
+)
+
+// Request identifies an icon. Path takes precedence over MIME and Name.
+// Supply Directory for known folders to avoid a stat and get a folder placeholder.
+// App is a desktop entry ID, bundle ID, package name or executable path.
+type Request struct {
+	Name            Name
+	Path, MIME, App string
+	Directory       bool
+	Size            int     // logical pixels, default 24
+	Scale           float32 // display scale, default 1
+}
+
+// Result describes the actual source, including inherited themes and fallback.
+type Result struct {
+	Icon    *goi.Icon
+	Source  string
+	Pending bool
+}
+
+// Set is safe for concurrent lookup. Each reload replaces the cache generation.
+type Set struct {
+	current atomic.Pointer[resolver]
+	load    func() *resolver
+}
+
+// System uses the desktop icon theme or the native system provider.
+func System() *Set { return Open("system") }
+
+// Lucide uses only bundled symbols.
+func Lucide() *Set { return Open("lucide") }
+
+// Open selects system, lucide or an installed freedesktop theme.
+func Open(name string) *Set { return newSet(func() string { return name }) }
+
+// Global follows appearance.toml, falling back to System on missing or invalid settings.
+func Global() *Set {
+	return newSet(func() string {
+		name, err := theme.IconTheme()
+		if err != nil {
+			return "system"
+		}
+		return name
+	})
+}
+
+func newSet(selectTheme func() string) *Set {
+	s := &Set{load: func() *resolver {
+		name := selectTheme()
+		if name == "" {
+			name = "system"
+		}
+		r := &resolver{name: name}
+		if name == "system" && desktopTheme != nil {
+			name = desktopTheme()
+		}
+		if name != "system" && name != "lucide" && validName(name) {
+			r.disk = newDisk(name, roots())
+		}
+		return r
+	}}
+	s.Reload()
+	return s
+}
+
+// Reload rereads preferences and invalidates positive and negative results.
+// Call outside frame layout, e.g. after changing icon themes.
+func (s *Set) Reload()      { s.current.Store(s.load()) }
+func (s *Set) Name() string { return s.current.Load().name }
+func (s *Set) Lookup(name Name, size int) *goi.Icon {
+	return s.Resolve(Request{Name: name, Size: size}).Icon
+}
+func (s *Set) File(path string, size int) *goi.Icon {
+	return s.Resolve(Request{Path: path, Size: size}).Icon
+}
+func (s *Set) FileType(mimeType string, size int) *goi.Icon {
+	return s.Resolve(Request{MIME: mimeType, Size: size}).Icon
+}
+func (s *Set) Application(id string, size int) *goi.Icon {
+	return s.Resolve(Request{App: id, Size: size}).Icon
+}
+func (s *Set) Volume(path string, size int) *goi.Icon {
+	return s.Resolve(Request{Name: Drive, Path: path, Directory: true, Size: size}).Icon
+}
+
+// SpecialFolder resolves known user directories and ordinary folders.
+func (s *Set) SpecialFolder(path string, size int) *goi.Icon {
+	return s.Resolve(Request{Path: path, Directory: true, Size: size}).Icon
+}
+
+func (q Request) normalized() Request {
+	if q.Size <= 0 {
+		q.Size = 24
+	}
+	if !(q.Scale > 0) {
+		q.Scale = 1
+	}
+	q.Size = int(math.Ceil(min(512, float64(q.Size)*float64(q.Scale))))
+	q.Scale = 1
+	return q
+}
+
+func (q Request) fallback() Result {
+	name := q.Name
+	if name == "" {
+		switch {
+		case q.App != "":
+			name = Application
+		case q.Directory:
+			name = Folder
+		case q.MIME != "":
+			name = generic(q.MIME)
+		}
+	}
+	i := catalog[name].icon
+	if i == nil {
+		i = lucide.File
+	}
+	return Result{Icon: i, Source: "lucide"}
+}
+
+// Resolve may access files or native services on a cache miss.
+func (s *Set) Resolve(q Request) Result {
+	r := s.current.Load()
+	q = q.normalized()
+	if v, ok := r.cache.get(q); ok {
+		return v
+	}
+	return r.cache.put(q, r.resolve(q))
+}
+
+// Preview never performs I/O on the calling thread. On a miss it returns
+// a placeholder and wakes the window after resolution. Requery on redraw.
+func (s *Set) Preview(q Request, w goi.Waker) Result {
+	r := s.current.Load()
+	q = q.normalized()
+	if v, ok := r.cache.get(q); ok {
+		return v
+	}
+	if q.Path == "" && q.MIME == "" && q.App == "" && r.name == "lucide" {
+		return q.fallback()
+	}
+	r.mu.Lock()
+	if r.pending == nil {
+		r.pending = make(map[Request][]goi.Waker)
+	}
+	ws, exists := r.pending[q]
+	if !exists && len(r.pending) >= 128 {
+		// The next completion frees a slot; retry visible requests then.
+		q0 := r.queue[0]
+		r.pending[q0] = addWaker(r.pending[q0], w)
+	} else {
+		r.pending[q] = addWaker(ws, w)
+		if !exists {
+			r.queue = append(r.queue, q)
+			if len(r.pending) == 1 {
+				go r.run()
+			}
+		}
+	}
+	r.mu.Unlock()
+	v := q.fallback()
+	v.Pending = true
+	return v
+}
+
+func addWaker(ws []goi.Waker, w goi.Waker) []goi.Waker {
+	for _, old := range ws {
+		if old == w {
+			return ws
+		}
+	}
+	return append(ws, w)
+}
+
+type resolver struct {
+	name    string
+	disk    *diskTheme
+	cache   cache[Request]
+	mu      sync.Mutex
+	queue   []Request
+	pending map[Request][]goi.Waker
+}
+
+func (r *resolver) run() {
+	for {
+		r.mu.Lock()
+		q := r.queue[0]
+		r.mu.Unlock()
+		if _, ok := r.cache.get(q); !ok {
+			r.cache.put(q, r.resolve(q))
+		}
+		r.mu.Lock()
+		ws := r.pending[q]
+		delete(r.pending, q)
+		r.queue[0] = Request{}
+		r.queue = r.queue[1:]
+		done := len(r.queue) == 0
+		r.mu.Unlock()
+		for _, w := range ws {
+			w.RequestRedraw()
+		}
+		if done {
+			return
+		}
+	}
+}
+
+// Platform files register only the services available in this build.
+var desktopTheme func() string
+var native func(Request) *goi.Icon
+
+func (r *resolver) resolve(q Request) Result {
+	if q.Path != "" && !q.Directory && !strings.Contains(q.Path, "://") {
+		if info, err := os.Stat(q.Path); err == nil {
+			q.Directory = info.IsDir()
+		}
+	}
+	if q.App != "" {
+		q.Name = Application
+	} else if q.Directory {
+		if q.Name == "" {
+			q.Name = specialFolder(q.Path)
+		}
+	} else {
+		if q.MIME == "" && q.Path != "" {
+			q.MIME = filepath.Ext(q.Path)
+		}
+		if strings.HasPrefix(q.MIME, ".") {
+			q.MIME = mediaType(q.MIME)
+		}
+		q.MIME, _, _ = strings.Cut(q.MIME, ";")
+		q.MIME = strings.ToLower(strings.TrimSpace(q.MIME))
+		if q.Name == "" {
+			q.Name = generic(q.MIME)
+		}
+	}
+	if r.name == "system" && native != nil {
+		if i := native(q); i != nil {
+			return Result{Icon: i, Source: "system"}
+		}
+	}
+	if r.disk != nil {
+		if result := r.disk.resolve(q); result.Icon != nil {
+			return result
+		}
+	}
+	return q.fallback()
+}
+
+func mediaType(ext string) string {
+	if m := mime.TypeByExtension(ext); m != "" {
+		return m
+	}
+	// Platforms without a system MIME database.
+	switch strings.ToLower(ext) {
+	case ".pdf":
+		return "application/pdf"
+	case ".mp3":
+		return "audio/mpeg"
+	case ".flac":
+		return "audio/flac"
+	case ".wav":
+		return "audio/wav"
+	case ".mp4":
+		return "video/mp4"
+	case ".mkv":
+		return "video/x-matroska"
+	case ".zip":
+		return "application/zip"
+	case ".gz":
+		return "application/gzip"
+	case ".go":
+		return "text/x-go"
+	case ".py":
+		return "text/x-python"
+	case ".exe":
+		return "application/x-msdownload"
+	}
+	return ""
+}
+
+func specialFolder(path string) Name {
+	if path != "" {
+		if path == filepath.Dir(path) {
+			return Drive
+		}
+		if home, err := os.UserHomeDir(); err == nil {
+			if path == home {
+				return Home
+			}
+			if filepath.Dir(path) == home {
+				switch filepath.Base(path) {
+				case "Downloads":
+					return Downloads
+				case "Pictures":
+					return Pictures
+				case "Music":
+					return Music
+				case "Videos":
+					return Videos
+				case "Desktop":
+					return Desktop
+				case "Documents":
+					return Documents
+				}
+			}
+		}
+	}
+	return Folder
+}
+
+// Keep both request and theme asset caches bounded. No I/O under cache locks.
+type cache[K comparable] struct {
+	mu    sync.Mutex
+	index map[K]*list.Element
+	order list.List
+	cost  int
+}
+type entry[K comparable] struct {
+	key    K
+	result Result
+	cost   int
+}
+
+func (c *cache[K]) get(k K) (Result, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if e := c.index[k]; e != nil {
+		c.order.MoveToFront(e)
+		return e.Value.(entry[K]).result, true
+	}
+	return Result{}, false
+}
+func (c *cache[K]) put(k K, v Result) Result {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if e := c.index[k]; e != nil {
+		return e.Value.(entry[K]).result
+	}
+	if c.index == nil {
+		c.index = make(map[K]*list.Element)
+	}
+	cost := 0
+	if v.Icon != nil && v.Source != "lucide" {
+		switch key := any(k).(type) {
+		case Request:
+			cost = key.Size * key.Size * 8
+		case asset:
+			cost = key.size * key.size * 8
+		}
+	}
+	c.index[k] = c.order.PushFront(entry[K]{k, v, cost})
+	c.cost += cost
+	for c.order.Len() > 512 || c.cost > 32<<20 {
+		last := c.order.Remove(c.order.Back()).(entry[K])
+		delete(c.index, last.key)
+		c.cost -= last.cost
+	}
+	return v
+}

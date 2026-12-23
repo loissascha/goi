@@ -20,7 +20,8 @@ type Overrides struct {
 
 // Document is the editable representation used by the playground.
 type Document struct {
-	Base string `toml:"base"`
+	Base  string `toml:"base"`
+	Icons string `toml:"icons,omitempty"`
 	Overrides
 	Regions map[string]Overrides `toml:"regions,omitempty"`
 }

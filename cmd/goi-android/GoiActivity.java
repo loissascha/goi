@@ -47,6 +47,7 @@ public final class GoiActivity extends Activity {
     private static native void runApp(String files, String cache);
     private static native void waitRedraw();
     private static native void initEmoji();
+    private static native void initIcons();
     private static native void initClipboard();
     private static native void initMicrophone();
     private static native void initPlayback();
@@ -76,6 +77,7 @@ public final class GoiActivity extends Activity {
     static {
         System.loadLibrary("goi");
         initEmoji();
+        try { initIcons(); } catch (UnsatisfiedLinkError unused) {} // optional goi/icons
         initClipboard();
         // The sound package is optional, even in apps declaring RECORD_AUDIO.
         try { initPlayback(); } catch (UnsatisfiedLinkError unused) {}
@@ -201,6 +203,52 @@ public final class GoiActivity extends Activity {
         if (clip == null || clip.getItemCount() == 0) return null;
         CharSequence value = clip.getItemAt(0).getText();
         return value == null ? null : value.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    // Called by goi/icons on a cache miss. Never retain a View or Activity.
+    private static int[] systemIcon(int kind, String value, int size) throws Exception {
+        GoiActivity a = documentActivity(true);
+        if (a == null) return null;
+        android.content.pm.PackageManager pm = a.getPackageManager();
+        android.graphics.drawable.Drawable drawable = null;
+        switch (kind) {
+            case 0:
+                int id = android.R.drawable.class.getField(value).getInt(null);
+                drawable = a.getDrawable(id);
+                break;
+            case 1:
+                drawable = pm.getApplicationIcon(value);
+                break;
+            case 2:
+                android.content.pm.ResolveInfo info = pm.resolveActivity(
+                    new Intent(Intent.ACTION_VIEW).setType(value),
+                    android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+                if (info != null && !"android".equals(info.activityInfo.packageName))
+                    drawable = info.loadIcon(pm);
+                break;
+            case 3:
+                android.net.Uri uri = android.net.Uri.parse(value);
+                android.content.pm.ProviderInfo provider = pm.resolveContentProvider(uri.getAuthority(), 0);
+                if (provider == null) return null;
+                String column = android.provider.DocumentsContract.Document.COLUMN_ICON;
+                try (android.database.Cursor c = a.getContentResolver().query(uri,
+                        new String[]{column}, null, null, null)) {
+                    if (c != null && c.moveToFirst() && !c.isNull(0))
+                        drawable = pm.getDrawable(provider.packageName, c.getInt(0), provider.applicationInfo);
+                }
+                if (drawable == null) drawable = provider.loadIcon(pm);
+                break;
+        }
+        if (drawable == null) return null;
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        int w = Math.max(1, drawable.getIntrinsicWidth()), h = Math.max(1, drawable.getIntrinsicHeight());
+        int dx = (size - w * size / Math.max(w,h)) / 2, dy = (size - h * size / Math.max(w,h)) / 2;
+        drawable.setBounds(dx, dy, size-dx, size-dy);
+        drawable.draw(new Canvas(bitmap));
+        int[] pixels = new int[size*size];
+        bitmap.getPixels(pixels, 0, size, 0, 0, size, size);
+        bitmap.recycle();
+        return pixels;
     }
 
     // Called on a glyph cache miss. Use Android's installed emoji font.

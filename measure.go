@@ -19,7 +19,7 @@ func (u *UI) textWidth(text string) float32 {
 
 func (u *UI) iconTextWidth(icon *Icon, text string, height, size, gap float32) float32 {
 	width := u.textWidth(text)
-	if icon != nil && icon.svg != nil {
+	if icon.valid() {
 		width += min(height, positive(size, u.Theme.FontSize))
 		if text != "" {
 			width += dimension(gap, u.Theme.Gap)

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/loissascha/goi"
 )
@@ -55,6 +56,71 @@ func Global() (*goi.Theme, error) {
 }
 
 func global(prefersDark func() bool) (*goi.Theme, error) {
+	c, err := appearance()
+	if err != nil {
+		return nil, err
+	}
+	name := selectName(c.Theme, c.Light, c.Dark, prefersDark)
+	if name == "" {
+		return nil, nil
+	}
+	file, err := Path(name)
+	if err != nil {
+		return nil, err
+	}
+	t, err := Load(file)
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+type preferences struct {
+	Theme      string `toml:"theme"`
+	Light      string `toml:"theme_light"`
+	Dark       string `toml:"theme_dark"`
+	Icons      string `toml:"icons"`
+	IconsLight string `toml:"icons_light"`
+	IconsDark  string `toml:"icons_dark"`
+}
+
+func selectName(base, light, dark string, prefersDark func() bool) string {
+	if light == "" && dark == "" {
+		return base
+	}
+	if prefersDark() {
+		return cmp.Or(dark, base)
+	}
+	return cmp.Or(light, base)
+}
+
+// IconTheme reads icon preferences without importing a platform provider.
+func IconTheme() (string, error) {
+	c, err := appearance()
+	if err != nil {
+		return "", err
+	}
+	dark := sync.OnceValue(goi.PrefersDark)
+	if name := selectName(c.Icons, c.IconsLight, c.IconsDark, dark); name != "" {
+		return name, nil
+	}
+	selected := selectName(c.Theme, c.Light, c.Dark, dark)
+	if selected == "" {
+		return "", nil
+	}
+	path, err := Path(selected)
+	if err != nil {
+		return "", err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	d, err := Decode(data)
+	return d.Icons, err
+}
+
+func appearance() (*preferences, error) {
 	dir, err := Dir()
 	if err != nil {
 		return nil, err
@@ -62,39 +128,17 @@ func global(prefersDark func() bool) (*goi.Theme, error) {
 	path := filepath.Join(dir, "appearance.toml")
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
+		return &preferences{}, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	var config struct {
-		Theme string `toml:"theme"`
-		Light string `toml:"theme_light"`
-		Dark  string `toml:"theme_dark"`
-	}
+	var config preferences
 	if err := decode(data, &config); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	name := config.Theme
-	if config.Light != "" || config.Dark != "" {
-		override := config.Light
-		if prefersDark() {
-			override = config.Dark
-		}
-		name = cmp.Or(override, name)
-		if name == "" {
-			return nil, nil
-		}
-	} else if name == "" {
-		return nil, fmt.Errorf("%s: expected theme, theme_light or theme_dark", path)
+	if config == (preferences{}) {
+		return nil, fmt.Errorf("%s: expected a theme or icon preference", path)
 	}
-	file, err := Path(name)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-	t, err := Load(file)
-	if err != nil {
-		return nil, err
-	}
-	return &t, nil
+	return &config, nil
 }

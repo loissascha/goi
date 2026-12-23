@@ -106,7 +106,7 @@ func (u *UI) initGridHeights(v *viewport, count int, minWidth, estimate float32)
 	}
 }
 
-func (u *UI) autoGrid(items []CollectionItem, hits *collectionHits, s *Selection, member func(string) bool, layout func(*UI, CollectionCell), paint TableStyle, align TextAlign) {
+func (u *UI) autoGrid(items []CollectionItem, hits *collectionHits, s *Selection, member func(string) bool, o *CollectionOptions, paint TableStyle, align TextAlign) {
 	v, g := u.view, u.view.grid
 	if v.clip.H <= 0 || v.clip.W <= 0 {
 		return
@@ -121,7 +121,7 @@ func (u *UI) autoGrid(items []CollectionItem, hits *collectionHits, s *Selection
 	for row := first; row < g.rows && y < v.clip.Y+v.clip.H; row++ {
 		old := g.height(row)
 		cells := items[row*g.cols : min(len(items), (row+1)*g.cols)]
-		h := u.autoGridRow(cells, hits, s, member, layout, &paint, align, row, y, old)
+		h := u.autoGridRow(cells, hits, s, member, o, &paint, align, row, y, old)
 		if outer {
 			draws := u.pending
 			u.pending = nil
@@ -181,7 +181,8 @@ func (u *UI) autoGrid(items []CollectionItem, hits *collectionHits, s *Selection
 
 // As in Panel, defer painting until the row is measured. Layout and input
 // run once. Each cell reserves its background before its child draws.
-func (u *UI) autoGridRow(items []CollectionItem, hits *collectionHits, s *Selection, member func(string) bool, layout func(*UI, CollectionCell), paint *TableStyle, align TextAlign, row int, y, estimate float32) float32 {
+func (u *UI) autoGridRow(items []CollectionItem, hits *collectionHits, s *Selection, member func(string) bool, o *CollectionOptions, paint *TableStyle, align TextAlign, row int, y, estimate float32) float32 {
+	layout := o.Layout
 	v, g := u.view, u.view.grid
 	height := float32(0)
 	custom := layout != nil
@@ -192,6 +193,9 @@ func (u *UI) autoGridRow(items []CollectionItem, hits *collectionHits, s *Select
 		cell := CollectionCell{Item: *it, Bounds: content, Selected: member(it.ID),
 			Focused: u.input.focus == v.id && s.Cursor == it.ID, Text: u.Theme.Text,
 			Hovered: contains(u.visible(b), u.input.x, u.input.y)}
+		if o.Icon != nil {
+			cell.Item.Icon = displayIcon(*it, o.Icon)
+		}
 		if it.Disabled {
 			cell.Text = u.Theme.disabledColor()
 		} else if cell.Selected {
@@ -221,7 +225,7 @@ func (u *UI) autoGridRow(items []CollectionItem, hits *collectionHits, s *Select
 			if it.Subtitle != "" {
 				h *= 2
 			}
-			if it.Thumbnail != nil || it.Icon != nil {
+			if it.Thumbnail != nil || cell.Item.Icon != nil {
 				h += max(0, content.W) + 8
 			}
 			height = max(height, h)
