@@ -2,6 +2,8 @@
 
 Run from the repository root. Start with the browser run for a visible hitch, then isolate the expensive stage with Go benchmarks.
 
+For CPU offloading, see [worker startup, transfer costs, UI timing and native concurrency](worker/README.md).
+
 ## Browser
 
 Install Playwright and its Chromium in a separate directory, or use the same setup as `scripts/check-web.cjs`:

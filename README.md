@@ -99,6 +99,7 @@ For a new project, [copy a starter into a fresh Go module](docs/starters.md). Th
 | `go run ./examples/windows` | [Design a postcard](examples/windows/main.go) with a live preview. Try [two independent windows](docs/multiple-windows.md) on native Linux, Win32 and Cocoa, or a split view on other builds. |
 | `go run ./examples/docking` | [Make a mountain print](examples/docking/main.go). Drag tool tabs between edges, float an inspector and [restore your workspace](docs/widgets/docking.md). |
 | `go run ./examples/performance` | [Measure idle CPU, worker wakes and animation timing](docs/performance.md). Compare with `-on-demand=false`. |
+| `go run ./examples/workers` | [Run a CPU task](docs/workers.md) with a shared pool of native goroutines or browser Web Workers. |
 | `go test ./benchmarks -bench . -benchmem` | [Compare CPU workloads and run browser benchmarks](benchmarks/README.md) for scrolling, image uploads and rendering. |
 | `go run ./examples/largeedit` | [Time edits](docs/performance.md#large-documents) in 10,000 wrapped paragraphs and a single 100,000-character line. |
 | `go run ./examples/accessibility` | [Use the export preview without a mouse](docs/accessibility.md). Try visible focus, high contrast and reduced motion. |

@@ -30,7 +30,7 @@ Open [the preview](http://127.0.0.1:8080/). Stop it with Ctrl+C and rerun after 
 
 - `index.html` fills the viewport with the canvas and starts Go.
 - `app.wasm` contains the application. Embed assets with `//go:embed`.
-- `wasm_exec.js` comes from the same Go toolchain that built the module. Deploy the two runtime files together when upgrading Go.
+- `wasm_exec.js` comes from the same Go toolchain that built the module. For [CPU worker](workers.md) applications the builder appends a small worker entry point. Deploy the generated files together and keep this script at the same origin.
 - `app.wasm.gz` is a precompressed copy for servers that support gzip negotiation. The local server uses it automatically. Set both `Content-Encoding: gzip` and `Content-Type: application/wasm` when serving this variant at `app.wasm`.
 
 ## Port an existing app
@@ -96,6 +96,10 @@ func load(ctx context.Context) ([]byte, error) {
 - `desktop.SaveDocument(ctx, desktop.FileDialog{}, "example.txt", data)` requests a download. Success means the request was issued. On desktop it prompts for a destination and writes the file.
 - `desktop.OpenURL` requests an HTTP(S) tab. Popup blocking can be silent. `desktop.Notify` checks permission and requests it if undecided. It uses the active service worker when available. Denial returns an error.
 - `desktop.ReadText`, `WriteText`, `ReadImage` and `WriteImage` use the browser clipboard when supported. Try **Copy PNG** and **Paste PNG** in `exchange`. File-reference clipboard exchange and outbound file dragging require desktop support.
+
+## Background CPU tasks
+
+The optional [`goi/worker` package](workers.md) runs registered Go functions in dedicated Web Workers. Use the usual `goi-web` command, including for PWAs. Plain `go build` or a custom HTML shell without the generated worker setup uses local goroutines by default. See [measurements and trade-offs](../benchmarks/worker/README.md).
 
 ## Image decoding
 

@@ -89,8 +89,26 @@ func build(pkg, out string, page []byte) error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command("go", "build", "-trimpath", "-ldflags=-s -w", "-buildmode=exe", "-o", filepath.Join(out, "app.wasm"), "--", pkg)
-	cmd.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm", "CGO_ENABLED=0")
+	env := append(os.Environ(), "GOOS=js", "GOARCH=wasm", "CGO_ENABLED=0")
+	overlay, cleanup, err := workerOverlay(pkg, env)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	args := []string{"build", "-trimpath", "-ldflags=-s -w", "-buildmode=exe", "-o", filepath.Join(out, "app.wasm")}
+	if overlay != "" {
+		args = append(args, "-overlay="+overlay)
+		runtime = append(append(runtime, '\n'), workerBoot...)
+		page = bytes.Replace(page, []byte("// worker bootstrap"), []byte(`globalThis.__goiWorker = {module: result.module, url: new URL("wasm_exec.js", document.baseURI).href, active: new Set()};`), 1)
+		page = bytes.Replace(page, []byte("await go.run(result.instance);"), []byte(`try {
+        await go.run(result.instance);
+      } finally {
+        for (const w of globalThis.__goiWorker.active) w.terminate();
+        delete globalThis.__goiWorker;
+      }`), 1)
+	}
+	cmd := exec.Command("go", append(args, "--", pkg)...)
+	cmd.Env = env
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		return err

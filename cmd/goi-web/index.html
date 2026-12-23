@@ -58,6 +58,7 @@
     try {
       const go = new Go();
       const result = await WebAssembly.instantiateStreaming(fetch("app.wasm"), go.importObject);
+      // worker bootstrap
       status.hidden = true;
       go.exit = code => {
         status.textContent = code ? `Application exited (${code}). See the console for details.` : "Application closed.";

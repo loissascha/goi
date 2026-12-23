@@ -8,6 +8,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 |---|---|
 | Start a new project | [Copyable checklist and text counter](starters.md), [packaging smoke test](shipping.md#smoke-test-the-starters-on-linux) |
 | Run in a browser | [Build a WebAssembly app](web.md#build-your-app), [test the software fallback](web.md#rendering-input-and-accessibility), [enable offline use](web.md#install-and-run-offline) |
+| Keep CPU-heavy work out of a frame | [Register a task, configure the pool and cancel work](workers.md) |
 | Run on Android | [Build your app](android.md#your-own-go-module), [USB phone](android.md#usb-phone), [emulator](android.md#emulator), [release checklist](android-release.md) |
 | Run on iOS | [Simulator](ios.md#first-simulator-check), [iPhone or iPad](ios.md#physical-iphone-or-ipad), [device coverage](ios-todos.md) |
 | Find a widget's source or debug its layout | [Gallery source viewer, ID, bounds, clipping and keyboard focus](inspector.md) |
