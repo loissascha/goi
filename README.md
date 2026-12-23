@@ -91,7 +91,7 @@ For a new project, [copy a starter into a fresh Go module](docs/starters.md). Th
 | `go run ./examples/starterchecklist` | [Customize an embedded checklist](examples/starterchecklist/main.go) with progress and reset. |
 | `go run ./examples/startertext` | [Count words and Unicode characters](examples/startertext/main.go), then run `go test ./examples/startertext` to check the screenshot. |
 | `go run ./examples/todo` | [Add and complete tasks](examples/todo/main.go). Try [persistent tasks and session drafts](docs/storage.md) on desktop or web. |
-| `go run ./examples/files [directory]` | [Browse folders](examples/files/main.go), sort the Details view, and drag selections into temporary bookmarks. |
+| `go run ./examples/files [directory]` | [Browse folders](examples/files/main.go), sort the Details view, and drag selections into temporary bookmarks. For responsive poster grids, see [automatic row heights and `ImageRatio`](docs/widgets/collections.md#automatic-grid-row-heights). |
 | `go run ./examples/documents` | Open and save a text draft. Try system file pickers and sharing on [Android](docs/android.md#open-save-and-share-documents) or [iOS](docs/ios.md#files-network-and-media). |
 | [Goi Hardware](examples/hardware/README.md) | Build one Android or iOS app to test input, files, networking, media and accessibility, then share the results. |
 | `go run ./examples/forms` | [Schedule tasks](examples/forms/main.go) with autocomplete, date filters, editable cells and a column chooser. |

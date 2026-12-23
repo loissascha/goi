@@ -42,6 +42,7 @@ type CollectionOptions struct {
 	Multi                 bool
 	Style                 ListStyle
 	MinCellWidth          float32 // Grid only; default 120. Style.RowHeight sets tile height.
+	AutoRowHeight         bool    // Grid only: size each row to its tallest cell. RowHeight is an initial estimate.
 	Indent                float32 // Tree only.
 	Reveal                string  // Scroll to a visible ID. Clear after one frame.
 	DragGroup, DropGroup  string  // Nonempty matching groups enable in-window drops.
@@ -51,6 +52,7 @@ type CollectionOptions struct {
 }
 
 // CollectionCell describes a visible item's content area in window coordinates.
+// With AutoRowHeight, Bounds.H is provisional. Size content from its width.
 type CollectionCell struct {
 	Item                       CollectionItem
 	Bounds                     Rect
@@ -78,7 +80,7 @@ func (u *UI) ListCollection(id string, items []CollectionItem, s *Selection, hei
 	return u.collection(id, items, s, height, listLayout, option(options))
 }
 
-// GridView lays out equal-sized tiles, wrapping to fit the available width.
+// GridView lays out equal-width tiles, wrapping to fit the available width.
 func (u *UI) GridView(id string, items []CollectionItem, s *Selection, height float32, options ...CollectionOptions) CollectionResult {
 	return u.collection(id, items, s, height, gridLayout, option(options))
 }
@@ -404,7 +406,12 @@ func (r *collectionRows) events(i *input, events []action, v *viewport, layout c
 		}
 	}
 	if j := r.index(reveal); j >= 0 {
-		v.reveal(float32(j/cols)*h, h)
+		if v.grid != nil {
+			v.grid.reveal = j
+			v.grid.revealItem(v)
+		} else {
+			v.reveal(float32(j/cols)*h, h)
+		}
 	}
 	result.Changed = compare && !slices.Equal(before, s.IDs)
 	return result

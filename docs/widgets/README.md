@@ -16,7 +16,7 @@ See [widget defaults and scoped styles](../style.md#widget-styles-and-scoped-def
 | Advanced editors | [ImageViewer](image-viewer.md), [FontPicker, GradientEditor and DrawGradient](studio.md), [font fallback](studio.md#font-fallback), [selection, search, indentation and styled spans](text-area.md#search-and-highlighting), [TextComposition](../editor.md#composition) |
 | Desktop workspaces | [DockSpace and saved layouts](docking.md), [DocumentTabs](document-tabs.md), [CommandPalette, ConfiguredToolbar and Sidebar](workspace.md#command-palette), [Toolbar, StatusBar and properties](workspace.md), [MixedCheckbox](checkbox.md#mixed-values), [Popover](popover.md) |
 | Display | [Label](label.md), [SVG icons](icons.md), [Separator](separator.md), [Progress](progress.md), [Spinner](spinner.md), [Toast](toast.md) |
-| Images and backgrounds | [Image](images.md), [DrawImageLinear](images.md#bilinear-filtering), [Surface, masks and blend modes](surfaces.md), [Background and gradients](images.md#window-backgrounds) |
+| Images and backgrounds | [Image](images.md), [ImageRatio](images.md#size-an-image-by-aspect-ratio), [DrawImageLinear](images.md#bilinear-filtering), [Surface, masks and blend modes](surfaces.md), [Background and gradients](images.md#window-backgrounds) |
 | Actions and help | [Button](button.md), [IconButton](icons.md), [Dialog](dialog.md), [Tooltip](tooltip.md) |
 | Choices | [Checkbox](checkbox.md), [Toggle](toggle.md), [Radio](radio.md), [Select](select.md), [Slider and RangeSlider](slider.md) |
 | Input | [TextField](text-field.md), [TextArea](text-area.md), [NumberField](number-field.md), [FloatField](float-field.md) |
@@ -25,7 +25,7 @@ See [widget defaults and scoped styles](../style.md#widget-styles-and-scoped-def
 | Menus | [MenuBar](menu-bar.md), [ContextMenu](context-menu.md) |
 | Navigation | [RouteLink and Back](../routing.md), [Tabs](tabs.md), [Disclosure](disclosure.md), [ScrollArea and ScrollArea2D](scroll-area.md) |
 | Data | [ListView](list-view.md), [Table](table.md), [DataGrid](data-grid.md), [TreeView](tree-view.md) |
-| File and asset browsers | [ListCollection, TreeCollection, GridView, Selection and drag-and-drop](collections.md) |
+| File and asset browsers | [ListCollection, TreeCollection, GridView, Selection and drag-and-drop](collections.md), [automatic grid row heights](collections.md#automatic-grid-row-heights) |
 | Layout | [Box](../layout.md#aligning-a-stack-with-box), [Panel](panel.md), [GroupBox](group-box.md), [Columns](columns.md), [Split](split.md), [SplitVertical, Center and available space](../layout.md#remaining-space), [Splitter](splitter.md), [Row](row.md) |
 | Drawing | [Canvas and drawing helpers](canvas.md), [Path and Transform](canvas.md#paths-and-transforms), [InteractiveCanvas](interactive-canvas.md), [Widget](widget.md#custom-widgets) |
 | Window | [Window and Close](window.md), [title bars](../windows.md#title-bars), [themes](../style.md) |

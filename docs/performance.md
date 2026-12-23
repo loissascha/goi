@@ -75,7 +75,7 @@ The wrapped edit still allocates about 1.21 MB per frame for the replacement str
 go test . -run '^$' -bench 'BenchmarkCollectionScroll|BenchmarkTextureCache|BenchmarkGlyphCache' -benchmem -benchtime=350ms -count=3
 ```
 
-The collection benchmark scrolls by 37 logical units per frame through 100,000 items. The tree groups them under 100 expanded folders. The four-column grid has an ID index; the drag case selects three widely separated rows. Local warm frame construction:
+The collection benchmark scrolls by 37 logical units per frame through 100,000 items. The tree groups them under 100 expanded folders. The four-column `DataGrid` has an ID index; the drag case selects three widely separated rows. Local warm frame construction:
 
 | View | Time before → after | Allocations before → after |
 |---|---:|---:|
@@ -87,3 +87,19 @@ The collection benchmark scrolls by 37 logical units per frame through 100,000 i
 The tree still walks expanded items. It retains a cleared index buffer (about 2.4 MB here) while the tree remains large. Grid labels can share temporary clipping state during immediate drawing. For sparse drag groups, supply a current [GridSource.Index](widgets/data-grid.md) to avoid a full scan.
 
 The texture benchmark looks up 32 small images per iteration, including CPU atlas work. Stable image allocations fell from 32 to zero, fixed crops from 768 to 32 and alternating crop positions from 832 to 96. A cropped NRGBA image still needs a subimage. Alternating printable ASCII between 16 and 24 pixels fell from about 88 KB to 37 KB per iteration. Glyph uploads reuse up to 64 KiB of staging storage per face. Warm glyph hits remain allocation-free. These changes leave atlas capacity and eviction rules unchanged.
+
+### GridView row heights
+
+[Automatic rows](widgets/collections.md#automatic-grid-row-heights) measure visible cells once per frame. Uniform rows need no per-row storage. When heights differ, a sparse index tracks deviations from the first measurement. Looking up the first visible row and updating a changed height each take at most logarithmic time in the row count. The scrollbar uses estimates for unseen rows.
+
+```sh
+go test . -run '^$' -bench '^BenchmarkCollectionScroll$/^Grid' -benchmem -benchtime=500ms -count=3
+```
+
+Median warm frame construction on Linux, AMD Ryzen 7 9800X3D, with 100,000 items, 2:3 poster placeholders and labels. The variable case adds 28 logical units to every tenth item. The benchmark excludes image decoding, rasterization and presentation.
+
+| GridView | Time/frame | Bytes/frame | Allocations/frame |
+|---|---:|---:|---:|
+| Fixed height | 7.50 µs | 12,754 | 85 |
+| Automatic, uniform content | 7.26 µs | 13,376 | 78 |
+| Automatic, variable content | 7.60 µs | 13,097 | 76 |

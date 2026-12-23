@@ -26,6 +26,19 @@ ui.StyledImage(sprite, 120, goi.ImageOptions{Radius: 8, Filter: goi.ImageFilterN
 
 Use `ui.StyledImage(photo, 180, goi.ImageOptions{Fit: goi.ImageCover, Radius: 12, BorderWidth: 1, BorderColor: ui.Theme.Muted})` for rounded images. `Tint` multiplies image colors. The border follows the fitted image.
 
+### Size an image by aspect ratio
+
+`ImageRatio` divides the available width by the supplied **width / height** ratio. At 160 logical units wide, a 2:3 poster reserves 240 units of height. Use a floating-point literal in Go: `2/3` alone evaluates to zero.
+
+```go
+ui.ImageRatio(poster, 2.0/3)                   // Show the entire poster.
+ui.ImageRatio(preview, 16.0/9, goi.ImageCover) // Crop to fill a wide box.
+```
+
+The ratio sets the box size. The optional fit mode controls how the image fills that box, with the same bilinear sampling and `ImageContain` default as `Image`. Pass a nil image while loading to keep the space reserved. A zero, negative or non-finite ratio adds no row.
+
+In a [grid with automatic row heights](collections.md#automatic-grid-row-heights), the box follows the cell's content width. Add a wrapping label below the image and Goi includes both in the row height.
+
 ### Loading thumbnails in a worker
 
 For downloaded posters or photos, call `goi.ReadImageNRGBA` from an existing background goroutine. It returns `*image.NRGBA` ready for the image cache. For example, after checking the HTTP status:

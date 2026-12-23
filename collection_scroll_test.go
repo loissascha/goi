@@ -259,7 +259,7 @@ func BenchmarkCollectionScroll(b *testing.B) {
 		Text:  func(j int, _ string) string { return items[j].Label },
 	}
 	columns := []GridColumn{{ID: "name"}, {ID: "size"}, {ID: "date"}, {ID: "type"}}
-	for _, name := range []string{"List", "Tree", "DataGrid", "DataGridDrag"} {
+	for _, name := range []string{"List", "Tree", "DataGrid", "DataGridDrag", "GridFixed", "GridAuto", "GridVariable"} {
 		b.Run(name, func(b *testing.B) {
 			cache, err := newTextCache(nil)
 			if err != nil {
@@ -278,6 +278,17 @@ func BenchmarkCollectionScroll(b *testing.B) {
 					u.ListCollection("files", items, &sel, 600)
 				case "Tree":
 					u.TreeCollection("files", folders, &sel, 600)
+				case "GridFixed", "GridAuto", "GridVariable":
+					u.GridView("files", items, &sel, 600, CollectionOptions{
+						MinCellWidth: 150, AutoRowHeight: name != "GridFixed", Style: ListStyle{RowHeight: 296.5},
+						Layout: func(u *UI, cell CollectionCell) {
+							u.ImageRatio(nil, 2.0/3)
+							u.Label(cell.Item.Label)
+							if name == "GridVariable" && cell.Item.ID[len(cell.Item.ID)-1] == '0' {
+								u.Space(28)
+							}
+						},
+					})
 				default:
 					u.DataGrid("files", columns, source, &sel, 600, o)
 				}

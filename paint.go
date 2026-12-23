@@ -74,6 +74,17 @@ func (u *UI) Image(src image.Image, height float32, fit ...ImageFit) {
 	u.StyledImage(src, height, ImageOptions{Fit: option(fit)})
 }
 
+// ImageRatio reserves the available width at a width/height aspect ratio
+// (e.g. 2.0/3 for a portrait poster), even while src is nil. Invalid ratios
+// reserve no space. Fit defaults to ImageContain.
+func (u *UI) ImageRatio(src image.Image, ratio float32, fit ...ImageFit) {
+	if ratio > 0 && ratio <= math.MaxFloat32 {
+		if h := u.AvailableWidth() / ratio; h > 0 && h <= math.MaxFloat32 {
+			u.Image(src, h, fit...)
+		}
+	}
+}
+
 // ImageNearest draws a row like Image but keeps pixel art sharp when scaled.
 func (u *UI) ImageNearest(src image.Image, height float32, fit ...ImageFit) {
 	u.StyledImage(src, height, ImageOptions{Fit: option(fit), Filter: ImageFilterNearest})

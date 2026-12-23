@@ -10,9 +10,10 @@ Keep existing simple calls working. Leave filesystem operations, document histor
 
 - [x] [Stable selection and item events](widgets/collections.md) shared across lists, grids and trees. Test range anchors after filtering and reordering, disabled items, keyboard navigation and nested controls.
 - [x] Visible-cell layouts, icons, thumbnails, lazy branches, context targets, keyboard search and reveal.
+- [x] [Automatic GridView row heights](widgets/collections.md#automatic-grid-row-heights) and [ImageRatio](widgets/images.md#size-an-image-by-aspect-ratio). [Measured scrolling](performance.md#gridview-row-heights) with 100,000 items and variable heights on Linux.
 - [x] In-window drag groups, multi-item drops, before/after/into indicators, edge scrolling, Escape and same-tree cycle guards.
 - [x] [Read-only file browser](../examples/files/main.go) with a folder tree, list/grid switching and editable temporary bookmarks.
-- [ ] Follow-ups: measure large multi-selections, variable-height rows and provider-backed collections. Explore rubber-band selection, F2 across backends, lazy thumbnail loading, general widget drag sources and cross-window transfers. Validate touchpads, scaled displays and native focus loss.
+- [ ] Follow-ups: measure large multi-selections and provider-backed collections. Check automatic grid heights with live thumbnails on physical devices. Explore rubber-band selection, F2 across backends, lazy thumbnail loading, general widget drag sources and cross-window transfers. Validate touchpads, scaled displays and native focus loss.
 
 ## Round 2 — Creative controls and layout
 

@@ -35,7 +35,31 @@ func frame(ui *goi.UI) {
 }
 ```
 
-Give each item a stable nonempty ID unique across the collection, including descendants. The default content supports `Label`, `Subtitle`, `Icon` and `Thumbnail` (`image.Image`, fitted inside the cell). Set `Disabled` to block interaction. `Style` uses `ListStyle`. The grid fits as many columns as possible after reserving the scrollbar. `MinCellWidth` defaults to 120 and grid height to 112 logical units. All items in a view share one height.
+Give each item a stable nonempty ID unique across the collection, including descendants. The default content supports `Label`, `Subtitle`, `Icon` and `Thumbnail` (`image.Image`, fitted inside the cell). Set `Disabled` to block interaction. `Style` uses `ListStyle`. The grid fits as many columns as possible after reserving the scrollbar. `MinCellWidth` defaults to 120 and fixed grid row height to 112 logical units.
+
+## Automatic grid row heights
+
+Set `AutoRowHeight` to give each row the height of its tallest cell. The grid's `height` argument still sets the scrolling viewport. For example, reserve a portrait poster above a title that can wrap:
+
+```go
+ui.GridView("movies", items, &selected, ui.AvailableHeight(), goi.CollectionOptions{
+    MinCellWidth: 160,
+    AutoRowHeight: true,
+    Layout: func(u *goi.UI, c goi.CollectionCell) {
+        u.Theme.Gap = 4
+        u.ImageRatio(c.Item.Thumbnail, 2.0/3, goi.ImageContain)
+        u.Label(c.Item.Label, goi.LabelStyle{
+            Text: c.Text, Align: goi.AlignCenter, Wrap: true,
+        })
+    },
+})
+```
+
+`ImageRatio` takes width divided by height. It uses the available content width after horizontal padding and reserves the same space for a nil image while it loads. With the default grid layout, a thumbnail or icon gets a square allocation above the text.
+
+Goi measures the widgets in each visible row once per frame, excluding the trailing gap. Size widgets from their content or available width. `Bounds.H` and `AvailableHeight()` are estimates during layout, so using them to size the content can create a feedback loop. Canvas painting waits until the row height is known.
+
+`Style.RowHeight` supplies the initial estimate and the fallback for an empty row. After the first measurement, unseen rows use that height. The scrollbar can adjust as rows come into view. Goi schedules another frame if the scrollbar changes the available width or a reveal needs correction. Offscreen heights are estimates until those rows return to view.
 
 ## Selection and activation
 

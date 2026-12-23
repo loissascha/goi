@@ -26,6 +26,7 @@ func (s ScrollbarStyle) resolve(t Theme) ScrollbarStyle {
 // Keep the last drawn geometry for hit testing. Input can change offset
 // several times before the next draw; start is the offset on screen.
 type viewport struct {
+	grid                 *gridHeights
 	wheelMotion          wheelMotion
 	textLayout           *areaLayout
 	horizontal           bool

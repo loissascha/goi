@@ -24,7 +24,10 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 	h := paint.RowHeight
 	v := u.beginView(id, box, nil)
 	cols := 1
-	if grid {
+	if grid && o.AutoRowHeight {
+		u.initGridHeights(v, r.len(), positive(o.MinCellWidth, 120), h)
+		cols = v.grid.cols
+	} else if grid {
 		minWidth := positive(o.MinCellWidth, 120)
 		cols = max(1, int(box.W/minWidth))
 		// Probe for overflow without clamping the offset. The scrollbar
@@ -33,7 +36,9 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 			cols = max(1, int((box.W-v.bar.Width)/minWidth))
 		}
 	}
-	v.measure(float32((r.len()+cols-1)/cols) * h)
+	if v.grid == nil {
+		v.measure(float32((r.len()+cols-1)/cols) * h)
+	}
 	hits := &collectionHits{local: local, grid: grid, drag: o.DragGroup, drop: o.DropGroup}
 	var result CollectionResult
 	if !u.disabled {
@@ -68,6 +73,28 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 	}
 	body := *u
 	body.view = v
+	if v.grid != nil {
+		body.autoGrid(items, hits, s, membership, o.Layout, paint, style.Align)
+	} else {
+		body.fixedCollection(r, hits, s, membership, o, paint, style.Align, layout, cols)
+	}
+	u.scrollbar(v)
+	if !u.disabled {
+		body.collectionIndicator(v, r, hits)
+		// Retain storage only, never pointers into the application's tree.
+		if layout == treeLayout && cap(r.tree) <= max(256, 4*len(r.tree)) {
+			clear(r.tree)
+			hits.treeBuffer = r.tree[:0]
+		}
+	}
+	u.styledFocusMark(id, box, style.FocusIndicator)
+	return result
+}
+
+func (u *UI) fixedCollection(r collectionRows, hits *collectionHits, s *Selection, membership func(string) bool, o CollectionOptions, paint TableStyle, align TextAlign, layout collectionLayout, cols int) {
+	body := u
+	v := u.view
+	box, id, local, grid, h := v.box, v.id, hits.local, hits.grid, paint.RowHeight
 	width := v.contentWidth() / float32(cols)
 	indent := positive(o.Indent, 18)
 	for j := int(v.offset/h) * cols; j < r.len(); j++ {
@@ -86,27 +113,7 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 		selected := membership(it.ID)
 		focused := u.input.focus == id && s.Cursor == it.ID
 		hover := contains(visible, u.input.x, u.input.y)
-		text := u.Theme.Text
-		switch {
-		case it.Disabled:
-			text = u.Theme.Muted
-		case selected:
-			body.paintBox(b, paint.SelectionBackground, 0)
-			text = paint.SelectionText
-			if !paint.HideSelectionIndicator {
-				body.fill(Rect{X: b.X, Y: b.Y, W: min(3, b.W), H: h}, paint.SelectionIndicator)
-			}
-		case hover:
-			body.paintBox(b, paint.HoverBackground, 0)
-		case (j/cols)%2 == 1:
-			body.paintBox(b, paint.AlternateBackground, 0)
-		}
-		if focused {
-			body.border(b, 0, 1, u.Theme.Accent)
-		}
-		if paint.RowSeparator.A != 0 {
-			body.fill(Rect{X: b.X, Y: y + h - paint.SeparatorWidth, W: b.W, H: paint.SeparatorWidth}, paint.RowSeparator)
-		}
+		text := body.collectionBackground(b, &paint, j/cols, it.Disabled, selected, focused, hover)
 		content := inset(b, paint.CellPadding)
 		if layout == treeLayout {
 			dx := float32(row.depth) * indent
@@ -133,20 +140,34 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 				})
 			}
 		} else {
-			body.drawCollectionItem(cell, grid, style.Align)
+			body.drawCollectionItem(cell, grid, align)
 		}
 	}
-	u.scrollbar(v)
-	if !u.disabled {
-		body.collectionIndicator(v, r, hits)
-		// Retain storage only, never pointers into the application's tree.
-		if layout == treeLayout && cap(r.tree) <= max(256, 4*len(r.tree)) {
-			clear(r.tree)
-			hits.treeBuffer = r.tree[:0]
+}
+
+func (u *UI) collectionBackground(b Rect, paint *TableStyle, row int, disabled, selected, focused, hover bool) Color {
+	text := u.Theme.Text
+	switch {
+	case disabled:
+		text = u.Theme.Muted
+	case selected:
+		u.paintBox(b, paint.SelectionBackground, 0)
+		text = paint.SelectionText
+		if !paint.HideSelectionIndicator {
+			u.fill(Rect{X: b.X, Y: b.Y, W: min(3, b.W), H: b.H}, paint.SelectionIndicator)
 		}
+	case hover:
+		u.paintBox(b, paint.HoverBackground, 0)
+	case row%2 == 1:
+		u.paintBox(b, paint.AlternateBackground, 0)
 	}
-	u.styledFocusMark(id, box, style.FocusIndicator)
-	return result
+	if focused {
+		u.border(b, 0, 1, u.Theme.Accent)
+	}
+	if paint.RowSeparator.A != 0 {
+		u.fill(Rect{X: b.X, Y: b.Y + b.H - paint.SeparatorWidth, W: b.W, H: paint.SeparatorWidth}, paint.RowSeparator)
+	}
+	return text
 }
 
 func (u *UI) drawCollectionItem(c CollectionCell, grid bool, align TextAlign) {
