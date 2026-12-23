@@ -5,6 +5,7 @@ go 1.27.4
 require (
 	github.com/Zyko0/go-sdl3 v0.1.4
 	github.com/ebitengine/purego v0.10.2
+	github.com/fsnotify/fsnotify v1.9.0
 	github.com/go-fonts/dejavu v0.3.4
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/jezek/xgb v1.3.1

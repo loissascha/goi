@@ -4,6 +4,7 @@ package icons
 
 import (
 	"container/list"
+	"context"
 	"math"
 	"mime"
 	"os"
@@ -82,7 +83,38 @@ func newSet(selectTheme func() string) *Set {
 
 // Reload rereads preferences and invalidates positive and negative results.
 // Call outside frame layout, e.g. after changing icon themes.
-func (s *Set) Reload()      { s.current.Store(s.load()) }
+func (s *Set) Reload() { s.current.Store(s.load()) }
+
+var watchTheme func(context.Context, func())
+
+// Watch follows Linux desktop icon changes on a worker and requests redraws.
+// Call once per window and call the returned stop function when it closes.
+// Explicit theme selections and platforms without a watcher are unaffected.
+func (s *Set) Watch(w goi.Waker) func() {
+	if watchTheme == nil || s.Name() != "system" {
+		return func() {}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	last := s.current.Load()
+	go watchTheme(ctx, func() {
+		old := s.current.Load()
+		if old.name != "system" {
+			return
+		}
+		name := desktopTheme()
+		if ctx.Err() != nil {
+			return
+		}
+		if old.disk == nil || old.disk.name != name {
+			s.current.CompareAndSwap(old, &resolver{name: "system", disk: newDisk(name, roots())})
+		}
+		if current := s.current.Load(); current != last {
+			last = current
+			w.RequestRedraw()
+		}
+	})
+	return cancel
+}
 func (s *Set) Name() string { return s.current.Load().name }
 func (s *Set) Lookup(name Name, size int) *goi.Icon {
 	return s.Resolve(Request{Name: name, Size: size}).Icon

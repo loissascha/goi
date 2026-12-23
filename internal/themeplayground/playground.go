@@ -301,7 +301,18 @@ func Run() {
 	}
 	t := goi.Dark()
 	t.Height, t.FontSize = 32, 14
-	if err := goi.Run(goi.Options{Title: "Goi theme playground", Width: 1180, Height: 790, MinWidth: 960, MinHeight: 540, Theme: &t}, p.frame); err != nil {
+	var stop func()
+	defer func() {
+		if stop != nil {
+			stop()
+		}
+	}()
+	if err := goi.Run(goi.Options{Title: "Goi theme playground", Width: 1180, Height: 790, MinWidth: 960, MinHeight: 540, Theme: &t}, func(u *goi.UI) {
+		if stop == nil {
+			stop = p.browser.system.Watch(u.Waker())
+		}
+		p.frame(u)
+	}); err != nil {
 		log.Fatal(err)
 	}
 }

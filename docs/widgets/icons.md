@@ -62,7 +62,7 @@ physical size (logical size × scale, capped at 512), follows inheritance
 and checks hicolor. PNG and SVG are supported. Symbolic variants use
 the widget tint. Missing artwork falls back to Lucide.
 
-* Linux checks KDE, GTK or portal settings, XDG theme directories, desktop
+* Linux checks the active desktop's settings, XDG theme directories, desktop
   entries and MIME mappings. On amd64/arm64, optional librsvg handles
   fixed-color SVG artwork; other SVGs use Goi's portable subset.
 * Windows uses Shell stock and file icons and Segoe Fluent/MDL2 glyphs.
@@ -73,6 +73,34 @@ the widget tint. Missing artwork falls back to Lucide.
   document provider icons subject to visibility and URI permissions.
   Rebuild with `goi-android` to include the bridge.
 * Web and builds without a native provider use bundled symbols by default.
+
+### Linux desktop selection
+
+`System()` uses the first recognized desktop in `XDG_CURRENT_DESKTOP`.
+When absent, it checks `XDG_SESSION_DESKTOP` and `DESKTOP_SESSION`.
+Installing another desktop does not by itself change the session.
+
+| Session | Preferred source |
+|---|---|
+| Plasma | `kdeglobals` in the user config directory, then `XDG_CONFIG_DIRS` (including Plasma's `kdedefaults`); default Breeze |
+| GNOME, Ubuntu, Budgie, Pantheon | `gsettings get org.gnome.desktop.interface icon-theme` |
+| Cinnamon, MATE | `org.cinnamon.desktop.interface` or `org.mate.interface` via `gsettings` |
+| Xfce | Xfconf `/Net/IconThemeName`, then saved `xsettings.xml` |
+| LXQt, LXDE | `lxqt/lxqt.conf` or `lxsession/LXDE/desktop.conf` |
+
+Other sessions such as Sway and Hyprland use the desktop portal,
+xsettingsd, GTK settings and finally GNOME GSettings when available.
+Shared fallback settings can reflect another desktop. If a selected theme
+has no installed index, Goi checks installed defaults before using Lucide.
+Use `icons` in `appearance.toml` to pin a collection.
+
+For live updates, call `stop := set.Watch(u.Waker())` once on the first
+frame and invoke `stop()` when the window closes. The playground and files
+example do this. The worker monitors existing settings directories and,
+where applicable, D-Bus notifications. It rechecks the desktop selection
+after changes and wakes the window when the theme changes. Explicit sets
+stay pinned. Use `Reload()` for Goi preference edits, newly installed
+assets or environments that don't deliver desktop notifications.
 
 ## Raster artwork
 

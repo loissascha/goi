@@ -329,10 +329,21 @@ func main() {
 	if err != nil {
 		log.Print(err)
 	}
+	var stop func()
+	defer func() {
+		if stop != nil {
+			stop()
+		}
+	}()
 	if err := goi.Run(goi.Options{
 		Theme: t, Title: "Goi files", Decorations: goi.DecorationsClient,
 		Width: 960, Height: 640, MinWidth: 560, MinHeight: 420,
-	}, b.frame); err != nil {
+	}, func(u *goi.UI) {
+		if stop == nil {
+			stop = b.icons.Watch(u.Waker())
+		}
+		b.frame(u)
+	}); err != nil {
 		log.Fatal(err)
 	}
 }

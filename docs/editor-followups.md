@@ -4,6 +4,10 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Shared themes
 
+- [x] Linux desktop selection: `TestDesktopSources` covers conflicting session hints and desktop settings; `TestDesktopWatch` and `TestWatchAfterStartup` check live changes and atomic replacement with temporary Plasma configs. Confirmed WhiteSur-dark in Plasma and Papirus-Dark with an isolated GNOME GSettings keyfile. Other desktops have fixture coverage only. No application workaround removed.
+
+- [x] Linux, Plasma 6: the playground's System collection fell back to Breeze when WhiteSur-dark came from `kdedefaults/kdeglobals`. `TestKDEIconTheme` covers config precedence and reload. Verified `icons.System()` against `kreadconfig6` for folder, home, search, settings and trash at 16, 32 and 48 px. No application workaround removed.
+
 - [x] 2026-12-23, Linux X11/Xvfb and headless software: browse mixed file types with Breeze and Adwaita in `examples/files`. Replaced the example's two hand-drawn SVGs with visible-item icon lookup. `TestRasterIcon`, `TestVisibleIcons`, `TestIconBrowser` and `icons.TestTheme` cover tint, virtualization, theme recommendations and inheritance. Android x86_64 emulator: `cmd/goi-android/testdata/iconcheck` displayed system search, application artwork and a Lucide folder. No Pici workaround removed.
 
 - [x] 2026-12-23, Linux X11/Xvfb and headless software: the playground's Places and search panels ignored radius; `examples/files` also omitted padding. Checked the themed panels in `cmd/goi-theme` and the files example with Iris and Glacier, including client decorations. `TestRegionPanelGeometry`, `TestSelectedCollectionCorners`, `TestTouchThemeRegions` and `TestPlayground` cover regional geometry, selection paint, touch minimums, numeric entry and values outside slider ranges. Removed the two example-specific panel wrappers. Physical touch checks remain open.

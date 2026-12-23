@@ -4,6 +4,41 @@
 
 ## System icons, 2026-12-23
 
+### KDE global theme detection
+
+On the Linux host below, Plasma 6 selected WhiteSur-dark through
+`XDG_CONFIG_DIRS` with no user override. Ran `GOI_BENCH_ICONS=WhiteSur-dark
+go test ./icons -run '^$' -bench '^Benchmark(DesktopTheme|Installed)$'
+-benchtime=250ms -benchmem -count=3` (separate benchmark filters before).
+Median configuration lookup fell from 11.035 µs, 31,664 B, 92 allocations
+(incorrect Breeze fallback) to 6.761 µs, 12,648 B, 26 allocations. Scanning
+only the Icons group avoids building maps for unrelated settings. This runs
+at set creation or reload. Explicit WhiteSur-dark cold sets were comparable:
+16.66 → 16.71 ms, about 3.97 MB and 30,553 allocations in both runs.
+
+### Active desktop selection and change notifications
+
+Same host and flags, `GOI_BENCH_ICONS=1`, `-bench '^BenchmarkDesktopTheme$'`
+(originally named `BenchmarkKDETheme`). Medians before and after the
+multi-desktop extension:
+
+| Session | Before | After | Go B/op | Go allocs/op |
+|---|---:|---:|---:|---:|
+| KDE Plasma 6 | 6.779 µs | 9.200 µs | 12,648 → 14,808 | 26 → 56 |
+| `XDG_CURRENT_DESKTOP=GNOME` on Plasma | 2.565 µs | 1.792 ms | 2,544 → 63,288 | 16 → 231 |
+
+The extra KDE work checks the installed index. The simulated GNOME run
+previously read a GTK file. Now it launches `gsettings` and checks installed
+fallbacks because the configured oxygen directory lacks an index. Timings
+include process startup; allocations exclude the child. These checks run
+at construction, reload and on the optional watcher worker, outside frame
+lookup. The worker rechecks once at startup and debounces events for 120 ms
+without periodic polling. The benchmark excludes event delivery and icon
+decoding. A separate isolated GSettings keyfile test selected Papirus-Dark
+over conflicting GTK Breeze settings.
+
+### Initial implementation
+
 Linux amd64, Ryzen 7 9800X3D, Go 1.27.5, 16 logical workers, default
 backend. Medians of three runs. Commands:
 
