@@ -26,6 +26,7 @@ func (s ScrollbarStyle) resolve(t Theme) ScrollbarStyle {
 // Keep the last drawn geometry for hit testing. Input can change offset
 // several times before the next draw; start is the offset on screen.
 type viewport struct {
+	wheelMotion          wheelMotion
 	textLayout           *areaLayout
 	horizontal           bool
 	xAxis                *viewport
@@ -56,7 +57,66 @@ func intersectRect(c, b Rect) Rect {
 	return Rect{X: x, Y: y, W: max(0, min(b.X+b.W, c.X+c.W)-x), H: max(0, min(b.Y+b.H, c.Y+c.H)-y)}
 }
 
-func (s *windowState) wheel(dy float32) {
+const wheelDuration = 120 * time.Millisecond
+
+type wheelMotion struct {
+	at       time.Time
+	from, to float32
+}
+
+func (m *wheelMotion) active() bool { return m.from != m.to }
+
+func (m *wheelMotion) sample(now time.Time) float32 {
+	left := 1 - min(1, max(0, float32(now.Sub(m.at))/float32(wheelDuration)))
+	return m.to + (m.from-m.to)*left*left
+}
+
+// Reserve distance against the destination so only excess input reaches
+// the parent, even when several wheel events arrive before the next draw.
+func (m *wheelMotion) move(offset *float32, limit, delta float32, at *time.Time) float32 {
+	from, base := *offset, *offset
+	continuing := at != nil && m.active() && (m.to-from)*delta > 0
+	if continuing {
+		from, base = m.sample(*at), m.to
+	}
+	requested := base + delta
+	to := min(limit, max(0, requested))
+	if at == nil {
+		*m = wheelMotion{}
+		*offset = to
+	} else if !continuing || base != to {
+		// Reversals start at the last displayed position. Repeated input
+		// against an edge must not restart the animation.
+		*m = wheelMotion{at: *at, from: from, to: to}
+	}
+	return requested - to
+}
+
+func (m *wheelMotion) clamp(offset *float32, limit float32) {
+	*offset = min(*offset, limit)
+	if m.active() && m.to > limit {
+		*m = wheelMotion{}
+		*offset = limit
+	}
+}
+
+func (m *wheelMotion) advance(offset *float32, now time.Time) {
+	*offset = m.sample(now)
+	if *offset == m.to {
+		*m = wheelMotion{}
+	}
+}
+
+func (s *windowState) wheelSteps(dx, dy float32) {
+	now := s.now()
+	if !s.routeAxes(dx, dy, &now) && dy != 0 {
+		s.verticalWheel(dy, &now)
+	}
+}
+
+func (s *windowState) wheel(dy float32) { s.verticalWheel(dy, nil) }
+
+func (s *windowState) verticalWheel(dy float32, at *time.Time) {
 	s.hoverID = ""
 	if m := s.popup; m != nil {
 		if contains(m.box, s.x, s.y) {
@@ -68,39 +128,41 @@ func (s *windowState) wheel(dy float32) {
 	if s.canvasScroll(0, dy) {
 		return
 	}
-	if s.mods.Shift() && s.horizontalWheel(dy) {
+	if s.mods.Shift() && s.horizontalWheel(dy, at) {
 		return
 	}
 	for j := len(s.views) - 1; j >= 0 && dy != 0; j-- {
 		v := s.views[j]
 		if !v.disabled && contains(v.clip, s.x, s.y) {
-			old := v.offset
-			v.offset = min(v.limit, max(0, old+dy))
-			dy -= v.offset - old
+			dy = v.wheelMotion.move(&v.offset, v.limit, dy, at)
 		}
 	}
-	if s.modalID == "" && s.panel == nil {
-		s.scrollBy(dy)
+	if dy != 0 && s.modalID == "" && s.panel == nil {
+		s.wheelMotion.move(&s.scroll, s.limit, dy, at)
 	}
 }
 
 // Route both axes before the backend falls back to vertical scrolling.
 // A canvas that explicitly captures the wheel takes precedence.
 func (s *windowState) scrollAxes(dx, dy float32) bool {
+	return s.routeAxes(dx, dy, nil)
+}
+
+func (s *windowState) routeAxes(dx, dy float32, at *time.Time) bool {
 	if s.canvasScroll(dx, dy) {
 		return true
 	}
 	if dx == 0 || s.popup != nil {
 		return false
 	}
-	s.horizontalWheel(dx)
+	s.horizontalWheel(dx, at)
 	if dy != 0 {
-		s.wheel(dy)
+		s.verticalWheel(dy, at)
 	}
 	return true
 }
 
-func (s *windowState) horizontalWheel(dx float32) bool {
+func (s *windowState) horizontalWheel(dx float32, at *time.Time) bool {
 	used := false
 	for j := len(s.views) - 1; j >= 0 && dx != 0; j-- {
 		v := s.views[j]
@@ -108,9 +170,7 @@ func (s *windowState) horizontalWheel(dx float32) bool {
 		if x == nil || v.disabled || x.limit <= 0 || !contains(x.clip, s.x, s.y) {
 			continue
 		}
-		old := x.offset
-		x.offset = min(x.limit, max(0, old+dx))
-		dx -= x.offset - old
+		dx = x.wheelMotion.move(&x.offset, x.limit, dx, at)
 		used = true
 	}
 	return used
@@ -124,6 +184,7 @@ func (v *viewport) axisLength() float32 {
 }
 
 func (v *viewport) reveal(y, h float32) {
+	v.wheelMotion = wheelMotion{}
 	v.offset = min(v.limit, max(0, min(y, max(v.offset, y+h-v.axisLength()))))
 }
 
@@ -156,6 +217,14 @@ func (v *viewport) thumb() Rect {
 	return b
 }
 
+func (u *UI) restoreScroll(v, old *viewport) {
+	v.offset = old.offset
+	if !v.disabled && old.wheelMotion.active() {
+		v.wheelMotion = old.wheelMotion
+		v.wheelMotion.advance(&v.offset, u.Now())
+	}
+}
+
 func (u *UI) beginView(id string, b Rect, offset *float32) *viewport {
 	v := &viewport{id: id, box: b, clip: u.visible(b), parent: u.view, bar: u.scrollbarStyle(), disabled: u.disabled}
 	if offset != nil {
@@ -168,7 +237,7 @@ func (u *UI) beginView(id string, b Rect, offset *float32) *viewport {
 			v.selected = old.selected
 			v.limit = old.limit
 			if offset == nil || *offset == old.start {
-				v.offset = old.offset
+				u.restoreScroll(v, old)
 			}
 			break
 		}
@@ -179,7 +248,7 @@ func (u *UI) beginView(id string, b Rect, offset *float32) *viewport {
 
 func (v *viewport) measure(height float32) {
 	v.limit = max(0, height-v.axisLength())
-	v.offset = min(v.offset, v.limit)
+	v.wheelMotion.clamp(&v.offset, v.limit)
 }
 
 func (v *viewport) hasScrollbar() bool {
@@ -202,6 +271,9 @@ func (v *viewport) contentWidth() float32 {
 
 func (u *UI) scrollbar(v *viewport) {
 	v.start = v.offset
+	if v.wheelMotion.active() {
+		u.RequestRedraw()
+	}
 	if !v.hasScrollbar() {
 		return
 	}
@@ -245,7 +317,7 @@ func (u *UI) ScrollArea2D(id string, height, contentWidth float32, state *Scroll
 	}
 	for _, old := range u.input.views {
 		if old.id == id && old.xAxis != nil && (state == nil || state.Offset.X == old.xAxis.start) {
-			x.offset = old.xAxis.offset
+			u.restoreScroll(x, old.xAxis)
 			break
 		}
 	}

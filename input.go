@@ -218,6 +218,15 @@ func (i *input) pointerButton(x, y float32, down, word bool) {
 	}
 	if down {
 		i.scrollDrag = ""
+		// Keep the pressed item under the pointer until the click is handled.
+		for _, v := range i.views {
+			if contains(v.clip, x, y) {
+				v.wheelMotion = wheelMotion{}
+				if v.xAxis != nil {
+					v.xAxis.wheelMotion = wheelMotion{}
+				}
+			}
+		}
 		for _, view := range i.views {
 			v := view
 			if ax := view.xAxis; ax != nil && contains(ax.track(), x, y) {
@@ -225,6 +234,7 @@ func (i *input) pointerButton(x, y float32, down, word bool) {
 			}
 			if !view.disabled && v.hasScrollbar() && contains(v.clip, x, y) && contains(v.track(), x, y) {
 				i.scrollDrag = v.id
+				v.wheelMotion = wheelMotion{}
 				i.scrollX = v.horizontal
 				thumb := v.thumb()
 				i.grab = y - thumb.Y
@@ -460,6 +470,7 @@ func (s *windowState) backendInput() backend.Input {
 		KeyState: s.keyState,
 		Aux:      s.auxiliary, Modifiers: func(m backend.Modifiers) { s.mods = m }, Shortcut: s.keyPress,
 		CanvasScroll: s.scrollAxes,
+		WheelSteps:   s.wheelSteps,
 		Pen:          func(p backend.PenState) { s.pen = p },
 		Wheel:        s.wheel, Tab: s.tab, Escape: func() {
 			if !s.repeatActivation {

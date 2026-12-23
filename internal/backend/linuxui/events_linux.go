@@ -28,7 +28,11 @@ func Deliver(in *backend.Input, e Event, zoom, height float32) {
 		x, y := in.Position()
 		in.Auxiliary(x, y, e.Kind == MiddlePress || e.Kind == MiddleRelease, e.Kind == MiddlePress || e.Kind == RightPress)
 	case Scroll:
-		in.Scroll(e.X/zoom+e.Horizontal*in.LineHeight, e.Y/zoom+e.Lines*in.LineHeight)
+		if e.X == 0 && e.Y == 0 {
+			in.ScrollSteps(e.Horizontal*in.LineHeight, e.Lines*in.LineHeight)
+		} else {
+			in.Scroll(e.X/zoom+e.Horizontal*in.LineHeight, e.Y/zoom+e.Lines*in.LineHeight)
+		}
 	case Paste:
 		in.PasteTo(e.Target, e.Text)
 	case Leave:

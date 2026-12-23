@@ -5,7 +5,118 @@ package goi
 import (
 	"slices"
 	"testing"
+	"time"
 )
+
+func TestGridWheelMotion(t *testing.T) {
+	items := testItems(80)
+	var sel Selection
+	var opts CollectionOptions
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.GridView("g", items, &sel, 200, opts)
+	})
+	now := time.Time{}
+	s.clock = &now
+	in := s.backendInput()
+	in.SetPosition(40, 40)
+	check := func(dt time.Duration, want float32, active bool) {
+		t.Helper()
+		now = now.Add(dt)
+		draw()
+		v := s.views[0]
+		if v.offset != want || v.wheelMotion.active() != active {
+			t.Fatalf("offset %v, active %v; want %v, %v", v.offset, v.wheelMotion.active(), want, active)
+		}
+	}
+	in.ScrollSteps(0, 40)
+	in.ScrollSteps(0, 40)
+	check(0, 0, true)
+	check(60*time.Millisecond, 60, true)
+	in.ScrollSteps(0, 40)
+	check(60*time.Millisecond, 105, true)
+	in.ScrollSteps(0, -40)
+	check(60*time.Millisecond, 75, true)
+	check(60*time.Millisecond, 65, false)
+	in.ScrollSteps(0, 40)
+	check(30*time.Millisecond, 82.5, true)
+	in.Scroll(0, 0.25)
+	check(0, 82.75, false)
+	check(time.Second, 82.75, false)
+	in.ScrollSteps(0, 40)
+	opts.Reveal = "item0"
+	check(30*time.Millisecond, 0, false)
+	opts.Reveal = ""
+	in.ScrollSteps(0, 40)
+	check(time.Second, 40, false)
+}
+
+func TestWheelMotionHandoff(t *testing.T) {
+	var state ScrollState
+	var sel Selection
+	items := testItems(12)
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.ScrollArea2D("outer", 150, 600, &state, func(c *UI) {
+			c.GridView("g", items, &sel, 100, CollectionOptions{
+				MinCellWidth: 250, Style: ListStyle{RowHeight: 50},
+			})
+			c.Space(400)
+		})
+	})
+	now := time.Time{}
+	s.clock = &now
+	in := s.backendInput()
+	in.SetPosition(40, 40)
+	in.ScrollSteps(40, 180)
+	in.ScrollSteps(0, 60)
+	now = now.Add(60 * time.Millisecond)
+	draw()
+	if state.Offset != (Point{30, 30}) || s.views[1].offset != 150 {
+		t.Fatal(state.Offset, s.views[1].offset)
+	}
+	state.Offset.X = 5
+	now = now.Add(60 * time.Millisecond)
+	draw()
+	if state.Offset != (Point{5, 40}) || s.views[1].offset != 200 {
+		t.Fatal(state.Offset, s.views[1].offset)
+	}
+}
+
+func TestWheelMotionRedraw(t *testing.T) {
+	var offset float32
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.ScrollArea("area", 100, &offset, func(c *UI) { c.Space(500) })
+		u.Space(500)
+	})
+	app := NewApp(AppOptions{})
+	defer app.cancel()
+	s.redraw = &redrawState{app: app}
+	defer s.redraw.stop()
+	s.onDemand = true
+	now := time.Time{}
+	s.clock = &now
+	in := s.backendInput()
+	for _, y := range []float32{40, 200} {
+		in.SetPosition(40, y)
+		in.ScrollSteps(0, 40)
+		now = now.Add(60 * time.Millisecond)
+		draw()
+		select {
+		case <-app.wake:
+		default:
+			t.Fatalf("no animation wake at y=%v", y)
+		}
+		now = now.Add(60 * time.Millisecond)
+		draw()
+		select {
+		case <-app.wake:
+			t.Fatalf("idle wake at y=%v", y)
+		default:
+		}
+	}
+	if offset != 40 || s.scroll != 40 {
+		t.Fatal(offset, s.scroll)
+	}
+}
 
 func TestTreeBufferReuse(t *testing.T) {
 	items := []CollectionItem{{ID: "folder", Expanded: true, Children: testItems(1000)}}

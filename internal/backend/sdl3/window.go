@@ -232,7 +232,12 @@ func Run(o backend.Config, library string, setWake func(func()), drawFrame func(
 					dy = -dy
 					dx = -dx
 				}
-				in.Scroll(dx*in.LineHeight, -dy*in.LineHeight)
+				// SDL can report fractional steps from high-resolution devices.
+				if dx == float32(int(dx)) && dy == float32(int(dy)) {
+					in.ScrollSteps(dx*in.LineHeight, -dy*in.LineHeight)
+				} else {
+					in.Scroll(dx*in.LineHeight, -dy*in.LineHeight)
+				}
 			case sdl.EVENT_TEXT_EDITING:
 				if in.Preedit != nil {
 					e := e.TextEditingEvent()

@@ -70,7 +70,7 @@ func Deliver(in *backend.Input, e Event, zoom, height float32) {
 		if e.Precise {
 			in.Scroll(e.ScrollX/zoom, e.ScrollY/zoom)
 		} else {
-			in.Scroll(e.ScrollX*in.LineHeight, e.ScrollY*in.LineHeight)
+			in.ScrollSteps(e.ScrollX*in.LineHeight, e.ScrollY*in.LineHeight)
 		}
 	case KeyUp:
 		in.Track(e.Code, 0, 0, false, false)

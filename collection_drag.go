@@ -183,6 +183,7 @@ func (u *UI) collectionIndicator(v *viewport, r collectionRows, c *collectionHit
 		return
 	}
 	now := u.Now()
+	v.wheelMotion = wheelMotion{}
 	if !now.Before(d.scrollAt) {
 		edge := min(float32(20), v.clip.H/4)
 		if i.y < v.clip.Y+edge {

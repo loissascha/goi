@@ -65,6 +65,7 @@ type windowState struct {
 	cache          *textCache
 	frame          func(*UI)
 	scroll, limit  float32
+	wheelMotion    wheelMotion
 	hoverID        string
 	hoverX, hoverY float32
 	hoverSince     time.Time
@@ -175,7 +176,9 @@ func runWindow(o Options, frame func(*UI), app *App) error {
 	return run(o, s)
 }
 
-func (s *windowState) scrollBy(dy float32) { s.scroll = min(s.limit, max(0, s.scroll+dy)) }
+func (s *windowState) scrollBy(dy float32) {
+	s.wheelMotion.move(&s.scroll, s.limit, dy, nil)
+}
 
 func (s *windowState) tab(reverse bool, height float32) {
 	if s.documentCycle() != "" {
@@ -255,6 +258,12 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	}
 	t := s.theme
 	s.hideCursor = false
+	if s.wheelMotion.active() {
+		s.wheelMotion.advance(&s.scroll, s.now())
+		if s.wheelMotion.active() {
+			Waker{s.redraw}.RequestRedraw()
+		}
+	}
 	s.layoutScroll = s.scroll
 	s.textCaret = Rect{}
 	s.handles = backend.TextHandles{}
@@ -396,7 +405,7 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 		}
 	}
 	s.limit = max(0, u.y+s.scroll+t.Padding-t.Gap-height)
-	s.scroll = min(s.scroll, s.limit)
+	s.wheelMotion.clamp(&s.scroll, s.limit)
 	if !u.seen[s.focus] {
 		s.focus = ""
 	}

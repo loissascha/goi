@@ -212,11 +212,16 @@ func (w *Window) deliver(scale, height float32) {
 			in.Auxiliary(x, y, e.id == wmMiddle || e.id == wmMiddleUp, down)
 		case wmWheel, wmHWheel:
 			in.SetPosition(x, y)
-			delta := float32(int16(e.wp>>16)) / 120 * in.LineHeight
+			raw := int16(e.wp >> 16)
+			delta := float32(raw) / 120 * in.LineHeight
+			scroll := in.Scroll
+			if raw%120 == 0 {
+				scroll = in.ScrollSteps
+			}
 			if e.id == wmHWheel {
-				in.Scroll(delta, 0)
+				scroll(delta, 0)
 			} else {
-				in.Wheel(-delta)
+				scroll(0, -delta)
 			}
 		case wmLeave:
 			in.SetPosition(-1, -1)

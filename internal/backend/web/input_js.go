@@ -176,13 +176,16 @@ func (w *Window) pointer(e js.Value) {
 		e.Call("preventDefault")
 		in.SetPosition(x, y)
 		unit := 1 / w.Scale
+		scroll := in.Scroll
 		switch e.Get("deltaMode").Int() {
 		case 1:
 			unit = in.LineHeight
+			scroll = in.ScrollSteps
 		case 2:
 			unit = w.logicalHeight
+			scroll = in.ScrollSteps
 		}
-		in.Scroll(float32(e.Get("deltaX").Float())*unit, float32(e.Get("deltaY").Float())*unit)
+		scroll(float32(e.Get("deltaX").Float())*unit, float32(e.Get("deltaY").Float())*unit)
 	default:
 		e.Call("preventDefault")
 		down := kind == "pointerdown"

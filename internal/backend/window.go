@@ -120,6 +120,7 @@ type Input struct {
 	Button                   func(x, y float32, down bool)
 	CancelDrag, Blur, Escape func()
 	Wheel                    func(float32)
+	WheelSteps               func(float32, float32)
 	CanvasScroll             func(float32, float32) bool
 	Aux                      func(x, y float32, middle, down bool)
 	Modifiers                func(Modifiers)
@@ -190,6 +191,16 @@ func (in *Input) Auxiliary(x, y float32, middle, down bool) {
 	if down && !middle {
 		in.ContextClick(x, y)
 	}
+}
+
+// ScrollSteps delivers discrete wheel motion in logical units. Precise
+// gestures and touch momentum use Scroll directly.
+func (in *Input) ScrollSteps(x, y float32) {
+	if in.WheelSteps != nil {
+		in.WheelSteps(x, y)
+		return
+	}
+	in.Scroll(x, y)
 }
 
 func (in *Input) Scroll(x, y float32) {

@@ -126,7 +126,7 @@ func (u *UI) DataGrid(local string, columns []GridColumn, source GridSource, sel
 	x.clip = u.visible(Rect{X: b.X, Y: b.Y, W: b.W, H: x.box.H})
 	for _, old := range i.views {
 		if old.id == id && old.xAxis != nil {
-			x.offset = old.xAxis.offset
+			u.restoreScroll(x, old.xAxis)
 			break
 		}
 	}
