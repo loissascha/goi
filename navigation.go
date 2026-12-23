@@ -13,6 +13,10 @@ type Tab struct {
 }
 
 type TabsStyle struct {
+	// Tabs and TabItems apply these to the individual keyboard or D-pad target.
+	FocusBackground                                 Paint
+	FocusText                                       Color
+	KeyboardFocus                                   FocusIndicator
 	Background, SelectedBackground, HoverBackground Paint
 	Text, SelectedText, HoverText, IndicatorColor   Color
 	IndicatorWidth, Height, Padding, Radius, Gap    float32
@@ -111,37 +115,52 @@ func (u *UI) TabItems(id string, tabs []Tab, selected *int, style ...TabsStyle) 
 	if s.Align == AlignDefault {
 		s.Align = AlignCenter
 	}
-	var enabled []remoteTab
+	focused := -1
 	if !u.disabled {
-		enabled = make([]remoteTab, 0, n)
+		t := &u.targets[len(u.targets)-1]
+		t.skipTab = t.skipTab || *selected < 0
+		t.keyboardFocus = s.KeyboardFocus
+		t.tabs = make([]remoteTab, 0, n)
+		for j, item := range tabs {
+			if item.Disabled {
+				continue
+			}
+			// Leave room for the active page's underline below the focus mark.
+			box := Rect{X: cells[j].x, Y: b.Y, W: cells[j].width, H: b.H}
+			box.H -= min(b.H/3, dimension(s.IndicatorWidth, 3))
+			t.tabs = append(t.tabs, remoteTab{index: j, box: box, selected: j == *selected})
+		}
+		if u.Direction == RightToLeft {
+			slices.Reverse(t.tabs)
+		}
+		if u.input.focus == id && u.input.keyboardFocus && len(t.tabs) > 0 {
+			focused = t.tabs[u.input.tabPosition(*t)].index
+		}
 	}
 	for j, item := range tabs {
 		tab := Rect{X: cells[j].x, Y: b.Y, W: cells[j].width, H: b.H}
 		c := colorOr(s.Text, u.Theme.Muted)
-		if item.Disabled {
-			c = u.Theme.Muted
-		} else if j == *selected {
+		var background Paint
+		if j == *selected {
 			c = colorOr(s.SelectedText, u.Theme.Text)
-			u.paintBox(tab, s.SelectedBackground, r)
-			h := min(tab.H, dimension(s.IndicatorWidth, 3))
-			u.fill(Rect{X: tab.X + 3, Y: tab.Y + tab.H - h, W: tab.W - 6, H: h}, colorOr(s.IndicatorColor, u.Theme.Accent))
-		} else if contains(u.visible(tab), u.input.x, u.input.y) {
-			u.paintBox(tab, s.HoverBackground, r)
+			background = s.SelectedBackground
+		}
+		if j == focused {
+			background = paintOr(s.FocusBackground, background)
+			c = colorOr(s.FocusText, c)
+		} else if !item.Disabled && j != *selected && contains(u.visible(tab), u.input.x, u.input.y) {
+			background = s.HoverBackground
 			c = colorOr(s.HoverText, u.Theme.Accent)
 		}
-		if !u.disabled && !item.Disabled {
-			// Keep the selection underline visible below the remote outline.
-			box := tab
-			box.H -= min(tab.H/3, dimension(s.IndicatorWidth, 3))
-			enabled = append(enabled, remoteTab{index: j, box: box, selected: j == *selected})
+		u.paintBox(tab, background, r)
+		if j == *selected {
+			h := min(tab.H, dimension(s.IndicatorWidth, 3))
+			u.fill(Rect{X: tab.X + 3, Y: tab.Y + tab.H - h, W: tab.W - 6, H: h}, colorOr(s.IndicatorColor, u.Theme.Accent))
+		}
+		if item.Disabled {
+			c = u.Theme.Muted
 		}
 		u.iconLabel(cells[j].bounds(tab), item.Icon, item.Label, LabelStyle{Text: c, Align: s.Align, Ellipsis: true})
-	}
-	if !u.disabled {
-		if u.Direction == RightToLeft {
-			slices.Reverse(enabled)
-		}
-		u.targets[len(u.targets)-1].tabs = enabled
 	}
 	u.focusMark(id, b)
 	return u.markChanged(id, *selected != before)

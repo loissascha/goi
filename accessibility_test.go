@@ -180,6 +180,49 @@ func TestGridFocusIndicator(t *testing.T) {
 	check(color.RGBA{A: 255}, color.RGBA{255, 255, 255, 255})
 }
 
+func TestTabFocusPixels(t *testing.T) {
+	page := 1
+	var style TabsStyle
+	var prefs AccessibilityOptions
+	s, r, draw := focusFrames(t, func(u *UI) {
+		u.SetAccessibility(prefs)
+		u.Tabs("pages", []string{"Home", "Shows", "Movies"}, &page, style)
+	})
+	draw()
+	s.tab(false, 300)
+	white := color.RGBA{255, 255, 255, 255}
+	surface := color.RGBA(s.theme.Surface)
+	check := func(index int, want color.RGBA) {
+		t.Helper()
+		b := s.targets[0].tabs[index].box
+		if got := r.commands.Frame.Pixels.RGBAAt(int(b.X+20), int(b.Y)); got != want {
+			t.Fatalf("tab %d edge: got %v, want %v", index, got, want)
+		}
+	}
+	draw()
+	check(0, surface)
+	check(1, white)
+	s.backendInput().Key(keyRight, false)
+	draw()
+	check(1, surface)
+	check(2, white)
+	style = TabsStyle{KeyboardFocus: FocusNone, FocusBackground: Solid(s.theme.Hover), FocusText: s.theme.Text}
+	draw()
+	check(2, color.RGBA(s.theme.Hover))
+	s.dpad(keyLeft, 300)
+	draw()
+	check(1, color.RGBA(s.theme.Hover))
+	check(2, surface)
+	b := s.targets[0].box
+	if page != 2 || r.commands.Frame.Pixels.RGBAAt(int(b.X+b.W-20), int(b.Y+b.H-1)) != color.RGBA(s.theme.Accent) {
+		t.Fatal("browsing should preserve the selected page and underline")
+	}
+	prefs.AlwaysShowFocus = true
+	draw()
+	check(1, white)
+	check(2, surface)
+}
+
 func TestFocusRingPixels(t *testing.T) {
 	var prefs AccessibilityOptions
 	s, r, draw := focusFrames(t, func(u *UI) {

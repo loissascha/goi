@@ -53,16 +53,21 @@ func (u *UI) drawFocusRing() {
 			continue
 		}
 		b := intersectRect(t.box, Rect{W: u.windowWidth, H: u.Height})
-		if i.remoteFocus && len(t.tabs) > 0 {
+		if t.tabs != nil && len(t.tabs) == 0 {
+			return
+		}
+		if len(t.tabs) > 0 {
 			tab := t.tabs[i.tabPosition(*t)]
-			i.remoteTabID, i.remoteTabIndex = t.id, tab.index
+			if i.remoteFocus {
+				i.remoteTabID, i.remoteTabIndex = t.id, tab.index
+			}
 			b = intersectRect(b, tab.box)
 		}
 		if b.W < 4 || b.H < 4 {
 			return
 		}
-		if c := t.collection; c != nil && c.keyboardFocus != FocusDefault && !u.accessibility.AlwaysShowFocus {
-			u.drawFocusMark(b, c.keyboardFocus)
+		if t.keyboardFocus != FocusDefault && !u.accessibility.AlwaysShowFocus {
+			u.drawFocusMark(b, t.keyboardFocus)
 			return
 		}
 		w := min(2, min(b.W, b.H)/6)

@@ -36,25 +36,26 @@ func contains(r Rect, x, y float32) bool {
 }
 
 type target struct {
-	preview     *viewerPreview
-	indent      bool
-	documents   *documentStrip
-	tabs        []remoteTab // enabled tabs in visual left-to-right order
-	rangeSlider bool
-	collection  *collectionHits
-	skipTab     bool
-	numeric     bool
-	canvas      CanvasOptions
-	custom      bool
-	context     bool
-	parent      *viewport
-	full        Rect
-	id          string
-	box         Rect
-	edit        bool
-	multiline   bool
-	selectable  bool
-	slider      bool
+	preview       *viewerPreview
+	indent        bool
+	documents     *documentStrip
+	tabs          []remoteTab // enabled tabs in visual left-to-right order
+	keyboardFocus FocusIndicator
+	rangeSlider   bool
+	collection    *collectionHits
+	skipTab       bool
+	numeric       bool
+	canvas        CanvasOptions
+	custom        bool
+	context       bool
+	parent        *viewport
+	full          Rect
+	id            string
+	box           Rect
+	edit          bool
+	multiline     bool
+	selectable    bool
+	slider        bool
 }
 
 type action struct {

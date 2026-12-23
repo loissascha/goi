@@ -34,7 +34,6 @@ type collectionDrop struct {
 type collectionHits struct {
 	local, drag, drop string
 	grid              bool
-	keyboardFocus     FocusIndicator
 	cells             []itemHit
 	selected          []string
 	treeBuffer        []collectionRow

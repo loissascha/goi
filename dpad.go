@@ -10,7 +10,7 @@ type remoteTab struct {
 func (i *input) tabPosition(t target) int {
 	pos := 0
 	for j, tab := range t.tabs {
-		if i.remoteTabID == t.id && i.remoteTabIndex == tab.index {
+		if i.remoteFocus && i.remoteTabID == t.id && i.remoteTabIndex == tab.index {
 			return j
 		}
 		if tab.selected {

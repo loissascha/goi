@@ -18,6 +18,22 @@ case 1:
 
 Place a [ScrollArea](scroll-area.md) below the tabs for a fixed header.
 
+## Keyboard and D-pad focus
+
+`Tabs` and `TabItems` outline one tab at a time. Keyboard arrows select the page immediately. D-pad Left/Right browse without wrapping; Select opens the focused page. The underline stays on the active page while you browse.
+
+To replace the outline with a highlight:
+
+```go
+ui.Tabs("pages", []string{"Home", "Shows", "Movies"}, &page, goi.TabsStyle{
+    FocusBackground: goi.Solid(ui.Theme.Hover),
+    FocusText:       ui.Theme.Text,
+    KeyboardFocus:   goi.FocusNone,
+})
+```
+
+`FocusBackground` and `FocusText` override the focused tab's usual colors. `KeyboardFocus` controls only the focus mark. Leave a visible highlight when hiding it so remote users can see where Select will land. `AlwaysShowFocus` restores the two-tone outline.
+
 ## Fitting a tab strip
 
 Inside a `Dynamic()` column or a [Box with `FitContent`](../layout.md#aligning-a-stack-with-box),
