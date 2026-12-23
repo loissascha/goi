@@ -12,6 +12,22 @@ import (
 	"github.com/loissascha/goi/internal/appicon"
 )
 
+func TestRouteScheme(t *testing.T) {
+	info, err := bundleInfo("io.goi.routes", "Routes")
+	if err != nil || strings.Contains(info, "CFBundleURLTypes") {
+		t.Fatal("unexpected default link handler", err)
+	}
+	p := permissions{scheme: "goiroutes"}
+	got, err := p.apply(info)
+	if err != nil || !strings.Contains(got, "<key>CFBundleURLSchemes</key><array><string>goiroutes</string>") {
+		t.Fatal("missing link handler", err)
+	}
+	p.scheme = "bad<scheme"
+	if _, err := p.apply(info); err == nil {
+		t.Fatal("invalid scheme accepted")
+	}
+}
+
 func TestIconCatalog(t *testing.T) {
 	catalog, err := iconCatalog(t.TempDir(), "")
 	if err != nil {

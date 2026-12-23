@@ -2,6 +2,11 @@
 
 Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5b` (v1.1.1 plus one commit). See [application guide](guide.md) for available APIs. Check off work only with evidence. Pici is a separate application; its tests and workaround removals have **not** been verified here.
 
+## Routing
+
+- [x] 2026-12-23, [router example](routing.md). Chromium `node scripts/check-router.cjs`: nested movie under `/app/`, query replacement, reload, browser and app traversal, veto, new tab, offline PWA reload and hash navigation. Android x86_64 phone emulator with `-tv -scheme goiroutes`: cold movie URL, warm profile URL, system Back and D-pad Down/Select/Back restored the movie and focused Profile. Xvfb with native X11 and SDL3: mouse buttons 8/9 and Alt+Left/Right changed the window title between Dashboard and Profile. `TestRouterWindow` and `TestRouterInputOptIn` cover history, focus, scroll, modal and editor priority. No Localstream workaround removed.
+- [ ] Check the same routes on physical TV remotes, iOS edge swipe/controller and cold/warm URL delivery, Wayland side buttons, Cocoa and Win32. Verify Localstream's own hosting fallback and grid restoration after it adopts routing.
+
 ## Grid scrolling
 
 - [x] 2026-12-23, `goiios`, iPhone 18 Pro simulator, iOS 27.3. In the [on-demand scroll probe](ios.md#rendering-and-scrolling), `auto` selected `metal: Apple iOS simulator GPU` with Metal validation enabled. Reading velocity at touch end initially stopped both 306-point drags at 306 points. Sampling UIKit pan velocity during movement gave about 370 and 902 points total travel at XCTest velocities 320 and 2000. A touch stopped motion without selecting a row; the next tap selected it. Checked the gradient, rotation, Home and return. Repeated gestures with software. An injected Metal initialization failure and a separate submission failure both fell back to software. `TestPanEnded` and `TestFlingEdges` cover timing, zoom, tap suppression and nested scroll limits. Physical iPhone feel and frame pacing remain open. No application workaround removed.

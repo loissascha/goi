@@ -36,6 +36,7 @@ func contains(r Rect, x, y float32) bool {
 }
 
 type target struct {
+	route         string
 	preview       *viewerPreview
 	indent        bool
 	documents     *documentStrip
@@ -141,13 +142,20 @@ type input struct {
 func (u *UI) InputActivity() uint64 { return u.input.activity }
 
 func (i *input) hit(x, y float32) string {
-	for n := len(i.targets) - 1; n >= 0; n-- {
-		t := i.targets[n]
-		if contains(t.box, x, y) {
-			return t.id
-		}
+	if t := i.targetAt(x, y); t != nil {
+		return t.id
 	}
 	return ""
+}
+
+func (i *input) targetAt(x, y float32) *target {
+	for n := len(i.targets) - 1; n >= 0; n-- {
+		t := &i.targets[n]
+		if contains(t.box, x, y) {
+			return t
+		}
+	}
+	return nil
 }
 
 func (i *input) send(id string, a action) {
@@ -383,7 +391,7 @@ func nextTabStop(targets []target, from string, reverse bool) string {
 
 func (s *windowState) backendInput() backend.Input {
 	s.wantHandles = Backend == "goiandroid" || Backend == "goiios"
-	return backend.Input{
+	in := backend.Input{
 		RevealFocus: s.revealFocus,
 		DirectTouch: func(x, y float32) bool {
 			for _, v := range s.views {
@@ -503,4 +511,25 @@ func (s *windowState) backendInput() backend.Input {
 			}
 		},
 	}
+	if r := s.router; r != nil {
+		in.OpenURL, in.CanBack = r.OpenURL, r.CanBack
+		in.Navigate = func(forward bool) {
+			if !forward {
+				s.back()
+			} else if s.popup == nil && s.panel == nil && s.modalID == "" && !s.composing() {
+				r.Forward()
+			}
+		}
+		if r.web != nil {
+			in.OpenLink = func(x, y float32) bool {
+				t := s.targetAt(x, y)
+				if s.popup != nil || t == nil || t.route == "" {
+					return false
+				}
+				r.web.open(t.route)
+				return true
+			}
+		}
+	}
+	return in
 }

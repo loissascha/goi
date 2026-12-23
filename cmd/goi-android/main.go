@@ -71,6 +71,7 @@ func main() {
 	microphone := flag.Bool("microphone", false, "enable runtime microphone permission requests")
 	camera := flag.Bool("camera", false, "enable runtime camera permission requests")
 	tv := flag.Bool("tv", false, "also expose the app in the Android TV launcher")
+	scheme := flag.String("scheme", "", "optional custom URL scheme for scheme://app/path links")
 	banner := flag.String("tv-banner", "", "16:9 PNG launcher banner (requires -tv; default generated from -name)")
 	background := flag.Bool("background-playback", false, "allow user-started media playback in a foreground service")
 	flag.Parse()
@@ -81,6 +82,7 @@ func main() {
 		log.Fatal("usage: goi-android [options] [main-package]")
 	}
 	app := manifestOptions{ID: *id, Name: *name, MinSDK: *minSDK, Internet: *internet, HTTPHost: *httpHost, Microphone: *microphone, Camera: *camera, TV: *tv, BackgroundPlayback: *background}
+	app.Scheme = *scheme
 	if err := build(pkg, app, *out, strings.Split(*abi, ","), *icon, *banner); err != nil {
 		log.Fatal(err)
 	}
@@ -107,6 +109,7 @@ func latest(dir, tool string) (string, error) {
 }
 
 type manifestOptions struct {
+	Scheme             string
 	MinSDK             int
 	BackgroundPlayback bool
 	ID, Name           string
@@ -118,6 +121,9 @@ type manifestOptions struct {
 }
 
 func (app manifestOptions) render() ([]byte, error) {
+	if app.Scheme != "" && (!regexp.MustCompile(`^[a-z][a-z0-9+.-]*$`).MatchString(app.Scheme) || app.Scheme == "http" || app.Scheme == "https") {
+		return nil, fmt.Errorf("-scheme expects a lowercase custom URL scheme")
+	}
 	if app.MinSDK < defaultMinSDK || app.MinSDK > targetSDK {
 		return nil, fmt.Errorf("-min-sdk must be between %d and %d, got %d", defaultMinSDK, targetSDK, app.MinSDK)
 	}

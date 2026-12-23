@@ -81,6 +81,8 @@ const (
 	MiddleRelease
 	Modifiers
 	KeyRelease
+	BackPress
+	ForwardPress
 )
 
 type Event struct {

@@ -15,7 +15,7 @@ import (
 //go:embed sw.js
 var worker []byte
 
-func packagePWA(out, name, icon string) error {
+func packagePWA(out, name, icon string, routes bool) error {
 	src, err := appicon.LoadWeb(icon)
 	if err != nil {
 		return err
@@ -47,5 +47,8 @@ func packagePWA(out, name, icon string) error {
 		h.Write(data)
 	}
 	script := bytes.Replace(worker, []byte("BUILD_VERSION"), []byte(fmt.Sprintf("%x", h.Sum(nil))), 1)
+	if routes {
+		script = bytes.Replace(script, []byte("const routes = false"), []byte("const routes = true"), 1)
+	}
 	return os.WriteFile(filepath.Join(out, "sw.js"), script, 0644)
 }

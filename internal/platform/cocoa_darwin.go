@@ -102,6 +102,7 @@ func openCocoa(o *Window) (*cocoa.Loop, error) {
 		return nil, err
 	}
 	w.HandlesCloseKey = o.Input.HandlesCloseKey
+	w.Routing = o.Input.Navigate != nil
 
 	driver := backend.Driver{DragFiles: w.DragFiles, Title: w.Title, Minimize: w.Minimize, Maximize: w.Maximize, Restore: w.Restore, Fullscreen: w.Fullscreen}
 	o.Open(driver, cocoa.Copy)

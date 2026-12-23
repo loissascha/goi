@@ -222,6 +222,10 @@ func (c *client) event(event xgb.Event) error {
 			c.push(ui.Event{Kind: ui.Scroll, Lines: 1})
 		case 6, 7:
 			c.push(ui.Event{Kind: ui.Scroll, Horizontal: float32(e.Detail-6)*2 - 1})
+		case 8:
+			c.push(ui.Event{Kind: ui.BackPress})
+		case 9:
+			c.push(ui.Event{Kind: ui.ForwardPress})
 		}
 	case x.ButtonReleaseEvent:
 		if e.Detail >= 1 && e.Detail <= 3 {

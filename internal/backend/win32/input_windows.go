@@ -34,6 +34,7 @@ const (
 	wmRightUp   = 0x205
 	wmMiddle    = 0x207
 	wmMiddleUp  = 0x208
+	wmXDown     = 0x20b
 	wmWheel     = 0x20a
 	wmHWheel    = 0x20e
 	wmLost      = 0x215
@@ -111,6 +112,13 @@ func (w *Window) inputMessage(id, wp, lp uintptr) (uintptr, bool) {
 			return 0, false
 		}
 		w.applyCursor()
+		return 1, true
+	case wmXDown:
+		if w.Input.Navigate == nil {
+			return 0, false
+		}
+		w.active = true
+		w.pending = append(w.pending, e)
 		return 1, true
 	case wmMoveMouse, wmDown, wmUp, wmRight, wmRightUp, wmMiddle, wmMiddleUp, wmWheel, wmHWheel:
 		e.alt = pressed(0x12)
@@ -233,8 +241,11 @@ func (w *Window) deliver(scale, height float32) {
 		case wmCancel, wmLost:
 			w.contentDrag = false
 			in.CancelDrag()
+		case wmXDown:
+			in.Navigate(e.wp>>16 == 2)
 		case 0x104:
 			in.SetMods(backend.Mods(e.shift, e.ctrl, e.alt, false))
+			in.NavigateKey(keys[e.wp], backend.Mods(e.shift, e.ctrl, e.alt, false), e.lp&(1<<30) != 0)
 		case wmKey:
 			in.SetMods(backend.Mods(e.shift, e.ctrl, e.alt, false))
 			var ch rune

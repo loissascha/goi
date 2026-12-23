@@ -41,6 +41,8 @@ const (
 	Blur
 	Paste
 	EditMenu
+	BackPress
+	ForwardPress
 )
 
 func nativeEvent(e id, kind int) Event {
@@ -78,6 +80,14 @@ func (w *Window) input(e id) bool {
 				Buttons: uint32(msg(e, "buttonMask")) >> 1}
 		}
 		if ev.Kind >= MiddleDown && msg(e, "buttonNumber") != 2 {
+			if button := msg(e, "buttonNumber"); w.Routing && ev.Kind == MiddleDown && (button == 3 || button == 4) {
+				ev.Kind = BackPress
+				if button == 4 {
+					ev.Kind = ForwardPress
+				}
+				w.events = append(w.events, ev)
+				return true
+			}
 			return false
 		}
 		if ev.Kind == 7 || ev.Kind == 27 {

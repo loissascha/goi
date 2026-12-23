@@ -7,6 +7,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Task | Guide |
 |---|---|
 | Start a new project | [Copyable checklist and text counter](starters.md), [packaging smoke test](shipping.md#smoke-test-the-starters-on-linux) |
+| Navigate between pages | [Routes, Back, deep links, browser reloads and saved history](routing.md) |
 | Run in a browser | [Build a WebAssembly app](web.md#build-your-app), [test the software fallback](web.md#rendering-input-and-accessibility), [enable offline use](web.md#install-and-run-offline) |
 | Keep CPU-heavy work out of a frame | [Register a task, configure the pool and cancel work](workers.md) |
 | Run on Android | [Build your app](android.md#your-own-go-module), [USB phone](android.md#usb-phone), [emulator](android.md#emulator), [release checklist](android-release.md) |

@@ -3,6 +3,7 @@ package io.goi;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.content.res.TypedArray;
 import android.graphics.drawable.Drawable;
@@ -244,9 +245,22 @@ public final class GoiActivity extends Activity {
         root.addView(surface);
         setContentView(root);
         surface.requestFocus();
+        if (state == null) openURL(getIntent());
         if (!running) {
             running = true;
             startApp(getFilesDir().getAbsolutePath(), getCacheDir().getAbsolutePath());
+        }
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        openURL(intent);
+    }
+
+    private void openURL(Intent intent) {
+        if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getDataString() != null) {
+            event(15, 0, 0, 0, intent.getDataString().getBytes(StandardCharsets.UTF_8));
+            surface.invalidate();
         }
     }
 

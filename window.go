@@ -20,6 +20,7 @@ const Backend = platform.Backend
 
 // Options configures one window. Zero values select defaults.
 type Options struct {
+	Router              *Router // optional, one per window
 	Title               string
 	AppID               string      // Wayland desktop entry ID, X11 class or Win32 AppUserModelID
 	Icon                image.Image // optional square runtime icon (1–1024 px), where supported
@@ -47,6 +48,8 @@ type Options struct {
 }
 
 type windowState struct {
+	router       *Router
+	visit        *routeEntry
 	measurements []float32
 	hideCursor   bool
 	reader       *screenReader
@@ -166,6 +169,11 @@ func runWindow(o Options, frame func(*UI), app *App) error {
 		defer s.redraw.app.cancel()
 	}
 	defer s.redraw.stop()
+	if err := s.attachRouter(o.Router, false); err != nil {
+		cache.close()
+		return err
+	}
+	defer s.detachRouter()
 	if o.ScreenReader {
 		r := &screenReader{wake: Waker{s.redraw}}
 		if r.bridge = a11y.Open(r.request); r.bridge != nil {
@@ -255,6 +263,9 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	if s.app != nil && s.app.group != nil {
 		s.app.group.callbacks.Lock()
 		defer s.app.group.callbacks.Unlock()
+	}
+	if s.router != nil {
+		s.beginRoute()
 	}
 	t := s.theme
 	s.hideCursor = false

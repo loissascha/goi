@@ -14,6 +14,7 @@ import (
 )
 
 type Window struct {
+	Routing           bool
 	HandlesCloseKey   func() bool
 	paste             chan Event
 	Parent            string

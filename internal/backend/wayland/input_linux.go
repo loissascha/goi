@@ -227,6 +227,16 @@ func (c *client) input(id, op uint32, m message) error {
 			if len(m) < 16 {
 				return io.ErrUnexpectedEOF
 			}
+			if button := m.word(2); button >= 0x113 && button <= 0x116 {
+				if m.word(3) == 0 {
+					return nil
+				}
+				e.Kind = linuxui.BackPress
+				if button == 0x114 || button == 0x115 {
+					e.Kind = linuxui.ForwardPress
+				}
+				break
+			}
 			if m.word(2) == 0x111 || m.word(2) == 0x112 {
 				e.Kind = linuxui.RightRelease
 				if m.word(3) != 0 {

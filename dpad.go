@@ -159,11 +159,22 @@ func directionalStop(targets []target, from target, k key) string {
 }
 
 func (s *windowState) back() bool {
+	if s.dismissBack() {
+		return true
+	}
+	if s.router != nil && s.router.CanBack() {
+		s.router.Back()
+		return true // a guard veto must not fall through to closing the app
+	}
+	return false
+}
+
+func (s *windowState) dismissBack() bool {
 	if s.popup != nil || s.composing() {
 		s.escape()
 		return true
 	}
-	if s.keyboardFocus && !s.remoteFocus && s.editing() {
+	if (s.keyboardFocus || s.router != nil) && !s.remoteFocus && s.editing() {
 		s.remoteFocus = true
 		return true
 	}

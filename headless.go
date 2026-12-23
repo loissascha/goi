@@ -18,6 +18,7 @@ import (
 // Height are logical units (default 720 x 520). The defaults are scale 1,
 // Dark, embedded Go Regular and 2000-01-01 12:00 UTC.
 type HeadlessOptions struct {
+	Router        *Router
 	Width, Height int
 	Scale         float32
 	Theme         *Theme
@@ -74,6 +75,10 @@ func NewHeadless(o HeadlessOptions, frame func(*UI)) (*Headless, error) {
 	v := &Headless{width: o.Width, height: o.Height, size: image.Pt(int(w), int(h)), scale: o.Scale}
 	v.r.headless = true
 	s := &v.s
+	if err := s.attachRouter(o.Router, true); err != nil {
+		cache.close()
+		return nil, err
+	}
 	s.theme, s.cache, s.frame = t, cache, frame
 	now := o.Time
 	s.clock = &now
@@ -110,11 +115,15 @@ func (v *Headless) Closed() bool { return v.closed }
 
 // Close releases the renderer and cached fonts. It is safe to call twice.
 func (v *Headless) Close() {
+	v.s.detachRouter()
 	if v.s.cache != nil {
 		v.s.cache.close()
 	}
 	*v = Headless{closed: true}
 }
+
+// Back sends a mobile or remote Back action. False means it reached the host.
+func (v *Headless) Back() bool { return v.in.Back() }
 
 // Advance moves the window clock forward without drawing.
 func (v *Headless) Advance(d time.Duration) {
@@ -170,7 +179,7 @@ func (v *Headless) Press(ch rune, mods Modifiers) {
 	in.Track(uint32(ch), ch, k, true, false)
 	defer in.SetMods(0)
 	defer in.Track(uint32(ch), ch, k, false, false)
-	if in.EditMotion(k, mods) {
+	if in.NavigateKey(k, mods, false) || in.EditMotion(k, mods) {
 		return
 	}
 	if mods&(ModCtrl|ModSuper) != 0 {

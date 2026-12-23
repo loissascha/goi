@@ -14,6 +14,10 @@ func Deliver(in *backend.Input, e Event, zoom, height float32) {
 	}
 	mods := backend.Mods(e.Shift, e.Ctrl, e.Alt, e.Super)
 	switch e.Kind {
+	case BackPress, ForwardPress:
+		if in.Navigate != nil {
+			in.Navigate(e.Kind == ForwardPress)
+		}
 	case Modifiers:
 		in.SetMods(mods)
 	case Motion:
@@ -55,7 +59,7 @@ func Deliver(in *backend.Input, e Event, zoom, height float32) {
 			ch = backend.Escape
 		}
 		in.Track(e.Code, ch, keys[e.Sym], true, e.Repeat)
-		if in.EditMotion(keys[e.Sym], mods) {
+		if in.NavigateKey(keys[e.Sym], mods, e.Repeat) || in.EditMotion(keys[e.Sym], mods) {
 			return
 		}
 		if e.Ctrl || e.Super {

@@ -13,6 +13,23 @@ import (
 	"github.com/loissascha/goi/internal/appicon"
 )
 
+func TestRouteScheme(t *testing.T) {
+	app := manifestOptions{MinSDK: defaultMinSDK, ID: "io.goi.routes", Name: "Routes"}
+	data, err := app.render()
+	if err != nil || bytes.Contains(data, []byte("BROWSABLE")) || bytes.Contains(data, []byte("singleTask")) {
+		t.Fatal("unexpected default link handler", err)
+	}
+	app.Scheme = "goiroutes"
+	data, err = app.render()
+	if err != nil || !bytes.Contains(data, []byte(`android:scheme="goiroutes" android:host="app"`)) || !bytes.Contains(data, []byte("singleTask")) {
+		t.Fatal("missing link handler", err)
+	}
+	app.Scheme = `bad"scheme`
+	if _, err := app.render(); err == nil {
+		t.Fatal("invalid scheme accepted")
+	}
+}
+
 func TestLauncherIcons(t *testing.T) {
 	dir := t.TempDir()
 	if err := launcherIcons(dir, ""); err != nil {

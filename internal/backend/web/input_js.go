@@ -223,8 +223,14 @@ func (w *Window) pointer(e js.Value) {
 		}
 		scroll(float32(dx)*unit, float32(dy)*unit)
 	default:
+		if in.OpenLink != nil && e.Get("button").Int() >= 3 {
+			return // let the browser traverse its own history
+		}
 		e.Call("preventDefault")
 		down := kind == "pointerdown"
+		if button := e.Get("button").Int(); down && in.OpenLink != nil && (button == 1 || button == 0 && modifiers(e).Ctrl()) && in.OpenLink(x, y) {
+			return
+		}
 		if down && e.Get("isTrusted").Bool() {
 			w.canvas.Call("setPointerCapture", e.Get("pointerId"))
 		}
@@ -278,6 +284,9 @@ func (w *Window) key(e js.Value) {
 		return
 	}
 	switch {
+	case in.OpenLink != nil && m == backend.Alt && (k == backend.KeyLeft || k == backend.KeyRight):
+		return // browser Back/Forward, including leaving the application
+	case in.NavigateKey(k, m, repeat):
 	case in.EditMotion(k, m):
 	case name == "Tab":
 		in.Tab(m.Shift(), w.logicalHeight)

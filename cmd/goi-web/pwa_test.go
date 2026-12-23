@@ -22,7 +22,7 @@ func TestPWAIcons(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, path := range []string{"", custom} {
-		if err := packagePWA(dir, "Example", path); err != nil {
+		if err := packagePWA(dir, "Example", path, false); err != nil {
 			t.Fatal(err)
 		}
 		for _, size := range []int{192, 512} {

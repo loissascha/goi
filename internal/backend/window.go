@@ -133,7 +133,11 @@ type Input struct {
 	Tab                      func(reverse bool, height float32)
 	DPad                     func(Key, float32) // KeyNone enables initial remote focus
 	MediaActivity            func()
-	Back                     func() bool // true if an overlay or editor handled Back
+	Back                     func() bool        // true if the application consumed Back
+	CanBack                  func() bool        // enables the iOS edge gesture
+	Navigate                 func(forward bool) // nil without a router
+	OpenLink                 func(x, y float32) bool
+	OpenURL                  func(string) bool
 	Key                      func(Key, bool)
 	Text                     func(string)
 	DeleteSurrounding        func(before, after int, codePoints bool)
@@ -183,6 +187,19 @@ func (in *Input) Command(key rune, m Modifiers, repeat bool) {
 	if in.Shortcut != nil && !repeat {
 		in.Shortcut(key, m)
 	}
+}
+
+func (in *Input) NavigateKey(k Key, mods Modifiers, repeat bool) bool {
+	if in.Navigate == nil || mods != Alt || (k != KeyLeft && k != KeyRight) {
+		return false
+	}
+	if (runtime.GOOS == "darwin" || runtime.GOOS == "ios") && in.Editing() {
+		return false // Option+arrow moves by word
+	}
+	if !repeat {
+		in.Navigate(k == KeyRight)
+	}
+	return true
 }
 
 func (in *Input) Auxiliary(x, y float32, middle, down bool) {

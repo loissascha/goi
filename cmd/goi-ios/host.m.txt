@@ -8,6 +8,7 @@ extern void GoiSuspend(int editing);
 extern void GoiPreferences(int reduced, float scale);
 extern int GoiKey(int usage, int modifiers);
 extern void GoiControllerButton(int button);
+extern void GoiOpenURL(const char *url);
 extern void GoiService(void);
 extern void GoiTouch(int kind, long long id, float x, float y);
 extern void GoiPanEnded(long long id, float x, float y, float vx, float vy, double rate);
@@ -22,7 +23,8 @@ static void updateAccessibility(UIView *view);
 static void suspendVideo(void);
 static CAMetalLayer *metalLayer;
 enum { Again = 1, Editor = 2, ShowIME = 8, VideoChanged = 32, Immersive = 64, PixelsChanged = 128,
-       TextChanged = 16, Selected = 256, HasText = 512, Password = 1024, ReadOnly = 2048, Composing = 4096 };
+       TextChanged = 16, Selected = 256, HasText = 512, Password = 1024, ReadOnly = 2048, Composing = 4096,
+       CanGoBack = 8192 };
 
 void GoiSchedule(void) {
     dispatch_async(dispatch_get_main_queue(), ^{ GoiService(); });
@@ -68,6 +70,7 @@ int GoiClipboard(const void *src, int length, void **out, int limit) {
 @end
 
 @implementation GoiView {
+    UIScreenEdgePanGestureRecognizer *_backEdge;
     NSMutableData *_pixels;
     int _width, _height;
     CAShapeLayer *_selection;
@@ -251,6 +254,15 @@ int GoiClipboard(const void *src, int length, void **out, int limit) {
     }
     float handles[6];
     int flags = GoiDraw(_pixels.mutableBytes, w, h, scale, fresh, handles);
+    if ((flags & CanGoBack) && !_backEdge) {
+        _backEdge = [[UIScreenEdgePanGestureRecognizer alloc] initWithTarget:self action:@selector(goBack:)];
+        _backEdge.edges = UIRectEdgeLeft;
+        [self addGestureRecognizer:_backEdge];
+        for (UIGestureRecognizer *g in self.gestureRecognizers)
+            if (g != _backEdge && [g isKindOfClass:UIPanGestureRecognizer.class])
+                [g requireGestureRecognizerToFail:_backEdge];
+    }
+    _backEdge.enabled = (flags & CanGoBack) != 0;
     if ((flags ^ _edit) & Immersive) {
         GoiController *root = (GoiController *)self.window.rootViewController;
         root.immersive = (flags & Immersive) != 0;
@@ -303,6 +315,13 @@ int GoiClipboard(const void *src, int length, void **out, int limit) {
     if (rest.count) [super pressesBegan:rest withEvent:event];
 }
 
+- (void)goBack:(UIScreenEdgePanGestureRecognizer *)pan {
+    if (pan.state == UIGestureRecognizerStateEnded &&
+        ([pan translationInView:self].x > self.bounds.size.width * .25 || [pan velocityInView:self].x > 500)) {
+        GoiControllerButton(0);
+        self.link.paused = NO;
+    }
+}
 - (void)measurePan:(UIPanGestureRecognizer *)pan {
     // UIKit can reset velocity before touchesEnded: reaches the view.
     if (pan.state == UIGestureRecognizerStateBegan || pan.state == UIGestureRecognizerStateChanged)
@@ -411,8 +430,17 @@ static void bindController(GCController *controller) {
 }
 @end
 @implementation GoiScene
+- (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)contexts {
+    NSURL *url = contexts.anyObject.URL;
+    if (url) GoiOpenURL(url.absoluteString.UTF8String);
+}
+- (void)scene:(UIScene *)scene continueUserActivity:(NSUserActivity *)activity {
+    if (activity.webpageURL) GoiOpenURL(activity.webpageURL.absoluteString.UTF8String);
+}
 - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session
       options:(UISceneConnectionOptions *)options {
+    [self scene:scene openURLContexts:options.URLContexts];
+    for (NSUserActivity *activity in options.userActivities) [self scene:scene continueUserActivity:activity];
     self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
     UIViewController *controller = [GoiController new];
     self.window.rootViewController = controller;

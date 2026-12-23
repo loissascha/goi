@@ -141,6 +141,10 @@ func Java_io_goi_GoiActivity_event(env *C.JNIEnv, cls C.jclass, kind, id C.jint,
 			text = string(b)
 		}
 	}
+	if kind == 15 {
+		receiveURL(text)
+		return 0
+	}
 	var fling C.jboolean
 	dispatch(func(w *Window) (bool, error) {
 		switch kind {

@@ -24,6 +24,7 @@ const (
 	password
 	readOnly
 	composing
+	canGoBack
 )
 
 //export GoiWait
@@ -59,6 +60,11 @@ var preferences struct {
 func GoiPreferences(reduced C.int, scale C.float) {
 	preferences.reduced = reduced != 0
 	preferences.scale = min(2, max(.8, float32(scale)))
+}
+
+//export GoiOpenURL
+func GoiOpenURL(raw *C.char) {
+	receiveURL(C.GoString(raw))
 }
 
 //export GoiControllerButton
@@ -98,6 +104,9 @@ func GoiKey(usage, mods C.int) C.int {
 			in.DPad(backend.KeyEnter, w.height)
 		case 79, 80, 81, 82:
 			key := [...]backend.Key{backend.KeyRight, backend.KeyLeft, backend.KeyDown, backend.KeyUp}[usage-79]
+			if in.NavigateKey(key, m, false) {
+				break
+			}
 			if !in.Editing() {
 				in.DPad(key, w.height)
 			} else if !in.EditMotion(key, m) {
@@ -276,6 +285,9 @@ func GoiDraw(p unsafe.Pointer, width, height C.int, scale C.float, fresh C.int, 
 		}
 		flags, closed, err = win.frame(dst, float32(scale), fresh != 0, true, time.Now())
 		if !closed && err == nil {
+			if win.Input.CanBack != nil && win.Input.CanBack() {
+				flags |= canGoBack
+			}
 			accessibilityScale = win.Scale
 			h := win.Input.TextHandles()
 			if win.Input.Composing() {

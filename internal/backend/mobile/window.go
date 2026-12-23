@@ -197,6 +197,15 @@ func Run(w *Window) error {
 	}
 }
 
+// Cold-start URLs can arrive before Run has registered the window. Keep
+// the most recent activation until the next layout on the Go goroutine.
+var pendingURL atomic.Pointer[string]
+
+func receiveURL(raw string) {
+	pendingURL.Store(&raw)
+	wake()
+}
+
 // Flags shared with the native views. A zero result means to retain the bitmap
 // and wait for input, a resize or an explicit application wake.
 const (
@@ -221,6 +230,9 @@ func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, no
 	w.next = now.Add(w.Interval)
 	w.State(false, w.Fullscreen, focused)
 	w.touch.Inertia(&w.Config, now)
+	if raw := pendingURL.Swap(nil); raw != nil && w.Input.OpenURL != nil {
+		w.Input.OpenURL(*raw)
+	}
 	scale := density * w.Scale
 	width, height := dst.Rect.Dx(), dst.Rect.Dy()
 	h := float32(height) / scale

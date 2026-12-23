@@ -14,6 +14,8 @@ Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Try the text field, tabs 
 
 ## Build your app
 
+For shareable URLs and browser Back/Forward, see [routing](routing.md#browser-hosting). Use `-routes /` or the deployment directory for clean paths. Hash routing works with the ordinary static build.
+
 Use Go 1.27.4 or newer. Starting from an empty directory? Run `go mod init example.com/hello` and save the [Hello, world example](../README.md#hello-world) as `main.go`. Install the latest release in your application module. For [video and capture](releases/v1.9.0.md), use v1.9.0 or newer, or [use a local checkout](starters.md#copy-into-your-own-module).
 
 ```sh

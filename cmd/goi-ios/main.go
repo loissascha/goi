@@ -59,12 +59,14 @@ func main() {
 	background := flag.Bool("background-playback", false, "allow opted-in sessions to play audio in the background")
 	httpHost := flag.String("http-host", "", "allow HTTP media from one development host")
 	localNetwork := flag.String("local-network", "", "local network access explanation")
+	scheme := flag.String("scheme", "", "optional custom URL scheme for scheme://app/path links")
 	flag.Parse()
 	if flag.NArg() != 1 {
 		flag.Usage()
 		log.Fatal("expected one main package")
 	}
 	if err := build(flag.Arg(0), *id, *name, *out, *icon, *run, d, permissions{
+		scheme:     *scheme,
 		microphone: *mic, camera: *camera, background: *background, httpHost: *httpHost, localNetwork: *localNetwork,
 	}); err != nil {
 		log.Fatal(err)
@@ -133,6 +135,7 @@ func bundleInfo(id, name string) (string, error) {
 }
 
 type permissions struct {
+	scheme                 string
 	microphone, camera     string
 	httpHost, localNetwork string
 	background             bool
@@ -140,6 +143,12 @@ type permissions struct {
 
 func (p permissions) apply(info string) (string, error) {
 	var b strings.Builder
+	if p.scheme != "" {
+		if !regexp.MustCompile(`^[a-z][a-z0-9+.-]*$`).MatchString(p.scheme) || p.scheme == "http" || p.scheme == "https" {
+			return "", fmt.Errorf("-scheme expects a lowercase custom URL scheme")
+		}
+		fmt.Fprintf(&b, `<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>%s</string></array></dict></array>`, p.scheme)
+	}
 	if p.httpHost != "" {
 		host := strings.ToLower(p.httpHost)
 		label := regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)

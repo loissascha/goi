@@ -11,7 +11,9 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -21,6 +23,7 @@ var index []byte
 func main() {
 	out := flag.String("o", "dist/web", "output directory")
 	serve := flag.Bool("serve", false, "serve the built files at http://127.0.0.1:8080")
+	routes := flag.String("routes", "", "mount path for clean URLs, e.g. / or /app/ (also enables HTML navigation fallback)")
 	pwa := flag.Bool("pwa", false, "include an installable manifest and offline worker")
 	name := flag.String("name", "Goi", "installed application name")
 	icon := flag.String("icon", "", "square PNG for installed application icons")
@@ -36,6 +39,14 @@ func main() {
 		log.Fatal("expected software or webgl2")
 	}
 	page := bytes.Replace(index, []byte(`data-renderer=""`), []byte(`data-renderer="`+*renderer+`"`), 1)
+	base := "/"
+	if *routes != "" {
+		base = *routes
+		if !regexp.MustCompile(`^/([a-zA-Z0-9._~-]+/)*$`).MatchString(base) || path.Clean(base+"/index.html") != base+"index.html" {
+			log.Fatal("-routes requires an absolute directory path such as / or /app/")
+		}
+		page = bytes.Replace(page, []byte("<head>"), []byte(`<head><base href="`+base+`">`), 1)
+	}
 	if *pwa {
 		page = bytes.Replace(page, []byte("<!-- manifest -->"), []byte(`<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#161920">`), 1)
 	}
@@ -44,7 +55,7 @@ func main() {
 	}
 	files := []string{"index.html", "wasm_exec.js", "app.wasm"}
 	if *pwa {
-		if err := packagePWA(*out, *name, *icon); err != nil {
+		if err := packagePWA(*out, *name, *icon, *routes != ""); err != nil {
 			log.Fatal(err)
 		}
 		files = append(files, "app.webmanifest", "icon-192.png", "icon-512.png", "sw.js")
@@ -53,9 +64,9 @@ func main() {
 	if *serve {
 		mux := http.NewServeMux()
 		for _, name := range files {
-			path := "/" + name
+			path := base + name
 			if name == "index.html" {
-				path = "/{$}"
+				path = base + "{$}"
 			}
 			mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Cache-Control", "no-store")
@@ -71,7 +82,17 @@ func main() {
 				http.ServeFile(w, r, filepath.Join(*out, name))
 			})
 		}
-		fmt.Println("Serving http://127.0.0.1:8080/")
+		if *routes != "" {
+			mux.HandleFunc("GET "+base, func(w http.ResponseWriter, r *http.Request) {
+				if !strings.Contains(r.Header.Get("Accept"), "text/html") {
+					http.NotFound(w, r)
+					return
+				}
+				w.Header().Set("Cache-Control", "no-store")
+				http.ServeFile(w, r, filepath.Join(*out, "index.html"))
+			})
+		}
+		fmt.Println("Serving http://127.0.0.1:8080" + base)
 		log.Fatal(http.ListenAndServe("127.0.0.1:8080", mux))
 	}
 }

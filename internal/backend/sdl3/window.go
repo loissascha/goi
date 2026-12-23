@@ -219,6 +219,8 @@ func Run(o backend.Config, library string, setWake func(func()), drawFrame func(
 					in.Button(m.X, m.Y, m.Down)
 				} else if m.Button == uint8(sdl.BUTTON_RIGHT) || m.Button == uint8(sdl.BUTTON_MIDDLE) {
 					in.Auxiliary(m.X, m.Y, m.Button == uint8(sdl.BUTTON_MIDDLE), m.Down)
+				} else if m.Down && in.Navigate != nil && (m.Button == uint8(sdl.BUTTON_X1) || m.Button == uint8(sdl.BUTTON_X2)) {
+					in.Navigate(m.Button == uint8(sdl.BUTTON_X2))
 				}
 			case sdl.EVENT_MOUSE_WHEEL:
 				m := e.MouseWheelEvent()
@@ -269,7 +271,7 @@ func Run(o backend.Config, library string, setWake func(func()), drawFrame func(
 					ch = backend.Tab
 				}
 				in.Track(uint32(k.Scancode), ch, sdlKeys[k.Key], true, k.Repeat)
-				if in.EditMotion(sdlKeys[k.Key], modifiers(k.Mod)) {
+				if in.NavigateKey(sdlKeys[k.Key], modifiers(k.Mod), k.Repeat) || in.EditMotion(sdlKeys[k.Key], modifiers(k.Mod)) {
 					continue
 				}
 				if k.Mod&(sdl.KMOD_CTRL|sdl.KMOD_GUI) != 0 {

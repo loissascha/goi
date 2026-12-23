@@ -53,6 +53,11 @@ func Deliver(in *backend.Input, e Event, zoom, height float32) {
 		}
 	}
 	switch e.Kind {
+	case BackPress, ForwardPress:
+		if in.Navigate != nil {
+			in.Navigate(e.Kind == ForwardPress)
+		}
+		return
 	case Leave, Blur:
 		// A drag may continue outside the view until mouse-up.
 		in.SetPosition(-1, -1)
@@ -87,6 +92,9 @@ func Deliver(in *backend.Input, e Event, zoom, height float32) {
 			logical = backend.Escape
 		}
 		in.Track(e.Code, logical, cocoaKeys[e.Text], true, e.Repeat)
+		if in.NavigateKey(cocoaKeys[e.Text], mods, e.Repeat) {
+			return
+		}
 		if e.Command {
 			if len(e.Text) == 1 && e.Text[0] >= 'a' && e.Text[0] <= 'z' && !backend.EditChord(mods, e.Repeat) {
 				return
