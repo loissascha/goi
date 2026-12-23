@@ -1,4 +1,4 @@
-//go:build !android && !sdl3
+//go:build !sdl3
 
 package render
 

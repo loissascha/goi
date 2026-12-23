@@ -21,6 +21,8 @@ func frame(ui *goi.UI) {
 
 Set `Offset.X` or `Offset.Y` before layout to scroll directly. `Reveal` brings a content-relative rectangle into view once and is then cleared. Read `Visible` for the viewport in content coordinates and `ContentHeight` for the measured height. Tab reveals nested controls on both axes. Drag either scrollbar or use horizontal wheel input; Shift-wheel scrolls sideways. An [InteractiveCanvas](interactive-canvas.md) with `CaptureWheel` keeps priority over the container.
 
+Desktop scrolling moves 120 logical pixels per discrete wheel notch over 120 ms. Precise pixel input, browser wheel distances and captured canvas deltas keep their original units.
+
 ## Vertical scrolling
 
 [Widgets](README.md) · `ScrollArea(id string, height float32, offset *float32, layout func(*goi.UI), style ...goi.ScrollbarStyle)`

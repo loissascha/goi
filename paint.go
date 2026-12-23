@@ -5,6 +5,8 @@ import (
 	"image"
 	"math"
 	"reflect"
+
+	"golang.org/x/image/draw"
 )
 
 // ImageFit controls how an image fits a rectangle. All modes center the image.
@@ -171,6 +173,16 @@ func (u *UI) drawLinear(src image.Image, b Rect, o ImageOptions, preview *viewer
 			}
 			return err
 		}
+		// Scroll by moving the already filtered image. The canvas clip trims
+		// partly visible rows without invalidating the rest of the thumbnail.
+		scrollable := u.view != nil || u.window != nil && u.window.limit > 0
+		if preview == nil && scrollable && uv == (Rect{W: 1, H: 1}) {
+			if thumb := u.font.thumbnail(src, dst, u.Scale()); thumb != nil {
+				dst.X, dst.Y = u.SnapToPixel(dst.X), u.SnapToPixel(dst.Y)
+				dst.W, dst.H = u.SnapToPixel(dst.W), u.SnapToPixel(dst.H)
+				return u.drawTintedImage(thumb, dst, ImageOptions{Fit: ImageStretch})
+			}
+		}
 	}
 	if o.Radius > 0 {
 		// Keep the corners on the fitted image when scrolling under a clip.
@@ -197,6 +209,46 @@ func (u *UI) drawLinear(src image.Image, b Rect, o ImageOptions, preview *viewer
 	return u.drawTintedImage(pixels, rect, o)
 }
 
+type thumbnailKey struct {
+	src  image.Image
+	size image.Point
+}
+
+// Keep at most 16 MiB of scaled pixels across frames. Oversized images,
+// mutable sources and custom image types keep the clipped preview path.
+func (c *textCache) thumbnail(src image.Image, dst Rect, scale float32) *image.NRGBA {
+	switch src.(type) {
+	case *image.NRGBA, *image.RGBA, *image.YCbCr, *image.Gray:
+	default:
+		return nil
+	}
+	w, h := int(math.Round(float64(dst.W*scale))), int(math.Round(float64(dst.H*scale)))
+	if w <= 0 || h <= 0 || w > 2048 || h > 2048 || w*h > 512<<10 {
+		return nil
+	}
+	key := thumbnailKey{src, image.Pt(w, h)}
+	if cached := c.thumbnails[key]; cached != nil {
+		return cached
+	}
+	if c.thumbPixels+w*h > 4<<20 || len(c.thumbnails) >= 512 {
+		return nil
+	}
+	p := image.NewNRGBA(image.Rect(0, 0, w, h))
+	var out draw.Image = p
+	// x/image has specialized RGBA destination loops. Opaque pixels have
+	// the same representation in the straight-alpha image atlas.
+	if src.(interface{ Opaque() bool }).Opaque() {
+		out = &image.RGBA{Pix: p.Pix, Stride: p.Stride, Rect: p.Rect}
+	}
+	draw.ApproxBiLinear.Scale(out, p.Rect, src, src.Bounds(), draw.Src, nil)
+	if c.thumbnails == nil {
+		c.thumbnails = make(map[thumbnailKey]*image.NRGBA)
+	}
+	c.thumbnails[key] = p
+	c.thumbPixels += w * h
+	return p
+}
+
 type cachedImage struct {
 	texture *Texture
 	version uint64
@@ -220,6 +272,12 @@ func (c *textCache) endImages() {
 			delete(c.images, src)
 		}
 		entry.used = false
+	}
+	for key, thumb := range c.thumbnails {
+		if c.images[thumb] == nil {
+			c.thumbPixels -= key.size.X * key.size.Y
+			delete(c.thumbnails, key)
+		}
 	}
 	for key, img := range c.svgs {
 		if c.images[img] == nil {

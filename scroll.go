@@ -108,8 +108,19 @@ func (m *wheelMotion) advance(offset *float32, now time.Time) {
 }
 
 func (s *windowState) wheelSteps(dx, dy float32) {
+	// Canvas tools (e.g. zoom) and menus use the original line units.
+	// Browsers already report a platform-adjusted line or page distance.
+	if s.canvasScroll(dx, dy) {
+		return
+	}
+	if s.popup == nil && Backend != "goiweb" && s.theme.Height > 0 {
+		dx, dy = dx/s.theme.Height*120, dy/s.theme.Height*120
+	}
 	now := s.now()
-	if !s.routeAxes(dx, dy, &now) && dy != 0 {
+	if dx != 0 && s.popup == nil {
+		s.horizontalWheel(dx, &now)
+	}
+	if dy != 0 {
 		s.verticalWheel(dy, &now)
 	}
 }
@@ -145,19 +156,15 @@ func (s *windowState) verticalWheel(dy float32, at *time.Time) {
 // Route both axes before the backend falls back to vertical scrolling.
 // A canvas that explicitly captures the wheel takes precedence.
 func (s *windowState) scrollAxes(dx, dy float32) bool {
-	return s.routeAxes(dx, dy, nil)
-}
-
-func (s *windowState) routeAxes(dx, dy float32, at *time.Time) bool {
 	if s.canvasScroll(dx, dy) {
 		return true
 	}
 	if dx == 0 || s.popup != nil {
 		return false
 	}
-	s.horizontalWheel(dx, at)
+	s.horizontalWheel(dx, nil)
 	if dy != 0 {
-		s.verticalWheel(dy, at)
+		s.wheel(dy)
 	}
 	return true
 }

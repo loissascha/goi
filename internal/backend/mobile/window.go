@@ -6,6 +6,7 @@ package mobile
 import (
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	"sync/atomic"
 	"time"
@@ -28,6 +29,7 @@ type Window struct {
 	requests          chan request
 	done              chan struct{}
 	history           render.History
+	gpu               graphicsDevice
 	touch             backend.Touch
 	next              time.Time
 	height            float32
@@ -103,10 +105,51 @@ func dispatch(fn func(*Window) (bool, error)) {
 	}
 }
 
-func Run(w *Window) error {
-	if w.Renderer != "" && w.Renderer != "auto" && w.Renderer != "software" {
-		return errors.New("goi mobile: only software rendering is available")
+type graphicsDevice interface {
+	Name() string
+	RenderSurface(*render.Frame, *render.History) (image.Rectangle, error)
+	Read(*image.RGBA, image.Rectangle) error
+	Close()
+}
+
+func (w *Window) RendererName() string {
+	if w.gpu != nil {
+		return "gles: " + w.gpu.Name()
 	}
+	return "software"
+}
+
+func (w *Window) initGraphics(open func() (graphicsDevice, error)) error {
+	switch w.Renderer {
+	case "", "software":
+		return nil
+	case "auto", "gles":
+	default:
+		return fmt.Errorf("goi mobile: unsupported renderer %q", w.Renderer)
+	}
+	gpu, err := open()
+	if err != nil {
+		if w.Renderer == "auto" {
+			return nil
+		}
+		return fmt.Errorf("goi mobile: gles: %w", err)
+	}
+	w.gpu = gpu
+	w.Frame.LinearImages = true
+	return nil
+}
+
+func Run(w *Window) error {
+	if err := w.initGraphics(openGPU); err != nil {
+		return err
+	}
+	// EGL stays current on this goroutine's locked OS thread. JNI only
+	// lends the destination pixels for the duration of a frame request.
+	defer func() {
+		if w.gpu != nil {
+			w.gpu.Close()
+		}
+	}()
 	w.requests = make(chan request)
 	w.done = make(chan struct{})
 	w.touch.Base = w.Scale
@@ -187,18 +230,12 @@ func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, no
 	if w.video != previous || fresh && w.video.ID != 0 {
 		flags |= videoChanged
 	}
-	damage := software.Redraw(w.Frame, &w.history)
-	if fresh {
-		damage = dst.Rect
+	changed, err := w.present(dst, fresh)
+	if err != nil {
+		return 0, false, err
 	}
-	if !damage.Empty() {
+	if changed {
 		flags |= pixelsChanged
-		src := w.Frame.Pixels
-		for y := damage.Min.Y; y < damage.Max.Y; y++ {
-			i := dst.PixOffset(damage.Min.X, y)
-			j := src.PixOffset(damage.Min.X, y)
-			copy(dst.Pix[i:i+4*damage.Dx()], src.Pix[j:])
-		}
 	}
 	if !w.OnDemand || w.touch.Coasting {
 		flags |= again
@@ -222,6 +259,43 @@ func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, no
 		flags |= textChanged
 	}
 	return flags | w.editorFlags, false, nil
+}
+
+func (w *Window) present(dst *image.RGBA, fresh bool) (bool, error) {
+	if w.gpu != nil {
+		damage, err := w.gpu.RenderSurface(w.Frame, &w.history)
+		if fresh {
+			damage = dst.Rect
+		}
+		if err == nil && !damage.Empty() {
+			err = w.gpu.Read(dst, damage)
+		}
+		if err == nil || w.Renderer != "auto" {
+			return !damage.Empty(), err
+		}
+		// A full-size surface or atlas may exceed device limits even if
+		// the initial context worked. Rebuild on the next native frame:
+		// RenderSurface may have transferred the display list to history.
+		w.gpu.Close()
+		w.gpu = nil
+		w.history = render.History{}
+		w.Frame.LinearImages = false
+		wake()
+		return false, nil
+	}
+	damage := software.Redraw(w.Frame, &w.history)
+	if fresh {
+		damage = dst.Rect
+	}
+	if !damage.Empty() {
+		src := w.Frame.Pixels
+		for y := damage.Min.Y; y < damage.Max.Y; y++ {
+			i := dst.PixOffset(damage.Min.X, y)
+			j := src.PixOffset(damage.Min.X, y)
+			copy(dst.Pix[i:i+4*damage.Dx()], src.Pix[j:])
+		}
+	}
+	return !damage.Empty(), nil
 }
 
 func (w *Window) event(kind, id int, x, y float32, text string) (bool, error) {

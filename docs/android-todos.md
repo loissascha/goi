@@ -16,7 +16,8 @@
 
 ## Rendering and audio
 
-- [ ] **GPU rendering.** Evaluate OpenGL ES with software fallback. Compare scrolling, large images, text clarity, frame pacing, memory and battery use on physical devices. Test surface recreation and graphics context loss.
+- [x] **OpenGL ES 3 with software fallback.** Android API 37 x86_64 emulator: `auto` selected GLES via SwiftShader, displayed bilinear images and kept the button count after rotation. `TestMobileGraphics` and `TestMobileReadback` simulate unavailable devices and readback failure.
+- [ ] **GPU hardware validation.** Compare scrolling, large images, text clarity, video overlays, frame pacing, memory and battery use on physical devices. Test surface recreation and graphics context loss.
 - [x] **Audio output.** Optional `goi/sound` uses [AudioTrack](sound.md#android-playback) for clips and streams. Android 15 ARM64 emulator: muted playback, overlapping clips, Home and restart passed. [Pixel 9 Pro XL, Android 17](audio-followups.md#next-validation): Bluetooth headphone playback, looping, gain, streaming, Home, screen lock and restart passed.
 - [x] **Phone capture.** Pixel 9 Pro XL, Android 17: [microphone](audio-followups.md#microphone-validation) and [front and rear cameras](camera.md#platform-coverage-and-checks) passed permission retry, release and restart checks.
 - [x] **Optional background playback.** `-background-playback` plus a per-session opt-in for [clips and streams](sound.md#background-playback) or [video audio](video.md#background-playback). Home, system controls and Stop checked on Fire TV.

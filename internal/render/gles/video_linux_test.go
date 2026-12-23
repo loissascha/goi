@@ -11,6 +11,28 @@ import (
 	"github.com/loissascha/goi/internal/render/software"
 )
 
+func TestTransparentVideoLayer(t *testing.T) {
+	d := openTestGPU(t)
+	defer d.Close()
+	var enc render.Encoder
+	var history render.History
+	enc.ResetAtlas()
+	enc.Begin(16, 8, 1)
+	enc.SetDrawColor(0, 0, 255, 255)
+	enc.Clear()
+	enc.ClearVideo(image.Rect(3, 1, 13, 7))
+	enc.SetDrawColor(255, 0, 0, 128)
+	enc.RenderFillRect(&render.Rect{X: 6, Y: 2, W: 3, H: 3})
+	if _, err := d.Render(&enc.Frame, &history); err != nil {
+		t.Fatal(err)
+	}
+	p := enc.Frame.Pixels
+	if p.RGBAAt(4, 3) != (color.RGBA{}) || p.RGBAAt(7, 3) != (color.RGBA{R: 128, A: 128}) ||
+		p.RGBAAt(2, 3) != (color.RGBA{B: 255, A: 255}) {
+		t.Fatal("video clear or premultiplied overlay lost")
+	}
+}
+
 func TestVideoComposition(t *testing.T) {
 	for _, name := range []string{"software", "gles"} {
 		t.Run(name, func(t *testing.T) {

@@ -6,7 +6,7 @@
 
 Set `goi.Options{Renderer: "auto"}` to prefer acceleration across platforms without changing build flags. Native desktop windows try OpenGL ES 3 on Linux, Direct3D 11 on Windows (hardware, then WARP), or Metal on macOS. If device initialization fails, the same window uses software rendering. Explicit desktop renderer names still report initialization errors. Errors after startup are returned to the application.
 
-On the web, `"auto"` follows the existing WebGL 2 default with Canvas 2D fallback if the context is unavailable. SDL3 uses its normal driver order with software last. Android and iOS use software. Run `go run ./examples/canvas -renderer auto -frames 4` to see the active backend and renderer.
+On the web, `"auto"` follows the existing WebGL 2 default with Canvas 2D fallback if the context is unavailable. SDL3 uses its normal driver order with software last. Android tries [OpenGL ES 3](android.md#rendering) with software fallback. iOS uses software. Run `go run ./examples/canvas -renderer auto -frames 4` to see the active backend and renderer.
 
 Inside a frame, `ui.Window().State().Backend` reports the backend actually
 serving that window. In a combined Linux build this is `goiwayland` or
@@ -15,7 +15,7 @@ serving that window. In a combined Linux build this is `goiwayland` or
 | Build flag | `goi.Backend` | When to use it |
 |---|---|---|
 | None on `js/wasm` | `goiweb` | [WebAssembly](web.md) with WebGL 2 by default and Canvas 2D software fallback. |
-| None on Android | `goiandroid` | [Experimental Android APK](android.md) via the NDK and cgo, software rendering only. |
+| None on Android | `goiandroid` | [Experimental Android APK](android.md) via the NDK and cgo, software by default or OpenGL ES 3. |
 | None on iOS | `goiios` | [iOS](ios.md) with software rendering. |
 | None on Windows, or `-tags goiwin32` | `goiwin32` | [Win32](win32.md) with software/GDI by default or Direct3D 11. |
 | None on macOS, or `-tags goicocoa` | `goicocoa` | Cocoa with software rendering or opt-in Metal. |

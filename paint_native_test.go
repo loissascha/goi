@@ -319,6 +319,64 @@ func TestStyledGroupBox(t *testing.T) {
 	}
 }
 
+func TestScrollingThumbnail(t *testing.T) {
+	img := image.NewNRGBA(image.Rect(3, 5, 4, 7))
+	img.SetNRGBA(3, 5, color.NRGBA{R: 255, A: 255})
+	img.SetNRGBA(3, 6, color.NRGBA{B: 255, A: 255})
+	var r *Renderer
+	var offset float32
+	show := true
+	s, draw := widgetFrames(t, func(u *UI) {
+		r = u.r
+		if show {
+			u.ScrollArea("scroll", 60, &offset, func(body *UI) {
+				body.Image(img, 100)
+			})
+		}
+	})
+	key := thumbnailKey{img, image.Pt(50, 100)}
+	first := s.cache.thumbnails[key]
+	if first == nil || len(s.cache.previews) != 0 || first.NRGBAAt(25, 50).R < 120 || first.NRGBAAt(25, 50).B < 120 {
+		t.Fatal("expected bilinear full-size thumbnail")
+	}
+	version := r.commands.Frame.ImageVersion
+	offset = 39.75
+	draw()
+	if first != s.cache.thumbnails[key] || version != r.commands.Frame.ImageVersion {
+		t.Fatal("fractional scrolling resampled or uploaded the same thumbnail")
+	}
+	software.Rasterize(&r.commands.Frame)
+	p := r.commands.Frame.Pixels
+	if p.RGBAAt(190, 79).B != 255 || p.RGBAAt(190, 80).B == 255 {
+		t.Fatal("scrolled thumbnail incorrectly clipped")
+	}
+	show = false
+	draw()
+	if len(s.cache.thumbnails) != 0 || s.cache.thumbPixels != 0 || len(s.cache.images) != 0 {
+		t.Fatal("retained invisible thumbnail")
+	}
+}
+
+func TestThumbnailLimitsAndAlpha(t *testing.T) {
+	var c textCache
+	src := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+	src.SetNRGBA(0, 0, color.NRGBA{R: 255, A: 255})
+	src.SetNRGBA(1, 0, color.NRGBA{G: 255})
+	b := Rect{W: 10, H: 4}
+	p := c.thumbnail(src, b, 1.25)
+	if p.Rect.Size() != image.Pt(13, 5) || p.NRGBAAt(6, 2).G != 0 || p.NRGBAAt(6, 2).R < 250 {
+		t.Fatal("fractional size or hidden color bleed", p.NRGBAAt(6, 2))
+	}
+	if c.thumbnail(src, b, 1) == p || c.thumbnail(NewDynamicImage(src), b, 1) != nil ||
+		c.thumbnail(src, Rect{W: 2000, H: 2000}, 1) != nil {
+		t.Fatal("size, mutable source or per-image limit")
+	}
+	c.thumbPixels = 4 << 20
+	if c.thumbnail(src, b, 2) != nil || c.thumbnail(src, b, 1.25) != p {
+		t.Fatal("full cache must still serve existing entries")
+	}
+}
+
 func TestPanelImageScrollClip(t *testing.T) {
 	img := image.NewNRGBA(image.Rect(0, 0, 1, 2))
 	img.SetNRGBA(0, 0, Color{R: 255, A: 255})

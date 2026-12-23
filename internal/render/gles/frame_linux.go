@@ -1,4 +1,4 @@
-//go:build !android && !sdl3
+//go:build !sdl3 && (!android || cgo)
 
 package gles
 
@@ -47,8 +47,15 @@ func (gpu *Device) RenderSurface(r *render.Frame, h *render.History) (image.Rect
 	}
 	for _, b := range r.Batches {
 		if clip := b.Clip.Intersect(dirty); !clip.Empty() {
-			if b.Clear && r.Video.Pixels != nil {
-				gpu.video(r.Video, clip, b)
+			if b.Clear {
+				if r.Video.Pixels != nil {
+					gpu.video(r.Video, clip, b)
+				} else {
+					// The native video layer is behind the Android bitmap.
+					gpu.clip(clip)
+					gpu.gl.clearColor(0, 0, 0, 0)
+					gpu.gl.clear(0x4000)
+				}
 				continue
 			}
 			if linear != b.Linear {

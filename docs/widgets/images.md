@@ -136,7 +136,9 @@ GLES and Metal sample four neighboring pixels and weight their colors by alpha. 
 
 For sources wider or taller than 2,048 pixels, the GPU path can upload just the visible source region, rounded out to 256-pixel boundaries with room for neighboring samples. Small pans within that region reuse the upload. A region change or `DynamicImage` update can refresh the entire region. This still requires an application-supplied `image.Image`; Goi does not stream tiles from disk.
 
-Software and SDL3 cache a CPU-resampled preview of the visible destination. This fallback also handles oversized GPU regions (over 16 megapixels or too large for the atlas). Canvas previews are reused in draw order; the viewer uses its widget ID. Large moving views cost more on the CPU. Strong reductions may differ between renderers because bilinear sampling has no mipmaps. Normal texture limits apply to the preview itself.
+Software and SDL3 cache CPU-resampled previews. In scrolling views, small uncropped images with standard immutable sources can reuse the full scaled thumbnail as the visible portion changes. This cache holds up to 16 MiB of scaled pixels per window and drops unused thumbnails after the frame. Reuse the same decoded image pointer to benefit.
+
+Other images use a preview of the visible destination. This fallback also handles oversized GPU regions (over 16 megapixels or too large for the atlas). Canvas previews are reused in draw order; the viewer uses its widget ID. Large moving views cost more on the CPU. Strong reductions may differ between renderers because bilinear sampling has no mipmaps. Normal texture limits apply to the preview itself.
 
 Tinted or rounded `StyledImage` widgets also use the cached CPU preview for bilinear filtering. Rounded images cache the full fitted rectangle so clipping preserves their corners.
 

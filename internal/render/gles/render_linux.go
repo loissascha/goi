@@ -1,10 +1,12 @@
-//go:build !android && !sdl3
+//go:build !sdl3 && (!android || cgo)
 
 package gles
 
 import (
 	"fmt"
 	"image"
+	"math"
+	"runtime"
 	"unsafe"
 
 	"github.com/loissascha/goi/internal/render"
@@ -52,7 +54,7 @@ type glAPI struct {
 }
 
 func (g *glAPI) load(lib uintptr) error {
-	return bind(lib, map[string]any{
+	symbols := map[string]any{
 		"glGetString": &g.getString, "glGetError": &g.getError,
 		"glCreateShader": &g.createShader, "glShaderSource": &g.shaderSource,
 		"glCompileShader": &g.compileShader, "glGetShaderiv": &g.getShaderiv, "glGetShaderInfoLog": &g.getShaderInfoLog,
@@ -68,7 +70,22 @@ func (g *glAPI) load(lib uintptr) error {
 		"glTexSubImage2D": &g.texSubImage2D,
 		"glViewport":      &g.viewport, "glScissor": &g.scissor, "glClearColor": &g.clearColor,
 		"glDrawArrays": &g.drawArrays, "glPixelStorei": &g.pixelStorei, "glReadPixels": &g.readPixels,
-	})
+	}
+	if runtime.GOOS == "android" && runtime.GOARCH == "arm" {
+		// armeabi-v7a uses the softfp calling convention. purego's ARM
+		// float parameters use VFP registers, so pass these bits in core
+		// registers instead. All other entry points take integer/pointer args.
+		var uniform func(int32, uint32, uint32)
+		var clearColor func(uint32, uint32, uint32, uint32)
+		symbols["glUniform2f"], symbols["glClearColor"] = &uniform, &clearColor
+		g.uniform2f = func(loc int32, x, y float32) {
+			uniform(loc, math.Float32bits(x), math.Float32bits(y))
+		}
+		g.clearColor = func(r, g, b, a float32) {
+			clearColor(math.Float32bits(r), math.Float32bits(g), math.Float32bits(b), math.Float32bits(a))
+		}
+	}
+	return bind(lib, symbols)
 }
 
 // GL's bottom row is row zero in the readback. Map UI y=0 there so
@@ -131,7 +148,8 @@ func (d *Device) pipeline() error {
 	g.texParameteri(texture2D, 0x2800, 0x2600) // nearest magnification
 	g.enable(0x0c11)                           // scissor
 	g.enable(0x0be2)                           // blending
-	g.blendFuncSeparate(0x0302, 0x0303, 0, 1)  // preserve opaque framebuffer alpha
+	// Source-over, including transparent video regions.
+	g.blendFuncSeparate(0x0302, 0x0303, 1, 0x0303)
 	return d.check()
 }
 

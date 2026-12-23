@@ -30,6 +30,8 @@ type textCache struct {
 	icons        map[iconKey]*Texture
 	svgs         map[svgKey]*image.RGBA
 	images       map[image.Image]*cachedImage
+	thumbnails   map[thumbnailKey]*image.NRGBA
+	thumbPixels  int
 	previews     []viewerPreview
 	previewCount int
 	paths        []pathRaster
@@ -58,6 +60,7 @@ func (c *textCache) close() {
 		entry.texture.Destroy()
 	}
 	c.images = nil
+	c.thumbnails, c.thumbPixels = nil, 0
 	c.previews, c.previewCount = nil, 0
 	c.paths, c.pathCount = nil, 0
 	c.endImages()

@@ -1,4 +1,4 @@
-//go:build !android && !sdl3
+//go:build !sdl3 && (!android || cgo)
 
 // Package gles renders offscreen without creating or borrowing Wayland objects.
 package gles
@@ -16,6 +16,7 @@ import (
 const eglNone = 0x3038
 
 type eglAPI struct {
+	getDisplay           func(uintptr) uintptr
 	getPlatformDisplay   func(uint32, uintptr, uintptr) uintptr
 	initialize           func(uintptr, uintptr, uintptr) uint32
 	bindAPI              func(uint32) uint32
@@ -81,7 +82,12 @@ func (e *eglAPI) acquireDisplay() uintptr {
 	defer surfaceless.Unlock()
 	if surfaceless.users == 0 {
 		// EGL_PLATFORM_SURFACELESS_MESA avoids connecting to X11 or Wayland.
-		display := e.getPlatformDisplay(0x31dd, 0, 0)
+		var display uintptr
+		if runtime.GOOS == "android" {
+			display = e.getDisplay(0) // EGL_DEFAULT_DISPLAY
+		} else {
+			display = e.getPlatformDisplay(0x31dd, 0, 0)
+		}
 		if display == 0 || e.initialize(display, 0, 0) == 0 {
 			return 0
 		}
@@ -103,21 +109,31 @@ func (e *eglAPI) releaseDisplay() {
 
 func (d *Device) init() error {
 	var err error
-	d.eglLib, err = purego.Dlopen("libEGL.so.1", purego.RTLD_NOW|purego.RTLD_LOCAL)
+	egl, gl := "libEGL.so.1", "libGLESv2.so.2"
+	if runtime.GOOS == "android" {
+		egl, gl = "libEGL.so", "libGLESv3.so"
+	}
+	d.eglLib, err = purego.Dlopen(egl, purego.RTLD_NOW|purego.RTLD_LOCAL)
 	if err != nil {
 		return err
 	}
 	e := &d.egl
-	if err = bind(d.eglLib, map[string]any{
-		"eglGetPlatformDisplay": &e.getPlatformDisplay, "eglInitialize": &e.initialize,
-		"eglBindAPI": &e.bindAPI, "eglChooseConfig": &e.chooseConfig, "eglCreateContext": &e.createContext,
+	symbols := map[string]any{
+		"eglInitialize": &e.initialize,
+		"eglBindAPI":    &e.bindAPI, "eglChooseConfig": &e.chooseConfig, "eglCreateContext": &e.createContext,
 		"eglCreatePbufferSurface": &e.createPbufferSurface, "eglMakeCurrent": &e.makeCurrent,
 		"eglDestroySurface": &e.destroySurface, "eglDestroyContext": &e.destroyContext,
 		"eglTerminate": &e.terminate, "eglReleaseThread": &e.releaseThread, "eglGetError": &e.getError,
-	}); err != nil {
+	}
+	if runtime.GOOS == "android" {
+		symbols["eglGetDisplay"] = &e.getDisplay
+	} else {
+		symbols["eglGetPlatformDisplay"] = &e.getPlatformDisplay
+	}
+	if err = bind(d.eglLib, symbols); err != nil {
 		return err
 	}
-	d.glLib, err = purego.Dlopen("libGLESv2.so.2", purego.RTLD_NOW|purego.RTLD_LOCAL)
+	d.glLib, err = purego.Dlopen(gl, purego.RTLD_NOW|purego.RTLD_LOCAL)
 	if err != nil {
 		return err
 	}
@@ -128,7 +144,7 @@ func (d *Device) init() error {
 	if d.display == 0 {
 		code := e.getError()
 		e.releaseThread()
-		return fmt.Errorf("surfaceless EGL initialization: %#x", code)
+		return fmt.Errorf("EGL initialization: %#x", code)
 	}
 	if e.bindAPI(0x30a0) == 0 {
 		return fmt.Errorf("eglBindAPI: %#x", e.getError())

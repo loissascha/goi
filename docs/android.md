@@ -2,11 +2,17 @@
 
 [Application guide](guide.md) · [Your own module](#your-own-go-module) · [Internet access](#internet-access) · [USB phone](#usb-phone) · [Emulator](#emulator) · [Release checklist](android-release.md) · [Android TODOs](android-todos.md)
 
-[Goi v1.8.0](releases/v1.8.0.md) introduces `goiandroid`, an experimental native backend. It runs one `goi.Run` window. A Java Activity forwards input and displays the software renderer's bitmap. The builder uses a temporary Go overlay to add the JNI entry point. You can keep your existing Go `main` and frame callback.
+[Goi v1.8.0](releases/v1.8.0.md) introduces `goiandroid`, an experimental native backend. It runs one `goi.Run` window. A Java Activity forwards input and displays the rendered bitmap. The builder uses a temporary Go overlay to add the JNI entry point. You can keep your existing Go `main` and frame callback.
 
 **Current output: signed debug APKs for testing.** See [Android releases](android-release.md) before planning distribution. If you already have `tasks.apk`, skip the build and use [ADB](#usb-phone) or [install directly](#install-without-adb).
 
 [Goi v1.10.0](releases/v1.10.0.md) adds `-icon` and a [configurable minimum SDK](#minimum-android-version). For one APK covering camera, microphone, playback, input, storage and networking, use [Goi Hardware](../examples/hardware/README.md).
+
+## Rendering
+
+Set `goi.Options{Renderer: "auto"}` to try OpenGL ES 3 with the usual `goi-android` build command. If EGL or GLES initialization fails, Goi starts in software. If rendering or readback fails later, Goi releases the device and requests a fresh software frame. Use `"gles"` to surface these errors during testing. The empty string and `"software"` select CPU rendering.
+
+GLES draws into an offscreen EGL surface and reads changed pixels into the Activity's bitmap. A new bitmap gets the entire frame. This preserves native video underlays and input handling. Readback cost varies by device; compare both modes on target hardware. `Renderer.Name()` inside a canvas reports the active renderer.
 
 ## Launcher icon
 
@@ -102,7 +108,7 @@ Use `./cmd/notes` instead of `.` if that contains `main`. Choose your own `-id` 
 
 ### Porting an existing app
 
-- Start with a single-window app. Leave `Options.Renderer` empty or set it to `software`. Lay out controls using the available space: rotation and the keyboard can change it.
+- Start with a single-window app. Choose [a renderer](#rendering) and lay out controls using the available space: rotation and the keyboard can change it.
 - Embed bundled resources with `//go:embed`. Use [portable storage](storage.md) for app-private data and save during use: Android may stop the process without calling close handlers. Use [Open, Save as and Share](#open-save-and-share-documents) for user files.
 - Check Linux-specific dependencies. Go also selects `_linux.go` files on Android. Use `//go:build linux && !android` for desktop-only code and `_android.go` for the alternative implementation.
 - Enable [Internet access](#internet-access) if the app calls a server. See [Android TODOs](android-todos.md) for missing platform services and remaining device checks.

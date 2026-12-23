@@ -28,29 +28,32 @@ func TestGridWheelMotion(t *testing.T) {
 			t.Fatalf("offset %v, active %v; want %v, %v", v.offset, v.wheelMotion.active(), want, active)
 		}
 	}
-	in.ScrollSteps(0, 40)
-	in.ScrollSteps(0, 40)
+	s.verticalWheel(40, &now)
+	s.verticalWheel(40, &now)
 	check(0, 0, true)
 	check(60*time.Millisecond, 60, true)
-	in.ScrollSteps(0, 40)
+	s.verticalWheel(40, &now)
 	check(60*time.Millisecond, 105, true)
-	in.ScrollSteps(0, -40)
+	s.verticalWheel(-40, &now)
 	check(60*time.Millisecond, 75, true)
 	check(60*time.Millisecond, 65, false)
-	in.ScrollSteps(0, 40)
+	s.verticalWheel(40, &now)
 	check(30*time.Millisecond, 82.5, true)
 	in.Scroll(0, 0.25)
 	check(0, 82.75, false)
 	check(time.Second, 82.75, false)
-	in.ScrollSteps(0, 40)
+	s.verticalWheel(40, &now)
 	opts.Reveal = "item0"
 	check(30*time.Millisecond, 0, false)
 	opts.Reveal = ""
-	in.ScrollSteps(0, 40)
+	s.verticalWheel(40, &now)
 	check(time.Second, 40, false)
 }
 
 func TestWheelMotionHandoff(t *testing.T) {
+	if Backend == "goiweb" {
+		t.Skip("browser wheel units")
+	}
 	var state ScrollState
 	var sel Selection
 	items := testItems(12)
@@ -66,11 +69,11 @@ func TestWheelMotionHandoff(t *testing.T) {
 	s.clock = &now
 	in := s.backendInput()
 	in.SetPosition(40, 40)
-	in.ScrollSteps(40, 180)
-	in.ScrollSteps(0, 60)
+	in.ScrollSteps(in.LineHeight, in.LineHeight)
+	in.ScrollSteps(0, in.LineHeight)
 	now = now.Add(60 * time.Millisecond)
 	draw()
-	if state.Offset != (Point{30, 30}) || s.views[1].offset != 150 {
+	if state.Offset != (Point{90, 30}) || s.views[1].offset != 150 {
 		t.Fatal(state.Offset, s.views[1].offset)
 	}
 	state.Offset.X = 5
@@ -97,7 +100,7 @@ func TestWheelMotionRedraw(t *testing.T) {
 	in := s.backendInput()
 	for _, y := range []float32{40, 200} {
 		in.SetPosition(40, y)
-		in.ScrollSteps(0, 40)
+		in.ScrollSteps(0, in.LineHeight)
 		now = now.Add(60 * time.Millisecond)
 		draw()
 		select {
@@ -113,7 +116,11 @@ func TestWheelMotionRedraw(t *testing.T) {
 		default:
 		}
 	}
-	if offset != 40 || s.scroll != 40 {
+	want := float32(120)
+	if Backend == "goiweb" {
+		want = in.LineHeight
+	}
+	if offset != want || s.scroll != want {
 		t.Fatal(offset, s.scroll)
 	}
 }
