@@ -2,6 +2,16 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## Document tab corners, 2026-12-24
+
+Linux amd64, Ryzen 7 9800X3D, Go 1.27.5:
+`go test . -run '^$' -bench '^BenchmarkDocumentTabs$' -benchtime=500ms -count=3`.
+Two closable tabs, radius 12, 400×300 headless warm frame construction,
+excluding rasterization and presentation. Median before → after: 1.908 →
+2.169 µs, 1456 → 1440 B, 5 → 4 allocations per frame. The selected fill
+now uses the existing 21-vertex rounded geometry instead of a rectangle.
+The extra 0.261 µs applies to one selection per strip; no cache or I/O added.
+
 ## Display sleep during video, 2026-12-24
 
 Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. Initial unpinned median warm

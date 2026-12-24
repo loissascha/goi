@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-func widgetFrames(t *testing.T, frame func(*UI)) (*windowState, func()) {
+func widgetFrames(t testing.TB, frame func(*UI)) (*windowState, func()) {
 	t.Helper()
 	cache, err := newTextCache(nil)
 	if err != nil {

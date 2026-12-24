@@ -4,6 +4,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Shared themes
 
+- [x] 2026-12-24, Linux headless software: select either of two Phil-style document tabs and hover the other. `TestDocumentTabCorners` reproduced paint outside all four corners before the fix and now checks both selections and the square style. Phil's tests passed with a temporary local Goi replacement. No application workaround removed.
+
 - [x] 2026-12-24, Linux X11/Xvfb: launched `examples/iconset` from an empty directory with an empty config root and inspected `goi-theme -icons ./examples/iconset/tools`. Brush, eraser and layers rendered in both. `TestEmbedded` and `TestCollectionDiscovery` cover installation-free artwork and filtering. No application workaround removed.
 
 - [x] Linux headless: reopening a theme could show the previous preview collection. `TestIconRecommendation` checks loading, independent previews and missing sets. `TestMissingDesktopTheme` checks `Global()` fallback and user precedence. `TestSharedFileIconBudget` covers repeated high-DPI file icons. No application workaround removed.

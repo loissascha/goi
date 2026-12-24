@@ -68,6 +68,60 @@ func TestRegionPanelGeometry(t *testing.T) {
 	}
 }
 
+func BenchmarkDocumentTabs(b *testing.B) {
+	tabs := []DocumentTab{{ID: "a", Label: "Pictures"}, {ID: "b", Label: "tmp"}}
+	active := "a"
+	_, draw := widgetFrames(b, func(u *UI) {
+		u.Theme.Radius = 12
+		u.DocumentTabs("tabs", tabs, &active)
+	})
+	b.ReportAllocs()
+	for b.Loop() {
+		draw()
+	}
+}
+
+func TestDocumentTabCorners(t *testing.T) {
+	tabs := []DocumentTab{{ID: "a"}, {ID: "b"}}
+	active := "a"
+	base := Dark()
+	base.Radius = 12
+	style := TabsStyle{Height: 40, SelectedBackground: Solid(base.Hover), HoverBackground: Solid(base.Hover)}
+	var r *Renderer
+	s, draw := widgetFrames(t, func(u *UI) {
+		r = u.r
+		u.Theme = base
+		u.DocumentTabs("tabs", tabs, &active, DocumentTabsOptions{Style: style})
+	})
+	for _, tab := range tabs {
+		active = tab.ID
+		x, hover := 60, 300
+		if active == "b" {
+			x, hover = hover, x
+		}
+		s.motion(float32(hover), 40)
+		draw()
+		software.Rasterize(&r.commands.Frame)
+		img := r.commands.Frame.Pixels
+		for _, edge := range []int{20, 379} {
+			for _, y := range []int{20, 59} {
+				if img.RGBAAt(edge, y) != img.RGBAAt(10, y) {
+					t.Errorf("active %s: painted outside corner at %d,%d", active, edge, y)
+				}
+			}
+		}
+		if img.RGBAAt(x, 21) != color.RGBA(base.Hover) || img.RGBAAt(hover, 21) != color.RGBA(base.Hover) || img.RGBAAt(x, 59) != color.RGBA(base.Accent) {
+			t.Fatal("missing selection, hover or underline", active)
+		}
+	}
+	style.Radius = -1
+	draw()
+	software.Rasterize(&r.commands.Frame)
+	if r.commands.Frame.Pixels.RGBAAt(379, 59) != color.RGBA(base.Accent) {
+		t.Fatal("square tab lost full-width underline")
+	}
+}
+
 func TestSelectedCollectionCorners(t *testing.T) {
 	base := Dark()
 	base.Radius = 12

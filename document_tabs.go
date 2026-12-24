@@ -231,7 +231,8 @@ func (u *UI) documentTabs(id string, tabs []DocumentTab, active *string, o Docum
 
 func (strip *documentStrip) draw(u *UI, box, area Rect, tabs []DocumentTab, count, current int, style TabsStyle) {
 	nav := area.X - box.X
-	u.paintBox(box, paintOr(style.Background, Solid(u.Theme.Surface)), dimension(style.Radius, u.Theme.Radius))
+	radius := dimension(style.Radius, u.Theme.Radius)
+	u.paintBox(box, paintOr(style.Background, Solid(u.Theme.Surface)), radius)
 	strip.prev = Rect{X: box.X, Y: box.Y, W: nav, H: box.H}
 	strip.next = Rect{X: area.X + area.W, Y: box.Y, W: nav, H: box.H}
 	if nav > 0 {
@@ -249,16 +250,18 @@ func (strip *documentStrip) draw(u *UI, box, area Rect, tabs []DocumentTab, coun
 		hover := contains(u.visible(b), u.input.x, u.input.y)
 		c := colorOr(style.Text, u.Theme.Muted)
 		if current == strip.first+j {
-			u.paintBox(b, paintOr(style.SelectedBackground, Solid(u.Theme.Hover)), 0)
+			u.paintBox(b, paintOr(style.SelectedBackground, Solid(u.Theme.Hover)), radius)
 			c = colorOr(style.SelectedText, u.Theme.Text)
 			h := min(b.H, dimension(style.IndicatorWidth, 3))
-			u.fill(Rect{X: b.X, Y: b.Y + b.H - h, W: w, H: h}, colorOr(style.IndicatorColor, u.Theme.Accent))
+			// Keep the underline clear of the curves, even on narrow tabs.
+			pad := min(radius, b.H/2, w/4)
+			u.fill(Rect{X: b.X + pad, Y: b.Y + b.H - h, W: w - 2*pad, H: h}, colorOr(style.IndicatorColor, u.Theme.Accent))
 		} else if hover && !tab.Disabled {
 			c = colorOr(style.HoverText, u.Theme.Text)
-			u.paintBox(b, style.HoverBackground, 0)
+			u.paintBox(b, style.HoverBackground, radius)
 		}
 		if hover && strip.pressed != "" && !strip.closing && strip.pressed != tab.ID {
-			u.border(b, 0, 2, u.Theme.focusColor())
+			u.border(b, radius, 2, u.Theme.focusColor())
 		}
 		cell := documentCell{id: tab.ID, box: b}
 		if !tab.NoClose && !tab.Disabled {
