@@ -4,6 +4,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Shared themes
 
+- [x] 2026-12-24, Linux X11/Xvfb: launched `examples/iconset` from an empty directory with an empty config root and inspected `goi-theme -icons ./examples/iconset/tools`. Brush, eraser and layers rendered in both. `TestEmbedded` and `TestCollectionDiscovery` cover installation-free artwork and filtering. No application workaround removed.
+
 - [x] Linux headless: reopening a theme could show the previous preview collection. `TestIconRecommendation` checks loading, independent previews and missing sets. `TestMissingDesktopTheme` checks `Global()` fallback and user precedence. `TestSharedFileIconBudget` covers repeated high-DPI file icons. No application workaround removed.
 
 - [x] Linux desktop selection: `TestDesktopSources` covers conflicting session hints and desktop settings; `TestDesktopWatch` and `TestWatchAfterStartup` check live changes and atomic replacement with temporary Plasma configs. Confirmed WhiteSur-dark in Plasma and Papirus-Dark with an isolated GNOME GSettings keyfile. Other desktops have fixture coverage only. No application workaround removed.

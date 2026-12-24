@@ -2,6 +2,24 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## Embedded icon sets, 2026-12-24
+
+Linux amd64, Ryzen 7 9800X3D, Go 1.27.5, 16 logical workers. Medians of
+three runs of `go test ./icons -run '^$' -bench '^Benchmark(Resolver|Collection)$' -benchmem -benchtime=250ms -count=3`.
+The baseline at `ac2f341` had only `BenchmarkResolver`. Cached Lookup
+55.40 → 55.71 ns, Preview 44.98 → 44.46 ns, 48 paths 2.438 → 2.452 µs,
+all zero allocations. Cold fixture 14.167 → 14.338 µs, 58,288 → 58,416 B,
+115 allocations. The extra provider and chain state adds a small fixed cost.
+
+New `fstest.MapFS` workload: indexing 1,000 SVG filenames took 325 µs,
+406,986 B and 4,061 allocations without image decoding. Reusing the
+collection's unique keys instead of building another map reduced enumeration
+from 119.44 µs, 125,144 B and 21 allocations to 71.20 µs, 16,384 B and one
+allocation (`-bench '^BenchmarkCollection$/Names1000'`). Cached Preview
+was 44.95 ns directly and 45.21 ns via a two-member chain, both allocation-free.
+These isolate lookup and indexing, excluding disk latency, drawing and
+presentation. The playground scans installed names on a worker.
+
 ## System icons, 2026-12-23
 
 ### Release review

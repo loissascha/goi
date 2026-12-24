@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/png"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -66,6 +67,10 @@ func read(path string, limit int64) []byte {
 	if err != nil {
 		return nil
 	}
+	return readFile(f, limit)
+}
+
+func readFile(f fs.File, limit int64) []byte {
 	defer f.Close()
 	if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() || st.Size() > limit {
 		return nil
@@ -80,7 +85,10 @@ func read(path string, limit int64) []byte {
 type section map[string]string
 
 func ini(path string) map[string]section {
-	data := read(path, 2<<20)
+	return parseINI(read(path, 2<<20))
+}
+
+func parseINI(data []byte) map[string]section {
 	if data == nil {
 		return nil
 	}
@@ -116,6 +124,23 @@ type directory struct {
 }
 
 func (d directory) distance(size int) int { return max(0, d.low-size, size-d.high) }
+
+func (g section) pixels() (int, int) {
+	size, scale := g.number("Size", 0), max(1, g.number("Scale", 1))
+	if size == 0 {
+		return 0, 0
+	}
+	lo, hi := size, size
+	switch g["Type"] {
+	case "Fixed":
+	case "Scalable":
+		lo, hi = g.number("MinSize", size), g.number("MaxSize", size)
+	default:
+		threshold := g.number("Threshold", 2)
+		lo, hi = size-threshold, size+threshold
+	}
+	return lo * scale, hi * scale
+}
 
 type layer struct {
 	name string
@@ -165,24 +190,14 @@ func (d *diskTheme) index() {
 			if !filepath.IsLocal(part) || part == "." {
 				continue
 			}
-			g := groups[part]
-			size, scale := g.number("Size", 0), max(1, g.number("Scale", 1))
-			if size == 0 {
+			lo, hi := groups[part].pixels()
+			if hi == 0 {
 				continue
-			}
-			lo, hi := size, size
-			switch g["Type"] {
-			case "Fixed":
-			case "Scalable":
-				lo, hi = g.number("MinSize", size), g.number("MaxSize", size)
-			default:
-				threshold := g.number("Threshold", 2)
-				lo, hi = size-threshold, size+threshold
 			}
 			for _, base := range bases {
 				path := filepath.Join(base, part)
 				if st, err := os.Stat(path); err == nil && st.IsDir() {
-					l.dirs = append(l.dirs, directory{path, lo * scale, hi * scale})
+					l.dirs = append(l.dirs, directory{path, lo, hi})
 				}
 			}
 		}
@@ -246,7 +261,10 @@ func (d *diskTheme) lookup(name string, size int) Result {
 var complexSVG func([]byte, int) *goi.Icon
 
 func loadAsset(path string, size int) *goi.Icon {
-	data := read(path, 4<<20)
+	return decodeAsset(path, size, read(path, 4<<20))
+}
+
+func decodeAsset(path string, size int, data []byte) *goi.Icon {
 	if len(data) == 0 {
 		return nil
 	}
@@ -276,14 +294,13 @@ func loadAsset(path string, size int) *goi.Icon {
 	return i
 }
 
-func (d *diskTheme) resolve(q Request) Result {
-	lookup := func(name string) Result { return d.lookup(name, q.Size) }
-	if q.App != "" || strings.HasSuffix(q.Path, ".desktop") && regular(q.Path) {
+func lookupRequest(q Request, lookup func(string) Result, desktop bool) Result {
+	if q.App != "" || desktop && strings.HasSuffix(q.Path, ".desktop") && regular(q.Path) {
 		id := q.App
 		if id == "" {
 			id = q.Path
 		}
-		if desktopIcon != nil {
+		if desktop && desktopIcon != nil {
 			name := desktopIcon(id)
 			// Only explicit application requests can load an arbitrary path.
 			if q.App != "" && filepath.IsAbs(name) && (filepath.Ext(name) == ".png" || filepath.Ext(name) == ".svg") && regular(name) {
@@ -300,7 +317,7 @@ func (d *diskTheme) resolve(q Request) Result {
 		}
 	}
 	if q.MIME != "" {
-		if mimeIcon != nil {
+		if desktop && mimeIcon != nil {
 			if v := lookup(mimeIcon(q.MIME, false)); v.Icon != nil {
 				return v
 			}
@@ -308,7 +325,7 @@ func (d *diskTheme) resolve(q Request) Result {
 		if v := lookup(strings.ReplaceAll(q.MIME, "/", "-")); v.Icon != nil {
 			return v
 		}
-		if mimeIcon != nil {
+		if desktop && mimeIcon != nil {
 			if v := lookup(mimeIcon(q.MIME, true)); v.Icon != nil {
 				return v
 			}

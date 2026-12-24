@@ -11,6 +11,11 @@ import (
 type iconBrowser struct {
 	sets        []string
 	system, set *icons.Set
+	local       *icons.Set
+	scanned     *icons.Set
+	theme       string
+	results     chan []icons.Name
+	names       []icons.Name
 	index       int
 	open, mono  bool
 	filter      string
@@ -26,12 +31,52 @@ func (b *iconBrowser) init() {
 }
 
 func (b *iconBrowser) search() {
+	clear(b.items)
 	b.items = b.items[:0]
 	filter := strings.ToLower(b.filter)
-	for _, name := range icons.Names() {
+	names := b.names
+	if names == nil {
+		names = icons.Names()
+	}
+	for _, name := range names {
 		if strings.Contains(string(name), filter) {
 			b.items = append(b.items, goi.CollectionItem{ID: string(name), Label: string(name)})
 		}
+	}
+}
+
+func (b *iconBrowser) discover(w goi.Waker) {
+	if b.scanned != b.set || b.theme != b.set.ThemeName() {
+		b.scanned, b.theme = b.set, b.set.ThemeName()
+		local := b.set == b.local
+		b.names = nil
+		if local {
+			b.names = []icons.Name{}
+		}
+		b.search()
+		out := make(chan []icons.Name, 1)
+		b.results = out
+		go func(set *icons.Set) {
+			// Keep portable symbols first so it is easy to compare fallbacks.
+			names := icons.Names()
+			if local {
+				names = nil
+			}
+			standard := names
+			for _, n := range set.Names() {
+				if _, ok := slices.BinarySearch(standard, n); !ok {
+					names = append(names, n)
+				}
+			}
+			out <- names
+			w.RequestRedraw()
+		}(b.set)
+	}
+	select {
+	case b.names = <-b.results:
+		b.results = nil
+		b.search()
+	default:
 	}
 }
 
@@ -47,7 +92,9 @@ func (b *iconBrowser) recommend(name string) {
 
 func (b *iconBrowser) selectSet() {
 	b.set = b.system
-	if b.index > 0 {
+	if b.local != nil && b.index == len(b.sets)-1 {
+		b.set = b.local
+	} else if b.index > 0 {
 		b.set = icons.Open(b.sets[b.index])
 	}
 }
@@ -60,12 +107,17 @@ func (b *iconBrowser) controls(u *goi.UI, p *playground) {
 	if u.Select("icon-set", "Choose icons", b.sets, &b.index, &b.open, goi.SelectOptions{Mode: goi.SelectPopup}) {
 		b.selectSet()
 	}
+	b.discover(u.Waker())
 	u.TextField("icon-filter", "Search icon names", &b.filter, goi.TextFieldOptions{Clearable: true})
 	if u.State("icon-filter").Changed {
 		b.search()
 	}
 	u.Checkbox("mono", "Monochrome", &b.mono)
 	u.Label("16, 32 and 48 logical pixels · actual source at right", goi.LabelStyle{Wrap: true, Text: u.Theme.Muted, Height: 22})
+	if b.set == b.local {
+		u.Label("Local preview only. Embed this directory with icons.FromFS.", goi.LabelStyle{Wrap: true})
+		return
+	}
 	recommendation := p.doc.Icons
 	if recommendation == "" {
 		recommendation = "User default"

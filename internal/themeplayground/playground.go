@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	"github.com/loissascha/goi"
+	"github.com/loissascha/goi/icons"
 	"github.com/loissascha/goi/theme"
 )
 
@@ -298,7 +299,20 @@ func Run() {
 	p := playground{name: "My theme", enabled: true, zoom: .65}
 	p.browser.init()
 	p.edit(harbor)
-	if len(os.Args) > 1 {
+	if len(os.Args) > 1 && os.Args[1] == "-icons" {
+		if len(os.Args) != 3 {
+			log.Fatal("usage: goi-theme -icons DIRECTORY")
+		}
+		local, err := icons.FromDir(os.Args[2])
+		if err != nil {
+			log.Fatal(err)
+		}
+		p.browser.local = local
+		p.browser.index = len(p.browser.sets)
+		p.browser.sets = append(p.browser.sets, "Local: "+local.Name())
+		p.browser.selectSet()
+		p.tab = 3
+	} else if len(os.Args) > 1 {
 		p.name = os.Args[1]
 		if err := p.load(); err != nil {
 			p.message = err.Error()

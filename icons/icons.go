@@ -41,6 +41,7 @@ type Result struct {
 type Set struct {
 	current atomic.Pointer[resolver]
 	load    func() *resolver
+	sets    []*Set
 }
 
 // System uses the desktop icon theme or the native system provider.
@@ -85,7 +86,12 @@ func newSet(selectTheme func() string) *Set {
 
 // Reload rereads preferences and invalidates positive and negative results.
 // Call outside frame layout, e.g. after changing icon themes.
-func (s *Set) Reload() { s.current.Store(s.load()) }
+func (s *Set) Reload() {
+	for _, child := range s.sets {
+		child.Reload()
+	}
+	s.current.Store(s.load())
+}
 
 var watchTheme func(context.Context, func())
 
@@ -93,7 +99,18 @@ var watchTheme func(context.Context, func())
 // Call once per window and call the returned stop function when it closes.
 // Explicit theme selections and platforms without a watcher are unaffected.
 func (s *Set) Watch(w goi.Waker) func() {
-	if watchTheme == nil || s.Name() != "system" {
+	if len(s.sets) > 0 {
+		var stops []func()
+		for _, child := range s.sets {
+			stops = append(stops, child.Watch(w))
+		}
+		return func() {
+			for _, stop := range stops {
+				stop()
+			}
+		}
+	}
+	if watchTheme == nil || s.Name() != "system" || s.current.Load().custom != nil {
 		return func() {}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -121,6 +138,16 @@ func (s *Set) Watch(w goi.Waker) func() {
 // Name returns the selection, including "system" for desktop-managed sets.
 // Result.Source identifies the provider that supplied an individual icon.
 func (s *Set) Name() string { return s.current.Load().name }
+
+// ThemeName returns the active freedesktop theme for a desktop-managed
+// collection, or Name for collections without a disk theme.
+func (s *Set) ThemeName() string {
+	r := s.current.Load()
+	if r.disk != nil {
+		return r.disk.name
+	}
+	return r.name
+}
 
 // Lookup resolves a semantic name synchronously at the requested pixel size.
 func (s *Set) Lookup(name Name, size int) *goi.Icon {
@@ -185,7 +212,7 @@ func (q Request) fallback() Result {
 
 // Resolve may access files or native services on a cache miss.
 func (s *Set) Resolve(q Request) Result {
-	r := s.current.Load()
+	r := s.snapshot()
 	q = q.normalized()
 	if v, ok := r.cache.get(q); ok {
 		return v
@@ -196,13 +223,15 @@ func (s *Set) Resolve(q Request) Result {
 // Preview never performs I/O on the calling thread. On a miss it returns
 // a placeholder and wakes the window after resolution. Requery on redraw.
 func (s *Set) Preview(q Request, w goi.Waker) Result {
-	r := s.current.Load()
+	r := s.snapshot()
 	q = q.normalized()
 	if v, ok := r.cache.get(q); ok {
 		return v
 	}
-	if q.Path == "" && q.MIME == "" && q.App == "" && r.name == "lucide" {
-		return q.fallback()
+	if q.Path == "" && q.MIME == "" && q.App == "" {
+		if r.custom != nil && r.custom.fs == nil || r.custom == nil && r.name == "lucide" {
+			return r.resolve(q)
+		}
 	}
 	r.mu.Lock()
 	if r.pending == nil {
@@ -240,6 +269,8 @@ func addWaker(ws []goi.Waker, w goi.Waker) []goi.Waker {
 type resolver struct {
 	name    string
 	disk    *diskTheme
+	custom  *collection
+	chain   []*resolver
 	cache   cache[Request]
 	mu      sync.Mutex
 	queue   []Request
@@ -299,17 +330,35 @@ func (r *resolver) resolve(q Request) Result {
 			q.Name = generic(q.MIME)
 		}
 	}
+	if result := r.find(q); result.Icon != nil {
+		return result
+	}
+	return q.fallback()
+}
+
+// Only report genuine hits here. A placeholder must never hide an icon
+// supplied by a later member of a chain.
+func (r *resolver) find(q Request) Result {
+	if r.custom != nil {
+		return lookupRequest(q, func(name string) Result { return r.custom.lookup(r.name, Name(name), q.Size) }, false)
+	}
+	for _, child := range r.chain {
+		if result := child.find(q); result.Icon != nil {
+			return result
+		}
+	}
+	if r.name == "lucide" && catalog[q.Name].icon != nil {
+		return q.fallback()
+	}
 	if r.name == "system" && native != nil {
 		if i := native(q); i != nil {
 			return Result{Icon: i, Source: "system"}
 		}
 	}
 	if r.disk != nil {
-		if result := r.disk.resolve(q); result.Icon != nil {
-			return result
-		}
+		return lookupRequest(q, func(name string) Result { return r.disk.lookup(name, q.Size) }, true)
 	}
-	return q.fallback()
+	return Result{}
 }
 
 func mediaType(ext string) string {
@@ -382,8 +431,9 @@ type cache[K comparable] struct {
 	cost  int
 	// Many file paths can reference one decoded theme asset. Charge its
 	// pixels once, until the last path leaves this cache.
-	refs map[*goi.Icon]int
+	refs map[*goi.Icon]reference
 }
+type reference struct{ count, cost int }
 type entry[K comparable] struct {
 	key    K
 	result Result
@@ -414,22 +464,29 @@ func (c *cache[K]) put(k K, v Result) Result {
 		case Request:
 			cost = key.Size * key.Size * 8
 			if c.refs == nil {
-				c.refs = make(map[*goi.Icon]int)
+				c.refs = make(map[*goi.Icon]reference)
 			}
-			c.refs[v.Icon]++
+			ref := c.refs[v.Icon]
+			if ref.count == 0 {
+				ref.cost = cost
+			}
+			ref.count++
+			c.refs[v.Icon] = ref
+			cost = ref.cost
 		case asset:
 			cost = key.size * key.size * 8
 		}
 	}
 	c.index[k] = c.order.PushFront(entry[K]{k, v, cost})
-	if c.refs[v.Icon] <= 1 {
+	if c.refs[v.Icon].count <= 1 {
 		c.cost += cost
 	}
 	for c.order.Len() > 512 || c.cost > 32<<20 {
 		last := c.order.Remove(c.order.Back()).(entry[K])
 		delete(c.index, last.key)
-		if n := c.refs[last.result.Icon]; n > 1 {
-			c.refs[last.result.Icon] = n - 1
+		if ref := c.refs[last.result.Icon]; ref.count > 1 {
+			ref.count--
+			c.refs[last.result.Icon] = ref
 		} else {
 			delete(c.refs, last.result.Icon)
 			c.cost -= last.cost

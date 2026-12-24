@@ -5,6 +5,7 @@ package themeplayground
 import (
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/loissascha/goi"
 	"github.com/loissascha/goi/icons"
@@ -31,6 +32,26 @@ func TestIconBrowser(t *testing.T) {
 	}
 	if _, err = w.Draw(); err != nil || p.doc.Icons != "lucide" {
 		t.Fatal(err, p.invalid, p.doc.Icons)
+	}
+}
+
+func TestCollectionDiscovery(t *testing.T) {
+	set, err := icons.FromDir("../../examples/iconset/tools")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := iconBrowser{set: set, local: set, filter: "BRU"}
+	b.discover(goi.Waker{})
+	deadline := time.Now().Add(time.Second)
+	for b.results != nil {
+		if time.Now().After(deadline) {
+			t.Fatal("discovery stuck")
+		}
+		time.Sleep(time.Millisecond)
+		b.discover(goi.Waker{})
+	}
+	if len(b.items) != 1 || b.items[0].ID != "brush" {
+		t.Fatal(b.items)
 	}
 }
 

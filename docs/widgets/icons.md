@@ -2,6 +2,8 @@
 
 [Widgets](README.md) · [Label](label.md) · [Button](button.md) · [Canvas](canvas.md)
 
+[Embed an icon set](#embed-an-icon-set) · [System and file icons](#system-and-file-icons) · [Raster artwork](#raster-artwork) · [SVG artwork](#svg-artwork)
+
 ## System and file icons
 
 Import `github.com/loissascha/goi/icons`. Construct a set before `goi.Run`.
@@ -103,6 +105,88 @@ where applicable, D-Bus notifications. It rechecks the desktop selection
 after changes and wakes the window when the theme changes. Explicit sets
 stay pinned. Use `Reload()` for Goi preference edits, newly installed
 assets or environments that don't deliver desktop notifications.
+
+## Embed an icon set
+
+Put `brush.svg`, `eraser.svg` and `layers.svg` in a `tools` directory
+beside your Go file. Build the collection at startup. Go includes the files
+in the executable; users need no icon installation or Goi configuration.
+See the [complete drawing tools example](../../examples/iconset/main.go).
+
+```go
+package main
+
+import (
+    "embed"
+    "log"
+
+    "github.com/loissascha/goi"
+    "github.com/loissascha/goi/icons"
+)
+
+//go:embed tools
+var artwork embed.FS
+
+func main() {
+    tools, err := icons.FromFS(artwork, "tools")
+    if err != nil {
+        log.Fatal(err)
+    }
+    brush := tools.Lookup("brush", 24)
+    if err := goi.Run(goi.Options{Title: "Sketch"}, func(u *goi.UI) {
+        u.IconLabel(brush, "Brush", goi.LabelStyle{IconSize: 24})
+    }); err != nil {
+        log.Fatal(err)
+    }
+}
+```
+
+`FromFS` accepts any trusted `fs.FS`. Pass `"."` for its root. Without
+`index.theme`, the loader scans subdirectories and uses each `.svg` or
+`.png` filename without its extension as a case-sensitive name. Duplicate
+names are errors. Use a freedesktop `index.theme` for multiple sizes of
+the same icon: only declared directories are searched, and `Size`, `Scale`
+and size ranges select the closest variant. Include those directories in
+the embed pattern. Bundled sets stay inside their filesystem; use `Chain`
+for parents instead of `Inherits`. `-symbolic` variants use the widget tint.
+
+Construction indexes names. `Lookup` and `Resolve` decode artwork on
+demand, so use `Preview` for lazy loading during layout. Malformed files
+fall through to the next provider. Each file is limited to 4 MiB and PNGs
+to 2048 pixels per side. `set.Names()` returns a sorted list of discoverable
+names without decoding the images. It can scan directories; call it outside
+layout. `icons.Names()` still lists just the portable catalog.
+
+### Choose the fallback order
+
+```go
+// Let a user's theme supply artwork first, then try the application set.
+set := icons.Chain(icons.Global(), tools, icons.Lucide())
+// For fixed application branding, put tools before icons.Global().
+```
+
+Each member gets a chance before the implicit bundled fallback. An explicit
+`Lucide()` member handles known portable names at its position in the chain.
+An unknown name ultimately gets a generic file icon. `Result.Source` reports
+the collection that supplied the result. `Reload()` refreshes the members;
+reloading a single member also invalidates cached chain results.
+
+To supply existing icons directly, use `icons.NewSet(map[icons.Name]*goi.Icon{"brush": brush})`.
+The map is copied. For an unpacked directory, use
+`tools, err := icons.FromDir("/path/to/tools")`. Load trusted directories
+only; local file symlinks may point outside the folder.
+
+### Preview a collection
+
+```sh
+go run ./examples/iconset
+go run ./cmd/goi-theme -icons ./examples/iconset/tools
+```
+
+The local preview lists just that folder's icons. It never writes a local
+path to a shared theme. For installed collections the Icons tab shows the
+portable names first and discovers additional names in the background.
+Search by filename without the extension.
 
 ## Raster artwork
 
