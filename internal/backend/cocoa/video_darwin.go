@@ -105,6 +105,7 @@ func (w *Window) attachVideo(c Video) error {
 	if v.player == 0 {
 		return errors.New("video: could not create AVPlayer")
 	}
+	msg(v.player, "setPreventsDisplaySleepDuringVideoPlayback:", true)
 	v.owner, v.detach = c.ID, c.Detach
 	v.speed, v.volume = 1, 1
 	v.mask = msg(class("CALayer"), "new")

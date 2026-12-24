@@ -13,6 +13,7 @@ import (
 
 	"github.com/ebitengine/purego"
 	"github.com/jezek/xgb"
+	"github.com/jezek/xgb/screensaver"
 	x "github.com/jezek/xgb/xproto"
 	ui "github.com/loissascha/goi/internal/backend/linuxui"
 )
@@ -29,6 +30,9 @@ type client struct {
 	opts               ui.Options
 	frame              ui.Frame
 	mapped, closed     bool
+	idleChecked        bool
+	idleSupported      bool
+	inhibited          bool
 	pacer              ui.Pacer
 	damage, exposed    image.Rectangle
 	buffer             buffer
@@ -51,6 +55,38 @@ type client struct {
 }
 
 type drawFrame func(ui.Frame) (*image.RGBA, bool, error)
+
+// MIT-SCREEN-SAVER covers server blanking even without a session bus.
+// Desktop lock screens can run independent timers, so also use D-Bus.
+func (c *client) inhibitIdle(active bool) {
+	active = active && c.mapped
+	if active == c.inhibited {
+		return
+	}
+	c.inhibited = active
+	if !c.idleChecked {
+		c.idleChecked = true
+		const ext = "MIT-SCREEN-SAVER"
+		info, err := x.QueryExtension(c.conn, uint16(len(ext)), ext).Reply()
+		if err != nil || !info.Present {
+			return
+		}
+		// We never select extension events. Register just the connection's
+		// opcode; screensaver.Init would mutate global XGB event tables.
+		c.conn.ExtLock.Lock()
+		c.conn.Extensions[ext] = info.MajorOpcode
+		c.conn.ExtLock.Unlock()
+		v, err := screensaver.QueryVersion(c.conn, 1, 1).Reply()
+		c.idleSupported = err == nil && (v.ServerMajorVersion > 1 || v.ServerMajorVersion == 1 && v.ServerMinorVersion >= 1)
+	}
+	if c.idleSupported {
+		var suspend uint32
+		if active {
+			suspend = 1
+		}
+		screensaver.Suspend(c.conn, suspend)
+	}
+}
 
 var activeWindows atomic.Int32
 

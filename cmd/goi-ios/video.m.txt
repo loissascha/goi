@@ -207,6 +207,7 @@ static void pauseVideo(void) {
 
 static void suspendVideo(void) {
     if (movie.background) {
+        movie.player.preventsDisplaySleepDuringVideoPlayback = NO;
         movie.layer.player = nil;
         return;
     }
@@ -239,6 +240,7 @@ static void updateVideo(UIView *view) {
             [NSNotificationCenter.defaultCenter addObserver:movie selector:@selector(interrupt:) name:name object:nil];
         movie.identifier = cmd[0];
         movie.player = [AVPlayer playerWithURL:url];
+        movie.player.preventsDisplaySleepDuringVideoPlayback = YES;
         movie.clip = [UIView new];
         movie.clip.clipsToBounds = YES;
         movie.clip.userInteractionEnabled = NO;
@@ -255,6 +257,8 @@ static void updateVideo(UIView *view) {
             name:AVPlayerItemDidPlayToEndTimeNotification object:movie.player.currentItem];
     }
     CGFloat s = view.contentScaleFactor;
+    if (!movie.layer.player)
+        movie.player.preventsDisplaySleepDuringVideoPlayback = YES;
     movie.layer.player = movie.player;
     [view.superview insertSubview:movie.clip belowSubview:view];
     movie.clip.frame = CGRectMake(view.frame.origin.x+cmd[11]/s,view.frame.origin.y+cmd[12]/s,cmd[13]/s,cmd[14]/s);

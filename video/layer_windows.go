@@ -20,6 +20,10 @@ var (
 	move              = user32.NewProc("SetWindowPos")
 	createD3D         = windows.NewLazySystemDLL("d3d11.dll").NewProc("D3D11CreateDevice")
 	createComposition = windows.NewLazySystemDLL("dcomp.dll").NewProc("DCompositionCreateDevice")
+	kernelPower       = windows.NewLazySystemDLL("kernel32.dll")
+	createRequest     = kernelPower.NewProc("PowerCreateRequest")
+	setRequest        = kernelPower.NewProc("PowerSetRequest")
+	clearRequest      = kernelPower.NewProc("PowerClearRequest")
 )
 
 // A disabled child clips the full playback HWND without taking input.
@@ -35,10 +39,41 @@ type layer struct {
 	device, context, target, visual, surface *object
 	uploaded                                 image.Rectangle
 	err                                      error
+	awake                                    bool
+	power                                    windows.Handle
+}
+
+// A separate request per window avoids changing a caller's thread-wide
+// execution state. DisplayRequired and SystemRequired are types 0 and 1.
+func (l *layer) inhibitIdle(active bool) {
+	if active == l.awake {
+		return
+	}
+	l.awake = active
+	if active {
+		reason, _ := windows.UTF16PtrFromString("Video playback")
+		ctx := struct {
+			version, flags uint32
+			simple         *uint16
+			padding        [2]uintptr // remainder of REASON_CONTEXT's detailed union
+		}{flags: 1, simple: reason}
+		h, _, _ := createRequest.Call(uintptr(unsafe.Pointer(&ctx)))
+		if h != 0 && windows.Handle(h) != windows.InvalidHandle {
+			l.power = windows.Handle(h)
+			setRequest.Call(h, 0)
+			setRequest.Call(h, 1)
+		}
+	} else if l.power != 0 {
+		clearRequest.Call(uintptr(l.power), 0)
+		clearRequest.Call(uintptr(l.power), 1)
+		windows.CloseHandle(l.power)
+		l.power = 0
+	}
 }
 
 func (l *layer) Clip() image.Rectangle { return l.clip }
 func (l *layer) Hidden() (bool, bool) {
+	l.inhibitIdle(false)
 	p := l.player
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -55,6 +90,7 @@ func (l *layer) Hidden() (bool, bool) {
 	return true, s.Err == nil && (p.play || !s.Ready || s.Seeking)
 }
 func (l *layer) Close() {
+	l.inhibitIdle(false)
 	l.transportSession.close()
 	if l.target != nil {
 		l.target.call(3, 0)
@@ -248,9 +284,11 @@ func presentSurface(p *Player, u *goi.UI, r *goi.Renderer, c backend.Video) back
 		l.err = l.layout(c.Box.Add(top), c.Clip.Add(top))
 	}
 	if l.err != nil {
+		l.inhibitIdle(false)
 		return backend.VideoState{Err: l.err}
 	}
 	s := l.update(c)
+	l.inhibitIdle(c.Play && (s.Ready || l.awake && s.Buffering) && !s.Ended && s.Err == nil)
 	l.publish(s, c.Speed)
 	if s.Ready && !s.Ended {
 		text, next := c.Subtitles.At(s.Position)

@@ -4,6 +4,24 @@
 
 The optional `github.com/loissascha/goi/video` package plays one video per window on Linux (Wayland and X11), Android, iOS, macOS (Cocoa), Windows amd64 (Win32) and Web. Other targets, including the SDL3 backend, return `video.ErrUnsupported` when opening a player. Each platform's player handles decoding and synchronized audio independently of `goi/sound`. Container and codec support depend on the device.
 
+## Display sleep
+
+Visible video playback automatically asks the system to keep the display on,
+including during seeks and temporary buffering. Pause, completion, failure,
+removing the view and backgrounding release the request. Continuing background
+audio does not require the display to stay on. This applies to inline and
+fullscreen playback. System policies can still lock or dim the screen.
+
+Android uses the video `TextureView`'s `keepScreenOn` flag. Rebuild the APK
+with the updated `goi-android` tool; no additional permission or playback
+service is required. Windows uses per-player display and system power requests.
+iOS and macOS use AVPlayer's display sleep prevention. Wayland uses
+`zwp_idle_inhibit_manager_v1` when available. X11 suspends the server screen
+saver with MIT-SCREEN-SAVER. X11 and Wayland without the protocol also request
+`org.freedesktop.ScreenSaver` inhibition on the session bus. Browsers can
+deny the Screen Wake Lock API or omit it outside secure contexts; playback
+continues with the browser's own media policy.
+
 ## Linux
 
 ```sh

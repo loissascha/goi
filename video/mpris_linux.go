@@ -22,11 +22,52 @@ const (
 // Keep one private connection per attached player. Closing it releases both
 // the bus name and the exported objects without affecting desktop services.
 type mediaSession struct {
-	p        *Player
-	track    dbus.ObjectPath
-	conn     *dbus.Conn
-	last     mediaInfo
-	seekable bool
+	p         *Player
+	track     dbus.ObjectPath
+	conn      *dbus.Conn
+	last      mediaInfo
+	seekable  bool
+	idle      chan bool
+	inhibited bool
+}
+
+// X11 and Wayland without idle-inhibit-v1. Keep session-bus round trips
+// off the decoder thread and coalesce toggles while a reply is pending.
+func (s *mediaSession) inhibitIdle(active bool) {
+	if active == s.inhibited {
+		return
+	}
+	s.inhibited = active
+	if s.idle == nil {
+		s.idle = make(chan bool, 1)
+		go s.runIdle()
+	}
+	select {
+	case <-s.idle:
+	default:
+	}
+	s.idle <- active
+}
+
+func (s *mediaSession) runIdle() {
+	const service = "org.freedesktop.ScreenSaver"
+	obj := s.conn.Object(service, "/org/freedesktop/ScreenSaver")
+	var cookie uint32
+	var held bool
+	for {
+		select {
+		case <-s.conn.Context().Done():
+			// Disconnect releases any cookie owned by this private bus name.
+			return
+		case active := <-s.idle:
+			if active && !held {
+				held = obj.Call(service+".Inhibit", 0, "Goi", "Video playback").Store(&cookie) == nil
+			} else if !active && held {
+				obj.Call(service+".UnInhibit", 0, cookie)
+				held = false
+			}
+		}
+	}
 }
 
 type mediaInfo struct {

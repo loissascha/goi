@@ -26,6 +26,7 @@ type client struct {
 	registry, compositor, shm, wm, seat, decorations, icons, cursors uint32
 	surface, shell, top, callback                                    uint32
 	exporter, exported                                               uint32
+	idleManager, inhibitor                                           uint32
 	pointer, keyboard, cursor                                        uint32
 	seatName, seatVersion, capabilities                              uint32
 	oldKeyboards                                                     map[uint32]bool
@@ -76,6 +77,9 @@ func Run(o Options, draw drawFrame) error {
 		return err
 	}
 	c.frame.SetCursor = c.setCursor
+	if c.idleManager != 0 {
+		c.frame.InhibitIdle = c.inhibitIdle
+	}
 	c.frame.Damage = func(rect image.Rectangle) { c.damage = rect }
 	c.frame.Copy = c.clipboard.copyText
 	c.frame.Paste = c.clipboard.paste
@@ -94,6 +98,18 @@ func Run(o Options, draw drawFrame) error {
 		sources = append(sources, source)
 	}
 	return c.loop(draw, sources...)
+}
+
+func (c *client) inhibitIdle(active bool) {
+	if active && !c.suspended && c.idleManager != 0 {
+		if c.inhibitor == 0 {
+			c.inhibitor = c.id()
+			c.send(c.idleManager, 1, c.inhibitor, c.surface)
+		}
+	} else if c.inhibitor != 0 {
+		c.destroy(c.inhibitor, 0)
+		c.inhibitor = 0
+	}
 }
 
 func (c *client) close() {
@@ -362,6 +378,8 @@ func (c *client) bind(m message) error {
 		target = &c.icons
 	case "wp_cursor_shape_manager_v1":
 		target = &c.cursors
+	case "zwp_idle_inhibit_manager_v1":
+		target = &c.idleManager
 	default:
 		return nil
 	}

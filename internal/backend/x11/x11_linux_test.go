@@ -125,6 +125,26 @@ func TestX11Presentation(t *testing.T) {
 	}
 }
 
+func TestVideoIdleInhibitor(t *testing.T) {
+	xvfb(t, true)
+	err := Run(ui.Options{Width: 100, Height: 100}, func(f ui.Frame) (*image.RGBA, bool, error) {
+		c := f.Window.(*client)
+		f.InhibitIdle(true)
+		f.InhibitIdle(true)
+		if !c.idleSupported || !c.inhibited {
+			t.Fatal("missing Xvfb screen saver suspension")
+		}
+		f.InhibitIdle(false)
+		if c.inhibited {
+			t.Fatal("still suspended after pause")
+		}
+		return nil, true, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestHiddenCursor(t *testing.T) {
 	xvfb(t, true)
 	err := Run(ui.Options{Width: 100, Height: 100}, func(f ui.Frame) (*image.RGBA, bool, error) {

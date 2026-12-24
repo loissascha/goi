@@ -132,6 +132,7 @@ func (c *client) open() error {
 	f.DesktopParent = fmt.Sprintf("x11:%x", c.win)
 	f.Window = c
 	f.SetCursor = c.setCursor
+	f.InhibitIdle = c.inhibitIdle
 	f.Copy = c.copyText
 	f.DragFiles = c.startDrag
 	f.Paste = c.paste

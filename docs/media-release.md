@@ -37,6 +37,8 @@ Start with [`video/player_surface.go`](../video/player_surface.go), [`video/unsu
 
 ## Acceptance checks
 
+- [ ] **Display sleep:** play a movie past the device's idle timeout without input, both inline and fullscreen. Seek and let it buffer. Confirm normal idle behavior after pause, completion, failure, Home/minimize (including background audio), and closing the player. On Android TV check `adb shell dumpsys window` for `mHoldScreenWindow` during playback and after pause. Check Windows with `powercfg /requests`. Record physical results separately from [automated checks](editor-followups.md#video-overlays).
+
 Run `go run ./examples/video` on a supported native desktop, or follow the [Web](video.md#web), [Android](video.md#android) or [iOS](ios.md#files-network-and-media) launch instructions. Start with the bundled 30-second clip; no server or credentials are required.
 
 - [ ] **Sources:** test the embedded reader, a local MP4 where supported, and a [seekable HTTP(S) movie](video.md#network-test). Seek before the download completes. Check invalid files, unavailable codecs, expired credentials and interrupted connections. Keep URLs with credentials out of logs, screenshots and media metadata.

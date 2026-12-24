@@ -95,6 +95,75 @@ func TestLinuxVideoHTTP(t *testing.T) {
 	}
 }
 
+type fakeScreenSaver struct {
+	calls chan uint32
+	grant chan struct{}
+}
+
+func (s fakeScreenSaver) Inhibit(app, reason string) (uint32, *dbus.Error) {
+	s.calls <- 0
+	<-s.grant
+	return 42, nil
+}
+
+func (s fakeScreenSaver) UnInhibit(cookie uint32) *dbus.Error {
+	s.calls <- cookie
+	return nil
+}
+
+func TestLinuxSessionIdle(t *testing.T) {
+	if os.Getenv("GOI_TEST_MPRIS") != "1" {
+		t.Skip("use dbus-run-session")
+	}
+	conn, err := dbus.ConnectSessionBus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	const name = "org.freedesktop.ScreenSaver"
+	fake := fakeScreenSaver{make(chan uint32, 4), make(chan struct{})}
+	if err := conn.Export(fake, "/org/freedesktop/ScreenSaver", name); err != nil {
+		t.Fatal(err)
+	}
+	if reply, err := conn.RequestName(name, dbus.NameFlagDoNotQueue); err != nil || reply != dbus.RequestNameReplyPrimaryOwner {
+		t.Fatal(reply, err)
+	}
+	p := newPlayer("test", nil)
+	s := openSession(p, p.id, true)
+	if s == nil {
+		t.Fatal("missing session")
+	}
+	defer s.conn.Close()
+	expect := func(want uint32) {
+		t.Helper()
+		select {
+		case got := <-fake.calls:
+			if got != want {
+				t.Fatalf("cookie %d, want %d", got, want)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("missing screen saver call")
+		}
+	}
+	s.inhibitIdle(true)
+	expect(0)
+	s.inhibitIdle(true)
+	s.inhibitIdle(false) // pause before the desktop grants the request
+	close(fake.grant)
+	expect(42)
+	s.inhibitIdle(true)
+	expect(0)
+	s.inhibitIdle(false)
+	expect(42)
+}
+
+func BenchmarkVideoIdle(b *testing.B) {
+	s := &mediaSession{inhibited: true}
+	for b.Loop() {
+		s.inhibitIdle(true)
+	}
+}
+
 func TestLinuxSession(t *testing.T) {
 	if os.Getenv("GOI_TEST_MPRIS") != "1" {
 		t.Skip("use dbus-run-session")

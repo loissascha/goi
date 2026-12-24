@@ -20,6 +20,8 @@ type Graphics struct {
 	history            render.History
 	gpu                *gles.Device
 	Video              VideoLayer
+	SurfaceIdle        bool // compositor handles idle inhibition for this surface
+	KeepAwake          bool // requested by the visible player this frame
 	visible, suspended bool
 }
 
@@ -150,7 +152,12 @@ func Run(o *Window) error {
 			linuxui.Deliver(in, e, zoom, height)
 		}
 		r.visible = false
+		r.SurfaceIdle = f.Backend == "goiwayland" && f.InhibitIdle != nil
+		r.KeepAwake = false
 		closed, err := o.Draw(f.Width*f.Scale, (f.Height-f.BarHeight)*f.Scale, width, height, scale)
+		if r.Video != nil && f.InhibitIdle != nil {
+			f.InhibitIdle(r.KeepAwake)
+		}
 		if !r.visible {
 			r.closeVideo()
 		}

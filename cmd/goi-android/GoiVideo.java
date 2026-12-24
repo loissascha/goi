@@ -424,6 +424,9 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
     private void report() {
         handler.removeCallbacks(tick);
         if (!ready) return;
+        // MediaPlayer uses a raw Surface. Let the visible TextureView own
+        // the window's screen-on request, including during seeks and stalls.
+        if (view != null) view.setKeepScreenOn(play && !ended);
         int flags = 1 | (play ? 2 : 0) | (buffering ? 4 : 0) | (ended ? 8 : 0);
         int position = seeking ? target : Math.max(0, player.getCurrentPosition());
         publish(position);
@@ -445,6 +448,7 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
     }
 
     private void release() {
+        if (view != null) view.setKeepScreenOn(false);
         handler.removeCallbacks(tick);
         handler.removeCallbacks(refresh);
         if (detached == this) detached = null;
@@ -481,6 +485,7 @@ final class GoiVideo implements TextureView.SurfaceTextureListener {
         if (view != null) {
             FrameLayout parent = root;
             TextureView old = view;
+            old.setKeepScreenOn(false);
             TextView oldCaption = caption;
             old.setSurfaceTextureListener(null);
             parent.post(() -> {

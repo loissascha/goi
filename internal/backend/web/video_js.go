@@ -20,6 +20,7 @@ type videoSurface struct {
 	owner, serial               int32
 	visible, playing            bool
 	interrupted                 bool
+	wake                        *js.Value
 	detach                      func()
 }
 
@@ -64,6 +65,7 @@ func (v *videoSurface) close() {
 	if v.owner == 0 {
 		return
 	}
+	v.inhibitIdle(false)
 	for _, name := range videoEvents {
 		v.media.Call("removeEventListener", name, v.listener)
 	}
@@ -78,6 +80,46 @@ func (v *videoSurface) close() {
 	v.retry.Call("remove")
 	v.detach()
 	*v = videoSurface{}
+}
+
+// Each visible play interval owns its promise. A late grant after pause,
+// replacement or tab hiding must release itself, never a newer request.
+func (v *videoSurface) inhibitIdle(active bool) {
+	if active == (v.wake != nil) {
+		return
+	}
+	if !active {
+		if v.wake.Truthy() {
+			v.wake.Call("release")
+		}
+		v.wake = nil
+		return
+	}
+	api := js.Global().Get("navigator").Get("wakeLock")
+	if !api.Truthy() {
+		return
+	}
+	request := new(js.Value)
+	v.wake = request
+	var granted, denied js.Func
+	done := func() {
+		granted.Release()
+		denied.Release()
+	}
+	granted = js.FuncOf(func(_ js.Value, args []js.Value) any {
+		defer done()
+		if v.wake == request {
+			*request = args[0]
+		} else {
+			args[0].Call("release")
+		}
+		return nil
+	})
+	denied = js.FuncOf(func(js.Value, []js.Value) any {
+		done() // Browser policy can deny the request. Retry on the next play.
+		return nil
+	})
+	api.Call("request", "screen").Call("then", granted, denied)
 }
 
 func (v *videoSurface) start() {
@@ -112,7 +154,13 @@ func (w *Window) attachVideo(c backend.Video) {
 	doc.Get("body").Call("append", v.host, v.retry)
 	v.listener = js.FuncOf(func(_ js.Value, args []js.Value) any {
 		switch args[0].Get("type").String() {
+		case "playing":
+			v.inhibitIdle(!doc.Get("hidden").Bool() && !v.media.Get("paused").Bool() &&
+				!v.media.Get("ended").Bool() && !v.media.Get("error").Truthy())
+		case "error", "ended":
+			v.inhibitIdle(false)
 		case "pause":
+			v.inhibitIdle(false)
 			// A browser media key can pause independently of Goi controls.
 			v.interrupted = v.playing && v.media.Get("paused").Bool() && !v.media.Get("ended").Bool()
 		case "goiplayblocked":

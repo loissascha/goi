@@ -153,6 +153,9 @@ func (c *client) applyConfigure() {
 		f.State = *c.pendingState
 		if c.suspended != c.pendingSuspended {
 			c.suspended = c.pendingSuspended
+			if c.suspended {
+				c.inhibitIdle(false)
+			}
 			if c.geometry.Suspend != nil {
 				c.geometry.Suspend(c.suspended)
 			}

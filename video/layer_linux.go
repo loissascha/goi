@@ -19,6 +19,7 @@ type linuxLayer struct {
 	notify, done chan struct{}
 	hidden       atomic.Bool
 	silent       bool
+	nativeIdle   bool
 	// Protected by p.mu. The renderer borrows front until the next layout.
 	front, pending, spare *image.RGBA
 	sequence              uint64
@@ -78,7 +79,7 @@ func presentSurface(p *Player, u *goi.UI, r *goi.Renderer, c backend.Video) back
 		if p.notify != nil {
 			return backend.VideoState{Err: errors.New("video: already attached to another window")}
 		}
-		l = &linuxLayer{p: p, notify: make(chan struct{}, 1), done: make(chan struct{})}
+		l = &linuxLayer{p: p, notify: make(chan struct{}, 1), done: make(chan struct{}), nativeIdle: r.SurfaceIdle}
 		p.notify = l.notify
 		r.ShowVideo(l)
 		go l.run()
@@ -90,6 +91,7 @@ func presentSurface(p *Player, u *goi.UI, r *goi.Renderer, c backend.Video) back
 		l.sequence++
 	}
 	s := p.state
+	r.KeepAwake = c.Play && s.Ready && !s.Ended && s.Err == nil
 	if pic := l.front; pic != nil {
 		box := fitPicture(c.Box, pic.Rect.Size())
 		r.VideoFrame(render.VideoFrame{Pixels: pic, Box: box, Sequence: l.sequence})
@@ -202,6 +204,7 @@ func (l *linuxLayer) run() {
 			p.wake.RequestRedraw()
 		}
 		preview := l.pending == nil && l.front == nil
+		active := p.play && p.state.Ready && !p.state.Ended && !l.hidden.Load()
 		p.mu.Unlock()
 		if err != nil {
 			return
@@ -211,6 +214,9 @@ func (l *linuxLayer) run() {
 			attempted = true
 		}
 		session.publish()
+		if session != nil && !l.nativeIdle {
+			session.inhibitIdle(active)
+		}
 		if l.hidden.Load() && s.Playing {
 			timer.Reset(150 * time.Millisecond)
 		} else if s.Buffering || c.Play && !s.Ended || !s.Ready || s.Playing || preview && !s.Ended {

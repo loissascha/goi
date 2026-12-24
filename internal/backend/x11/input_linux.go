@@ -175,6 +175,7 @@ func (c *client) event(event xgb.Event) error {
 		}
 		c.endDrag()
 		c.mapped = false
+		c.inhibitIdle(false)
 		if c.opts.Suspend != nil {
 			c.opts.Suspend(true)
 		}

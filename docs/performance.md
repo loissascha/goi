@@ -2,6 +2,24 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## Display sleep during video, 2026-12-24
+
+Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. Initial unpinned median warm
+`BenchmarkBuildFrame` results moved from 14.80/30.90 to 16.20/33.98 µs
+for 20/200 buttons. To check for a regression, built `go test -c .` at
+`eff0b39` and with the change, then interleaved three runs of each with
+`taskset -c 4 ./goi.test -test.run='^$' -test.bench='^BenchmarkBuildFrame$' -test.benchmem -test.benchtime=300ms`.
+Medians were 15.01/31.82 before and 15.14/31.82 µs after, all 1216 B and
+two allocations per frame. The slowdown did not reproduce. These frames
+exclude the native display loop and video decoding.
+
+`go test ./video -run '^$' -bench '^BenchmarkVideoIdle$' -benchmem -benchtime=300ms -count=3`
+measured 1.06 ns median, zero allocations for one unchanged Linux D-Bus
+request state check. This path is new. It excludes IPC, decoder work and
+device power consumption. X11 probes the extension and version once on
+first play; D-Bus uses one worker with a single pending state per active
+session. Steady playback sends no repeated inhibition requests.
+
 ## Embedded icon sets, 2026-12-24
 
 Linux amd64, Ryzen 7 9800X3D, Go 1.27.5, 16 logical workers. Medians of

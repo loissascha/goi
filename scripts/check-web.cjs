@@ -19,6 +19,7 @@ async function check(dir, server) {
     channel: (microphone || webcam) && !process.env.CHROMIUM ? "chromium" : undefined,
     executablePath: process.env.CHROMIUM || undefined,
     args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--mute-audio",
+      ...(process.argv.includes("--software-decode") ? ["--disable-accelerated-video-decode"] : []),
       ...(audioTracks ? ["--enable-blink-features=AudioVideoTracks"] : []),
       ...(microphone || webcam ? ["--use-fake-device-for-media-stream"] : [])],
   });
@@ -97,14 +98,33 @@ async function check(dir, server) {
         await cycle();
         await cue("Ein Blitz pro Sekunde");
         const play = () => page.mouse.click(180, 715);
+        // Simulate one normal grant and one that arrives after pause.
+        await page.evaluate(late => {
+          window.locks = {requests: [], releases: 0};
+          Object.defineProperty(navigator, "wakeLock", {value: {
+            request(type) {
+              locks.requests.push(type);
+              if (!late && locks.requests.length === 2)
+                return Promise.reject(new DOMException("Denied", "NotAllowedError"));
+              const token = {release() { locks.releases++; return Promise.resolve(); }};
+              if (late && locks.requests.length === 1)
+                return new Promise(resolve => { locks.grant = () => resolve(token); });
+              return Promise.resolve(token);
+            }
+          }});
+        }, renderer === "software");
         await play();
         await page.waitForFunction(() => document.querySelector("video").currentTime > 0.3);
+        assert.deepEqual(await page.evaluate(() => locks.requests), ["screen"]);
         if (dual) {
           await switchAudio(0);
           assert(await media.evaluate(v => !v.paused && v.currentTime >= 0.3));
         }
         await play();
         await page.waitForFunction(() => document.querySelector("video").paused);
+        await frames();
+        await page.evaluate(() => locks.grant?.());
+        await page.waitForFunction(() => locks.releases === 1);
         const at = await media.evaluate(v => v.currentTime);
         await page.mouse.click(1020, 715);
         await page.waitForFunction(t => Math.abs(document.querySelector("video").currentTime - t) < 0.1, at + 5);
@@ -194,6 +214,17 @@ async function check(dir, server) {
         await page.waitForFunction(() => document.querySelector("video")?.src.startsWith("blob:"));
         await loaded();
         assert.equal(await media.count(), 1);
+        const denied = renderer === "webgl2" ? 1 : 0;
+        await page.waitForFunction(n => locks.requests.length > 1 &&
+          locks.requests.length === locks.releases + n, denied);
+        await play();
+        await page.waitForFunction(n => locks.requests.length === locks.releases + n + 1, denied);
+        await page.evaluate(() => {
+          Object.defineProperty(document, "hidden", {configurable: true, value: true});
+          document.dispatchEvent(new Event("visibilitychange"));
+          delete document.hidden;
+        });
+        await page.waitForFunction(n => locks.requests.length === locks.releases + n, denied);
         assert.deepEqual(errors, []);
       }
       return;

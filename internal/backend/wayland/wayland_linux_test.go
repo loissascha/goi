@@ -26,6 +26,31 @@ func pair(t *testing.T) (*client, *wire) {
 	return c, server
 }
 
+func TestVideoIdleInhibitor(t *testing.T) {
+	c, server := pair(t)
+	c.surface = 6
+	c.inhibitIdle(true) // protocol unavailable
+	c.idleManager = 7
+	c.inhibitIdle(true)
+	token := c.inhibitor
+	c.inhibitIdle(true)
+	id, op, m, err := server.receive()
+	if err != nil || id != 7 || op != 1 || token == 0 || !bytes.Equal(m, words(token, 6)) {
+		t.Fatal(id, op, m, err)
+	}
+	c.inhibitIdle(false)
+	c.inhibitIdle(false)
+	c.suspended = true
+	c.inhibitIdle(true)
+	id, op, m, err = server.receive()
+	if err != nil || id != token || op != 0 || len(m) != 0 || !c.retired[token] || c.inhibitor != 0 {
+		t.Fatal(id, op, m, err)
+	}
+	if _, _, _, err := server.receive(); err != unix.EAGAIN {
+		t.Fatal("unexpected extra idle request", err)
+	}
+}
+
 func TestHiddenCursor(t *testing.T) {
 	c, server := pair(t)
 	c.enterSerial, c.inside = 123, true
