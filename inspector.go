@@ -73,7 +73,7 @@ func (u *UI) inspectTargets(i *Inspector) {
 		i.FocusID = p.focus
 	}
 	// The completed frame's active targets are installed before this hook.
-	over := contains(window, p.x, p.y) && (p.popup == nil || !contains(p.popup.box, p.x, p.y))
+	over := p.hovered(window)
 	if over {
 		i.HitID = p.hit(p.x, p.y)
 	}

@@ -35,6 +35,10 @@ func contains(r Rect, x, y float32) bool {
 	return x >= r.X && x < r.X+r.W && y >= r.Y && y < r.Y+r.H
 }
 
+func (i *input) hovered(visible Rect) bool {
+	return contains(visible, i.x, i.y) && (i.popup == nil || !i.popup.covers(i.x, i.y))
+}
+
 type target struct {
 	route         string
 	preview       *viewerPreview

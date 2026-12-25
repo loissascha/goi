@@ -24,6 +24,11 @@ type popup struct {
 	events           []action
 }
 
+func (m *popup) covers(x, y float32) bool {
+	// Withhold hover until drawPopup measures a newly opened menu.
+	return m.box.W == 0 || contains(m.box, x, y)
+}
+
 func (i *input) escape() {
 	if i.composing() {
 		i.clearComposition()
@@ -341,7 +346,12 @@ func (u *UI) drawPopup() {
 	} else if !m.context {
 		height = min(height, max(0, u.Height-y))
 	}
+	covered := m.covers(i.x, i.y)
 	m.box = Rect{X: max(0, min(m.x, u.Width-w)), Y: max(0, min(y, u.Height-height)), W: w, H: height}
+	// Earlier widgets tested hover against the previous popup bounds.
+	if covered != m.covers(i.x, i.y) {
+		u.RequestRedraw()
+	}
 	v := &viewport{box: m.box, clip: m.box, offset: max(0, m.scroll)}
 	v.measure(h * float32(len(items)))
 	if m.reveal && m.index >= 0 {

@@ -79,7 +79,7 @@ func (u *UI) State(id string) WidgetState {
 		s.Focused = i.focus == key
 		s.FocusGained = s.Focused && (u.window == nil || u.window.lastFocus != key)
 		s.Pressed = i.capture == key
-		s.Hovered = contains(s.Visible, i.x, i.y) && (i.popup == nil || !contains(i.popup.box, i.x, i.y))
+		s.Hovered = i.hovered(s.Visible)
 		for _, e := range i.actions[key] {
 			if t.canvas.UseSpace && e.key == keySpace {
 				continue

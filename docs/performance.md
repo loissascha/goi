@@ -2,6 +2,22 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## Popup hover, 2026-12-25
+
+Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test . -run '^$' -bench '^BenchmarkCollectionScroll$' -benchmem -benchtime=500ms -count=3`. Same 100,000-item warm layout workload as below, without an open popup, image decoding or presentation. Median µs/frame before → after → repeat; allocations/frame stayed flat:
+
+| View | Before | After | Repeat | B / allocs (repeat) |
+|---|---:|---:|---:|---:|
+| List | 11.92 | 12.25 | 12.36 | 3960 / 12 |
+| Tree | 120.81 | 125.46 | 126.77 | 3968 / 12 |
+| DataGrid | 40.57 | 41.88 | 41.17 | 8522 / 57 |
+| DataGrid drag | 41.51 | 42.38 | 42.07 | 8650 / 59 |
+| Fixed tiles | 7.77 | 7.91 | 7.78 | 15395 / 85 |
+| Auto tiles | 7.44 | 7.55 | 7.48 | 14857 / 78 |
+| Variable tiles | 7.75 | 7.82 | 7.71 | 14549 / 76 |
+
+Tile timings returned close to baseline. List and tree repeats were 3.7% and 4.9% slower, near the earlier repeat below; a small overhead remains possible. Only visible rows test hover, and only the row containing the pointer checks popup coverage. A change in coverage during popup measurement requests another frame.
+
 ## Collection input, 2026-12-25
 
 Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test . -run '^$' -bench '^BenchmarkCollectionScroll$' -benchmem -benchtime=500ms -count=3`. Median warm frame µs, v1.12.2 → new → repeat, and new bytes/allocations per frame:

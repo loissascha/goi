@@ -192,7 +192,7 @@ func (u *UI) autoGridRow(items []CollectionItem, hits *collectionHits, s *Select
 		content := inset(b, paint.CellPadding)
 		cell := CollectionCell{Item: *it, Bounds: content, Selected: member(it.ID),
 			Focused: u.input.focus == v.id && s.Cursor == it.ID, Text: u.Theme.Text,
-			Hovered: contains(u.visible(b), u.input.x, u.input.y)}
+			Hovered: u.input.hovered(u.visible(b))}
 		if o.Icon != nil {
 			cell.Item.Icon = displayIcon(*it, o.Icon)
 		}
@@ -212,7 +212,7 @@ func (u *UI) autoGridRow(items []CollectionItem, hits *collectionHits, s *Select
 			b, cell := b, cell
 			b.H = height
 			cell.Bounds.H = height
-			cell.Hovered = contains(u.visible(b), u.input.x, u.input.y)
+			cell.Hovered = u.input.hovered(u.visible(b))
 			u.collectionBackground(b, paint, row, cell.Item.Disabled, cell.Selected, cell.Focused, cell.Hovered)
 			if clip != nil {
 				clip.box, clip.clip = cell.Bounds, u.visible(cell.Bounds)

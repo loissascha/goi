@@ -53,6 +53,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Pointer focus
 
+- [x] 2026-12-25, Linux headless software: open View over a three-row list in a 500×340 window and move to (32,70) and (32,105). `TestPopupRowHover` covers row paint and collection callbacks under menu bars, context menus and popup selects for lists, fixed and automatic grids, and tables. It checks keyboard navigation, selection, the second menu action and hover after dismissal with a stationary pointer. No application workaround removed.
+
 - [x] 2026-12-25, Linux headless: middle-click a scrolled file while another control has keyboard focus, hide the collection's outer marks, and copy selected rows with an application clipboard binding. `TestCollectionMiddleClick`, `TestCollectionOuterFocus`, `TestGridFocusIndicator` and `TestDataGridInteraction` cover the four collections, accessibility override and clipboard opt-out. No application workaround removed.
 
 - [x] 2026-12-23, Linux headless software: Tab into a three-page `Tabs` strip and press Right. The outline previously covered the entire strip. `TestTabFocusPixels` checks individual outlines, custom highlights, D-pad browsing, the active underline and `AlwaysShowFocus`. Physical TV verification remains open below. No application workaround removed.

@@ -110,7 +110,7 @@ func (u *UI) fixedCollection(r collectionRows, hits *collectionHits, s *Selectio
 		hit := itemHit{id: it.ID, box: b, disabled: it.Disabled, branch: it.Branch || len(it.Children) > 0}
 		selected := membership(it.ID)
 		focused := u.input.focus == id && s.Cursor == it.ID
-		hover := contains(visible, u.input.x, u.input.y)
+		hover := u.input.hovered(visible)
 		text := body.collectionBackground(b, &paint, j/cols, it.Disabled, selected, focused, hover)
 		content := inset(b, paint.CellPadding)
 		if layout == treeLayout {

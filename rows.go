@@ -169,7 +169,7 @@ func (u *UI) rowBackground(b, row Rect, j int, selected, disabled bool, s TableS
 		}
 		return s.SelectionText
 	}
-	if contains(u.visible(row), u.input.x, u.input.y) {
+	if u.input.hovered(u.visible(row)) {
 		u.tablePaint(b, row, s.HoverBackground)
 	}
 	return u.Theme.Text
