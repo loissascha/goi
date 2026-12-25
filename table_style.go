@@ -3,6 +3,8 @@ package goi
 // TableStyle overrides the theme for one table. Unset paints inherit defaults;
 // Solid(Color{}) explicitly disables a fill. Separators are off by default.
 type TableStyle struct {
+	FocusIndicator   FocusIndicator // Outer DataGrid pointer focus mark.
+	KeyboardFocus    FocusIndicator // Outer DataGrid keyboard and D-pad mark.
 	HeaderBackground Paint
 	HeaderText       Color   // Defaults to Theme.Accent.
 	HeaderHeight     float32 // Defaults to Theme.Height.

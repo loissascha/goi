@@ -3,7 +3,7 @@ package goi
 // ListStyle controls rows in a list, tree or grid.
 type ListStyle struct {
 	FocusIndicator                                            FocusIndicator
-	KeyboardFocus                                             FocusIndicator // GridView only: outer keyboard and D-pad mark. Defaults to the accessibility ring.
+	KeyboardFocus                                             FocusIndicator // Outer collection keyboard and D-pad mark. Defaults to the accessibility ring.
 	AlternateBackground, HoverBackground, SelectionBackground Paint
 	SelectionText, SelectionIndicator, RowSeparator           Color
 	HideSelectionIndicator                                    bool

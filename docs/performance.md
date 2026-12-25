@@ -2,6 +2,22 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## Collection input, 2026-12-25
+
+Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test . -run '^$' -bench '^BenchmarkCollectionScroll$' -benchmem -benchtime=500ms -count=3`. Median warm frame µs, v1.12.2 → new → repeat, and new bytes/allocations per frame:
+
+| View | Before | After | Repeat | B / allocs |
+|---|---:|---:|---:|---:|
+| List | 12.16 | 12.07 | 12.42 | 3960 / 12 |
+| Tree | 120.81 | 123.81 | 125.53 | 3968 / 12 |
+| DataGrid | 40.59 | 41.84 | 42.64 | 8522 / 57 |
+| DataGrid drag | 40.82 | 41.61 | 42.36 | 8649 / 59 |
+| Fixed tiles | 7.78 | 7.66 | 8.15 | 15395 / 85 |
+| Auto tiles | 7.49 | 7.43 | 7.72 | 14857 / 78 |
+| Variable tiles | 7.61 | 7.85 | 7.86 | 14549 / 76 |
+
+100,000 items, 37-unit scroll steps after three warmups, headless layout without presentation or image decoding. Allocation counts stayed flat. To check timing drift, ran `go test -c` binaries (baseline via `-overlay`) in baseline/new/new/baseline order with the same 500 ms settings. Tree and variable tiles averaged slightly faster; DataGrid averaged 41.31 → 42.21 µs (+2.2%, two samples per build). Small grid cost remains possible. Middle clicks reuse visible hit boxes only on input.
+
 ## Document tab corners, 2026-12-24
 
 Linux amd64, Ryzen 7 9800X3D, Go 1.27.5:

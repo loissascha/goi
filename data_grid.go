@@ -38,6 +38,7 @@ type GridOptions struct {
 	SortBy            string
 	Descending        bool
 	Reveal, DragGroup string
+	DisableTextCopy   bool // Leave row copying to the application. Cell editors still copy text.
 }
 
 // GridEdit is a proposed change. The application validates and applies it.
@@ -89,7 +90,9 @@ func (u *UI) DataGrid(local string, columns []GridColumn, source GridSource, sel
 	}
 	hits := &collectionHits{local: local, drag: o.DragGroup}
 	if !u.disabled {
-		u.targets[len(u.targets)-1].collection = hits
+		t := &u.targets[len(u.targets)-1]
+		t.collection = hits
+		t.keyboardFocus = style.KeyboardFocus
 	}
 	var tracks []gridTrack
 	var width, frozen float32
@@ -170,7 +173,7 @@ func (u *UI) DataGrid(local string, columns []GridColumn, source GridSource, sel
 		result.CollectionResult = r.events(u.input, events, v, listLayout, 1, h, selected, CollectionOptions{Multi: o.Multi, Reveal: o.Reveal})
 		u.markChanged(id, result.Changed)
 		for _, e := range events {
-			if e.key == keyCopy && i.copyText != nil && len(selected.IDs) > 0 {
+			if e.key == keyCopy && !o.DisableTextCopy && i.copyText != nil && len(selected.IDs) > 0 {
 				result.Copied = i.copyText(GridCopyText(columns, source, selected))
 			}
 			if !e.click || !e.double || e.item == "" {
@@ -263,7 +266,7 @@ func (u *UI) DataGrid(local string, columns []GridColumn, source GridSource, sel
 	}
 	u.scrollbar(v)
 	u.scrollbar(x)
-	u.focusMark(id, b)
+	u.styledFocusMark(id, b, style.FocusIndicator)
 	if from >= 0 && to >= 0 && from != to {
 		col := columns[from]
 		if from < to {

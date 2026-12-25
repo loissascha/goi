@@ -44,9 +44,7 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 	if !u.disabled {
 		t := &u.targets[len(u.targets)-1]
 		t.collection = hits
-		if grid {
-			t.keyboardFocus = style.KeyboardFocus
-		}
+		t.keyboardFocus = style.KeyboardFocus
 		focus := u.input.focus
 		result = r.events(u.input, u.input.actions[id], v, layout, cols, h, s, o)
 		if u.input.focus != focus {

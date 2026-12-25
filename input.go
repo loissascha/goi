@@ -70,7 +70,7 @@ type action struct {
 	drop                               *collectionDrop
 	undo, redo, paste, release, cancel bool
 	mods                               Modifiers
-	double, right                      bool
+	double, right, middle              bool
 	key                                key
 	dpad                               bool
 	tabIndex                           int

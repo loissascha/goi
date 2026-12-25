@@ -67,6 +67,7 @@ type CollectionCell struct {
 type CollectionResult struct {
 	Changed                     bool // IDs or their order changed.
 	Activated, Context, Toggled string
+	MiddleClicked               string // Same enabled item pressed and released; leaves focus and selection alone.
 	Drop                        *CollectionDrop
 }
 
@@ -284,6 +285,10 @@ func (r *collectionRows) events(i *input, events []action, v *viewport, layout c
 	compare := false
 	for _, e := range events {
 		if e.dpad && i.focus != v.id {
+			continue
+		}
+		if e.middle {
+			result.MiddleClicked = e.item
 			continue
 		}
 		if e.drop != nil {

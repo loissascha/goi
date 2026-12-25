@@ -58,6 +58,13 @@ func TestDataGridInteraction(t *testing.T) {
 	if !result.Copied || text != "a0\tb0\tc0\na1\tb1\tc1\na2\tb2\tc2" {
 		t.Fatal(text)
 	}
+	o.DisableTextCopy = true
+	text = "application data"
+	s.send("g", action{key: keyCopy})
+	draw()
+	if result.Copied || text != "application data" {
+		t.Fatal("grid overwrote application clipboard", text)
+	}
 	s.motion(270, 100)
 	in := s.backendInput()
 	in.Scroll(100, 0)

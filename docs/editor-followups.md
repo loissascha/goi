@@ -53,6 +53,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Pointer focus
 
+- [x] 2026-12-25, Linux headless: middle-click a scrolled file while another control has keyboard focus, hide the collection's outer marks, and copy selected rows with an application clipboard binding. `TestCollectionMiddleClick`, `TestCollectionOuterFocus`, `TestGridFocusIndicator` and `TestDataGridInteraction` cover the four collections, accessibility override and clipboard opt-out. No application workaround removed.
+
 - [x] 2026-12-23, Linux headless software: Tab into a three-page `Tabs` strip and press Right. The outline previously covered the entire strip. `TestTabFocusPixels` checks individual outlines, custom highlights, D-pad browsing, the active underline and `AlwaysShowFocus`. Physical TV verification remains open below. No application workaround removed.
 - [x] 2026-12-23, Linux headless software: Tab into a `GridView` with `FocusIndicator: FocusNone` or navigate with a D-pad. The outer ring remains by default. `TestGridFocusIndicator` checks `KeyboardFocus` overrides and `AlwaysShowFocus` precedence. Physical Android TV verification remains open. No application workaround removed.
 - [x] 2026-12-22, Linux headless software: click a `GridView` and inspect the short accent bar halfway down its left edge. `TestGridFocusIndicator` checks theme and list overrides, the accent outline, Tab and `AlwaysShowFocus`. No application workaround removed.

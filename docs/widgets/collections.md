@@ -82,11 +82,13 @@ Goi measures the widgets in each visible row once per frame, excluding the trail
 
 ## Selection and activation
 
+`result.MiddleClicked` reports the stable ID on middle-button release over the same enabled item in the same view. This leaves selection, cursor and keyboard focus unchanged. For example, open that ID in a background tab. `DataGrid` reports the same event for rows.
+
 Set `CollectionOptions.ActivateOnSingleClick` to `true` to open an item with one plain click or tap. Handle `result.Activated` for clicks, taps, Enter and remote Select. The second click of a double-click won't open the item again. Modifier-clicks and Space still handle selection. The default is double-click activation.
 
 In a focused `GridView`, D-pad arrows move between tiles and scroll the cursor into view. If there is no cursor, the first arrow selects the first enabled tile. At an edge, focus can move to a neighboring control. D-pad navigation works with either activation setting.
 
-To hide the grid's pointer bar and outer keyboard or D-pad ring independently, use `FocusNone`:
+To hide the collection's pointer bar and outer keyboard or D-pad ring independently, use `FocusNone`:
 
 ```go
 opts := goi.CollectionOptions{
@@ -97,7 +99,7 @@ opts := goi.CollectionOptions{
 }
 ```
 
-These settings preserve the cursor cell border and selection stripe. Set `HideSelectionIndicator: true` to hide the stripe. `KeyboardFocus` applies only to `GridView` and defaults to the two-tone ring. Use `FocusBar` or `FocusOutline` for an accent mark. [AlwaysShowFocus](../accessibility.md#set-visual-preferences) restores the two-tone ring even with `FocusNone`.
+These settings preserve the cursor cell border and selection stripe. Set `HideSelectionIndicator: true` to hide the stripe. `KeyboardFocus` defaults to the two-tone ring. Use `FocusBar` or `FocusOutline` for an accent mark. [AlwaysShowFocus](../accessibility.md#set-visual-preferences) restores the two-tone ring even with `FocusNone`.
 
 For a checkable list, set both `Multi` and `ToggleOnClick` in `CollectionOptions`. A plain click toggles one item and arrow keys move the cursor without clearing other choices. [MultiSelect](combo-box.md) uses this behavior in a popup. The file browser's Details view shares its selection with [DataGrid](data-grid.md).
 

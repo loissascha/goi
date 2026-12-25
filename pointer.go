@@ -129,6 +129,7 @@ func (p Pointer) Samples() []PointerSample {
 type pointerInput struct {
 	wantSamples, wantPen, hasCustom bool
 	middle, right                   string
+	middleItem                      string
 	mods                            Modifiers
 	pen                             PenState
 	pointers                        map[string]*pointerFrame
@@ -240,13 +241,32 @@ func (i *input) auxiliary(x, y float32, middle, down bool) {
 	owner, b := &i.right, RightButton
 	if middle {
 		owner, b = &i.middle, MiddleButton
+		if !down && i.middleItem != "" {
+			t := i.targetAt(x, y)
+			if i.popup == nil && t != nil && t.id == i.middle && t.collection != nil {
+				if h := t.collection.hit(x, y); !h.disabled && h.id == i.middleItem {
+					i.send(t.id, action{middle: true, item: h.id})
+				}
+			}
+			i.middle, i.middleItem = "", ""
+			return
+		}
 	}
 	if down {
 		if i.popup != nil {
 			return
 		}
-		t := i.customTarget(i.hit(x, y))
+		t := i.targetAt(x, y)
 		if t == nil {
+			return
+		}
+		if middle && t.collection != nil {
+			if h := t.collection.hit(x, y); !h.disabled && h.id != "" {
+				i.middle, i.middleItem = t.id, h.id
+			}
+			return
+		}
+		if !t.custom {
 			return
 		}
 		*owner, i.focus = t.id, t.id
@@ -306,7 +326,7 @@ func (i *input) cancelPointers() {
 			i.sample(t, f, PointerSample{Kind: PointerCancel, Button: i.buttons(id)})
 		}
 	}
-	i.middle, i.right = "", ""
+	i.middle, i.middleItem, i.right = "", "", ""
 }
 
 func (i *input) finishPointers(seen map[string]bool) {
@@ -317,7 +337,7 @@ func (i *input) finishPointers(seen map[string]bool) {
 		i.hasCustom = i.hasCustom || t.custom
 	}
 	if !seen[i.middle] {
-		i.middle = ""
+		i.middle, i.middleItem = "", ""
 	}
 	if !seen[i.right] {
 		i.right = ""
