@@ -2,6 +2,13 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## Form submission, 2026-12-25
+
+Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test . -run '^$' -bench '^(BenchmarkBuildFrame|BenchmarkForm)$' -benchtime=300ms -count=3` (before: `BenchmarkBuildFrame` only). Warm layout medians, no rasterization, I/O or native keyboard timing:
+
+- 20/200 ordinary buttons: 15.18/31.84 µs before, 15.47/33.30 µs after, 15.37/32.68 µs on repeat. Both stayed at 1216 B and two allocations per frame. Small timing increases narrowed on repeat; ordinary buttons do no form lookup.
+- New 400×300 login benchmark, username focused, password masked, one button. Same-build manual Enter handling versus `Form`: 2.92 vs 3.01 µs, repeat 2.88 vs 3.00 µs. The scoped UI and form state add 328 B and two allocations (2264 B/9 to 2592 B/11). No persistent form cache. Native mobile keyboard hints scan the current targets linearly while editing; large mobile forms were not timed.
+
 ## Popup hover, 2026-12-25
 
 Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test . -run '^$' -bench '^BenchmarkCollectionScroll$' -benchmem -benchtime=500ms -count=3`. Same 100,000-item warm layout workload as below, without an open popup, image decoding or presentation. Median µs/frame before → after → repeat; allocations/frame stayed flat:

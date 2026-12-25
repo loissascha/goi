@@ -152,8 +152,15 @@ func TestPlayground(t *testing.T) {
 		if p.save() == nil {
 			t.Fatal("overwrote existing theme")
 		}
-		if err := p.load(); err != nil || p.source != harbor {
-			t.Fatal("reload", err)
+		name := p.name
+		p.name = ""
+		draw()
+		click("name")
+		w.Text(name)
+		w.Press(goi.KeyEnter, 0)
+		draw()
+		if p.source != harbor {
+			t.Fatal("Enter should load the typed theme", p.name, p.message)
 		}
 	}
 }

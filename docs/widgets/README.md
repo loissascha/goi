@@ -19,7 +19,7 @@ See [widget defaults and scoped styles](../style.md#widget-styles-and-scoped-def
 | Images and backgrounds | [Image](images.md), [ImageRatio](images.md#size-an-image-by-aspect-ratio), [DrawImageLinear](images.md#bilinear-filtering), [Surface, masks and blend modes](surfaces.md), [Background and gradients](images.md#window-backgrounds) |
 | Actions and help | [Button](button.md), [IconButton](icons.md), [Dialog](dialog.md), [Tooltip](tooltip.md) |
 | Choices | [Checkbox](checkbox.md), [Toggle](toggle.md), [Radio](radio.md), [Select](select.md), [Slider and RangeSlider](slider.md) |
-| Input | [TextField](text-field.md), [TextArea](text-area.md), [NumberField](number-field.md), [FloatField](float-field.md) |
+| Input | [Form and SubmitButton](form.md), [TextField](text-field.md), [TextArea](text-area.md), [NumberField](number-field.md), [FloatField](float-field.md) |
 | Editable choices | [ComboBox and MultiSelect](combo-box.md) |
 | Pickers | [ColorPicker, ColorSwatch and ColorWheel](color-picker.md), [DatePicker, DateField, DateRangeField, TimePicker and DateTimeField](date-picker.md) |
 | Menus | [MenuBar](menu-bar.md), [ContextMenu](context-menu.md) |

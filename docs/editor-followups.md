@@ -2,6 +2,11 @@
 
 Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5b` (v1.1.1 plus one commit). See [application guide](guide.md) for available APIs. Check off work only with evidence. Pici is a separate application; its tests and workaround removals have **not** been verified here.
 
+## Form submission
+
+- [x] 2026-12-25, Linux headless software: type a saved theme name and press Enter. `TestPlayground` now loads the saved source through the same action as Load. `TestForm` and `TestFormNext` cover split layouts, disabled submission, nested forms, queued text, Tab and remote confirmation. Replaced manual submission checks in Tasks and Preferences. Android x86_64 API 37.1 phone emulator, `examples/preferences` built with `-tv`: opened the first field by touch and separately with D-pad Down/Select. Gboard Next moved to the second field; Done with an invalid shortcut displayed the validation error and in remote mode closed the keyboard.
+- [ ] Check Next, Done and Back with a physical Android TV remote and keyboard, and software Next/Done versus hardware Return on iOS. Localstream adoption and hardware checks remain open.
+
 ## Shared themes
 
 - [x] 2026-12-24, Linux headless software: select either of two Phil-style document tabs and hover the other. `TestDocumentTabCorners` reproduced paint outside all four corners before the fix and now checks both selections and the square style. Phil's tests passed with a temporary local Goi replacement. No application workaround removed.

@@ -149,7 +149,7 @@ func (u *UI) splitVertical(space float32, sizes ...ColumnSize) []*UI {
 
 func (u *UI) child(x, y, w, bottom float32, view *viewport) UI {
 	return UI{Theme: u.Theme, Direction: u.Direction, Width: w, Height: u.Height, x: x, y: y, w: w, bottom: bottom,
-		frameState: u.frameState, input: u.input, disabled: u.disabled, scope: u.scope, view: view}
+		frameState: u.frameState, input: u.input, disabled: u.disabled, scope: u.scope, form: u.form, view: view}
 }
 
 // Stack reserves one row and lays out each layer from its top left, in paint

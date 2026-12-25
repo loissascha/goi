@@ -107,15 +107,17 @@ func (p *playground) controls(u *goi.UI) {
 	if presets[2].Button("contrast", "High contrast") {
 		p.edit("base = \"high-contrast\"\n")
 	}
-	files := u.Split(goi.Flex(1), goi.Fixed(68), goi.Fixed(108))
-	files[0].TextField("name", "Theme name", &p.name)
-	if files[1].Button("load", "Load") {
-		if err := p.load(); err != nil {
-			p.message = err.Error()
+	if u.Form("theme-files", func(f *goi.UI) {
+		files := f.Split(goi.Flex(1), goi.Fixed(68), goi.Fixed(108))
+		files[0].TextField("name", "Theme name", &p.name)
+		files[1].SubmitButton("load", "Load")
+		if files[2].Button("save", "Save copy", f.PrimaryButton()) {
+			if err := p.save(); err != nil {
+				p.message = err.Error()
+			}
 		}
-	}
-	if files[2].Button("save", "Save copy", u.PrimaryButton()) {
-		if err := p.save(); err != nil {
+	}) {
+		if err := p.load(); err != nil {
 			p.message = err.Error()
 		}
 	}

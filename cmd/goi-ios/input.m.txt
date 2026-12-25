@@ -91,9 +91,19 @@
     if (!self.markedTextRange) return;
     [self insertText:[_ime.text substringWithRange:_marked]];
 }
+- (UIReturnKeyType)returnKeyType {
+    if (_edit & NextEditor) return UIReturnKeyNext;
+    return (_edit & FormEditor) ? UIReturnKeyDone : UIReturnKeyDefault;
+}
 - (void)insertText:(NSString *)text {
     if (!(_edit & Editor) || (_edit & ReadOnly)) return;
     [self dismissEditMenu];
+    if ((_edit & NextEditor) && [text isEqualToString:@"\n"] && !self.markedTextRange) {
+        GoiTouch(16,0,0,0);
+        _imeDirty = YES;
+        self.link.paused = NO;
+        return;
+    }
     NSRange r = self.markedTextRange ? _marked : self.mirror.selectedRange;
     _marked = NSMakeRange(NSNotFound,0);
     if (_preview) {

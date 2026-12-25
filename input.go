@@ -43,6 +43,7 @@ type target struct {
 	route         string
 	preview       *viewerPreview
 	indent        bool
+	form          uint32 // frame-local group for editable single-line fields
 	documents     *documentStrip
 	tabs          []remoteTab // enabled tabs in visual left-to-right order
 	keyboardFocus FocusIndicator
@@ -438,6 +439,8 @@ func (s *windowState) backendInput() backend.Input {
 				s.send(s.focus, action{drag: true, handle: which, x: x, y: y})
 			}
 		},
+		FormFields: s.formFields,
+		NextField:  s.nextField,
 		Multiline: func() bool {
 			for _, t := range s.targets {
 				if t.id == s.focus && t.multiline {

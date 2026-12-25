@@ -217,6 +217,9 @@ const (
 	videoChanged  = 32
 	immersive     = 64
 	pixelsChanged = 128
+	// Bits 8 through 13 are reserved by the iOS host.
+	formEditor = 1 << 14
+	nextEditor = 1 << 15
 )
 
 func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, now time.Time) (int, bool, error) {
@@ -277,6 +280,14 @@ func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, no
 		w.editorFlags = editor
 		if w.Input.Multiline() {
 			w.editorFlags |= multiline
+		} else if w.Input.FormFields != nil {
+			inForm, next := w.Input.FormFields()
+			if inForm {
+				w.editorFlags |= formEditor
+			}
+			if next {
+				w.editorFlags |= nextEditor
+			}
 		}
 		if w.showKeyboard {
 			flags |= showIME
@@ -365,6 +376,10 @@ func (w *Window) event(kind, id int, x, y float32, text string) (bool, error) {
 		case 4:
 			in.Key(backend.KeySelectAll, false)
 		}
+	case 16: // IME Next, distinct from hardware Enter and Tab.
+		in.NextField(w.height)
+		w.revealCaret = true
+		w.showKeyboard = true
 	case 12: // D-pad, separate from editor and hardware keyboard keys.
 		switch id {
 		case 0:

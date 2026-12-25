@@ -97,8 +97,12 @@ func GoiKey(usage, mods C.int) C.int {
 			in.Escape()
 		case 43:
 			in.Tab(shift, w.height)
-		case 40, 44:
+		case 40, 44, 88:
 			if in.Editing() {
+				if usage != 44 && w.editorFlags&formEditor != 0 {
+					in.Key(backend.KeyEnter, shift)
+					break
+				}
 				return false, nil
 			}
 			in.DPad(backend.KeyEnter, w.height)

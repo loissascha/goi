@@ -60,15 +60,16 @@ func main() {
 	changed := false
 	err = goi.Run(goi.Options{Title: "Tasks", Width: 540, Height: 500, Renderer: *renderer, OnDemand: true, ScreenReader: goi.Backend == "goiweb"}, func(u *goi.UI) {
 		u.Label("My tasks")
-		field, button := u, u
-		if u.Width >= 420 {
-			// Give the field all the space left after the button and gap.
-			form := u.Split(goi.Flex(1), goi.Dynamic())
-			field, button = form[0], form[1]
-		}
 		before := draft
-		submitted := field.TextField("draft", "What needs doing?", &draft)
-		add := button.Button("add", "Add task") || submitted
+		add := u.Form("new-task", func(f *goi.UI) {
+			field, button := f, f
+			if f.Width >= 420 {
+				row := f.Split(goi.Flex(1), goi.Dynamic())
+				field, button = row[0], row[1]
+			}
+			field.TextField("draft", "What needs doing?", &draft)
+			button.SubmitButton("add", "Add task")
+		})
 		if label := strings.TrimSpace(draft); add && label != "" {
 			items = append(items, task{Text: label, id: next})
 			next++

@@ -116,6 +116,7 @@ type UI struct {
 	bottom        float32
 	trailingGap   float32 // automatic gap to exclude when measuring the stack
 	scope         string
+	form          *formState
 	vertical      bool
 	Direction     LayoutDirection // Inherited by child regions. Defaults to LeftToRight.
 	children      []UI
@@ -526,6 +527,11 @@ func (u *UI) textField(id, placeholder string, value *string, kind fieldKind, o 
 	if u.finished {
 		return false
 	}
+	if u.form != nil && kind == plainField && !o.ReadOnly && !u.disabled && len(u.targets) > 0 {
+		if t := &u.targets[len(u.targets)-1]; t.id == id {
+			t.form = u.form.group
+		}
+	}
 	body := *u
 	u = &body
 	u.Theme.FontSize = positive(style.FontSize, u.Theme.FontSize)
@@ -680,6 +686,9 @@ func (u *UI) textField(id, placeholder string, value *string, kind fieldKind, o 
 	}
 	if kind != integerField {
 		u.markChanged(id, before != *value)
+	}
+	if submit && kind == plainField && u.form != nil && u.canFocus() {
+		u.form.submit = true
 	}
 	return submit
 }

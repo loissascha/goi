@@ -393,7 +393,7 @@ public final class GoiActivity extends Activity {
         Bitmap bitmap;
         GoiVideo video;
         volatile boolean paused;
-        boolean editing, multiline, password;
+        boolean editing, multiline, password, nextField, movingField;
         final boolean television;
         boolean remoteEditor;
         EditorConnection connection;
@@ -595,12 +595,15 @@ public final class GoiActivity extends Activity {
             boolean wantsEditor = (flags & 2) != 0;
             boolean wantsLines = (flags & 4) != 0;
             boolean wantsPassword = (handles[0] & PASSWORD) != 0;
-            boolean restart = wantsEditor != editing || wantsLines != multiline || wantsPassword != password;
+            boolean wantsNext = (flags & (1 << 15)) != 0;
+            boolean restart = movingField || wantsNext != nextField || wantsEditor != editing || wantsLines != multiline || wantsPassword != password;
+            movingField = false;
             if (restart) connection = null;
             else if ((flags & 16) != 0 && connection != null) connection.refresh();
             if (restart || (flags & 8) != 0) {
                 editing = wantsEditor;
                 multiline = wantsLines;
+                nextField = wantsNext;
                 password = wantsPassword;
                 post(() -> {
                     InputMethodManager ime = getContext().getSystemService(InputMethodManager.class);
@@ -730,7 +733,8 @@ public final class GoiActivity extends Activity {
             if (multiline) info.inputType |= InputType.TYPE_TEXT_FLAG_MULTI_LINE;
             boolean preview = television && !password && !multiline;
             info.imeOptions = (preview ? 0 : EditorInfo.IME_FLAG_NO_EXTRACT_UI) |
-                (multiline ? EditorInfo.IME_FLAG_NO_ENTER_ACTION | EditorInfo.IME_ACTION_NONE : EditorInfo.IME_ACTION_DONE);
+                (multiline ? EditorInfo.IME_FLAG_NO_ENTER_ACTION | EditorInfo.IME_ACTION_NONE :
+                    nextField ? EditorInfo.IME_ACTION_NEXT : EditorInfo.IME_ACTION_DONE);
             connection = new EditorConnection(preview);
             if (preview) {
                 connection.refresh();
@@ -802,7 +806,14 @@ public final class GoiActivity extends Activity {
                 return true;
             }
             @Override public boolean performEditorAction(int action) {
+                if (connection != this || movingField) return false;
                 dismissEditing();
+                if (action == EditorInfo.IME_ACTION_NEXT && nextField) {
+                    movingField = true;
+                    event(16, 0, 0, 0, null);
+                    postInvalidateOnAnimation();
+                    return true;
+                }
                 if (remoteEditor && !multiline) {
                     leaveEditor(true);
                     return true;

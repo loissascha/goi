@@ -62,35 +62,34 @@ func main() {
 		u.Label(m.help, goi.LabelStyle{Wrap: true})
 		labels := [2]string{m.larger, m.smaller}
 		width := max(u.MeasureText(m.larger).W, u.MeasureText(m.smaller).W) + 12
-		submit := false
-		for i, tool := range commands {
-			label, field := u, u
-			if u.AvailableWidth() >= width+220 {
-				row := u.Split(goi.Fixed(width), goi.Flex(1))
-				label, field = row[0], row[1]
+		resetClicked := false
+		submit := u.Form("shortcuts", func(u *goi.UI) {
+			for i, tool := range commands {
+				label, field := u, u
+				if u.AvailableWidth() >= width+220 {
+					row := u.Split(goi.Fixed(width), goi.Flex(1))
+					label, field = row[0], row[1]
+				}
+				label.Label(labels[i])
+				id := "key/" + tool.ID
+				field.TextField(id, "", &draft[i])
+				if field.State(id).Changed {
+					rejected = false
+				}
 			}
-			label.Label(labels[i])
-			id := "key/" + tool.ID
-			if field.TextField(id, "", &draft[i]) {
-				submit = true
+			apply, reset := u, u
+			if u.AvailableWidth() >= 2*u.MeasureText(m.reset).W+72 {
+				row := u.Columns(2)
+				apply, reset = row[0], row[1]
 			}
-			if field.State(id).Changed {
-				rejected = false
-			}
-		}
-		apply, reset := u, u
-		if u.AvailableWidth() >= 2*u.MeasureText(m.reset).W+72 {
-			row := u.Columns(2)
-			apply, reset = row[0], row[1]
-		}
-		if apply.Button("apply", m.apply, u.PrimaryButton()) {
-			submit = true
-		}
-		if reset.Button("reset", m.reset) {
-			draft, submit = defaults, true
+			apply.SubmitButton("apply", m.apply, u.PrimaryButton())
+			resetClicked = reset.Button("reset", m.reset)
+		})
+		if resetClicked {
+			draft = defaults
 			u.RequestRedraw()
 		}
-		if submit {
+		if submit || resetClicked {
 			next, err := bind(draft)
 			rejected = err != nil
 			if !rejected {

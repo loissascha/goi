@@ -24,7 +24,7 @@ static void suspendVideo(void);
 static CAMetalLayer *metalLayer;
 enum { Again = 1, Editor = 2, ShowIME = 8, VideoChanged = 32, Immersive = 64, PixelsChanged = 128,
        TextChanged = 16, Selected = 256, HasText = 512, Password = 1024, ReadOnly = 2048, Composing = 4096,
-       CanGoBack = 8192 };
+       CanGoBack = 8192, FormEditor = 16384, NextEditor = 32768 };
 
 void GoiSchedule(void) {
     dispatch_async(dispatch_get_main_queue(), ^{ GoiService(); });
@@ -271,11 +271,11 @@ int GoiClipboard(const void *src, int length, void **out, int limit) {
     }
     if (flags & VideoChanged) updateVideo(self);
     updateAccessibility(self);
-    BOOL secureChanged = (flags ^ _edit) & Password;
+    BOOL traitsChanged = ((flags ^ _edit) & (Password | FormEditor | NextEditor)) != 0;
     [self syncInput:flags handles:handles];
     if ((flags & Selected) && !(_edit & Selected) && !_held) _requestMenu = YES;
     _edit = flags;
-    if (secureChanged && self.isFirstResponder) [self reloadInputViews];
+    if (traitsChanged && self.isFirstResponder && (flags & Editor)) [self reloadInputViews];
     [self updateHandles:(flags & Selected) ? handles : (float[6]){0}];
     if (flags & Again) link.paused = NO;
     if (flags & PixelsChanged) {
