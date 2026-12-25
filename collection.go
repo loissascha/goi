@@ -80,17 +80,21 @@ const (
 )
 
 // ListCollection displays rich rows with stable selection and item events.
+// Pass [AutoHeight] to fit all rows and let the parent scroll.
 func (u *UI) ListCollection(id string, items []CollectionItem, s *Selection, height float32, options ...CollectionOptions) CollectionResult {
 	return u.collection(id, items, s, height, listLayout, option(options))
 }
 
 // GridView lays out equal-width tiles, wrapping to fit the available width.
+// Pass [AutoHeight] to fit all rows and let the parent scroll. This works
+// with both fixed row heights and [CollectionOptions.AutoRowHeight].
 func (u *UI) GridView(id string, items []CollectionItem, s *Selection, height float32, options ...CollectionOptions) CollectionResult {
 	return u.collection(id, items, s, height, gridLayout, option(options))
 }
 
 // TreeCollection displays expanded descendants. Click a disclosure marker
 // to expand a branch independently of selection.
+// Pass [AutoHeight] to fit the expanded tree and let the parent scroll.
 func (u *UI) TreeCollection(id string, items []CollectionItem, s *Selection, height float32, options ...CollectionOptions) CollectionResult {
 	return u.collection(id, items, s, height, treeLayout, option(options))
 }
@@ -418,8 +422,16 @@ func (r *collectionRows) events(i *input, events []action, v *viewport, layout c
 			v.grid.reveal = j
 			v.grid.revealItem(v)
 		} else {
+			if v.autoHeight && layout == gridLayout {
+				v.rowIndex = j + 1
+			}
 			v.reveal(float32(j/cols)*h, h)
 		}
+	} else if v.autoHeight && layout == gridLayout && v.grid == nil && v.rowIndex > 0 && v.rowIndex <= r.len() {
+		// The parent's new scrollbar may have changed the column count.
+		v.reveal(float32((v.rowIndex-1)/cols)*h, h)
+	} else {
+		v.rowIndex = 0
 	}
 	result.Changed = compare && !slices.Equal(before, s.IDs)
 	return result

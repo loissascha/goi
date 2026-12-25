@@ -26,6 +26,7 @@ See [widget defaults and scoped styles](../style.md#widget-styles-and-scoped-def
 | Navigation | [RouteLink and Back](../routing.md), [Tabs](tabs.md), [Disclosure](disclosure.md), [ScrollArea and ScrollArea2D](scroll-area.md) |
 | Data | [ListView](list-view.md), [Table](table.md), [DataGrid](data-grid.md), [TreeView](tree-view.md) |
 | File and asset browsers | [ListCollection, TreeCollection, GridView, Selection and drag-and-drop](collections.md), [automatic grid row heights](collections.md#automatic-grid-row-heights) |
+| Scrolling a page of lists or grids | [AutoHeight and shared scrolling](collections.md#scroll-several-collections-together) |
 | Layout | [Box](../layout.md#aligning-a-stack-with-box), [Panel](panel.md), [GroupBox](group-box.md), [Columns](columns.md), [Split](split.md), [SplitVertical, Center and available space](../layout.md#remaining-space), [Splitter](splitter.md), [Row](row.md) |
 | Drawing | [Canvas and drawing helpers](canvas.md), [Path and Transform](canvas.md#paths-and-transforms), [InteractiveCanvas](interactive-canvas.md), [Widget](widget.md#custom-widgets) |
 | Window | [Window and Close](window.md), [title bars](../windows.md#title-bars), [themes](../style.md) |

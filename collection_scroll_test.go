@@ -4,6 +4,7 @@ package goi
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -259,7 +260,7 @@ func BenchmarkCollectionScroll(b *testing.B) {
 		Text:  func(j int, _ string) string { return items[j].Label },
 	}
 	columns := []GridColumn{{ID: "name"}, {ID: "size"}, {ID: "date"}, {ID: "type"}}
-	for _, name := range []string{"List", "Tree", "DataGrid", "DataGridDrag", "GridFixed", "GridAuto", "GridVariable"} {
+	for _, name := range []string{"List", "Tree", "DataGrid", "DataGridDrag", "GridFixed", "GridAuto", "GridVariable", "ParentFixed", "ParentAuto", "ParentVariable", "Stacked"} {
 		b.Run(name, func(b *testing.B) {
 			cache, err := newTextCache(nil)
 			if err != nil {
@@ -278,17 +279,31 @@ func BenchmarkCollectionScroll(b *testing.B) {
 					u.ListCollection("files", items, &sel, 600)
 				case "Tree":
 					u.TreeCollection("files", folders, &sel, 600)
-				case "GridFixed", "GridAuto", "GridVariable":
-					u.GridView("files", items, &sel, 600, CollectionOptions{
-						MinCellWidth: 150, AutoRowHeight: name != "GridFixed", Style: ListStyle{RowHeight: 296.5},
+				case "GridFixed", "GridAuto", "GridVariable", "ParentFixed", "ParentAuto", "ParentVariable", "Stacked":
+					opts := CollectionOptions{
+						MinCellWidth: 150, AutoRowHeight: name != "GridFixed" && name != "ParentFixed", Style: ListStyle{RowHeight: 296.5},
 						Layout: func(u *UI, cell CollectionCell) {
 							u.ImageRatio(nil, 2.0/3)
 							u.Label(cell.Item.Label)
-							if name == "GridVariable" && cell.Item.ID[len(cell.Item.ID)-1] == '0' {
+							if (name == "GridVariable" || name == "ParentVariable") && cell.Item.ID[len(cell.Item.ID)-1] == '0' {
 								u.Space(28)
 							}
 						},
-					})
+					}
+					if name == "Stacked" {
+						u.ScrollArea("page", 600, nil, func(u *UI) {
+							for _, id := range []string{"recent", "popular", "new", "saved"} {
+								u.Label(id)
+								u.GridView(id, items[:10], &sel, AutoHeight, opts)
+							}
+						})
+					} else if strings.HasPrefix(name, "Grid") {
+						u.GridView("files", items, &sel, 600, opts)
+					} else {
+						u.ScrollArea("page", 600, nil, func(u *UI) {
+							u.GridView("files", items, &sel, AutoHeight, opts)
+						})
+					}
 				default:
 					u.DataGrid("files", columns, source, &sel, 600, o)
 				}
@@ -303,6 +318,9 @@ func BenchmarkCollectionScroll(b *testing.B) {
 			}
 			for range 3 {
 				draw()
+			}
+			if strings.HasPrefix(name, "Parent") {
+				s.views[0].offset = s.views[0].limit * 0.75
 			}
 			b.ReportAllocs()
 			for b.Loop() {

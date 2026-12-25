@@ -1,12 +1,17 @@
 package goi
 
+func (u *UI) clipCollection(v *viewport) {
+	// A root stack has no viewport, but still scrolls with the window.
+	v.clip = intersectRect(Rect{W: u.windowWidth, H: u.Height}, u.visible(v.box))
+}
+
+func (v *viewport) firstVisibleRow(h float32) int {
+	return int((v.offset + max(0, v.clip.Y-v.box.Y)) / h)
+}
+
 func (u *UI) collection(local string, items []CollectionItem, s *Selection, height float32, layout collectionLayout, o CollectionOptions) CollectionResult {
 	id := u.widgetID(local)
 	box := u.next(max(0, height))
-	if _, ok := u.registerControl(id, box, false); !ok {
-		return CollectionResult{}
-	}
-	u.rounded(box, u.Theme.Radius, u.Theme.Surface)
 	r := collectionRows{items: items}
 	if layout == treeLayout {
 		if previous := u.input.collectionAt(id); previous != nil {
@@ -23,6 +28,7 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 	paint := style.resolve(u.Theme)
 	h := paint.RowHeight
 	v := u.beginView(id, box, nil)
+	v.autoHeight = height == AutoHeight
 	cols := 1
 	if grid && o.AutoRowHeight {
 		u.initGridHeights(v, r.len(), positive(o.MinCellWidth, 120), h)
@@ -32,13 +38,24 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 		cols = max(1, int(box.W/minWidth))
 		// Probe for overflow without clamping the offset. The scrollbar
 		// can remove a column and put the last rows beyond this estimate.
-		if v.showScrollbar(float32((r.len()+cols-1)/cols)*h > box.H) {
+		if !v.autoHeight && v.showScrollbar(float32((r.len()+cols-1)/cols)*h > box.H) {
 			cols = max(1, int((box.W-v.bar.Width)/minWidth))
 		}
 	}
 	if v.grid == nil {
 		v.measure(float32((r.len()+cols-1)/cols) * h)
 	}
+	if v.autoHeight {
+		box = v.box
+		u.y += box.H
+		u.clipCollection(v)
+	}
+	if _, ok := u.registerControl(id, box, false); !ok {
+		u.views = u.views[:len(u.views)-1]
+		return CollectionResult{}
+	}
+	u.rounded(box, u.Theme.Radius, u.Theme.Surface)
+	targetIndex := len(u.targets) - 1
 	hits := &collectionHits{local: local, grid: grid, drag: o.DragGroup, drop: o.DropGroup}
 	var result CollectionResult
 	if !u.disabled {
@@ -76,6 +93,17 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 	} else {
 		body.fixedCollection(r, hits, s, membership, o, paint, style.Align, layout, cols)
 	}
+	if v.autoHeight && box.H != v.box.H {
+		// Tree actions and visible row measurements can change the extent.
+		u.y += v.box.H - box.H
+		box = v.box
+		u.clipCollection(v)
+		if !u.disabled {
+			t := &u.targets[targetIndex]
+			t.full, t.box = box, u.visible(box)
+		}
+		u.RequestRedraw()
+	}
 	u.scrollbar(v)
 	if !u.disabled {
 		body.collectionIndicator(v, r, hits)
@@ -95,9 +123,9 @@ func (u *UI) fixedCollection(r collectionRows, hits *collectionHits, s *Selectio
 	box, id, local, grid, h := v.box, v.id, hits.local, hits.grid, paint.RowHeight
 	width := v.contentWidth() / float32(cols)
 	indent := positive(o.Indent, 18)
-	for j := int(v.offset/h) * cols; j < r.len(); j++ {
+	for j := v.firstVisibleRow(h) * cols; j < r.len(); j++ {
 		y := box.Y + float32(j/cols)*h - v.offset
-		if y >= box.Y+box.H {
+		if y >= v.clip.Y+v.clip.H {
 			break
 		}
 		b := Rect{X: box.X + float32(j%cols)*width, Y: y, W: width, H: h}

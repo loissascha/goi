@@ -6,6 +6,8 @@ For stable item IDs, multiple selection, thumbnails, custom rows or drag-and-dro
 
 Use `-1` for no selection. Click a row or use Up/Down, Home or End. The view scrolls to reveal keyboard selection and returns true when the index changes. Invalid indices reset to `-1`.
 
+Pass `goi.AutoHeight` as the height of `ListView` or `ListItems` to fit all rows and let the [parent scroll the page](collections.md#scroll-several-collections-together).
+
 ```go
 names := []string{"North", "South", "West"}
 ui.ListView("places", names, &place, 120)

@@ -30,16 +30,20 @@ type viewport struct {
 	wheelMotion          wheelMotion
 	textLayout           *areaLayout
 	horizontal           bool
+	autoHeight           bool
+	disabled             bool
+	keepGutter           bool
+	revealY              float32
 	xAxis                *viewport
 	prefix               string
 	searchAt             time.Time
 	bar                  ScrollbarStyle
-	disabled             bool
+	revealH, fitHeight   float32
 	id                   string
 	parent               *viewport
 	box, clip            Rect
 	start, offset, limit float32
-	selected             int
+	rowIndex             int // selected list row, or one-based fixed grid item pending parent reflow
 }
 
 func (u *UI) visible(b Rect) Rect {
@@ -210,6 +214,11 @@ func (v *viewport) axisLength() float32 {
 }
 
 func (v *viewport) reveal(y, h float32) {
+	if v.autoHeight {
+		// Ancestors don't know their scroll limits until layout finishes.
+		v.revealY, v.revealH = y, h
+		return
+	}
 	v.wheelMotion = wheelMotion{}
 	v.offset = min(v.limit, max(0, min(y, max(v.offset, y+h-v.axisLength()))))
 }
@@ -260,8 +269,11 @@ func (u *UI) beginView(id string, b Rect, offset *float32) *viewport {
 		if old.id == id {
 			v.prefix, v.searchAt = old.prefix, old.searchAt
 			v.textLayout = old.textLayout
-			v.selected = old.selected
+			v.rowIndex = old.rowIndex
 			v.limit = old.limit
+			if old.box.W == b.W && old.box.H == b.H {
+				v.keepGutter, v.fitHeight = old.keepGutter, old.fitHeight
+			}
 			if offset == nil || *offset == old.start {
 				u.restoreScroll(v, old)
 			}
@@ -273,6 +285,9 @@ func (u *UI) beginView(id string, b Rect, offset *float32) *viewport {
 }
 
 func (v *viewport) measure(height float32) {
+	if v.autoHeight {
+		v.box.H = height
+	}
 	v.limit = max(0, height-v.axisLength())
 	v.wheelMotion.clamp(&v.offset, v.limit)
 }
@@ -421,12 +436,28 @@ func (u *UI) ScrollArea(id string, height float32, offset *float32, layout func(
 	}
 	// Use the last measurement so layout callbacks with side effects run only once.
 	width := v.contentWidth()
+	if v.keepGutter && v.showScrollbar(true) {
+		width = b.W - v.bar.Width
+	}
 	top := b.Y - v.offset
 	child := u.child(b.X, top, width, top+b.H, v)
 	layout(&child)
 	child.finishColumns()
 	child.finished = true
-	v.measure(child.y - top - child.Theme.Gap)
+	measured := child.y - top - child.Theme.Gap
+	v.measure(measured)
+	// A narrower poster can fit only with the gutter. Try full width once;
+	// if it overflows and the same narrow height returns, keep that width
+	// until the content or available space changes.
+	v.keepGutter = width < b.W && v.limit == 0 && measured > 0 && measured == v.fitHeight
+	if width < b.W {
+		v.fitHeight = measured
+	} else if v.limit == 0 {
+		v.fitHeight = 0
+	}
+	if (!v.keepGutter && width != v.contentWidth()) || top != b.Y-v.offset {
+		u.RequestRedraw()
+	}
 	if offset != nil {
 		*offset = v.offset
 	}

@@ -2,6 +2,22 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## Parent-scrolled collections, 2026-12-25
+
+Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test . -run '^$' -bench '^BenchmarkCollectionScroll$' -benchmem -benchtime=500ms -count=3`. Medians per warm frame after three setup draws, 800×680 window, 600-unit viewport, 37-unit scroll steps. Layout and draw command generation with placeholder posters and labels; excludes cold loads, image I/O, decoding, rasterization, presentation and device input.
+
+| Workload | Before µs | First pass µs | Final µs | Final bytes / allocations |
+|---|---:|---:|---:|---:|
+| GridFixed | 7.974 | 7.787 | 7.675 | 15395 / 85 |
+| GridAuto | 7.399 | 7.770 | 7.476 | 14857 / 78 |
+| GridVariable | 7.666 | 7.981 | 7.787 | 14550 / 76 |
+| ParentFixed | — | 7.934 | 7.883 | 15987 / 88 |
+| ParentAuto | — | 7.936 | 7.668 | 15449 / 81 |
+| ParentVariable | — | 8.122 | 7.919 | 15139 / 79 |
+| Four labeled grids of ten items | — | 7.132 | 7.005 | 16029 / 86 |
+
+The new parent cases use `AutoHeight` inside `ScrollArea` and have no pre-change equivalent. Single grids contain 100,000 items; parent cases start 75% down the page to expose scans through hidden rows. Fixed rows jump directly to the clipped range. Automatic rows reuse the sparse height index; variable heights can grow that index as rows are visited. The extra scroll area cost about 590 bytes and three allocations per frame. A separate pending item index increased GridAuto to 15276 B/frame in a trial; reusing the viewport's row index restored the baseline. The initial 4–5% slowdown for automatic rows narrowed to 1–2% on repeat. Existing list/tree medians were 12.09/120.14 µs before and 12.01/119.81 µs after, both still 12 allocations. Tree flattening and ID lookup for navigation remain linear; the scroll timings exclude jumps and selection changes.
+
 ## Form submission, 2026-12-25
 
 Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test . -run '^$' -bench '^(BenchmarkBuildFrame|BenchmarkForm)$' -benchtime=300ms -count=3` (before: `BenchmarkBuildFrame` only). Warm layout medians, no rasterization, I/O or native keyboard timing:

@@ -1,5 +1,9 @@
 package goi
 
+// AutoHeight sizes GridView, ListCollection, TreeCollection, ListView and
+// ListItems to their rows. The enclosing scroll area or window scrolls them.
+const AutoHeight = -1
+
 // ListStyle controls rows in a list, tree or grid.
 type ListStyle struct {
 	FocusIndicator                                            FocusIndicator
@@ -35,11 +39,13 @@ type ListItem struct {
 
 // ListView displays a scrollable single-selection list. Use -1 for no
 // selection. It returns true when the selected index changes.
+// Pass [AutoHeight] as height to fit all rows and let the parent scroll.
 func (u *UI) ListView(id string, labels []string, selected *int, height float32, style ...ListStyle) bool {
 	return u.list(id, len(labels), func(i int) ListItem { return ListItem{Label: labels[i]} }, selected, height, style)
 }
 
 // ListItems is the rich item counterpart of ListView. Selection remains an index.
+// Pass [AutoHeight] as height to fit all rows and let the parent scroll.
 func (u *UI) ListItems(id string, items []ListItem, selected *int, height float32, style ...ListStyle) bool {
 	return u.list(id, len(items), func(i int) ListItem { return items[i] }, selected, height, style)
 }
@@ -48,9 +54,17 @@ func (u *UI) list(id string, count int, item func(int) ListItem, selected *int, 
 	id = u.widgetID(id)
 	o := styled(u.styles().List, style)
 	s := o.resolve(u.Theme)
+	auto := height == AutoHeight
+	if auto {
+		height = float32(count) * s.RowHeight
+	}
 	b := u.next(max(0, height))
 	events := u.listSurface(id, b, o.FocusIndicator)
 	v := u.beginRows(id, b, count, s.RowHeight)
+	if auto {
+		v.autoHeight = true
+		u.clipCollection(v)
+	}
 	return u.rows(v, events, selected, count, s.RowHeight, func(i int) bool { return item(i).Disabled }, func(body *UI, j int, row Rect, active bool) {
 		it := item(j)
 		text := body.rowBackground(b, row, j, active, it.Disabled, s)
@@ -87,9 +101,9 @@ func (u *UI) rows(v *viewport, events []action, selected *int, count int, h floa
 	// Only visit rows that intersect the viewport.
 	body := *u
 	body.view = v
-	for j := int(v.offset / h); j < count; j++ {
+	for j := v.firstVisibleRow(h); j < count; j++ {
 		y := b.Y + float32(j)*h - v.offset
-		if y >= b.Y+b.H {
+		if y >= v.clip.Y+v.clip.H {
 			break
 		}
 		draw(&body, j, Rect{X: b.X, Y: y, W: b.W, H: h}, j == *selected)
@@ -103,7 +117,7 @@ func (v *viewport) selectRow(events []action, count int, h float32, selected *in
 	if *selected < 0 || *selected >= count {
 		*selected = -1
 	}
-	if *selected >= 0 && *selected != v.selected {
+	if *selected >= 0 && *selected != v.rowIndex {
 		v.reveal(float32(*selected)*h, h)
 	}
 	for _, e := range events {
@@ -149,7 +163,7 @@ func (v *viewport) selectRow(events []action, count int, h float32, selected *in
 			v.reveal(float32(*selected)*h, h)
 		}
 	}
-	v.selected = *selected
+	v.rowIndex = *selected
 }
 
 func (u *UI) rowBackground(b, row Rect, j int, selected, disabled bool, s TableStyle) Color {

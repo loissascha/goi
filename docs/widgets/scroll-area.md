@@ -39,4 +39,6 @@ ui.ScrollArea("history", 180, &offset, func(body *goi.UI) {
 })
 ```
 
-Use the child only inside the callback. The child uses the full width unless the previous frame overflowed. When overflow changes, the width adjusts on the next frame so the callback runs only once per frame. `body.Height` is the window viewport height.
+To [scroll several collections together](collections.md#scroll-several-collections-together), give `ScrollArea` a positive viewport height and pass `goi.AutoHeight` to each `GridView`, `ListCollection`, `TreeCollection`, `ListView` or `ListItems` inside it.
+
+Use the child only inside the callback. The child uses the full width unless space is reserved for a scrollbar. When overflow changes, the width adjusts on the next frame so the callback runs only once per frame. If width-dependent content fits only at the narrower width, the area keeps that width to prevent the scrollbar from flickering. `body.Height` is the window viewport height.

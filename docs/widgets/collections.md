@@ -56,9 +56,25 @@ The callback also supplies `Layout` with the resolved `cell.Item.Icon`.
 Returning nil preserves the original icon. An existing thumbnail skips the
 callback. See [file icons and fallbacks](icons.md#system-and-file-icons).
 
+## Scroll several collections together
+
+Pass `goi.AutoHeight` (`-1`) as the height of `GridView`, `ListCollection` or `TreeCollection` to fit all rows. The window or enclosing `ScrollArea` handles scrolling. For example, two grids can share a page:
+
+```go
+ui.ScrollArea("home", ui.AvailableHeight(), &offset, func(page *goi.UI) {
+    opts := goi.CollectionOptions{MinCellWidth: 160, AutoRowHeight: true}
+    page.Label("Recently added")
+    page.GridView("recent", recent, &recentSelection, goi.AutoHeight, opts)
+    page.Label("Continue watching")
+    page.GridView("watching", watching, &watchingSelection, goi.AutoHeight, opts)
+})
+```
+
+Each grid wraps at the available width without reserving its own scrollbar. Layout and icon callbacks still run only for visible rows. Keyboard navigation, grid D-pad moves and `Reveal` bring the item into view through the parent. With automatic row heights, the page extent can adjust as unseen rows are measured. Use a positive height for an independently scrolling collection.
+
 ## Automatic grid row heights
 
-Set `AutoRowHeight` to give each row the height of its tallest cell. The grid's `height` argument still sets the scrolling viewport. For example, reserve a portrait poster above a title that can wrap:
+Set `AutoRowHeight` to give each row the height of its tallest cell. This works with either a fixed viewport or `goi.AutoHeight`. For example, reserve a portrait poster above a title that can wrap:
 
 ```go
 ui.GridView("movies", items, &selected, ui.AvailableHeight(), goi.CollectionOptions{

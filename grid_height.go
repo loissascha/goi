@@ -75,7 +75,7 @@ func (u *UI) initGridHeights(v *viewport, count int, minWidth, estimate float32)
 	}
 	// Use the last actual overflow decision. Keep the gutter if narrowing
 	// the posters alone makes them fit, or width could oscillate forever.
-	bar := sameSize && old != nil && old.count == count && old.gutter && v.showScrollbar(true)
+	bar := !v.autoHeight && sameSize && old != nil && old.count == count && old.gutter && v.showScrollbar(true)
 	width := v.box.W
 	if bar {
 		width -= v.bar.Width
@@ -170,7 +170,7 @@ func (u *UI) autoGrid(items []CollectionItem, hits *collectionHits, s *Selection
 	}
 	if g.reveal >= 0 {
 		g.revealItem(v)
-		if !reflow && v.offset == start {
+		if !v.autoHeight && !reflow && v.offset == start {
 			g.reveal = -1
 		}
 	}

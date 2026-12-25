@@ -204,6 +204,24 @@ func (s *windowState) tab(reverse bool, height float32) {
 	s.revealFocus(height)
 }
 
+func revealParents(b Rect, parent *viewport) (Rect, bool) {
+	moved := false
+	for v := parent; v != nil; v = v.parent {
+		if x := v.xAxis; x != nil {
+			x.reveal(b.X-x.box.X+x.start, b.W)
+			b.X += x.start - x.offset
+			moved = moved || x.start != x.offset
+		}
+		if !v.autoHeight {
+			v.reveal(b.Y-v.box.Y+v.start, b.H)
+			b.Y += v.start - v.offset
+			moved = moved || v.start != v.offset
+		}
+		b = intersectRect(v.box, b)
+	}
+	return b, moved
+}
+
 func (s *windowState) revealFocus(height float32) {
 	for _, t := range s.targets {
 		if t.id != s.focus {
@@ -211,16 +229,7 @@ func (s *windowState) revealFocus(height float32) {
 		}
 		b := t.box
 		if t.parent != nil {
-			b = t.full
-			for v := t.parent; v != nil; v = v.parent {
-				if x := v.xAxis; x != nil {
-					x.reveal(b.X-x.box.X+x.start, b.W)
-					b.X += x.start - x.offset
-				}
-				v.reveal(b.Y-v.box.Y+v.start, b.H)
-				b.Y += v.start - v.offset
-				b = intersectRect(v.box, b)
-			}
+			b, _ = revealParents(t.full, t.parent)
 		}
 		if s.modalID != "" || s.panel != nil {
 			return
@@ -417,6 +426,9 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	}
 	s.limit = max(0, u.y+s.scroll+t.Padding-t.Gap-height)
 	s.wheelMotion.clamp(&s.scroll, s.limit)
+	if s.scroll != s.layoutScroll {
+		Waker{s.redraw}.RequestRedraw()
+	}
 	if !u.seen[s.focus] {
 		s.focus = ""
 	}
@@ -431,6 +443,28 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	}
 	if u.focusRequest != "" && s.focus == u.focusRequest {
 		s.revealFocus(height)
+	}
+	for _, v := range s.views {
+		if v.revealH <= 0 {
+			continue
+		}
+		row := Rect{X: v.box.X, Y: v.box.Y + v.revealY, W: v.box.W, H: v.revealH}
+		b, moved := revealParents(row, v.parent)
+		if s.modalID == "" && s.panel == nil {
+			s.scroll = min(s.limit, max(0, s.layoutScroll+min(b.Y, max(0, b.Y+b.H-height))))
+			s.wheelMotion = wheelMotion{}
+		}
+		if moved || s.scroll != s.layoutScroll {
+			Waker{s.redraw}.RequestRedraw()
+		} else {
+			// List views retain their selection across frames.
+			if v.grid == nil && s.collectionAt(v.id) != nil {
+				v.rowIndex = 0
+			}
+			if v.grid != nil {
+				v.grid.reveal = -1
+			}
+		}
 	}
 	s.lastFocus = s.focus
 	for _, target := range s.targets {
