@@ -58,6 +58,59 @@ func TestHorizontalCollectionVirtualization(t *testing.T) {
 	}
 }
 
+func homeRowFrames(t testing.TB) (*windowState, func(key)) {
+	t.Helper()
+	items := testItems(10)
+	var page int
+	var selections [4]Selection
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.Tabs("tabs", []string{"Home", "Shows"}, &page)
+		u.ScrollArea("page", 200, nil, func(u *UI) {
+			for j, id := range []string{"shows", "movies", "recent", "saved"} {
+				u.Label(id)
+				u.HorizontalCollection(id, items, &selections[j], 150)
+			}
+		})
+	})
+	draw()
+	s.focus = "tabs"
+	return s, func(k key) {
+		s.dpad(k, 300)
+		for range 3 {
+			draw()
+		}
+	}
+}
+
+func TestHorizontalCollectionReturnPastHeader(t *testing.T) {
+	s, move := homeRowFrames(t)
+	for _, id := range []string{"shows", "movies", "recent", "saved"} {
+		move(keyDown)
+		if s.focus != id {
+			t.Fatalf("Down: got %q, want %q", s.focus, id)
+		}
+	}
+	for _, id := range []string{"recent", "movies", "shows", "tabs"} {
+		before := s.views[0].offset
+		move(keyUp)
+		after := s.views[0].offset
+		if s.focus != id || id != "tabs" && after >= before {
+			t.Fatalf("Up: got %q, want %q; scroll %v -> %v", s.focus, id, before, after)
+		}
+	}
+}
+
+func BenchmarkHomeRowNavigation(b *testing.B) {
+	_, move := homeRowFrames(b)
+	move(keyDown)
+	move(keyDown)
+	b.ReportAllocs()
+	for b.Loop() {
+		move(keyDown)
+		move(keyUp)
+	}
+}
+
 func TestHorizontalCollectionStack(t *testing.T) {
 	items := testItems(20)
 	items[18].Disabled = true

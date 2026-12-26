@@ -123,8 +123,26 @@ func (r collectionRows) dpadNext(i *input, from, cols int, k key) int {
 	return -1
 }
 
-// Prefer controls in the same row or column, then the smallest weighted
-// distance. Use unclipped bounds so an offscreen neighbor can scroll into view.
+// For vertical moves, prefer aligned neighbors in the innermost shared
+// scroll area. A fixed header can be closer on screen than the previous
+// row once that row has scrolled out of view.
+func scrollExits(from, to *viewport) int {
+	exits := 0
+	for v := from; v != nil; v = v.parent {
+		if v.horizontal || v.limit <= 0 {
+			continue
+		}
+		for p := to; p != nil; p = p.parent {
+			if p == v {
+				return exits
+			}
+		}
+		exits++
+	}
+	return exits
+}
+
+// Use unclipped bounds so an offscreen neighbor can scroll into view.
 func directionalStop(targets []target, from target, k key) string {
 	axes := func(b Rect) (start, end, low, high float32) {
 		start, end, low, high = b.X, b.X+b.W, b.Y, b.Y+b.H
@@ -139,6 +157,7 @@ func directionalStop(targets []target, from target, k key) string {
 	_, edge, lo, hi := axes(from.full)
 	best := from.id
 	var aligned bool
+	var bestExits int
 	var distance float32
 	for _, t := range targets {
 		if t.skipTab || t.id == from.id {
@@ -149,10 +168,15 @@ func directionalStop(targets []target, from target, k key) string {
 			continue
 		}
 		match := low < hi && high > lo
+		exits := 0
+		if match && (k == keyUp || k == keyDown) {
+			exits = scrollExits(from.parent, t.parent)
+		}
 		gap, cross := start-edge, (low+high-lo-hi)/2
 		score := 13*gap*gap + cross*cross
-		if best == from.id || match && !aligned || match == aligned && score < distance {
-			best, aligned, distance = t.id, match, score
+		if best == from.id || match && !aligned || match == aligned &&
+			(exits < bestExits || exits == bestExits && score < distance) {
+			best, aligned, bestExits, distance = t.id, match, exits, score
 		}
 	}
 	return best

@@ -2,6 +2,10 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## Vertical D-pad navigation, 2026-12-26
+
+Linux amd64, Ryzen 7 9800X3D, Go 1.27.5, median of three runs with `go test . -run '^$' -bench 'HomeRowNavigation|GridFocus' -benchmem -count 3 -benchtime 500ms` (baseline filters run separately). `HomeRowNavigation` simulates Down then Up between the middle two of four ten-item rows under tabs, three warm 400×300 layouts per direction. Before → after: 49.02 → 48.30 µs per pair, 41,472 B and 216 allocations. GridFocusEntry and GridFocusVisible stayed near 6.7 µs, 12,680 B and 64 allocations each. No measurable regression. Vertical navigation checks viewport ancestors for aligned candidates; deeply nested layouts were not benchmarked. Excludes image loading, presentation and device latency. TV runs checked correctness only.
+
 ## Horizontal collection controls, 2026-12-26
 
 Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test . -run '^$' -bench '^BenchmarkHorizontalCollection$' -benchmem -benchtime=500ms -count=3`. Medians per warm frame, same [poster workload](#horizontal-collections-2026-12-26) as below. Baseline `291808e`. State and Arrows use Deep with an application-owned `HorizontalScroll`; Arrows also reserves space for two themed buttons, so fewer tiles can fit. Timings include layout and command generation. They exclude cold SVG loading, poster decoding, rasterization, presentation and device input.

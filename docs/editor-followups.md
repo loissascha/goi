@@ -32,6 +32,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Grid scrolling
 
+- [x] 2026-12-26, Android TV (AFTSSS): sent D-pad Up via ADB in installed Localstream from Recent Shows to Continue Movies, then Up again. Focus jumped to Home with the page still scrolled. `TestHorizontalCollectionReturnPastHeader` failed before and passed after the fix on Linux and the TV (headless ARMv7). It checks all four rows and exit to tabs. A rebuilt Localstream and physical remote remain unverified. No application workaround removed.
+
 - [x] 2026-12-26, Linux headless software: click the right arrow twice during a scroll, then the left; move off a hover overlay before draw; click the bottom tile edge with the scrollbar hidden. `TestHorizontalScrollArrows`, `TestHorizontalScrollHover`, `TestHorizontalScrollCommands` and `TestHorizontalScrollToolbar` cover custom icons, disabled ends, focus, clipping, motion, toolbar controls and independent rows. [Warm layout costs](performance.md#horizontal-collection-controls-2026-12-26). Physical device checks of the optional controls remain open. No application workaround removed.
 
 - [x] 2026-12-26, Linux headless and Android TV API 28 ARMv7 headless: stack two horizontal poster rows in a vertical page, navigate to the end and back between rows. `TestHorizontalCollectionStack` and `TestHorizontalCollectionVirtualization` cover focus, activation, nested scrolling and visible callbacks across 100,000 items. Linux also checks touch inertia and reordered IDs. [Device measurements](performance.md#horizontal-collections-2026-12-26) use simulated input. Physical remote and touch feel, displayed frame pacing and Localstream integration remain open. No application workaround removed.
