@@ -263,6 +263,7 @@ adb -e shell input dpad keyevent DPAD_DOWN DPAD_CENTER
 - Directions move spatially, skip disabled controls and reveal scrolled targets. A slider uses its own axis for adjustments. Popups handle their own arrow keys. Holding Select does not repeat activation.
 - In `Tabs` and `TabItems`, Left/Right move the outline between enabled tabs. The underline stays on the active page until you press Select. At either end, another press moves to a neighboring control if available. Up/Down leave the strip without activating a tab. Mouse clicks and keyboard arrows still activate immediately.
 - In a [GridView](widgets/collections.md), arrows move the cursor and reveal the tile. Select activates it. At a grid edge, focus can move to a neighboring control.
+- In a [HorizontalCollection](widgets/collections.md#horizontal-collections), Left/Right scrolls through one row. Up/Down moves to a neighboring row or control. Each row keeps its own cursor.
 - Moving over a text field does not summon the keyboard. Select enters editing. Back dismisses the keyboard or active overlay before stepping through [route history](routing.md#native-input-and-links). At the root, normal fullscreen and close handling resumes. Try `examples/stream`: move down to Frequency, open and dismiss the keyboard, then move down to Gain.
 - On TV the keyboard can preview ordinary single-line fields up to 16 KiB of UTF-8. Passwords and multiline text are excluded. [Fire TV keyboard checks](editor-followups.md#android-prototype) cover single delete, clear, submit and Back.
 

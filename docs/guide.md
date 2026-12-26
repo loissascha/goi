@@ -27,6 +27,7 @@ Start with [frames, state and input](app.md) to build a small app. For individua
 | Edit images and captions | [ImageViewer, pan, zoom and pixel inspection](widgets/image-viewer.md), [GradientEditor, DrawGradient and FontPicker](widgets/studio.md) |
 | Edit and search documents | [TextEditor selection, Find, indentation and TextSpan highlights](widgets/text-area.md#search-and-highlighting), [IME composition and caret positioning](editor.md#composition) |
 | Build a desktop workspace | [Command palette](widgets/workspace.md#command-palette), [toolbar configuration](widgets/workspace.md#configured-toolbar), [collapsible sidebar](widgets/workspace.md#sidebar), [document tabs and unsaved changes](widgets/document-tabs.md), [mixed checkboxes](widgets/checkbox.md#mixed-values) |
+| Show poster rows or a filmstrip | [HorizontalCollection inside a vertical page](widgets/collections.md#horizontal-collections) |
 | Build a file or asset browser | [ListCollection, TreeCollection, GridView, multiple selection and drag-and-drop](widgets/collections.md), [read-only file browser](../examples/files/main.go) |
 | Scroll several lists or grids as one page | [AutoHeight and ScrollArea](widgets/collections.md#scroll-several-collections-together) |
 | Build a responsive poster gallery | [Size each grid row to its tallest cell](widgets/collections.md#automatic-grid-row-heights), [reserve space with ImageRatio](widgets/images.md#size-an-image-by-aspect-ratio), [scrolling benchmarks](performance.md#gridview-row-heights) |

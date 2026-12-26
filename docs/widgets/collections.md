@@ -8,7 +8,7 @@ Try `go run ./examples/files ./examples`. Select a folder, Shift-click another, 
 
 For [large collections](../performance.md#collections-and-caches), flat views access the application's slice directly. `TreeCollection` rebuilds its index of expanded rows each frame, reusing cleared storage. Collapse unused branches to reduce traversal.
 
-`ListCollection`, `GridView` and `TreeCollection` take the same arguments and return `CollectionResult`. For an index into a slice of strings, [ListView](list-view.md) is simpler. [TreeView](tree-view.md) supports single selection with automatic clearing on collapse.
+`ListCollection`, `GridView`, `HorizontalCollection` and `TreeCollection` take the same arguments and return `CollectionResult`. For an index into a slice of strings, [ListView](list-view.md) is simpler. [TreeView](tree-view.md) supports single selection with automatic clearing on collapse.
 
 ```go
 var selected goi.Selection
@@ -55,6 +55,41 @@ ui.ListCollection("files", items, &selected, ui.AvailableHeight(), goi.Collectio
 The callback also supplies `Layout` with the resolved `cell.Item.Icon`.
 Returning nil preserves the original icon. An existing thumbnail skips the
 callback. See [file icons and fallbacks](icons.md#system-and-file-icons).
+
+## Horizontal collections
+
+Use `HorizontalCollection` for a filmstrip or a row of posters. Give each row a stable widget ID and keep its `Selection` across frames. The page scrolls vertically, and each row remembers its own horizontal offset.
+
+```go
+var watchingSelection, recentSelection goi.Selection
+
+func home(ui *goi.UI, watching, recent []goi.CollectionItem) (activated string) {
+    opts := goi.CollectionOptions{
+        CellWidth: 160, ActivateOnSingleClick: true,
+        Layout: func(tile *goi.UI, cell goi.CollectionCell) {
+            tile.ImageRatio(cell.Item.Thumbnail, 2.0/3)
+            tile.Label(cell.Item.Label)
+        },
+    }
+    ui.ScrollArea("home", ui.AvailableHeight(), nil, func(page *goi.UI) {
+        page.Label("Continue watching")
+        a := page.HorizontalCollection("watching", watching, &watchingSelection, 300, opts)
+        page.Label("Recently added")
+        b := page.HorizontalCollection("recent", recent, &recentSelection, 300, opts)
+        activated = a.Activated
+        if b.Activated != "" {
+            activated = b.Activated
+        }
+    })
+    return activated
+}
+```
+
+`CellWidth` defaults to 120 logical units. The positive height includes the horizontal scrollbar when needed. The row never wraps; `AutoHeight`, `AutoRowHeight`, `MinCellWidth` and `Style.RowHeight` do not size these tiles. Omit `Layout` for the default grid tile.
+
+Swipe horizontally, use a trackpad, Shift+wheel or drag the scrollbar. Ordinary wheel motion scrolls the page. Left/Right moves between enabled items; Home/End jumps to either end. D-pad Up/Down moves between rows, and Select activates the cursor. Set `Reveal` to an item ID for one frame to bring it into view without changing selection.
+
+Only visible tiles request icons and layout, including partially visible tiles. For a memory-limited TV, reuse the item slices and look up thumbnails from a bounded cache inside `Layout`. Queue missing images asynchronously and request a redraw when ready. Keeping a decoded `Thumbnail` on every item keeps all those images alive. See [measurements on Android TV](../performance.md#horizontal-collections-2026-12-26).
 
 ## Scroll several collections together
 

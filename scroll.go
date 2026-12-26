@@ -44,7 +44,7 @@ type viewport struct {
 	box, clip            Rect
 	start, offset, limit float32
 	focusReveal          bool // pending grid navigation, superseded when focus moves
-	rowIndex             int  // selected list row, or one-based fixed grid item pending parent reflow
+	rowIndex             int  // list selection, pending grid item, or one-based horizontal cursor hint
 }
 
 func (u *UI) visible(b Rect) Rect {
@@ -355,26 +355,9 @@ func (u *UI) ScrollArea2D(id string, height, contentWidth float32, state *Scroll
 	if len(style) > 0 {
 		v.bar = styled(u.styles().Scrollbar, style).resolve(u.Theme)
 	}
-	x := &viewport{id: id, horizontal: true, box: b, bar: v.bar, disabled: v.disabled}
-	v.xAxis = x
-	if state != nil {
-		x.offset = state.Offset.X
-	}
-	for _, old := range u.input.views {
-		if old.id == id && old.xAxis != nil && (state == nil || state.Offset.X == old.xAxis.start) {
-			u.restoreScroll(x, old.xAxis)
-			break
-		}
-	}
 	// As with ScrollArea, the last measured height supplies the vertical
 	// gutter. Never run application layout twice to settle scrollbar widths.
-	x.box.W = v.contentWidth()
-	x.clip = u.visible(x.box)
-	x.measure(contentWidth)
-	if x.hasScrollbar() {
-		v.box.H -= v.bar.Width
-		v.clip = u.visible(v.box)
-	}
+	x := u.horizontalAxis(v, contentWidth, state)
 	var reveal *Rect
 	if state != nil && state.Reveal != nil {
 		reveal = state.Reveal
@@ -423,6 +406,29 @@ func (u *UI) ScrollArea2D(id string, height, contentWidth float32, state *Scroll
 	}
 	u.scrollbar(v)
 	u.scrollbar(x)
+}
+
+func (u *UI) horizontalAxis(v *viewport, width float32, state *ScrollState) *viewport {
+	x := &viewport{id: v.id, horizontal: true, box: v.box, bar: v.bar, disabled: v.disabled}
+	v.xAxis = x
+	if state != nil {
+		x.offset = state.Offset.X
+	}
+	for _, old := range u.input.views {
+		if old.id == v.id && old.xAxis != nil && (state == nil || state.Offset.X == old.xAxis.start) {
+			u.restoreScroll(x, old.xAxis)
+			x.rowIndex = old.xAxis.rowIndex
+			break
+		}
+	}
+	x.box.W = v.contentWidth()
+	x.clip = u.visible(x.box)
+	x.measure(width)
+	if x.hasScrollbar() {
+		v.box.H -= v.bar.Width
+		v.clip = u.visible(v.box)
+	}
+	return x
 }
 
 // ScrollArea lays out a vertical stack inside a fixed-height viewport.

@@ -35,13 +35,14 @@ func (s *Selection) Set(ids ...string) {
 	}
 }
 
-// CollectionOptions is shared by ListCollection, GridView and TreeCollection.
+// CollectionOptions is shared by ListCollection, GridView, HorizontalCollection and TreeCollection.
 type CollectionOptions struct {
 	ActivateOnSingleClick bool // A plain click or tap activates instead of waiting for a double-click.
 	ToggleOnClick         bool // With Multi, plain clicks toggle one item.
 	Multi                 bool
 	Style                 ListStyle
 	MinCellWidth          float32 // Grid only; default 120. Style.RowHeight sets tile height.
+	CellWidth             float32 // HorizontalCollection only; fixed width, default 120.
 	AutoRowHeight         bool    // Grid only: size each row to its tallest cell. RowHeight is an initial estimate.
 	Indent                float32 // Tree only.
 	Reveal                string  // Scroll to a visible ID. Clear after one frame.
@@ -77,6 +78,7 @@ const (
 	listLayout collectionLayout = iota
 	gridLayout
 	treeLayout
+	horizontalLayout
 )
 
 // ListCollection displays rich rows with stable selection and item events.
@@ -92,6 +94,15 @@ func (u *UI) ListCollection(id string, items []CollectionItem, s *Selection, hei
 // with both fixed row heights and [CollectionOptions.AutoRowHeight].
 func (u *UI) GridView(id string, items []CollectionItem, s *Selection, height float32, options ...CollectionOptions) CollectionResult {
 	return u.collection(id, items, s, height, gridLayout, option(options))
+}
+
+// HorizontalCollection displays a single scrolling row of fixed-width tiles.
+// Height includes the scrollbar when needed. Use a positive height and
+// CollectionOptions.CellWidth to size tiles. Focus and selection match GridView.
+func (u *UI) HorizontalCollection(id string, items []CollectionItem, s *Selection, height float32, options ...CollectionOptions) CollectionResult {
+	o := option(options)
+	o.CellWidth = positive(o.CellWidth, 120)
+	return u.collection(id, items, s, max(0, height), horizontalLayout, o)
 }
 
 // TreeCollection displays expanded descendants. Click a disclosure marker
@@ -282,13 +293,32 @@ func (r collectionRows) search(v *viewport, text string, from int, now time.Time
 	return -1
 }
 
+// A horizontal row can be very long. Check the last cursor and the visible
+// tiles before scanning for an arbitrary ID. Always validate after a reorder.
+func (r collectionRows) eventIndex(id string, x *viewport, width float32) int {
+	if x != nil && id != "" && width > 0 {
+		if j := x.rowIndex - 1; j >= 0 && j < r.len() && r.at(j).item.ID == id {
+			return j
+		}
+		end := min(r.len(), int((x.offset+x.box.W)/width)+1)
+		for j := int(x.offset / width); j < end; j++ {
+			if r.at(j).item.ID == id {
+				x.rowIndex = j + 1
+				return j
+			}
+		}
+	}
+	return r.index(id)
+}
+
 func (r *collectionRows) events(i *input, events []action, v *viewport, layout collectionLayout, cols int, h float32, s *Selection, o CollectionOptions) CollectionResult {
 	var result CollectionResult
 	reveal := o.Reveal
 	focused := i.focus == v.id
 	entry := -1
-	if layout == gridLayout && i.gridFocus == v.id && focused {
-		entry = r.index(s.Cursor)
+	grid := layout == gridLayout || layout == horizontalLayout
+	if grid && i.gridFocus == v.id && focused {
+		entry = r.eventIndex(s.Cursor, v.xAxis, o.CellWidth)
 		if entry < 0 || r.at(entry).item.Disabled {
 			entry = r.next(-1, cols, keyHome)
 			// Merely enabling remote mode should leave the first
@@ -350,9 +380,9 @@ func (r *collectionRows) events(i *input, events []action, v *viewport, layout c
 				}
 				continue
 			}
-			j = r.index(e.item)
+			j = r.eventIndex(e.item, v.xAxis, o.CellWidth)
 		} else {
-			j = r.index(s.Cursor)
+			j = r.eventIndex(s.Cursor, v.xAxis, o.CellWidth)
 		}
 		if j >= 0 {
 			row := r.at(j)
@@ -429,14 +459,17 @@ func (r *collectionRows) events(i *input, events []action, v *viewport, layout c
 				mods |= ModShortcut
 			}
 			r.choose(s, j, o.Multi, mods, true)
+			if layout == horizontalLayout {
+				v.xAxis.rowIndex = j + 1
+			}
 			reveal = s.Cursor
 		}
 	}
 	j := entry
 	if reveal != "" {
-		j = r.index(reveal)
+		j = r.eventIndex(reveal, v.xAxis, o.CellWidth)
 	}
-	if j >= 0 && layout == gridLayout {
+	if j >= 0 && grid {
 		v.focusReveal = focused && (reveal == "" || reveal != o.Reveal)
 		if v.grid != nil {
 			v.grid.reveal = j
@@ -447,11 +480,15 @@ func (r *collectionRows) events(i *input, events []action, v *viewport, layout c
 		}
 	} else if j >= 0 {
 		v.reveal(float32(j/cols)*h, h)
-	} else if layout == gridLayout && v.grid == nil && v.rowIndex > 0 && v.rowIndex <= r.len() {
+	} else if grid && v.grid == nil && v.rowIndex > 0 && v.rowIndex <= r.len() {
 		// The parent's new scrollbar may have changed the column count.
 		v.revealGridRow(float32((v.rowIndex-1)/cols)*h, h)
 	} else {
 		v.rowIndex = 0
+	}
+	if layout == horizontalLayout && v.rowIndex > 0 {
+		v.xAxis.rowIndex = v.rowIndex
+		v.xAxis.reveal(float32(v.rowIndex-1)*o.CellWidth, o.CellWidth)
 	}
 	result.Changed = compare && !slices.Equal(before, s.IDs)
 	return result

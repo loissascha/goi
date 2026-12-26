@@ -1,5 +1,7 @@
 package goi
 
+import "fmt"
+
 func (u *UI) clipCollection(v *viewport) {
 	// A root stack has no viewport, but still scrolls with the window.
 	v.clip = intersectRect(Rect{W: u.windowWidth, H: u.Height}, u.visible(v.box))
@@ -21,7 +23,7 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 		r.flatten()
 	}
 	style := styled(u.styles().List, []ListStyle{o.Style})
-	grid := layout == gridLayout
+	grid := layout == gridLayout || layout == horizontalLayout
 	if grid {
 		style.RowHeight = positive(style.RowHeight, 112)
 	}
@@ -30,7 +32,15 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 	v := u.beginView(id, box, nil)
 	v.autoHeight = height == AutoHeight
 	cols := 1
-	if grid && o.AutoRowHeight {
+	if layout == horizontalLayout {
+		cols = max(1, r.len())
+		v.measure(box.H)
+		x := u.horizontalAxis(v, float32(r.len())*o.CellWidth, nil)
+		u.clipCollection(v)
+		x.clip = intersectRect(Rect{W: u.windowWidth, H: u.Height}, x.clip)
+		h = v.box.H
+		paint.RowHeight = h
+	} else if grid && o.AutoRowHeight {
 		u.initGridHeights(v, r.len(), positive(o.MinCellWidth, 120), h)
 		cols = v.grid.cols
 	} else if grid {
@@ -42,7 +52,7 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 			cols = max(1, int((box.W-v.bar.Width)/minWidth))
 		}
 	}
-	if v.grid == nil {
+	if v.grid == nil && layout != horizontalLayout {
 		v.measure(float32((r.len()+cols-1)/cols) * h)
 	}
 	if v.autoHeight {
@@ -105,6 +115,9 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 		u.RequestRedraw()
 	}
 	u.scrollbar(v)
+	if v.xAxis != nil {
+		u.scrollbar(v.xAxis)
+	}
 	if !u.disabled {
 		body.collectionIndicator(v, r, hits)
 		// Retain storage only, never pointers into the application's tree.
@@ -123,7 +136,22 @@ func (u *UI) fixedCollection(r collectionRows, hits *collectionHits, s *Selectio
 	box, id, local, grid, h := v.box, v.id, hits.local, hits.grid, paint.RowHeight
 	width := v.contentWidth() / float32(cols)
 	indent := positive(o.Indent, 18)
-	for j := v.firstVisibleRow(h) * cols; j < r.len(); j++ {
+	if v.clip.W <= 0 || v.clip.H <= 0 {
+		return
+	}
+	first, end := 0, r.len()
+	if x := v.xAxis; x != nil {
+		width = o.CellWidth
+		box.X -= x.offset
+		first = max(0, int((v.clip.X-box.X)/width))
+		end = min(end, int((v.clip.X+v.clip.W-box.X)/width)+1)
+		if end > first {
+			hits.cells = make([]itemHit, 0, end-first)
+		}
+	} else {
+		first = v.firstVisibleRow(h) * cols
+	}
+	for j := first; j < end; j++ {
 		y := box.Y + float32(j/cols)*h - v.offset
 		if y >= v.clip.Y+v.clip.H {
 			break
@@ -162,11 +190,17 @@ func (u *UI) fixedCollection(r collectionRows, hits *collectionHits, s *Selectio
 		if o.Layout != nil {
 			clip := &viewport{box: content, clip: body.visible(content), parent: v}
 			if clip.clip.W > 0 && clip.clip.H > 0 {
+				if it.ID == "" {
+					u.check(fmt.Errorf("goi: empty scope key"))
+					continue
+				}
 				child := body.child(content.X, content.Y, content.W, content.Y+content.H, clip)
 				child.disabled = body.disabled || it.Disabled
-				child.Scope(local, func(group *UI) {
-					group.Scope(it.ID, func(item *UI) { o.Layout(item, cell) })
-				})
+				// The child already isolates layout and theme, as in autoGridRow.
+				child.scope += scopeKey(local) + scopeKey(it.ID)
+				o.Layout(&child, cell)
+				child.finishColumns()
+				child.finished = true
 			}
 		} else {
 			body.drawCollectionItem(cell, grid, align)

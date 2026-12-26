@@ -2,6 +2,23 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## Horizontal collections, 2026-12-26
+
+Go 1.27.5. Medians of three warm runs, 960×540 logical units, 150×280 tiles, placeholder 2:3 images and labels. Short scrolls a 20-item row; Deep scrolls the last 10% of 100,000 items. Both advance 37 units per frame. Remote alternates simulated D-pad Left/Right at the end of 100,000 items. Stacked scrolls the first of four labeled rows sharing the same large slice in a 500-unit vertical viewport. Includes layout and command generation. Excludes fixture construction, cold loads, image I/O, decoding, rasterization, presentation and physical input latency.
+
+| Workload | Linux initial → optimized µs | Linux bytes / allocs before → after | Android TV µs | TV bytes / allocs |
+|---|---:|---:|---:|---:|
+| Short | 5.253 → 4.328 | 9898 / 54 → 7008 / 30 | 143.086 | 5501 / 37 |
+| Deep | 6.427 → 5.198 | 9883 / 54 → 6994 / 30 | 182.247 | 5489 / 37 |
+| Remote | 555.641 → 7.464 | 10549 / 71 → 7616 / 47 | 333.570 | 5948 / 53 |
+| Stacked | 10.381 → 8.758 | 20527 / 114 → 15215 / 69 | 290.207 | 11796 / 78 |
+
+Linux amd64, Ryzen 7 9800X3D: `go test . -run '^$' -bench '^BenchmarkHorizontalCollection$' -benchmem -benchtime=500ms -count=3`. The baseline is the first working horizontal implementation. A combined benchmark run overlapped Android compilation during Stacked (10.3–22.3 µs); repeating separately gave 8.71–8.84 µs. Existing controls, `-bench '^BenchmarkCollectionScroll$'` before and `-bench '^Benchmark(HorizontalCollection|CollectionScroll)$'` after, same flags: GridFixed 7.812 → 6.577 µs and 15395 / 85 → 11237 / 49 bytes / allocations, GridAuto 7.394 → 7.444 µs with 14857 / 78 unchanged, Stacked grids 6.899 → 6.881 µs with 16029 / 86 unchanged.
+
+Physical Android TV, API 28, ARMv7, four logical CPUs, about 901 MiB RAM. Optimized build only. Cross-compile with `GOOS=android GOARCH=arm GOARM=7 CGO_ENABLED=1 CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi24-clang" go test -c -o row.test .` (NDK 30.0.15729638). In a temporary device directory run `GOMEMLIMIT=48MiB ./row.test -test.run=^TestHorizontalCollection -test.bench=^BenchmarkHorizontalCollection -test.benchmem -test.benchtime=300ms -test.count=3`. The Go memory limit is a soft target. Bytes per frame measure allocation traffic, not peak resident memory.
+
+Horizontal layout jumps to the first visible tile and reserves hit geometry for that range. Fixed collections now scope the isolated child directly, as measured grids do. A validated cursor hint avoids two full ID scans per repeated D-pad move. No per-catalog index or thumbnail cache. Arbitrary ID reveals, reordering, type-ahead, disabled runs and multi-selection operations can still require linear work. Each declared row retains viewport and focus state even offscreen; hidden rows skip tile callbacks. Applications own the input slices and decoded images.
+
 ## Grid focus entry, 2026-12-26
 
 Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test . -run '^$' -bench 'GridFocus|CollectionScroll/(Stacked|ParentVariable)$' -benchmem -benchtime=500ms -count=3`. Medians per warm layout and command generation frame. Baseline used `-overlay` to run the new benchmarks against the five original Go files at `a0bb836`. No cold loads, image I/O, rasterization, presentation or physical remote input.
