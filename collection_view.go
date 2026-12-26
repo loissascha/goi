@@ -32,12 +32,10 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 	v := u.beginView(id, box, nil)
 	v.autoHeight = height == AutoHeight
 	cols := 1
+	var arrowSize float32
 	if layout == horizontalLayout {
 		cols = max(1, r.len())
-		v.measure(box.H)
-		x := u.horizontalAxis(v, float32(r.len())*o.CellWidth, nil)
-		u.clipCollection(v)
-		x.clip = intersectRect(Rect{W: u.windowWidth, H: u.Height}, x.clip)
+		arrowSize = u.horizontalRow(v, local, r.len(), &o)
 		h = v.box.H
 		paint.RowHeight = h
 	} else if grid && o.AutoRowHeight {
@@ -60,7 +58,11 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 		u.y += box.H
 		u.clipCollection(v)
 	}
-	if _, ok := u.registerControl(id, box, false); !ok {
+	control := box
+	if arrowSize > 0 {
+		control = v.box
+	}
+	if _, ok := u.registerControl(id, control, false); !ok {
 		u.views = u.views[:len(u.views)-1]
 		return CollectionResult{}
 	}
@@ -117,6 +119,17 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 	u.scrollbar(v)
 	if v.xAxis != nil {
 		u.scrollbar(v.xAxis)
+		if o.Scroll != nil {
+			previous := *o.Scroll
+			o.Scroll.update(v, r.len(), o.CellWidth)
+			// Earlier controls (e.g. a header toolbar) read last frame's state.
+			if previous != *o.Scroll && !v.xAxis.wheelMotion.active() {
+				u.RequestRedraw()
+			}
+		}
+		if arrowSize > 0 {
+			u.drawScrollArrows(v, local, arrowSize, &o)
+		}
 	}
 	if !u.disabled {
 		body.collectionIndicator(v, r, hits)

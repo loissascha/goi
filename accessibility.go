@@ -4,7 +4,7 @@ package goi
 // dialogs and popovers. Applications own these preferences.
 type AccessibilityOptions struct {
 	AlwaysShowFocus bool // Also outline controls focused with the pointer.
-	ReducedMotion   bool // Keep activity indicators still.
+	ReducedMotion   bool // Keep activity indicators still and skip horizontal collection command animations.
 }
 
 // SetAccessibility sets the current frame's preferences. Call before layout.

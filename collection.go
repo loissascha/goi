@@ -41,12 +41,15 @@ type CollectionOptions struct {
 	ToggleOnClick         bool // With Multi, plain clicks toggle one item.
 	Multi                 bool
 	Style                 ListStyle
-	MinCellWidth          float32 // Grid only; default 120. Style.RowHeight sets tile height.
-	CellWidth             float32 // HorizontalCollection only; fixed width, default 120.
-	AutoRowHeight         bool    // Grid only: size each row to its tallest cell. RowHeight is an initial estimate.
-	Indent                float32 // Tree only.
-	Reveal                string  // Scroll to a visible ID. Clear after one frame.
-	DragGroup, DropGroup  string  // Nonempty matching groups enable in-window drops.
+	MinCellWidth          float32           // Grid only; default 120. Style.RowHeight sets tile height.
+	CellWidth             float32           // HorizontalCollection only; fixed width, default 120.
+	Scroll                *HorizontalScroll // HorizontalCollection only; optional position and commands.
+	Arrows                *ScrollArrows     // HorizontalCollection only; nil hides both buttons.
+	HideScrollbar         bool              // HorizontalCollection only; reclaim the scrollbar's height.
+	AutoRowHeight         bool              // Grid only: size each row to its tallest cell. RowHeight is an initial estimate.
+	Indent                float32           // Tree only.
+	Reveal                string            // Scroll to a visible ID. Clear after one frame.
+	DragGroup, DropGroup  string            // Nonempty matching groups enable in-window drops.
 	// Icon supplies a display icon for visible rows only. Keep the callback
 	// nonblocking; nil preserves the item's own icon.
 	Icon func(CollectionItem) *Icon

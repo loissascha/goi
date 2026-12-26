@@ -50,6 +50,7 @@ type target struct {
 	rangeSlider   bool
 	collection    *collectionHits
 	skipTab       bool
+	scrollArrow   bool
 	numeric       bool
 	canvas        CanvasOptions
 	custom        bool
@@ -232,13 +233,15 @@ func (i *input) pointerButton(x, y float32, down, word bool) {
 		i.dismissOutside = true
 		return
 	}
+	t := i.targetAt(x, y)
+	arrow := t != nil && t.scrollArrow
 	if down {
 		i.scrollDrag = ""
 		// Keep the pressed item under the pointer until the click is handled.
 		for _, v := range i.views {
 			if contains(v.clip, x, y) {
 				v.wheelMotion = wheelMotion{}
-				if v.xAxis != nil {
+				if v.xAxis != nil && !arrow {
 					v.xAxis.wheelMotion = wheelMotion{}
 				}
 			}
@@ -272,9 +275,15 @@ func (i *input) pointerButton(x, y float32, down, word bool) {
 		i.scrollDrag = ""
 		return
 	}
-	id := i.hit(x, y)
+	id := ""
+	if t != nil {
+		id = t.id
+	}
 	if down {
-		i.capture, i.focus = id, id
+		i.capture = id
+		if !arrow {
+			i.focus = id
+		}
 		i.pressX, i.pressY = x, y
 		i.startItemDrag(id, x, y)
 		i.transition(id, LeftButton, true)

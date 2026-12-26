@@ -91,6 +91,47 @@ Swipe horizontally, use a trackpad, Shift+wheel or drag the scrollbar. Ordinary 
 
 Only visible tiles request icons and layout, including partially visible tiles. For a memory-limited TV, reuse the item slices and look up thumbnails from a bounded cache inside `Layout`. Queue missing images asynchronously and request a redraw when ready. Keeping a decoded `Thumbnail` on every item keeps all those images alive. See [measurements on Android TV](../performance.md#horizontal-collections-2026-12-26).
 
+### Scroll arrows and custom controls
+
+Set `Arrows: &goi.ScrollArrows{}` for a pair of themed buttons. They appear only when the row overflows. Each click moves one tile without selecting it. The buttons reserve space at the sides, disable at the ends and add no Tab or D-pad stops. `HideScrollbar` independently removes the track and gives its height back to the tiles.
+
+```go
+ui.HorizontalCollection("movies", movies, &selection, 280, goi.CollectionOptions{
+    CellWidth: 160, HideScrollbar: true,
+    Arrows: &goi.ScrollArrows{
+        OnHover: true, Step: 320,
+        LeftIcon: previousIcon, RightIcon: nextIcon,
+        Style: goi.ButtonStyle{Height: 40, Radius: 20},
+    },
+})
+```
+
+`OnHover` overlays the available directions while the pointer is over the row. Use the side buttons for touch screens. Omit either `*goi.Icon` to use the built-in chevron. Load custom icons once outside the frame.
+
+For buttons elsewhere on the page, keep one `HorizontalScroll` per row. Queue commands before declaring the collection:
+
+```go
+var scroll goi.HorizontalScroll
+var selection goi.Selection
+
+func recent(ui *goi.UI, movies []goi.CollectionItem) {
+    switch ui.Toolbar([]goi.Tool{
+        {ID: "previous", Label: "Previous", Disabled: !scroll.CanScrollLeft()},
+        {ID: "next", Label: "Next", Disabled: !scroll.CanScrollRight()},
+    }) {
+    case "previous":
+        scroll.ScrollBy(-320)
+    case "next":
+        scroll.ScrollBy(320)
+    }
+    ui.HorizontalCollection("recent", movies, &selection, 280, goi.CollectionOptions{
+        Scroll: &scroll, CellWidth: 160, HideScrollbar: true,
+    })
+}
+```
+
+`ScrollBy` adds a relative distance. `ScrollTo` replaces queued movement with an absolute destination. Both use logical units and the wheel animation, or move immediately with `ReducedMotion`. `JumpTo` always moves immediately. Layout clamps the destination and applies item `Reveal` or keyboard navigation last. After layout, `Offset` and `MaxOffset` report the current position and limit. `movies[scroll.First:scroll.End]` includes partially visible items and is empty for a clipped-out row. Controls above the row see the preceding frame's values.
+
 ## Scroll several collections together
 
 Pass `goi.AutoHeight` (`-1`) as the height of `GridView`, `ListCollection` or `TreeCollection` to fit all rows. The window or enclosing `ScrollArea` handles scrolling. For example, two grids can share a page:

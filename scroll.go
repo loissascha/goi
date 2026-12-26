@@ -44,7 +44,8 @@ type viewport struct {
 	box, clip            Rect
 	start, offset, limit float32
 	focusReveal          bool // pending grid navigation, superseded when focus moves
-	rowIndex             int  // list selection, pending grid item, or one-based horizontal cursor hint
+	hideScrollbar        bool
+	rowIndex             int // list selection, pending grid item, or one-based horizontal cursor hint
 }
 
 func (u *UI) visible(b Rect) Rect {
@@ -302,7 +303,7 @@ func (v *viewport) hasScrollbar() bool {
 
 func (v *viewport) showScrollbar(overflow bool) bool {
 	if v.horizontal {
-		return overflow && v.box.H >= v.bar.Width
+		return !v.hideScrollbar && overflow && v.box.H >= v.bar.Width
 	}
 	return overflow && v.box.W >= v.bar.Width
 }
@@ -347,8 +348,9 @@ func (u *UI) ScrollArea2D(id string, height, contentWidth float32, state *Scroll
 	if !u.reserve(id) {
 		return
 	}
-	var y *float32
+	var horizontal, y *float32
 	if state != nil {
+		horizontal = &state.Offset.X
 		y = &state.Offset.Y
 	}
 	v := u.beginView(id, b, y)
@@ -357,7 +359,7 @@ func (u *UI) ScrollArea2D(id string, height, contentWidth float32, state *Scroll
 	}
 	// As with ScrollArea, the last measured height supplies the vertical
 	// gutter. Never run application layout twice to settle scrollbar widths.
-	x := u.horizontalAxis(v, contentWidth, state)
+	x := u.horizontalAxis(v, contentWidth, horizontal, false)
 	var reveal *Rect
 	if state != nil && state.Reveal != nil {
 		reveal = state.Reveal
@@ -408,14 +410,14 @@ func (u *UI) ScrollArea2D(id string, height, contentWidth float32, state *Scroll
 	u.scrollbar(x)
 }
 
-func (u *UI) horizontalAxis(v *viewport, width float32, state *ScrollState) *viewport {
-	x := &viewport{id: v.id, horizontal: true, box: v.box, bar: v.bar, disabled: v.disabled}
+func (u *UI) horizontalAxis(v *viewport, width float32, offset *float32, hideBar bool) *viewport {
+	x := &viewport{id: v.id, horizontal: true, box: v.box, bar: v.bar, disabled: v.disabled, hideScrollbar: hideBar}
 	v.xAxis = x
-	if state != nil {
-		x.offset = state.Offset.X
+	if offset != nil {
+		x.offset = max(0, *offset)
 	}
 	for _, old := range u.input.views {
-		if old.id == v.id && old.xAxis != nil && (state == nil || state.Offset.X == old.xAxis.start) {
+		if old.id == v.id && old.xAxis != nil && (offset == nil || *offset == old.xAxis.start) {
 			u.restoreScroll(x, old.xAxis)
 			x.rowIndex = old.xAxis.rowIndex
 			break

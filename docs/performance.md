@@ -2,6 +2,21 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## Horizontal collection controls, 2026-12-26
+
+Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test . -run '^$' -bench '^BenchmarkHorizontalCollection$' -benchmem -benchtime=500ms -count=3`. Medians per warm frame, same [poster workload](#horizontal-collections-2026-12-26) as below. Baseline `291808e`. State and Arrows use Deep with an application-owned `HorizontalScroll`; Arrows also reserves space for two themed buttons, so fewer tiles can fit. Timings include layout and command generation. They exclude cold SVG loading, poster decoding, rasterization, presentation and device input.
+
+| Workload | Before → after µs | Before → after bytes / allocations |
+|---|---:|---:|
+| Short | 4.388 → 4.413 | 7008 / 30 → 7008 / 30 |
+| Deep | 5.212 → 5.243 | 6994 / 30 → 6994 / 30 |
+| Remote | 7.452 → 7.570 | 7616 / 47 → 7616 / 46 |
+| Stacked | 8.799 → 8.857 | 15215 / 69 → 15215 / 69 |
+| State | new → 5.285 | new → 6994 / 30 |
+| Arrows | new → 6.166 | new → 7894 / 37 |
+
+The first scrollbar flag placement raised Deep to 7286 B/frame. Using existing padding restored the baseline. State alone adds no measured allocations. The built-in side buttons cost about 0.9 µs and 900 B/frame over State on this desktop. The two default icons are parsed once on demand. No additional per-item storage. The Android TV measurements below predate these optional controls.
+
 ## Horizontal collections, 2026-12-26
 
 Go 1.27.5. Medians of three warm runs, 960×540 logical units, 150×280 tiles, placeholder 2:3 images and labels. Short scrolls a 20-item row; Deep scrolls the last 10% of 100,000 items. Both advance 37 units per frame. Remote alternates simulated D-pad Left/Right at the end of 100,000 items. Stacked scrolls the first of four labeled rows sharing the same large slice in a 500-unit vertical viewport. Includes layout and command generation. Excludes fixture construction, cold loads, image I/O, decoding, rasterization, presentation and physical input latency.

@@ -176,7 +176,7 @@ func TestHorizontalCollectionTouch(t *testing.T) {
 
 func BenchmarkHorizontalCollection(b *testing.B) {
 	all := testItems(100000)
-	for _, name := range []string{"Short", "Deep", "Remote", "Stacked"} {
+	for _, name := range []string{"Short", "Deep", "Remote", "Stacked", "Arrows", "State"} {
 		b.Run(name, func(b *testing.B) {
 			items := all
 			if name == "Short" {
@@ -188,6 +188,12 @@ func BenchmarkHorizontalCollection(b *testing.B) {
 				u.ImageRatio(nil, 2.0/3)
 				u.Label(cell.Item.Label)
 			}}
+			if name == "Arrows" || name == "State" {
+				o.Scroll = &HorizontalScroll{}
+				if name == "Arrows" {
+					o.Arrows = &ScrollArrows{}
+				}
+			}
 			s, _ := widgetFrames(b, func(u *UI) {
 				if name == "Stacked" {
 					u.ScrollArea("page", 500, nil, func(u *UI) {
