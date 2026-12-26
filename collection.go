@@ -86,6 +86,8 @@ func (u *UI) ListCollection(id string, items []CollectionItem, s *Selection, hei
 }
 
 // GridView lays out equal-width tiles, wrapping to fit the available width.
+// Tab and D-pad entry reveal Cursor, initializing it to the first enabled
+// item if needed without changing the selected IDs or range anchor.
 // Pass [AutoHeight] to fit all rows and let the parent scroll. This works
 // with both fixed row heights and [CollectionOptions.AutoRowHeight].
 func (u *UI) GridView(id string, items []CollectionItem, s *Selection, height float32, options ...CollectionOptions) CollectionResult {
@@ -283,6 +285,19 @@ func (r collectionRows) search(v *viewport, text string, from int, now time.Time
 func (r *collectionRows) events(i *input, events []action, v *viewport, layout collectionLayout, cols int, h float32, s *Selection, o CollectionOptions) CollectionResult {
 	var result CollectionResult
 	reveal := o.Reveal
+	focused := i.focus == v.id
+	entry := -1
+	if layout == gridLayout && i.gridFocus == v.id && focused {
+		entry = r.index(s.Cursor)
+		if entry < 0 || r.at(entry).item.Disabled {
+			entry = r.next(-1, cols, keyHome)
+			// Merely enabling remote mode should leave the first
+			// directional press free to enter the grid.
+			if entry >= 0 && !i.gridFocusAutomatic {
+				s.Cursor = r.at(entry).item.ID
+			}
+		}
+	}
 	var before []string
 	// A captured pointer can queue many motions between frames. Ignore
 	// them without copying a potentially large selection.
@@ -417,19 +432,24 @@ func (r *collectionRows) events(i *input, events []action, v *viewport, layout c
 			reveal = s.Cursor
 		}
 	}
-	if j := r.index(reveal); j >= 0 {
+	j := entry
+	if reveal != "" {
+		j = r.index(reveal)
+	}
+	if j >= 0 && layout == gridLayout {
+		v.focusReveal = focused && (reveal == "" || reveal != o.Reveal)
 		if v.grid != nil {
 			v.grid.reveal = j
 			v.grid.revealItem(v)
 		} else {
-			if v.autoHeight && layout == gridLayout {
-				v.rowIndex = j + 1
-			}
-			v.reveal(float32(j/cols)*h, h)
+			v.rowIndex = j + 1
+			v.revealGridRow(float32(j/cols)*h, h)
 		}
-	} else if v.autoHeight && layout == gridLayout && v.grid == nil && v.rowIndex > 0 && v.rowIndex <= r.len() {
+	} else if j >= 0 {
+		v.reveal(float32(j/cols)*h, h)
+	} else if layout == gridLayout && v.grid == nil && v.rowIndex > 0 && v.rowIndex <= r.len() {
 		// The parent's new scrollbar may have changed the column count.
-		v.reveal(float32((v.rowIndex-1)/cols)*h, h)
+		v.revealGridRow(float32((v.rowIndex-1)/cols)*h, h)
 	} else {
 		v.rowIndex = 0
 	}

@@ -223,9 +223,16 @@ func revealParents(b Rect, parent *viewport) (Rect, bool) {
 }
 
 func (s *windowState) revealFocus(height float32) {
+	s.gridFocus, s.gridFocusAutomatic = "", false
 	for _, t := range s.targets {
 		if t.id != s.focus {
 			continue
+		}
+		if t.collection != nil && t.collection.grid {
+			// The last frame only knows visible cells. Resolve the item
+			// before processing queued directions in the next grid layout.
+			s.gridFocus = t.id
+			return
 		}
 		b := t.box
 		if t.parent != nil {
@@ -351,7 +358,8 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 		s.seenIDs = nil
 	}
 	s.targets = u.targets
-	if s.remoteFocus && !u.seen[s.focus] {
+	automaticFocus := s.remoteFocus && !u.seen[s.focus]
+	if automaticFocus {
 		s.focus = nextTabStop(s.targets, "", false)
 		u.focusRequest = s.focus
 	}
@@ -383,6 +391,7 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	// A compositor can allow several input updates before one draw (Wayland).
 	// Consume queued actions only after widgets have seen them, exactly once.
 	clear(s.actions)
+	s.gridFocus, s.gridFocusAutomatic = "", false
 	s.keyEvents = s.keyEvents[:0]
 	s.finishPointers(u.seen)
 	s.shortcuts = s.shortcuts[:0]
@@ -443,8 +452,17 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	}
 	if u.focusRequest != "" && s.focus == u.focusRequest {
 		s.revealFocus(height)
+		if s.gridFocus != "" {
+			// Focus was assigned during layout, possibly after the grid.
+			s.gridFocusAutomatic = automaticFocus
+			Waker{s.redraw}.RequestRedraw()
+		}
 	}
 	for _, v := range s.views {
+		if v.focusReveal && v.id != s.focus {
+			v.clearGridReveal()
+			continue
+		}
 		if v.revealH <= 0 {
 			continue
 		}
@@ -458,11 +476,8 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 			Waker{s.redraw}.RequestRedraw()
 		} else {
 			// List views retain their selection across frames.
-			if v.grid == nil && s.collectionAt(v.id) != nil {
-				v.rowIndex = 0
-			}
-			if v.grid != nil {
-				v.grid.reveal = -1
+			if v.grid != nil || s.collectionAt(v.id) != nil {
+				v.clearGridReveal()
 			}
 		}
 	}

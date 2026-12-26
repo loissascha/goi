@@ -136,6 +136,8 @@ type input struct {
 	targets                       []target
 	actions                       map[string][]action
 	focus, capture                string
+	gridFocus                     string // resolve the cursor against the next layout
+	gridFocusAutomatic            bool
 	x, y                          float32
 	editor                        string
 	selection                     selection
@@ -199,6 +201,7 @@ func (i *input) pointerButton(x, y float32, down, word bool) {
 	i.x, i.y = x, y
 	if down {
 		i.keyboardFocus, i.remoteFocus = false, false
+		i.gridFocus = ""
 		i.tabResume = ""
 	}
 	if m := i.popup; m != nil {

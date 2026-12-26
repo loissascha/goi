@@ -60,7 +60,25 @@ func (g *gridHeights) first(offset float32) int {
 
 func (g *gridHeights) revealItem(v *viewport) {
 	row := g.reveal / g.cols
-	v.reveal(float32(g.top(row)), g.height(row))
+	v.revealGridRow(float32(g.top(row)), g.height(row))
+}
+
+func (v *viewport) clearGridReveal() {
+	v.focusReveal = false
+	v.rowIndex = 0
+	if v.grid != nil {
+		v.grid.reveal = -1
+	}
+}
+
+func (v *viewport) revealGridRow(y, h float32) {
+	v.reveal(y, h)
+	if !v.autoHeight {
+		// After scrolling inside a fixed grid, reveal only the part of
+		// the row that fits in its own viewport to the ancestors.
+		v.revealY = max(0, y-v.offset)
+		v.revealH = min(v.box.H, y+h-v.offset) - v.revealY
+	}
 }
 
 func (u *UI) initGridHeights(v *viewport, count int, minWidth, estimate float32) {
@@ -170,8 +188,9 @@ func (u *UI) autoGrid(items []CollectionItem, hits *collectionHits, s *Selection
 	}
 	if g.reveal >= 0 {
 		g.revealItem(v)
-		if !v.autoHeight && !reflow && v.offset == start {
-			g.reveal = -1
+		if reflow || v.offset != start {
+			// Recompute the parent request after the internal layout settles.
+			v.revealH = 0
 		}
 	}
 	if reflow || v.offset != start {

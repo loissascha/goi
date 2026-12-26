@@ -2,6 +2,19 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## Grid focus entry, 2026-12-26
+
+Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test . -run '^$' -bench 'GridFocus|CollectionScroll/(Stacked|ParentVariable)$' -benchmem -benchtime=500ms -count=3`. Medians per warm layout and command generation frame. Baseline used `-overlay` to run the new benchmarks against the five original Go files at `a0bb836`. No cold loads, image I/O, rasterization, presentation or physical remote input.
+
+| Workload | Before µs | After µs | Before → after bytes / allocations |
+|---|---:|---:|---:|
+| D-pad entry, 960×540, ten 320-unit tiles | 5.208 | 6.779 | 12648 / 63 → 12680 / 64 |
+| Same entry with cursor and visible content held constant | 6.782 | 6.826 | 12680 / 64 → 12680 / 64 |
+| ParentVariable, 100,000 items | 7.844 | 7.850 | 15141 / 79 → 15141 / 79 |
+| Four stacked grids of ten items | 7.000 | 6.889 | 16029 / 86 → 16029 / 86 |
+
+The original entry scrolled the tabs and label offscreen and left the cursor empty. Setting the cursor and restoring offset zero before each draw isolates the cost of showing the same content. Matched times differ by under 1% for entry. An initial viewport field placement added 440 B/frame to ParentVariable; moving the flag into existing padding restored the baseline. Cursor lookup and skipping disabled items can scan the full slice on entry; these timings use the first item. No new per-item cache.
+
 ## Parent-scrolled collections, 2026-12-25
 
 Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test . -run '^$' -bench '^BenchmarkCollectionScroll$' -benchmem -benchtime=500ms -count=3`. Medians per warm frame after three setup draws, 800×680 window, 600-unit viewport, 37-unit scroll steps. Layout and draw command generation with placeholder posters and labels; excludes cold loads, image I/O, decoding, rasterization, presentation and device input.

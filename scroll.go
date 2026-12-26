@@ -43,7 +43,8 @@ type viewport struct {
 	parent               *viewport
 	box, clip            Rect
 	start, offset, limit float32
-	rowIndex             int // selected list row, or one-based fixed grid item pending parent reflow
+	focusReveal          bool // pending grid navigation, superseded when focus moves
+	rowIndex             int  // selected list row, or one-based fixed grid item pending parent reflow
 }
 
 func (u *UI) visible(b Rect) Rect {
@@ -269,7 +270,10 @@ func (u *UI) beginView(id string, b Rect, offset *float32) *viewport {
 		if old.id == id {
 			v.prefix, v.searchAt = old.prefix, old.searchAt
 			v.textLayout = old.textLayout
-			v.rowIndex = old.rowIndex
+			if old.focusReveal && (u.input.focus != id || u.input.gridFocus == id) {
+				old.clearGridReveal()
+			}
+			v.rowIndex, v.focusReveal = old.rowIndex, old.focusReveal
 			v.limit = old.limit
 			if old.box.W == b.W && old.box.H == b.H {
 				v.keepGutter, v.fitHeight = old.keepGutter, old.fitHeight
