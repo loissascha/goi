@@ -29,6 +29,14 @@ Desktop scrolling moves 120 logical pixels per discrete wheel notch over 120 ms.
 
 `Width` includes thumb padding. `Track`, `Thumb`, `HoverThumb`, `Radius`, `Padding` and `MinThumbSize` affect the scrollbar. Set `WidgetStyles.Scrollbar` to share geometry and appearance across lists, trees, tables and text areas.
 
+Use `Hidden` to keep the full content width even when the page starts to overflow. The track has no hit area. Wheel, touch and D-pad scrolling still work. `ScrollArea2D` applies the option to both axes.
+
+```go
+ui.ScrollArea("home", ui.AvailableHeight(), &offset, drawHome, goi.ScrollbarStyle{Hidden: true})
+```
+
+For a shared setting use `WidgetStyles.Scrollbar.Hidden`. Individual widgets also accept `HideScrollbar` on `CollectionOptions`, `ListStyle` (including `TreeStyle.Rows`), `TableStyle` (including `GridOptions.Style` for both axes of `DataGrid`) and `TextAreaOptions`. Hiding a parent scrollbar leaves nested widgets' styles alone.
+
 Clips a vertical stack to `height`. Wheel motion goes to the innermost view first, then its parent at the edge. Drag the thumb or Tab to a control to reveal it. `offset` is a logical distance from the top; pass `nil` for automatic storage while present.
 
 ```go

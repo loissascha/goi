@@ -56,6 +56,7 @@ func (u *UI) TreeView(id string, nodes []TreeNode, selected *string, height floa
 	before := *selected
 	rows := treeRows(nodes)
 	v := u.beginRows(id, b, len(rows), h)
+	v.bar.Hidden = v.bar.Hidden || list.HideScrollbar
 	disabled := func(i int) bool { return rows[i].node.Disabled }
 	markerX := func(depth int) float32 { return b.X + s.CellPadding + float32(depth)*indent }
 	index := -1

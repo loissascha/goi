@@ -87,12 +87,16 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 	b.Y += 4
 	b.H = max(0, b.H-8)
 	v := u.beginView(id, b, nil)
+	v.bar.Hidden = v.bar.Hidden || o.HideScrollbar
 	b = inset(b, s.Padding)
 	b.W = max(0, b.W-max(2, s.CaretWidth))
 	content := b
 	var lines []textLine
 	var numbers []int
 	key := areaLayoutKey{font: face, pixels: face.size, scale: u.scale, width: content.W, height: b.H, lineHeight: h, gap: u.Theme.Gap, gutter: v.bar.Width, padding: s.Padding, noWrap: o.NoWrap, numbered: o.LineNumbers}
+	if v.bar.Hidden {
+		key.gutter = 0
+	}
 	layout := func(text string) {
 		b = content
 		key.text = text
@@ -104,7 +108,7 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 			v.textLayout = c
 			return
 		}
-		extra := v.bar.Width - s.Padding
+		extra := key.gutter - s.Padding
 		count := 1
 		if o.LineNumbers || extra > 0 {
 			count += strings.Count(text, "\n")

@@ -107,6 +107,7 @@ func (u *UI) DataGrid(local string, columns []GridColumn, source GridSource, sel
 		}
 	}
 	v := u.beginView(id, b, nil)
+	v.bar.Hidden = v.bar.Hidden || style.HideScrollbar
 	h := style.RowHeight
 	content := float32(source.Count) * h
 	// Decide gutter sizes before clamping offsets. Measuring against the
@@ -115,7 +116,7 @@ func (u *UI) DataGrid(local string, columns []GridColumn, source GridSource, sel
 	if v.showScrollbar(content > b.H) {
 		available -= v.bar.Width
 	}
-	if width > available && b.H >= v.bar.Width {
+	if !v.bar.Hidden && width > available && b.H >= v.bar.Width {
 		v.box.H -= v.bar.Width
 	}
 	v.measure(content)

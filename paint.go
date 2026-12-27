@@ -22,8 +22,8 @@ const (
 type Paint struct {
 	kind     paintKind
 	from, to Color
-	src      image.Image
 	fit      ImageFit
+	src      image.Image
 }
 
 type paintKind uint8

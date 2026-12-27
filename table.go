@@ -70,6 +70,7 @@ func (u *UI) Table(id string, columns []TableColumn, rows [][]string, selected *
 	body.Y += header.H
 	body.H -= header.H
 	view := u.beginRows(id, body, len(rows), s.RowHeight)
+	view.bar.Hidden = view.bar.Hidden || s.HideScrollbar
 	content := b
 	content.W = view.contentWidth()
 	cloned := false

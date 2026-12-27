@@ -29,6 +29,7 @@ type TextAreaOptions struct {
 	Style               TextFieldStyle
 	ReadOnly            bool
 	NoWrap, LineNumbers bool
+	HideScrollbar       bool
 	MaxLength           int
 	LineHeight          float32
 }

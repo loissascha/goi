@@ -93,7 +93,7 @@ Only visible tiles request icons and layout, including partially visible tiles. 
 
 ### Scroll arrows and custom controls
 
-Set `Arrows: &goi.ScrollArrows{}` for a pair of themed buttons. They appear only when the row overflows. Each click moves one tile without selecting it. The buttons reserve space at the sides, disable at the ends and add no Tab or D-pad stops. `HideScrollbar` independently removes the track and gives its height back to the tiles.
+Set `Arrows: &goi.ScrollArrows{}` for a pair of themed buttons. They appear only when the row overflows. Each click moves one tile without selecting it. The buttons reserve space at the sides, disable at the ends and add no Tab or D-pad stops. `HideScrollbar` independently removes the track and gives its height back to the tiles. On vertical collections the same option gives the rows the full width. For a scrolling parent, set [`ScrollbarStyle.Hidden`](scroll-area.md) on the parent itself.
 
 ```go
 ui.HorizontalCollection("movies", movies, &selection, 280, goi.CollectionOptions{

@@ -30,6 +30,7 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 	paint := style.resolve(u.Theme)
 	h := paint.RowHeight
 	v := u.beginView(id, box, nil)
+	v.bar.Hidden = v.bar.Hidden || o.HideScrollbar || style.HideScrollbar
 	v.autoHeight = height == AutoHeight
 	cols := 1
 	var arrowSize float32

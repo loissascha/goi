@@ -32,6 +32,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Grid scrolling
 
+- [x] 2026-12-27, Linux and Android TV ARMv7 headless: hide a 24-unit scrollbar during a drag, click the reclaimed edge and scroll. `TestHiddenScrollbar` and related tests cover full width, D-pad reveal, nested styles, both axes, lists, trees, grids, tables and text reflow. [Warm layout costs](performance.md#hidden-scrollbars-2026-12-27). No Localstream workaround removed or rebuilt application tested.
+
 - [x] 2026-12-27, Linux and Android TV ARMv7 headless: after returning to the first poster row, Up previously moved to tabs with 46 units of heading still hidden. `TestHorizontalCollectionReturnPastHeader` now checks that Up scrolls to zero before the next Up exits. `TestDpadScrollAreaFooter` checks Down with an application-owned offset. Both failed on Linux before the change and passed on both platforms afterward. Rebuilt Localstream and physical remote unverified. No application workaround removed.
 
 - [x] 2026-12-26, Android TV (AFTSSS): sent D-pad Up via ADB in installed Localstream from Recent Shows to Continue Movies, then Up again. Focus jumped to Home with the page still scrolled. `TestHorizontalCollectionReturnPastHeader` failed before and passed after the fix on Linux and the TV (headless ARMv7). It checks all four rows and exit to tabs. A rebuilt Localstream and physical remote remain unverified. No application workaround removed.

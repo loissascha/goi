@@ -124,7 +124,7 @@ func (u *UI) layoutPanel(id string, p *popupPanel, anchor Rect, w, h, pad float3
 	body.rounded(p.box, u.Theme.Radius, colorOr(u.Theme.Overlay, u.Theme.Background))
 	body.border(p.box, u.Theme.Radius, positive(u.Theme.BorderWidth, 1), u.Theme.borderColor())
 	body.ScrollArea(id+"/panel", max(0, h-2*pad), nil, func(v *UI) {
-		if overflow {
+		if v.view.showScrollbar(overflow) {
 			v.w = max(0, min(v.w, body.w-v.view.bar.Width))
 			v.Width = v.w
 		}

@@ -7,6 +7,7 @@ type ScrollbarStyle struct {
 	Track                                Paint
 	Thumb, HoverThumb                    Color
 	Width, Padding, Radius, MinThumbSize float32
+	Hidden                               bool // Omit track, hit area and gutter while retaining scrolling on both axes.
 }
 
 func (u *UI) scrollbarStyle() ScrollbarStyle {
@@ -44,8 +45,7 @@ type viewport struct {
 	box, clip            Rect
 	start, offset, limit float32
 	focusReveal          bool // pending grid navigation, superseded when focus moves
-	hideScrollbar        bool
-	rowIndex             int // list selection, pending grid item, or one-based horizontal cursor hint
+	rowIndex             int  // list selection, pending grid item, or one-based horizontal cursor hint
 }
 
 func (u *UI) visible(b Rect) Rect {
@@ -302,10 +302,13 @@ func (v *viewport) hasScrollbar() bool {
 }
 
 func (v *viewport) showScrollbar(overflow bool) bool {
-	if v.horizontal {
-		return !v.hideScrollbar && overflow && v.box.H >= v.bar.Width
+	if v.bar.Hidden || !overflow {
+		return false
 	}
-	return overflow && v.box.W >= v.bar.Width
+	if v.horizontal {
+		return v.box.H >= v.bar.Width
+	}
+	return v.box.W >= v.bar.Width
 }
 
 func (v *viewport) contentWidth() float32 {
@@ -321,6 +324,9 @@ func (u *UI) scrollbar(v *viewport) {
 		u.RequestRedraw()
 	}
 	if !v.hasScrollbar() {
+		if u.input.scrollDrag == v.id && u.input.scrollX == v.horizontal {
+			u.input.scrollDrag = ""
+		}
 		return
 	}
 	u.paintBox(v.track(), v.bar.Track, v.bar.Radius)
@@ -359,7 +365,7 @@ func (u *UI) ScrollArea2D(id string, height, contentWidth float32, state *Scroll
 	}
 	// As with ScrollArea, the last measured height supplies the vertical
 	// gutter. Never run application layout twice to settle scrollbar widths.
-	x := u.horizontalAxis(v, contentWidth, horizontal, false)
+	x := u.horizontalAxis(v, contentWidth, horizontal)
 	var reveal *Rect
 	if state != nil && state.Reveal != nil {
 		reveal = state.Reveal
@@ -410,8 +416,8 @@ func (u *UI) ScrollArea2D(id string, height, contentWidth float32, state *Scroll
 	u.scrollbar(x)
 }
 
-func (u *UI) horizontalAxis(v *viewport, width float32, offset *float32, hideBar bool) *viewport {
-	x := &viewport{id: v.id, horizontal: true, box: v.box, bar: v.bar, disabled: v.disabled, hideScrollbar: hideBar}
+func (u *UI) horizontalAxis(v *viewport, width float32, offset *float32) *viewport {
+	x := &viewport{id: v.id, horizontal: true, box: v.box, bar: v.bar, disabled: v.disabled}
 	v.xAxis = x
 	if offset != nil {
 		x.offset = max(0, *offset)

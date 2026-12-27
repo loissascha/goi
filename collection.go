@@ -45,7 +45,7 @@ type CollectionOptions struct {
 	CellWidth             float32           // HorizontalCollection only; fixed width, default 120.
 	Scroll                *HorizontalScroll // HorizontalCollection only; optional position and commands.
 	Arrows                *ScrollArrows     // HorizontalCollection only; nil hides both buttons.
-	HideScrollbar         bool              // HorizontalCollection only; reclaim the scrollbar's height.
+	HideScrollbar         bool              // Omit the scrollbar and reclaim its width or height.
 	AutoRowHeight         bool              // Grid only: size each row to its tallest cell. RowHeight is an initial estimate.
 	Indent                float32           // Tree only.
 	Reveal                string            // Scroll to a visible ID. Clear after one frame.

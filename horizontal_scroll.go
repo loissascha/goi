@@ -86,7 +86,7 @@ func (u *UI) horizontalRow(v *viewport, local string, count int, o *CollectionOp
 	if o.Scroll != nil {
 		offset = &o.Scroll.Offset
 	}
-	x := u.horizontalAxis(v, width, offset, o.HideScrollbar)
+	x := u.horizontalAxis(v, width, offset)
 	u.clipCollection(v)
 	x.clip = intersectRect(Rect{W: u.windowWidth, H: u.Height}, x.clip)
 	if s := o.Scroll; s != nil && (s.absolute || s.distance != 0) {

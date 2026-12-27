@@ -11,6 +11,7 @@ type ListStyle struct {
 	AlternateBackground, HoverBackground, SelectionBackground Paint
 	SelectionText, SelectionIndicator, RowSeparator           Color
 	HideSelectionIndicator                                    bool
+	HideScrollbar                                             bool
 	RowHeight, Padding, SeparatorWidth                        float32
 	Align                                                     TextAlign
 }
@@ -61,6 +62,7 @@ func (u *UI) list(id string, count int, item func(int) ListItem, selected *int, 
 	b := u.next(max(0, height))
 	events := u.listSurface(id, b, o.FocusIndicator)
 	v := u.beginRows(id, b, count, s.RowHeight)
+	v.bar.Hidden = v.bar.Hidden || o.HideScrollbar
 	if auto {
 		v.autoHeight = true
 		u.clipCollection(v)

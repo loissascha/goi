@@ -18,6 +18,7 @@ type TableStyle struct {
 	SelectionText          Color // Defaults to Theme.OnSelection, then Theme.Text.
 	SelectionIndicator     Color // Defaults to Theme.Accent.
 	HideSelectionIndicator bool
+	HideScrollbar          bool // Both axes for DataGrid.
 
 	RowSeparator, ColumnSeparator Color
 	SeparatorWidth                float32 // Defaults to 1 logical unit.

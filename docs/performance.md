@@ -2,6 +2,12 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## Hidden scrollbars, 2026-12-27
+
+Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test . -run '^$' -bench 'HomeRowNavigation|^BenchmarkCollectionScroll$' -benchmem -count 3 -benchtime 500ms`, medians before → after. Warm navigation between four ten-item rows: 49.24 → 49.03 µs per pair, 41,472 → 41,088 B, 216 allocations. The first implementation increased that to 43,200 B; grouping the small fields of `Paint` before its image interface removed padding and kept viewports within the previous allocation class. At 100,000 items DataGrid took 42.29 → 40.52 µs, 8,522 → 8,489 B, 57 allocations. GridAuto initially rose from 7.43 to 8.47 µs; repeating with `-bench 'ScrollAreaGutter|^BenchmarkCollectionScroll$/^GridAuto$'` gave 7.46 µs, 14,809 B, 78 allocations. No sustained slowdown observed.
+
+The new ScrollAreaGutter benchmark compares visible and hidden bars in the updated build (no prior hidden option). Four labels and spacers in a 200-unit viewport, 400×300 window: 1.42 vs 1.09 µs per warm frame, both 1,864 B and six allocations. Simulated offsets; excludes cold loads, rasterization, presentation and hardware input. TV tests checked behavior only.
+
 ## Vertical D-pad navigation, 2026-12-26
 
 Linux amd64, Ryzen 7 9800X3D, Go 1.27.5, median of three runs with `go test . -run '^$' -bench 'HomeRowNavigation|GridFocus' -benchmem -count 3 -benchtime 500ms` (baseline filters run separately). `HomeRowNavigation` simulates Down then Up between the middle two of four ten-item rows under tabs, three warm 400×300 layouts per direction. Before → after: 49.02 → 48.30 µs per pair, 41,472 B and 216 allocations. GridFocusEntry and GridFocusVisible stayed near 6.7 µs, 12,680 B and 64 allocations each. No measurable regression. Vertical navigation checks viewport ancestors for aligned candidates; deeply nested layouts were not benchmarked. Excludes image loading, presentation and device latency. TV runs checked correctness only.
