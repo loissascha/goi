@@ -482,11 +482,16 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 		}
 	}
 	s.lastFocus = s.focus
+	adjustable := false
 	for _, target := range s.targets {
 		if target.id == s.focus {
 			editing = target.edit
+			adjustable = target.remoteAdjust
 			break
 		}
+	}
+	if edit := s.remoteSlider; edit != nil && (!adjustable || s.focus != edit.id) {
+		s.remoteSlider = nil
 	}
 	if !editing || s.preeditID != s.focus {
 		s.clearComposition()

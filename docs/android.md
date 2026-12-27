@@ -260,7 +260,8 @@ adb -e shell input dpad keyevent DPAD_DOWN DPAD_CENTER
 ```
 
 - On TV, use `ui.Focus` for a specific initial control or let Goi select the first enabled tab stop. On phones, the first D-pad direction establishes focus if none exists.
-- Directions move spatially, skip disabled controls and reveal scrolled targets. A slider uses its own axis for adjustments. Popups handle their own arrow keys. Holding Select does not repeat activation.
+- Directions move spatially, skip disabled controls and reveal scrolled targets. Popups handle their own arrow keys. Holding Select does not repeat activation.
+- You can navigate past a [slider](widgets/slider.md) in any direction. Press Select to adjust it, then use Left/Right for a horizontal slider or Up/Down for a vertical one. Select again keeps the value. Back restores the starting value. Both leave focus on the slider for further navigation.
 - In `Tabs` and `TabItems`, Left/Right move the outline between enabled tabs. The underline stays on the active page until you press Select. At either end, another press moves to a neighboring control if available. Up/Down leave the strip without activating a tab. Mouse clicks and keyboard arrows still activate immediately.
 - In a [GridView](widgets/collections.md), arrows move the cursor and reveal the tile. Select activates it. At a grid edge, focus can move to a neighboring control.
 - In a [HorizontalCollection](widgets/collections.md#horizontal-collections), Left/Right scrolls through one row. Up/Down moves to a neighboring row or control. Each row keeps its own cursor.

@@ -139,15 +139,16 @@ func (u *UI) slider(local string, lower, upper *float32, low, high float32, o Sl
 		u.semanticControl(id, "slider", "", b)
 	}
 	events := u.control(id, b, false)
+	if !(high > low) || math.IsInf(float64(low), 0) || math.IsInf(float64(high), 0) {
+		return false
+	}
 	if len(u.targets) > n {
 		u.targets[n].slider = true
+		u.targets[n].remoteAdjust = true
 		u.targets[n].rangeSlider = count == 2
 		if o.Vertical {
 			u.targets[n].canvas.Cursor = CursorResizeVertical
 		}
-	}
-	if !(high > low) || math.IsInf(float64(low), 0) || math.IsInf(float64(high), 0) {
-		return false
 	}
 	if o.Scale == SliderLogarithmic && low <= 0 {
 		panic("goi: logarithmic slider requires low > 0")
@@ -231,7 +232,7 @@ func (u *UI) slider(local string, lower, upper *float32, low, high float32, o Sl
 		u.alignedLabel(inset(label, 4), text, u.Theme.Text, AlignRight)
 	}
 	if a.length() > 0 && cross > 0 {
-		a.draw(u, id, v, count, active, w, h, o, style)
+		a.draw(u, id, v, count, active, w, h, pad, cross, o, style)
 	}
 	*lower = v[0]
 	if upper != nil {
@@ -256,6 +257,33 @@ func sliderBounds(v [2]float32, j int, low, high float32) (float32, float32) {
 
 func (a sliderAxis) edit(u *UI, id string, v *[2]float32, count, j int, o SliderOptions, e action) int {
 	i := u.input
+	if edit := e.sliderEdit; edit != nil {
+		switch {
+		case e.press:
+			edit.start = *v
+			u.editEvent(id, editStarted)
+		case e.cancel:
+			if count == 2 {
+				v[1] = max(a.low, min(a.high, edit.start[1]))
+			}
+			v[0] = max(a.low, min(v[1], edit.start[0]))
+			u.editEvent(id, editCanceled)
+		default:
+			u.editEvent(id, editCommitted)
+		}
+		return j
+	}
+	horizontal := e.key == keyLeft || e.key == keyRight
+	if e.dpad && horizontal == a.vertical {
+		// The perpendicular axis selects a range handle without changing it.
+		if count == 2 {
+			if e.key == keyUp || e.key == keyRight {
+				return 1
+			}
+			return 0
+		}
+		return j
+	}
 	if e.cancel {
 		if i.sliderID == id {
 			*v = i.sliderStart
@@ -348,7 +376,7 @@ func (a sliderAxis) edit(u *UI, id string, v *[2]float32, count, j int, o Slider
 		default:
 			return j
 		}
-		if i.sliderID != id {
+		if !e.dpad && i.sliderID != id {
 			u.editEvent(id, editStarted|editCommitted)
 		}
 	}
@@ -357,7 +385,7 @@ func (a sliderAxis) edit(u *UI, id string, v *[2]float32, count, j int, o Slider
 	return j
 }
 
-func (a sliderAxis) draw(u *UI, id string, v [2]float32, count, active int, w, h float32, o SliderOptions, s SliderStyle) {
+func (a sliderAxis) draw(u *UI, id string, v [2]float32, count, active int, w, h, pad, cross float32, o SliderOptions, s SliderStyle) {
 	u.paintBox(a.track, paintOr(s.Track, Solid(u.Theme.Muted)), 0)
 	start, end := float32(0), a.position(v[0])
 	if count == 2 {
@@ -389,6 +417,11 @@ func (a sliderAxis) draw(u *UI, id string, v [2]float32, count, active int, w, h
 		if count == 2 && j == active && u.input.focus == id {
 			c = u.Theme.Accent
 		}
-		u.rounded(a.at(a.position(v[j]), w, h), s.ThumbRadius, c)
+		width, height := w, h
+		if edit := u.input.remoteSlider; edit != nil && edit.id == id && j == active {
+			width, height = min(2*pad, w+6), min(cross, h+6)
+			c = u.Theme.focusColor()
+		}
+		u.rounded(a.at(a.position(v[j]), width, height), s.ThumbRadius, c)
 	}
 }

@@ -42,6 +42,9 @@ func (i *input) escape() {
 		i.popup = nil
 		return
 	}
+	if i.finishRemoteSlider(true) {
+		return
+	}
 	// Indenting editors consume Tab in both directions. Escape releases
 	// editing so the next Tab can continue from this position.
 	for _, t := range i.targets {

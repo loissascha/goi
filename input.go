@@ -48,6 +48,7 @@ type target struct {
 	tabs          []remoteTab // enabled tabs in visual left-to-right order
 	keyboardFocus FocusIndicator
 	rangeSlider   bool
+	remoteAdjust  bool // Slider or RangeSlider; slider also marks other draggable controls.
 	collection    *collectionHits
 	skipTab       bool
 	scrollArrow   bool
@@ -71,8 +72,9 @@ type action struct {
 	handle                             int   // -1 start, 1 end, 2 insertion
 	clicks                             uint8 // press count for text selection
 	indent                             bool
-	item                               string
 	marker                             bool
+	item                               string
+	sliderEdit                         *remoteSliderEdit
 	drop                               *collectionDrop
 	undo, redo, paste, release, cancel bool
 	mods                               Modifiers
@@ -93,6 +95,7 @@ type input struct {
 	remoteFocus              bool // browse controls without opening the soft keyboard
 	remoteTabID              string
 	remoteTabIndex           int
+	remoteSlider             *remoteSliderEdit
 	tabResume                string
 	textClicks               clickSequence
 	textDrag                 textDrag
@@ -201,6 +204,7 @@ func (i *input) pointerButton(x, y float32, down, word bool) {
 	i.activity++
 	i.x, i.y = x, y
 	if down {
+		i.finishRemoteSlider(false)
 		i.keyboardFocus, i.remoteFocus = false, false
 		i.gridFocus = ""
 		i.tabResume = ""
@@ -369,6 +373,7 @@ func (i *input) cancelDrag() {
 }
 
 func (i *input) tab(reverse bool) {
+	i.finishRemoteSlider(false)
 	i.remoteFocus = false
 	i.textClicks = clickSequence{}
 	i.popup = nil
@@ -485,6 +490,7 @@ func (s *windowState) backendInput() backend.Input {
 		SetPosition: func(x, y float32) { s.x, s.y = x, y },
 		Motion:      s.motion, ContextClick: s.contextClick, Button: s.button,
 		CancelDrag: s.cancelDrag, Blur: func() {
+			s.finishRemoteSlider(false)
 			s.tabResume = ""
 			s.keyboardFocus, s.remoteFocus = false, false
 			s.clearComposition()

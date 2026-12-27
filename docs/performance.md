@@ -2,6 +2,10 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## D-pad slider adjustment, 2026-12-27
+
+Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test . -run '^$' -bench 'DPadSlider|HomeRowNavigation' -benchmem -count 3 -benchtime 500ms`. Median for Right and Left, one warm 400×300 draw each, slider between buttons: 8.67 → 8.51 µs, 6,224 → 5,712 B, 30 → 26 allocations. An initial extra thumb outline took 9.64 µs; enlarging and recoloring the thumb uses its existing draw. Entry allocates one shared snapshot per edit outside the timed loop; repeated adjustments no longer start and commit separate edits. Home navigation measured 48.44 → 48.93 µs, unchanged 41,088 B and 216 allocations. Simulated input, no rasterization or presentation. TV runs checked correctness only.
+
 ## Hidden scrollbars, 2026-12-27
 
 Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test . -run '^$' -bench 'HomeRowNavigation|^BenchmarkCollectionScroll$' -benchmem -count 3 -benchtime 500ms`, medians before → after. Warm navigation between four ten-item rows: 49.24 → 49.03 µs per pair, 41,472 → 41,088 B, 216 allocations. The first implementation increased that to 43,200 B; grouping the small fields of `Paint` before its image interface removed padding and kept viewports within the previous allocation class. At 100,000 items DataGrid took 42.29 → 40.52 µs, 8,522 → 8,489 B, 57 allocations. GridAuto initially rose from 7.43 to 8.47 µs; repeating with `-bench 'ScrollAreaGutter|^BenchmarkCollectionScroll$/^GridAuto$'` gave 7.46 µs, 14,809 B, 78 allocations. No sustained slowdown observed.

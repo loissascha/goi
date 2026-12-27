@@ -6,6 +6,23 @@ type remoteTab struct {
 	selected bool
 }
 
+// Keep the snapshot with the queued actions: Select, adjustments, Back
+// and even entry into another slider can all arrive before the next draw.
+type remoteSliderEdit struct {
+	id    string
+	start [2]float32
+}
+
+func (i *input) finishRemoteSlider(cancel bool) bool {
+	edit := i.remoteSlider
+	if edit == nil {
+		return false
+	}
+	i.remoteSlider = nil
+	i.send(edit.id, action{sliderEdit: edit, cancel: cancel})
+	return true
+}
+
 // Fall back to the active page on vertical entry or if the browsed tab vanished.
 func (i *input) tabPosition(t target) int {
 	pos := 0
@@ -68,6 +85,20 @@ func (s *windowState) dpad(k key, height float32) {
 			return
 		}
 		horizontal := k == keyLeft || k == keyRight
+		if t.remoteAdjust {
+			switch {
+			case k == keyEnter:
+				if !s.finishRemoteSlider(false) {
+					s.remoteSlider = &remoteSliderEdit{id: t.id}
+					s.send(t.id, action{sliderEdit: s.remoteSlider, press: true})
+				}
+			case s.remoteSlider != nil:
+				s.send(t.id, action{key: k, dpad: true})
+			default:
+				s.moveRemoteFocus(t, k, height)
+			}
+			return
+		}
 		if len(t.tabs) > 0 && (horizontal || k == keyEnter) {
 			pos := s.tabPosition(t)
 			if k == keyEnter {
@@ -93,8 +124,7 @@ func (s *windowState) dpad(k key, height float32) {
 			}
 			return
 		}
-		// Keep the slider's own axis for adjustments. The other axis
-		// navigates out, even when the value is at a limit.
+		// Other draggable controls (such as splitters) keep their own axis.
 		if t.slider && horizontal != (t.canvas.Cursor == CursorResizeVertical) {
 			s.send(t.id, action{key: k})
 			return
@@ -225,6 +255,9 @@ func (s *windowState) back() bool {
 func (s *windowState) dismissBack() bool {
 	if s.popup != nil || s.composing() {
 		s.escape()
+		return true
+	}
+	if s.finishRemoteSlider(true) {
 		return true
 	}
 	if (s.keyboardFocus || s.router != nil) && !s.remoteFocus && s.editing() {

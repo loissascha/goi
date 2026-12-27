@@ -9,6 +9,14 @@ ui.Slider("level", &level, 0, 100)
 ui.Progress(level / 100)
 ```
 
+## D-pad navigation
+
+Directions move focus past a slider without changing its value. Select starts an adjustment and highlights the active thumb. Use Left/Right on horizontal sliders or Up/Down on vertical sliders. Changes apply immediately. Select again keeps the current value; Back restores the starting value. Either returns to navigation with the slider focused. Keyboard arrows and pointer dragging still adjust directly.
+
+On `RangeSlider`, choose a handle while adjusting: Up selects the upper value and Down the lower value on a horizontal track. On a vertical track use Right for the upper value and Left for the lower. Back restores both values.
+
+`ui.State(id)` reports `EditStarted` on entry, `EditCommitted` on confirmation and `EditCanceled` on Back. Repeated direction presses form a single edit.
+
 ## Precision, scale and orientation
 
 ```go

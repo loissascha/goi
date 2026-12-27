@@ -148,6 +148,133 @@ func TestDPadTabItemsRTL(t *testing.T) {
 	}
 }
 
+func sliderRowFrames(t testing.TB) (*windowState, func(), *float32, *WidgetState) {
+	t.Helper()
+	level := float32(5)
+	var state WidgetState
+	s, draw := widgetFrames(t, func(u *UI) {
+		row := u.Columns(3)
+		row[0].Button("before", "Before")
+		row[1].Slider("level", &level, 0, 10, SliderOptions{Step: 1})
+		state = row[1].State("level")
+		row[2].Button("after", "After")
+		u.Button("below", "Below")
+	})
+	s.focus = "before"
+	return s, draw, &level, &state
+}
+
+func BenchmarkDPadSlider(b *testing.B) {
+	s, draw, _, _ := sliderRowFrames(b)
+	s.dpad(keyRight, 300)
+	s.dpad(keyEnter, 300)
+	draw()
+	b.ReportAllocs()
+	for b.Loop() {
+		s.dpad(keyRight, 300)
+		draw()
+		s.dpad(keyLeft, 300)
+		draw()
+	}
+}
+
+func TestDPadSliderNavigation(t *testing.T) {
+	s, draw, level, state := sliderRowFrames(t)
+	for range 2 {
+		s.dpad(keyRight, 300)
+	}
+	draw()
+	if s.focus != "after" || *level != 5 {
+		t.Fatal("navigation changed the slider", s.focus, *level)
+	}
+	s.dpad(keyLeft, 300)
+	s.dpad(keyEnter, 300)
+	s.dpad(keyRight, 300)
+	s.dpad(keyDown, 300)
+	draw()
+	if s.focus != "level" || *level != 6 || !state.EditStarted || state.EditCommitted {
+		t.Fatal(s.focus, *level, state)
+	}
+	s.dpad(keyRight, 300)
+	s.dpad(keyEnter, 300)
+	s.dpad(keyLeft, 300)
+	draw()
+	if s.focus != "before" || *level != 7 || !state.EditCommitted || state.EditStarted {
+		t.Fatal(s.focus, *level, state)
+	}
+	s.dpad(keyRight, 300)
+	s.dpad(keyEnter, 300)
+	s.dpad(keyLeft, 300)
+	draw()
+	if *level != 6 || !s.back() {
+		t.Fatal(*level)
+	}
+	draw()
+	if s.focus != "level" || *level != 7 || !state.EditCanceled || s.back() {
+		t.Fatal(s.focus, *level, state)
+	}
+}
+
+func TestDPadVerticalRangeSlider(t *testing.T) {
+	lo, hi := float32(2), float32(7)
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.Button("before", "Before")
+		u.RangeSlider("range", &lo, &hi, 0, 10, SliderOptions{Vertical: true, Height: 100, Step: 1})
+		u.Button("after", "After")
+	})
+	s.focus = "before"
+	press := func(keys ...key) {
+		for _, k := range keys {
+			s.dpad(k, 300)
+		}
+		draw()
+	}
+	press(keyDown, keyDown)
+	if s.focus != "after" || lo != 2 || hi != 7 {
+		t.Fatal(s.focus, lo, hi)
+	}
+	press(keyUp, keyEnter, keyUp, keyRight, keyDown, keyDown)
+	if s.focus != "range" || lo != 3 || hi != 5 {
+		t.Fatal(s.focus, lo, hi)
+	}
+	if !s.back() {
+		t.Fatal("Back escaped range adjustment")
+	}
+	press(keyUp)
+	if s.focus != "before" || lo != 2 || hi != 7 {
+		t.Fatal(s.focus, lo, hi)
+	}
+}
+
+func TestDPadSliderExit(t *testing.T) {
+	s, draw, level, state := sliderRowFrames(t)
+	in := s.backendInput()
+	in.DPad(keyRight, 300)
+	in.DPad(keyEnter, 300)
+	in.DPad(keyRight, 300)
+	if !in.Back() {
+		t.Fatal("queued Back escaped slider")
+	}
+	draw()
+	if *level != 5 || !state.EditCanceled {
+		t.Fatal(*level, state)
+	}
+	in.Key(keyRight, false)
+	draw()
+	if *level != 6 || !state.EditCommitted {
+		t.Fatal("keyboard lost direct adjustment", *level, state)
+	}
+	in.DPad(keyEnter, 300)
+	draw()
+	in.Tab(false, 300)
+	in.DPad(keyLeft, 300)
+	in.DPad(keyLeft, 300)
+	draw()
+	if s.focus != "before" || *level != 6 || !state.EditCommitted {
+		t.Fatal("Tab left remote adjustment active", s.focus, *level, state)
+	}
+}
+
 func TestDPadEditorSliderAndBack(t *testing.T) {
 	var text string
 	var level float32
@@ -180,11 +307,13 @@ func TestDPadEditorSliderAndBack(t *testing.T) {
 		t.Fatal(text, s.focus)
 	}
 	in.DPad(keyDown, 300)
+	in.DPad(keyEnter, 300)
 	in.DPad(keyRight, 300)
 	draw()
 	if level != 1 || s.focus != "level" {
 		t.Fatal(level, s.focus)
 	}
+	in.DPad(keyEnter, 300)
 	in.DPad(keyDown, 300)
 	in.DPad(keyEnter, 300)
 	draw()
