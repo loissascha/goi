@@ -9,7 +9,7 @@ If you import `goi/icons` or `goi/icons/lucide`, include the [Lucide and Feather
 | Target | Deliverable | Build environment |
 |---|---|---|
 | [Browser](#browser) | Contents of `dist/web/` | Go with `js/wasm` support |
-| [Android](android-release.md) | [Debug APK for devices and emulators](android.md); production APK/AAB packaging pending | Linux x86_64 or Apple silicon Mac, Go, JDK, Android SDK and NDK |
+| [Android](android-release.md) | [Debug APK](android.md), signed release APK or Play App Bundle | Linux x86_64 or Apple silicon Mac, Go, JDK, Android SDK and NDK, bundletool for AABs |
 | [iOS](ios.md) | Simulator `.app` or [development-signed device build](ios.md#physical-iphone-or-ipad); TestFlight and App Store export pending | Apple silicon Mac, Go and full Xcode |
 | [Windows](#windows) | ZIP with `Notes.exe` and any required DLLs | PowerShell, or cross-compile the executable |
 | [Linux](#linux) | `.tar.gz` with the executable, launcher and icon | A Linux shell with `tar` |

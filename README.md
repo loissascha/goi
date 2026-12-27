@@ -42,7 +42,7 @@ For development builds on an [iPhone or iPad](docs/ios.md#physical-iphone-or-ipa
 
 ## Try Android
 
-Native Android support starts with [v1.8.0](docs/releases/v1.8.0.md). The builder produces signed **debug APKs** for testing. Set up the [Android toolchain](docs/android.md#setup), then [build your own app](docs/android.md#your-own-go-module) or try Tasks from this repository:
+The Android builder produces debug APKs by default and [signed release APKs and Android App Bundles](docs/android-release.md) for distribution. Set up the [Android toolchain](docs/android.md#setup), then [build your own app](docs/android.md#your-own-go-module) or try Tasks from this repository:
 
 ```sh
 go run ./cmd/goi-android -id io.goi.tasks -name Tasks -o dist/android/tasks.apk ./examples/todo

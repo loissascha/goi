@@ -276,6 +276,11 @@ public final class GoiActivity extends Activity {
         super.onCreate(state);
         surface = new Surface(this);
         current = surface;
+        // Android 16 no longer calls onBackPressed for target SDK 36.
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::onBackPressed);
+        }
         // CAMERA: GoiCamera.attach(this);
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);

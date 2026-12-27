@@ -1,4 +1,4 @@
-// Command goi-android builds a Goi main package into a debug APK.
+// Command goi-android packages a Goi main package as an Android APK or App Bundle.
 package main
 
 import (
@@ -50,7 +50,7 @@ var cameraJava []byte
 
 const (
 	defaultMinSDK = 24
-	targetSDK     = 35
+	targetSDK     = 36
 )
 
 var abis = map[string][2]string{
@@ -63,9 +63,17 @@ func main() {
 	id := flag.String("id", "io.goi.demo", "Android application ID")
 	name := flag.String("name", "Goi", "launcher label")
 	icon := flag.String("icon", "", "square PNG launcher icon (default Goi)")
-	out := flag.String("o", "dist/android/app.apk", "output debug APK")
+	out := flag.String("o", "", "output path (default dist/android/app.apk or app.aab)")
+	var signing signingOptions
+	flag.StringVar(&signing.Format, "format", "apk", "apk or aab (aab requires -release)")
+	flag.StringVar(&signing.Keystore, "keystore", "", "release keystore file (password from GOI_ANDROID_STORE_PASS)")
+	flag.StringVar(&signing.Alias, "key-alias", "", "release signing alias (optional separate GOI_ANDROID_KEY_PASS)")
+	flag.StringVar(&signing.Bundletool, "bundletool", os.Getenv("BUNDLETOOL_JAR"), "bundletool-all JAR for AABs (default BUNDLETOOL_JAR)")
+	release := flag.Bool("release", false, "disable debugging and sign with -keystore and -key-alias")
+	code := flag.Int("version-code", 1, "positive, increasing Android version code")
+	version := flag.String("version-name", "1.0", "display version")
 	minSDK := flag.Int("min-sdk", defaultMinSDK, fmt.Sprintf("minimum Android API level (%d–%d)", defaultMinSDK, targetSDK))
-	abi := flag.String("abi", "arm64-v8a,x86_64", "comma-separated Android ABIs: arm64-v8a, armeabi-v7a, x86_64")
+	abi := flag.String("abi", "", "comma-separated ABIs (default arm64-v8a,x86_64; TV releases also include armeabi-v7a)")
 	internet := flag.Bool("internet", false, "request android.permission.INTERNET for network access")
 	httpHost := flag.String("http-host", "", "allow cleartext HTTP to one development host (requires -internet)")
 	allowCleartext := flag.Bool("allow-cleartext", false, "allow unencrypted HTTP to all hosts (requires -internet, conflicts with -http-host)")
@@ -83,14 +91,29 @@ func main() {
 		log.Fatal("usage: goi-android [options] [main-package]")
 	}
 	app := manifestOptions{
+		Release: *release, VersionCode: *code, VersionName: *version,
 		ID: *id, Name: *name, MinSDK: *minSDK, Scheme: *scheme,
 		Internet: *internet, HTTPHost: *httpHost, AllowCleartext: *allowCleartext,
 		Microphone: *microphone, Camera: *camera, TV: *tv, BackgroundPlayback: *background,
 	}
-	if err := build(pkg, app, *out, strings.Split(*abi, ","), *icon, *banner); err != nil {
+	if *out == "" {
+		*out = "dist/android/app." + signing.Format
+	}
+	if err := signing.prepare(app, *out); err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println("Built debug APK:", *out)
+	targets, err := app.targets(*abi, signing.Format)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := build(pkg, app, *out, targets, *icon, *banner, signing); err != nil {
+		log.Fatal(err)
+	}
+	mode := "debug"
+	if app.Release {
+		mode = "release"
+	}
+	fmt.Printf("Built %s %s: %s\n", mode, strings.ToUpper(signing.Format), *out)
 }
 
 func run(env []string, tool string, args ...string) error {
@@ -113,6 +136,9 @@ func latest(dir, tool string) (string, error) {
 }
 
 type manifestOptions struct {
+	Release            bool
+	VersionCode        int
+	VersionName        string
 	Scheme             string
 	MinSDK             int
 	BackgroundPlayback bool
@@ -126,6 +152,12 @@ type manifestOptions struct {
 }
 
 func (app manifestOptions) render() ([]byte, error) {
+	if app.VersionCode < 1 || app.VersionCode > 2100000000 {
+		return nil, fmt.Errorf("-version-code must be between 1 and 2100000000")
+	}
+	if strings.TrimSpace(app.VersionName) == "" {
+		return nil, fmt.Errorf("-version-name must not be empty")
+	}
 	if app.Scheme != "" && (!regexp.MustCompile(`^[a-z][a-z0-9+.-]*$`).MatchString(app.Scheme) || app.Scheme == "http" || app.Scheme == "https") {
 		return nil, fmt.Errorf("-scheme expects a lowercase custom URL scheme")
 	}
@@ -144,20 +176,29 @@ func (app manifestOptions) render() ([]byte, error) {
 	if !regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$`).MatchString(app.ID) {
 		return nil, fmt.Errorf("invalid application ID: %q", app.ID)
 	}
-	var label, xmlFile bytes.Buffer
-	if err := xml.EscapeText(&label, []byte(app.Name)); err != nil {
-		return nil, err
-	}
-	app.Name = label.String()
+	var xmlFile bytes.Buffer
+	xmlFile.Grow(2048)
+	app.Name = xmlAttribute(app.Name)
+	app.VersionName = xmlAttribute(app.VersionName)
 	t := template.Must(template.New("manifest").Parse(manifest))
 	if err := t.Execute(&xmlFile, struct {
 		manifestOptions
 		TargetSDK     int
 		NetworkConfig bool
-	}{app, targetSDK, app.AllowCleartext || app.HTTPHost != ""}); err != nil {
+		Debuggable    bool
+	}{app, targetSDK, app.AllowCleartext || app.HTTPHost != "", !app.Release}); err != nil {
 		return nil, err
 	}
 	return xmlFile.Bytes(), nil
+}
+
+func xmlAttribute(s string) string {
+	if !strings.ContainsAny(s, "&<>\"'\t\n\r") {
+		return s
+	}
+	var b bytes.Buffer
+	xml.EscapeText(&b, []byte(s))
+	return b.String()
 }
 
 func (app manifestOptions) networkConfig() string {
@@ -206,7 +247,7 @@ func launcherIcons(res, icon string) error {
 	return os.WriteFile(filepath.Join(dir, "goi_icon.xml"), []byte(adaptive), 0644)
 }
 
-func build(pkg string, app manifestOptions, out string, targets []string, icon, banner string) error {
+func build(pkg string, app manifestOptions, out string, targets []string, icon, banner string, signing signingOptions) error {
 	if banner != "" && !app.TV {
 		return fmt.Errorf("-tv-banner requires -tv")
 	}
@@ -226,8 +267,8 @@ func build(pkg string, app manifestOptions, out string, targets []string, icon, 
 		return err
 	}
 	tools := filepath.Dir(aapt)
-	jar := filepath.Join(sdk, "platforms", "android-"+strconv.Itoa(targetSDK), "android.jar")
-	if _, err := os.Stat(jar); err != nil {
+	jar, err := platformJar(sdk)
+	if err != nil {
 		return err
 	}
 	tmp, err := os.MkdirTemp("", "goi-android-")
@@ -268,10 +309,7 @@ func build(pkg string, app manifestOptions, out string, targets []string, icon, 
 	}
 	minAPI := strconv.Itoa(app.MinSDK)
 	for _, abi := range targets {
-		target, ok := abis[abi]
-		if !ok {
-			return fmt.Errorf("unsupported ABI: %q", abi)
-		}
+		target := abis[abi]
 		rel := filepath.Join("toolchains", "llvm", "prebuilt", runtime.GOOS+"-x86_64", "bin", target[1]+minAPI+"-clang")
 		cc := filepath.Join(os.Getenv("ANDROID_NDK_HOME"), rel)
 		if os.Getenv("ANDROID_NDK_HOME") == "" {
@@ -319,6 +357,11 @@ func build(pkg string, app manifestOptions, out string, targets []string, icon, 
 			return err
 		}
 		os.Remove(strings.TrimSuffix(lib, ".so") + ".h")
+		if app.Release && target[0] != "arm" {
+			if err := checkPageSize(lib); err != nil {
+				return fmt.Errorf("%s: %w", abi, err)
+			}
+		}
 	}
 	if err = run(nil, "javac", append([]string{"--release", "8", "-cp", jar, "-d", path("classes")}, sources...)...); err != nil {
 		return err
@@ -327,10 +370,17 @@ func build(pkg string, app manifestOptions, out string, targets []string, icon, 
 	if err != nil {
 		return err
 	}
-	if err = run(nil, filepath.Join(tools, "d8"), append([]string{"--lib", jar, "--min-api", minAPI, "--output", tmp}, classes...)...); err != nil {
+	dex := []string{"--lib", jar, "--min-api", minAPI, "--output", tmp}
+	if app.Release {
+		dex = append(dex, "--release")
+	}
+	if err = run(nil, filepath.Join(tools, "d8"), append(dex, classes...)...); err != nil {
 		return err
 	}
 	link := []string{"link", "-I", jar, "--manifest", path("AndroidManifest.xml"), "-o", path("base.apk")}
+	if signing.Format == "aab" {
+		link = append(link, "--proto-format")
+	}
 	if config := app.networkConfig(); config != "" {
 		if err = os.MkdirAll(path("res/xml"), 0700); err != nil {
 			return err
@@ -346,12 +396,27 @@ func build(pkg string, app manifestOptions, out string, targets []string, icon, 
 	if err = run(nil, aapt, link...); err != nil {
 		return err
 	}
-	if err = run(nil, "jar", "uf", path("base.apk"), "-C", tmp, "classes.dex", "-C", tmp, "lib"); err != nil {
+	if err = os.MkdirAll(filepath.Dir(out), 0755); err != nil {
 		return err
 	}
-	if err = run(nil, filepath.Join(tools, "zipalign"), "-f", "-P", "16", "4", path("base.apk"), path("aligned.apk")); err != nil {
+	if app.Release {
+		return signing.publish(tmp, tools, out)
+	}
+	if err = alignAPK(tmp, tools); err != nil {
 		return err
 	}
+	return signDebug(tmp, tools, out)
+}
+
+func alignAPK(tmp, tools string) error {
+	base := filepath.Join(tmp, "base.apk")
+	if err := run(nil, "jar", "uf", base, "-C", tmp, "classes.dex", "-C", tmp, "lib"); err != nil {
+		return err
+	}
+	return run(nil, filepath.Join(tools, "zipalign"), "-f", "-P", "16", "4", base, filepath.Join(tmp, "aligned.apk"))
+}
+
+func signDebug(tmp, tools, out string) error {
 	cache, err := os.UserCacheDir()
 	if err != nil {
 		return err
@@ -365,8 +430,5 @@ func build(pkg string, app manifestOptions, out string, targets []string, icon, 
 			return err
 		}
 	}
-	if err = os.MkdirAll(filepath.Dir(out), 0755); err != nil {
-		return err
-	}
-	return run(nil, filepath.Join(tools, "apksigner"), "sign", "--ks", key, "--ks-pass", "pass:android", "--out", out, path("aligned.apk"))
+	return run(nil, filepath.Join(tools, "apksigner"), "sign", "--ks", key, "--ks-pass", "pass:android", "--out", out, filepath.Join(tmp, "aligned.apk"))
 }

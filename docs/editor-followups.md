@@ -4,6 +4,8 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Form submission
 
+- [x] 2026-12-27, Android API 37 x86_64 phone emulator, target SDK 36. Launch the release Tasks APK and send `adb shell input keyevent BACK` with the keyboard closed. The new platform Back callback routed to Goi and returned to the launcher. No application workaround removed. Physical TV and keyboard-specific checks below remain open.
+
 - [x] 2026-12-25, Linux headless software: type a saved theme name and press Enter. `TestPlayground` now loads the saved source through the same action as Load. `TestForm` and `TestFormNext` cover split layouts, disabled submission, nested forms, queued text, Tab and remote confirmation. Replaced manual submission checks in Tasks and Preferences. Android x86_64 API 37.1 phone emulator, `examples/preferences` built with `-tv`: opened the first field by touch and separately with D-pad Down/Select. Gboard Next moved to the second field; Done with an invalid shortcut displayed the validation error and in remote mode closed the keyboard.
 - [ ] Check Next, Done and Back with a physical Android TV remote and keyboard, and software Next/Done versus hardware Return on iOS. Localstream adoption and hardware checks remain open.
 

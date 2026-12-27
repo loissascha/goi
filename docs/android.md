@@ -4,7 +4,7 @@
 
 [Goi v1.8.0](releases/v1.8.0.md) introduces `goiandroid`, an experimental native backend. It runs one `goi.Run` window. A Java Activity forwards input and displays the rendered bitmap. The builder uses a temporary Go overlay to add the JNI entry point. You can keep your existing Go `main` and frame callback.
 
-**Current output: signed debug APKs for testing.** See [Android releases](android-release.md) before planning distribution. If you already have `tasks.apk`, skip the build and use [ADB](#usb-phone) or [install directly](#install-without-adb).
+The default is a signed debug APK. For direct distribution or Google Play, see [release APKs and Android App Bundles](android-release.md). If you already have `tasks.apk`, skip the build and use [ADB](#usb-phone) or [install directly](#install-without-adb).
 
 [Goi v1.10.0](releases/v1.10.0.md) adds `-icon` and a [configurable minimum SDK](#minimum-android-version). For one APK covering camera, microphone, playback, input, storage and networking, use [Goi Hardware](../examples/hardware/README.md).
 
@@ -28,7 +28,7 @@ Android includes five legacy densities and an adaptive icon for API 26+. Use ful
 
 These commands use a Linux x86_64 host. Install Go 1.27.4 or newer and a full JDK (tested with 21). Use Android Studio's **SDK Manager** to install:
 
-- SDK Platform **Android 15 (API 35)**, even if your device runs a newer version. The builder reads `platforms/android-35/android.jar`.
+- SDK Platform **Android 16 (API 36)** or newer. The builder prefers API 36 and also accepts newer platforms such as `android-37.0`.
 - Android SDK Build-Tools (tested with 36.0.0), Platform-Tools (`adb`) and NDK (Side by side, tested with 30). Select **Show Package Details** to choose versions.
 - For virtual devices, Android Emulator and an x86_64 system image. Enable hardware virtualization and check Linux KVM access.
 
@@ -69,9 +69,12 @@ The first build creates a debug signing key in `goi/android/debug.keystore` unde
 | `-id` | `io.goi.demo` | Android application ID. Use a distinct ID per app. This controls installation and private data independently of `goi.Options.AppID`. |
 | `-name` | `Goi` | Launcher label. Quote names containing spaces. |
 | `-icon` | Goi G | [Square PNG launcher artwork](#launcher-icon). |
-| `-o` | `dist/android/app.apk` | Output APK path. |
-| `-min-sdk` | `24` | Minimum Android API level for this APK, from 24 through 35. |
-| `-abi` | `arm64-v8a,x86_64` | Comma-separated architectures. Add `armeabi-v7a` for 32-bit ARM devices, or select a single ABI to shorten rebuilds. |
+| `-o` | `dist/android/app.apk` or `dist/android/app.aab` | Output path matching the format. |
+| `-release` | off | Disable debugging and sign with `-keystore` and `-key-alias`. See [signing](android-release.md). |
+| `-format` | `apk` | Use `aab` with `-release` and a `-bundletool` JAR or `BUNDLETOOL_JAR` for Play. |
+| `-version-code`, `-version-name` | `1`, `1.0` | Increasing integer (1–2100000000) and user-visible version. |
+| `-min-sdk` | `24` | Minimum Android API level, from 24 through 36. |
+| `-abi` | `arm64-v8a,x86_64` | TV releases also include `armeabi-v7a` by default. Override with a comma-separated list. |
 | `-internet` | `false` | Enable [Internet access](#internet-access) for the application. |
 | `-microphone` | `false` | Allow runtime permission requests for [microphone input](sound.md#microphone-input). |
 | `-camera` | `false` | Allow runtime permission requests for [camera capture](camera.md). |
@@ -92,7 +95,7 @@ Goi defaults to Android 7.0 (API 24). Raise the minimum if your app or a depende
 go run ./cmd/goi-android -min-sdk 30 -id io.goi.tasks -name Tasks ./examples/todo
 ```
 
-The builder uses this level for the APK manifest, NDK compiler and D8. Install an NDK with a matching compiler for each requested ABI. The compile and target SDK stay at API 35. Older devices cannot install the APK or update to it. This also applies to `-tv`: the tested API 28 Fire TV Stick needs a minimum of 28 or lower and `armeabi-v7a` support.
+The builder uses this level for the manifest, NDK compiler and D8. Install an NDK with a matching compiler for each requested ABI. The target stays at API 36. Devices below the minimum cannot install the APK or update to it. This also applies to `-tv`: the tested API 28 Fire TV Stick needs a minimum of 28 or lower and `armeabi-v7a` support.
 
 To check compatibility, boot an Android 7.0 x86_64 emulator (`system-images;android-24;default;x86_64`) and an API 30+ x86_64 emulator. From the repository root run `sh scripts/check-android-sdk.sh emulator-5554` once per emulator, using its serial from `adb devices`. The script launches the default Tasks APK, checks that Android 7 rejects the API 30 update and that newer devices launch it, then removes the test app.
 

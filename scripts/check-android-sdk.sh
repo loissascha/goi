@@ -36,7 +36,7 @@ check() {
         return
     fi
     device install -r "$tmp/app.apk"
-    device shell dumpsys package "$id" | grep "minSdk=$level targetSdk=35"
+    device shell dumpsys package "$id" | grep "minSdk=$level targetSdk=36"
     device shell am start -W -S -n "$id/io.goi.GoiActivity" | grep 'Status: ok'
     # Allow startup failures after Activity creation to surface.
     sleep 2

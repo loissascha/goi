@@ -2,6 +2,12 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## Android releases, 2026-12-27
+
+Linux amd64, Ryzen 7 9800X3D, Go 1.27.5, JDK 21, NDK 30, Build Tools 36.0.0, bundletool 1.18.3. Compared `e77fd3a` (SDK 35) with target 36 (compiled against SDK 37.0). `go test ./cmd/goi-android -run '^$' -bench InternetManifest -benchmem -count=3 -benchtime=300ms -cpu=1`: median 21.19 → 23.16 µs, 25,890 → 27,522 B and 384 → 417 allocations. Version fields and debug state add template work once per build. Preallocating the XML buffer and simplifying the debug field reduced the first implementation's 29,163 B and 441 allocations.
+
+Three alternating warm builds with prebuilt tools, `/usr/bin/time -f '%e %M' goi-android -tv -internet -allow-cleartext -abi arm64-v8a -o /tmp/opencode/check.apk ./examples/canvas`: median 1.77 → 1.75 s, median peak RSS 281,732 → 284,648 KiB. No material build delay. Single warm builds with the flags from `sh scripts/check-android-release.sh` (Tasks, three ABIs, disposable key, excluding split generation) took 2.92 s / 279,416 KiB for APK and 4.31 s / 279,472 KiB for AAB. No prior release path. The bundle stages an uncompressed module on disk and removes it after signing. No cold toolchain downloads or device timings included.
+
 ## Android network policy, 2026-12-27
 
 Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test ./cmd/goi-android -run '^$' -bench InternetManifest -benchmem -count=3 -benchtime=300ms -cpu=1`. Median for one in-memory `-internet` manifest render: 20.91 → 21.28 µs, 26,114 → 25,890 B, 389 → 384 allocations. Evaluating both flags in the template initially took 21.86 µs and 401 allocations; computing the condition in Go removed the extra template work. This runs once per build. Enabling `-allow-cleartext` writes one small XML resource like `-http-host`. No runtime changes; SDK packaging and device networking excluded.

@@ -14,7 +14,7 @@ import (
 )
 
 func TestRouteScheme(t *testing.T) {
-	app := manifestOptions{MinSDK: defaultMinSDK, ID: "io.goi.routes", Name: "Routes"}
+	app := manifestOptions{VersionCode: 1, VersionName: "1.0", MinSDK: defaultMinSDK, ID: "io.goi.routes", Name: "Routes"}
 	data, err := app.render()
 	if err != nil || bytes.Contains(data, []byte("BROWSABLE")) || bytes.Contains(data, []byte("singleTask")) {
 		t.Fatal("unexpected default link handler", err)
@@ -49,15 +49,15 @@ func TestLauncherIcons(t *testing.T) {
 	if err != nil || img.Bounds().Dx() != 432 || img.At(0, 0) != img.At(72, 72) {
 		t.Fatal(err)
 	}
-	data, err = (manifestOptions{ID: "io.example.app", MinSDK: 24}).render()
+	data, err = (manifestOptions{VersionCode: 1, VersionName: "1.0", ID: "io.example.app", MinSDK: 24}).render()
 	if err != nil || !bytes.Contains(data, []byte(`android:icon="@mipmap/goi_icon"`)) {
 		t.Fatal(err, string(data))
 	}
 }
 
 func TestMinSDK(t *testing.T) {
-	for _, level := range []int{24, 28, 30, 35} {
-		data, err := (manifestOptions{ID: "io.example.app", MinSDK: level}).render()
+	for _, level := range []int{24, 28, 30, 35, 36} {
+		data, err := (manifestOptions{VersionCode: 1, VersionName: "1.0", ID: "io.example.app", MinSDK: level}).render()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,19 +70,19 @@ func TestMinSDK(t *testing.T) {
 		if err := xml.Unmarshal(data, &doc); err != nil {
 			t.Fatal(err)
 		}
-		if doc.SDK.Min != level || doc.SDK.Target != 35 {
+		if doc.SDK.Min != level || doc.SDK.Target != 36 {
 			t.Errorf("min SDK %d: got %+v", level, doc.SDK)
 		}
 	}
-	for _, level := range []int{-1, 0, 23, 36} {
-		if _, err := (manifestOptions{ID: "io.example.app", MinSDK: level}).render(); err == nil {
+	for _, level := range []int{-1, 0, 23, 37} {
+		if _, err := (manifestOptions{VersionCode: 1, VersionName: "1.0", ID: "io.example.app", MinSDK: level}).render(); err == nil {
 			t.Errorf("accepted -min-sdk %d", level)
 		}
 	}
 }
 
 func TestDocumentProvider(t *testing.T) {
-	data, err := (manifestOptions{MinSDK: defaultMinSDK, ID: "io.example.paint"}).render()
+	data, err := (manifestOptions{VersionCode: 1, VersionName: "1.0", MinSDK: defaultMinSDK, ID: "io.example.paint"}).render()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +105,7 @@ func TestDocumentProvider(t *testing.T) {
 
 func TestPlaybackOptIn(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
-		data, err := (manifestOptions{MinSDK: defaultMinSDK, ID: "io.example.music", BackgroundPlayback: enabled}).render()
+		data, err := (manifestOptions{VersionCode: 1, VersionName: "1.0", MinSDK: defaultMinSDK, ID: "io.example.music", BackgroundPlayback: enabled}).render()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -121,7 +121,7 @@ func TestPlaybackOptIn(t *testing.T) {
 }
 
 func BenchmarkInternetManifest(b *testing.B) {
-	app := manifestOptions{MinSDK: defaultMinSDK, ID: "io.example.video", Internet: true}
+	app := manifestOptions{VersionCode: 1, VersionName: "1.0", MinSDK: defaultMinSDK, ID: "io.example.video", Internet: true}
 	for b.Loop() {
 		if _, err := app.render(); err != nil {
 			b.Fatal(err)
@@ -130,7 +130,7 @@ func BenchmarkInternetManifest(b *testing.B) {
 }
 
 func TestAllowCleartext(t *testing.T) {
-	app := manifestOptions{MinSDK: defaultMinSDK, ID: "io.example.video", Internet: true}
+	app := manifestOptions{VersionCode: 1, VersionName: "1.0", MinSDK: defaultMinSDK, ID: "io.example.video", Internet: true}
 	data, err := app.render()
 	if err != nil || bytes.Contains(data, []byte("networkSecurityConfig")) || app.networkConfig() != "" {
 		t.Fatal("unexpected default network policy", string(data), err)
@@ -155,7 +155,7 @@ func TestAllowCleartext(t *testing.T) {
 }
 
 func TestHTTPHost(t *testing.T) {
-	app := manifestOptions{MinSDK: defaultMinSDK, ID: "io.example.video", HTTPHost: "127.0.0.1"}
+	app := manifestOptions{VersionCode: 1, VersionName: "1.0", MinSDK: defaultMinSDK, ID: "io.example.video", HTTPHost: "127.0.0.1"}
 	if _, err := app.render(); err == nil {
 		t.Fatal("allowed HTTP without -internet")
 	}
@@ -177,7 +177,7 @@ func TestHTTPHost(t *testing.T) {
 
 func TestMicrophonePermission(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
-		data, err := (manifestOptions{MinSDK: defaultMinSDK, ID: "io.example.meter", Name: "Meter", Microphone: enabled}).render()
+		data, err := (manifestOptions{VersionCode: 1, VersionName: "1.0", MinSDK: defaultMinSDK, ID: "io.example.meter", Name: "Meter", Microphone: enabled}).render()
 		if err != nil || bytes.Contains(data, []byte("android.permission.RECORD_AUDIO")) != enabled || bytes.Contains(data, []byte("android.permission.INTERNET")) {
 			t.Fatal(string(data), err)
 		}
@@ -222,14 +222,14 @@ func TestTVBanner(t *testing.T) {
 	if err := tvBanner(dir, "Tasks", src); err == nil {
 		t.Fatal("accepted square banner")
 	}
-	if err := build(".", manifestOptions{}, "", nil, "", src); err == nil || err.Error() != "-tv-banner requires -tv" {
+	if err := build(".", manifestOptions{}, "", nil, "", src, signingOptions{}); err == nil || err.Error() != "-tv-banner requires -tv" {
 		t.Fatal("expected -tv requirement, got", err)
 	}
 }
 
 func TestTVLauncher(t *testing.T) {
 	for _, tv := range []bool{false, true} {
-		data, err := (manifestOptions{MinSDK: defaultMinSDK, ID: "io.example.tasks", Name: "Tasks", TV: tv}).render()
+		data, err := (manifestOptions{VersionCode: 1, VersionName: "1.0", MinSDK: defaultMinSDK, ID: "io.example.tasks", Name: "Tasks", TV: tv}).render()
 		if err != nil || !bytes.Contains(data, []byte("android.intent.category.LAUNCHER")) {
 			t.Fatal(string(data), err)
 		}
@@ -244,7 +244,7 @@ func TestTVLauncher(t *testing.T) {
 
 func TestCameraPermission(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
-		data, err := (manifestOptions{MinSDK: defaultMinSDK, ID: "io.example.preview", Name: "Preview", Camera: enabled}).render()
+		data, err := (manifestOptions{VersionCode: 1, VersionName: "1.0", MinSDK: defaultMinSDK, ID: "io.example.preview", Name: "Preview", Camera: enabled}).render()
 		if err != nil || bytes.Contains(data, []byte("android.permission.CAMERA")) != enabled || bytes.Contains(data, []byte("android.permission.RECORD_AUDIO")) {
 			t.Fatal(string(data), err)
 		}
@@ -253,7 +253,7 @@ func TestCameraPermission(t *testing.T) {
 
 func TestInternetPermission(t *testing.T) {
 	for _, internet := range []bool{false, true} {
-		app := manifestOptions{MinSDK: defaultMinSDK, ID: "io.example.notes", Name: `Notes & "Lists"`, Internet: internet}
+		app := manifestOptions{VersionCode: 1, VersionName: "1.0", MinSDK: defaultMinSDK, ID: "io.example.notes", Name: `Notes & "Lists"`, Internet: internet}
 		data, err := app.render()
 		if err != nil {
 			t.Fatal(err)

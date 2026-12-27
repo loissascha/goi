@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="{{.ID}}" android:versionCode="1" android:versionName="1.0">
+    package="{{.ID}}" android:versionCode="{{.VersionCode}}" android:versionName="{{.VersionName}}">
     <uses-sdk android:minSdkVersion="{{.MinSDK}}" android:targetSdkVersion="{{.TargetSDK}}"/>
     {{- if .TV}}
     <uses-feature android:name="android.software.leanback" android:required="false"/>
@@ -22,7 +22,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     {{- end}}
-    <application android:label="{{.Name}}" android:debuggable="true"
+    <application android:label="{{.Name}}" android:debuggable="{{.Debuggable}}"
         android:icon="@mipmap/goi_icon"
         {{- if .NetworkConfig}}
         android:networkSecurityConfig="@xml/network"
