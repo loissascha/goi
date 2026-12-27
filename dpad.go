@@ -21,7 +21,10 @@ func (i *input) tabPosition(t target) int {
 }
 
 func (s *windowState) moveRemoteFocus(from target, k key, height float32) {
-	next := directionalStop(s.targets, from, k)
+	next, scrolled := directionalStop(s.targets, from, from.parent, k)
+	if scrolled {
+		return // Revealing the focused control could undo the scroll.
+	}
 	if next != from.id {
 		s.remoteTabID = ""
 		if k == keyLeft || k == keyRight {
@@ -105,7 +108,7 @@ func (s *windowState) dpad(k key, height float32) {
 
 // Keep horizontal movement in the same grid row. At an edge, let the
 // remote move focus to a neighboring control.
-func (r collectionRows) dpadNext(i *input, from, cols int, k key) int {
+func (r collectionRows) dpadNext(i *input, parent *viewport, from, cols int, k key) int {
 	move := k
 	if from < 0 {
 		move = keyHome
@@ -116,7 +119,7 @@ func (r collectionRows) dpadNext(i *input, from, cols int, k key) int {
 	}
 	for _, t := range i.targets {
 		if t.id == i.focus {
-			i.focus = directionalStop(i.targets, t, k)
+			i.focus, _ = directionalStop(i.targets, t, parent, k)
 			break
 		}
 	}
@@ -143,7 +146,9 @@ func scrollExits(from, to *viewport) int {
 }
 
 // Use unclipped bounds so an offscreen neighbor can scroll into view.
-func directionalStop(targets []target, from target, k key) string {
+// Grid actions run during layout, so scroll the live parent even though
+// the candidate bounds and their parents come from the previous frame.
+func directionalStop(targets []target, from target, parent *viewport, k key) (string, bool) {
 	axes := func(b Rect) (start, end, low, high float32) {
 		start, end, low, high = b.X, b.X+b.W, b.Y, b.Y+b.H
 		if k == keyUp || k == keyDown {
@@ -156,6 +161,7 @@ func directionalStop(targets []target, from target, k key) string {
 	}
 	_, edge, lo, hi := axes(from.full)
 	best := from.id
+	var destination *viewport
 	var aligned bool
 	var bestExits int
 	var distance float32
@@ -177,9 +183,32 @@ func directionalStop(targets []target, from target, k key) string {
 		if best == from.id || match && !aligned || match == aligned &&
 			(exits < bestExits || exits == bestExits && score < distance) {
 			best, aligned, bestExits, distance = t.id, match, exits, score
+			destination = t.parent
 		}
 	}
-	return best
+	// Reveal non-focusable content (such as a section heading) before
+	// leaving each scroll area, including when there is no next control.
+	if k == keyUp || k == keyDown {
+		for v := parent; v != nil; v = v.parent {
+			if v.horizontal || v.limit <= 0 || v.box.H <= 0 {
+				continue
+			}
+			for p := destination; p != nil; p = p.parent {
+				if p.id == v.id {
+					return best, false
+				}
+			}
+			offset := max(0, v.offset-v.box.H)
+			if k == keyDown {
+				offset = min(v.limit, v.offset+v.box.H)
+			}
+			if offset != v.offset {
+				v.offset, v.wheelMotion = offset, wheelMotion{}
+				return from.id, true
+			}
+		}
+	}
+	return best, false
 }
 
 func (s *windowState) back() bool {

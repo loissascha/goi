@@ -450,7 +450,7 @@ func (r *collectionRows) events(i *input, events []action, v *viewport, layout c
 			continue
 		}
 		if e.dpad && e.key != keyEnter {
-			j = r.dpadNext(i, j, cols, e.key)
+			j = r.dpadNext(i, v.parent, j, cols, e.key)
 		} else if strings.TrimSpace(e.text) != "" && mods&(ModShortcut|ModAlt) == 0 {
 			j = r.search(v, e.text, j, i.now())
 			mods = 0

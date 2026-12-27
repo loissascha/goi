@@ -434,6 +434,8 @@ func (u *UI) horizontalAxis(v *viewport, width float32, offset *float32, hideBar
 }
 
 // ScrollArea lays out a vertical stack inside a fixed-height viewport.
+// Before moving focus outside, D-pad Up and Down scroll any remaining
+// content in that direction by up to one viewport per press.
 // offset is the scroll distance in logical units. Pass nil for automatic
 // storage while the area is present. The child is valid only during layout.
 func (u *UI) ScrollArea(id string, height float32, offset *float32, layout func(*UI), style ...ScrollbarStyle) {

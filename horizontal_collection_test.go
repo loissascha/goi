@@ -90,13 +90,39 @@ func TestHorizontalCollectionReturnPastHeader(t *testing.T) {
 			t.Fatalf("Down: got %q, want %q", s.focus, id)
 		}
 	}
-	for _, id := range []string{"recent", "movies", "shows", "tabs"} {
+	for _, id := range []string{"recent", "movies", "shows", "shows", "tabs"} {
 		before := s.views[0].offset
 		move(keyUp)
 		after := s.views[0].offset
 		if s.focus != id || id != "tabs" && after >= before {
 			t.Fatalf("Up: got %q, want %q; scroll %v -> %v", s.focus, id, before, after)
 		}
+	}
+	if s.views[0].offset != 0 {
+		t.Fatal("heading still clipped", s.views[0].offset)
+	}
+}
+
+func TestDpadScrollAreaFooter(t *testing.T) {
+	var offset float32
+	s, draw := widgetFrames(t, func(u *UI) {
+		u.ScrollArea("page", 100, &offset, func(u *UI) {
+			u.Button("last", "Last")
+			u.Space(90)
+			u.Label("Footer")
+		})
+		u.Button("after", "After")
+	})
+	s.focus = "last"
+	s.dpad(keyDown, 300)
+	draw()
+	if offset <= 0 || offset != s.views[0].limit || s.focus != "last" {
+		t.Fatal(offset, s.views[0].limit, s.focus)
+	}
+	s.dpad(keyDown, 300)
+	draw()
+	if s.focus != "after" {
+		t.Fatal(s.focus)
 	}
 }
 
