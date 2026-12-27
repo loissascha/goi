@@ -2,6 +2,10 @@
 
 Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5b` (v1.1.1 plus one commit). See [application guide](guide.md) for available APIs. Check off work only with evidence. Pici is a separate application; its tests and workaround removals have **not** been verified here.
 
+## Layout playground
+
+- [x] 2026-12-27, Linux headless software and X11/Xvfb: edit the dynamic button label in `goi-playground`, switch tabs, enter an incomplete call, then restore the layout and change viewport width. `TestLive` checks retained state, measured sizes, nested tabs, diagnostics, manual width, Fit and presets. `TestResponsiveLayout` checks width-dependent groups. X11 inspection at 1280×800 found clipped dimensions; widened the fields and verified the result. No application workaround removed. [Measurements](performance.md#layout-playground-2026-12-27).
+
 ## Form submission
 
 - [x] 2026-12-27, Android API 37 x86_64 phone emulator, target SDK 36. Launch the release Tasks APK and send `adb shell input keyevent BACK` with the keyboard closed. The new platform Back callback routed to Goi and returned to the launcher. No application workaround removed. Physical TV and keyboard-specific checks below remain open.

@@ -18,6 +18,10 @@ go get github.com/loissascha/goi
 
 Starting from an empty directory? Run `go mod init example.com/hello` first. By default, Goi uses Cocoa on macOS, selects Wayland or X11 at runtime on Linux, and uses [Win32](docs/win32.md) on Windows. See [backends and renderers](docs/backends.md) for platform requirements and optional build tags.
 
+## Layout playground
+
+Run `go run ./cmd/goi-playground` or install with `go install ./cmd/goi-playground`. Edit the **Split & tabs** example, drag the divider and watch the measured column widths change. Try replacing `goi.Fixed(132)` with `goi.Dynamic()` or adding columns inside a tab. The [playground](cmd/goi-playground/README.md) previews a subset of Go using Goi's layout engine and keeps the last working preview while you type.
+
 ## Theme playground
 
 Run `go run ./cmd/goi-theme` from this checkout or install with `go install ./cmd/goi-theme`. Edit colors, type exact dimensions and preview [shared themes and named regions](docs/style.md#shared-themes). The **Icons** tab compares [system icons, installed themes and bundled Lucide artwork](docs/widgets/icons.md). Run `go run ./examples/files` to see both preferences in a file browser with Goi's client-side title bar.

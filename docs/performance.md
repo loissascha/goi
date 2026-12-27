@@ -2,6 +2,12 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## Layout playground, 2026-12-27
+
+Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test ./cmd/goi-playground -bench . -benchmem -count=3 -benchtime=300ms -cpu=1`, medians. New command with no previous release baseline. A repeated edit (parse, validate, build calls and highlight, excluding rendering) took 18.1 µs, 16,560 B and 448 allocations on Split & tabs; adding 1,500 label calls took 788 µs, 766,960 B and 21,476 allocations. The first prototype measured 15.6 µs and 767 µs with a smaller example that lacked the nested tab layout. Work scales with source size, capped at 32 KiB. Only changed drafts are reparsed; the five in-memory drafts each keep one valid program.
+
+Warm 1280×800 headless software frames including the editor, default preview and screenshot took 1.08 ms, 4,118,478 B and 179 allocations (prototype 1.06 ms, 4,117,886 B and 174). The independent RGBA screenshot alone requires 4,096,000 bytes. The desktop command draws on demand without screenshot copies. These are simulated measurements, excluding cold startup, display latency and native presentation.
+
 ## Android releases, 2026-12-27
 
 Linux amd64, Ryzen 7 9800X3D, Go 1.27.5, JDK 21, NDK 30, Build Tools 36.0.0, bundletool 1.18.3. Compared `e77fd3a` (SDK 35) with target 36 (compiled against SDK 37.0). `go test ./cmd/goi-android -run '^$' -bench InternetManifest -benchmem -count=3 -benchtime=300ms -cpu=1`: median 21.19 → 23.16 µs, 25,890 → 27,522 B and 384 → 417 allocations. Version fields and debug state add template work once per build. Preallocating the XML buffer and simplifying the debug field reduced the first implementation's 29,163 B and 441 allocations.
