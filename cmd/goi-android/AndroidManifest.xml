@@ -24,7 +24,7 @@
     {{- end}}
     <application android:label="{{.Name}}" android:debuggable="true"
         android:icon="@mipmap/goi_icon"
-        {{- if .HTTPHost}}
+        {{- if .NetworkConfig}}
         android:networkSecurityConfig="@xml/network"
         {{- end}}
         {{- if .TV}}

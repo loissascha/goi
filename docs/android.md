@@ -77,6 +77,7 @@ The first build creates a debug signing key in `goi/android/debug.keystore` unde
 | `-camera` | `false` | Allow runtime permission requests for [camera capture](camera.md). |
 | `-background-playback` | `false` | Package the foreground service for [background audio](sound.md#background-playback) and [video soundtracks](video.md#background-playback). |
 | `-http-host` | unset | With `-internet`, opt one development hostname or IPv4 address into Android's cleartext policy for [native video playback](video.md). No scheme, port or wildcard. |
+| `-allow-cleartext` | off | With `-internet`, allow HTTP to **all hosts** for apps with user-configured servers. Mutually exclusive with `-http-host`. This applies app-wide, including beyond the LAN. Prefer HTTPS to protect credentials, tokens and media. |
 | `-tv` | `false` | Also list the app in the [Android TV launcher](#android-tv-and-remote-navigation). |
 | `-scheme` | unset | Register a lowercase custom scheme for [deep links](routing.md#native-input-and-links). For example, pair `-scheme goiroutes` with `nav.LinkOrigin = "goiroutes://app"`. |
 | `-tv-banner` | Generated from `-name` | Custom 16:9 PNG launcher banner. Requires `-tv`. |

@@ -68,6 +68,7 @@ func main() {
 	abi := flag.String("abi", "arm64-v8a,x86_64", "comma-separated Android ABIs: arm64-v8a, armeabi-v7a, x86_64")
 	internet := flag.Bool("internet", false, "request android.permission.INTERNET for network access")
 	httpHost := flag.String("http-host", "", "allow cleartext HTTP to one development host (requires -internet)")
+	allowCleartext := flag.Bool("allow-cleartext", false, "allow unencrypted HTTP to all hosts (requires -internet, conflicts with -http-host)")
 	microphone := flag.Bool("microphone", false, "enable runtime microphone permission requests")
 	camera := flag.Bool("camera", false, "enable runtime camera permission requests")
 	tv := flag.Bool("tv", false, "also expose the app in the Android TV launcher")
@@ -81,8 +82,11 @@ func main() {
 	} else if flag.NArg() > 1 {
 		log.Fatal("usage: goi-android [options] [main-package]")
 	}
-	app := manifestOptions{ID: *id, Name: *name, MinSDK: *minSDK, Internet: *internet, HTTPHost: *httpHost, Microphone: *microphone, Camera: *camera, TV: *tv, BackgroundPlayback: *background}
-	app.Scheme = *scheme
+	app := manifestOptions{
+		ID: *id, Name: *name, MinSDK: *minSDK, Scheme: *scheme,
+		Internet: *internet, HTTPHost: *httpHost, AllowCleartext: *allowCleartext,
+		Microphone: *microphone, Camera: *camera, TV: *tv, BackgroundPlayback: *background,
+	}
 	if err := build(pkg, app, *out, strings.Split(*abi, ","), *icon, *banner); err != nil {
 		log.Fatal(err)
 	}
@@ -115,6 +119,7 @@ type manifestOptions struct {
 	ID, Name           string
 	Internet           bool
 	HTTPHost           string
+	AllowCleartext     bool
 	Microphone         bool
 	Camera             bool
 	TV                 bool
@@ -126,6 +131,12 @@ func (app manifestOptions) render() ([]byte, error) {
 	}
 	if app.MinSDK < defaultMinSDK || app.MinSDK > targetSDK {
 		return nil, fmt.Errorf("-min-sdk must be between %d and %d, got %d", defaultMinSDK, targetSDK, app.MinSDK)
+	}
+	if app.AllowCleartext && !app.Internet {
+		return nil, fmt.Errorf("-allow-cleartext requires -internet")
+	}
+	if app.AllowCleartext && app.HTTPHost != "" {
+		return nil, fmt.Errorf("-allow-cleartext and -http-host cannot be combined")
 	}
 	if app.HTTPHost != "" && (!app.Internet || !regexp.MustCompile(`^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*$`).MatchString(app.HTTPHost)) {
 		return nil, fmt.Errorf("-http-host requires -internet and one bare hostname or IPv4 address")
@@ -141,11 +152,22 @@ func (app manifestOptions) render() ([]byte, error) {
 	t := template.Must(template.New("manifest").Parse(manifest))
 	if err := t.Execute(&xmlFile, struct {
 		manifestOptions
-		TargetSDK int
-	}{app, targetSDK}); err != nil {
+		TargetSDK     int
+		NetworkConfig bool
+	}{app, targetSDK, app.AllowCleartext || app.HTTPHost != ""}); err != nil {
 		return nil, err
 	}
 	return xmlFile.Bytes(), nil
+}
+
+func (app manifestOptions) networkConfig() string {
+	if app.AllowCleartext {
+		return `<network-security-config><base-config cleartextTrafficPermitted="true"/></network-security-config>`
+	}
+	if app.HTTPHost != "" {
+		return `<network-security-config><domain-config cleartextTrafficPermitted="true"><domain>` + app.HTTPHost + `</domain></domain-config></network-security-config>`
+	}
+	return ""
 }
 
 func launcherIcons(res, icon string) error {
@@ -309,11 +331,10 @@ func build(pkg string, app manifestOptions, out string, targets []string, icon, 
 		return err
 	}
 	link := []string{"link", "-I", jar, "--manifest", path("AndroidManifest.xml"), "-o", path("base.apk")}
-	if app.HTTPHost != "" {
+	if config := app.networkConfig(); config != "" {
 		if err = os.MkdirAll(path("res/xml"), 0700); err != nil {
 			return err
 		}
-		config := `<network-security-config><domain-config cleartextTrafficPermitted="true"><domain>` + app.HTTPHost + `</domain></domain-config></network-security-config>`
 		if err = os.WriteFile(path("res/xml/network.xml"), []byte(config), 0600); err != nil {
 			return err
 		}

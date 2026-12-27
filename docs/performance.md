@@ -2,6 +2,10 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## Android network policy, 2026-12-27
+
+Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test ./cmd/goi-android -run '^$' -bench InternetManifest -benchmem -count=3 -benchtime=300ms -cpu=1`. Median for one in-memory `-internet` manifest render: 20.91 → 21.28 µs, 26,114 → 25,890 B, 389 → 384 allocations. Evaluating both flags in the template initially took 21.86 µs and 401 allocations; computing the condition in Go removed the extra template work. This runs once per build. Enabling `-allow-cleartext` writes one small XML resource like `-http-host`. No runtime changes; SDK packaging and device networking excluded.
+
 ## D-pad slider adjustment, 2026-12-27
 
 Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test . -run '^$' -bench 'DPadSlider|HomeRowNavigation' -benchmem -count 3 -benchtime 500ms`. Median for Right and Left, one warm 400×300 draw each, slider between buttons: 8.67 → 8.51 µs, 6,224 → 5,712 B, 30 → 26 allocations. An initial extra thumb outline took 9.64 µs; enlarging and recoloring the thumb uses its existing draw. Entry allocates one shared snapshot per edit outside the timed loop; repeated adjustments no longer start and commit separate edits. Home navigation measured 48.44 → 48.93 µs, unchanged 41,088 B and 216 allocations. Simulated input, no rasterization or presentation. TV runs checked correctness only.

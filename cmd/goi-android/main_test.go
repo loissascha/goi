@@ -120,6 +120,40 @@ func TestPlaybackOptIn(t *testing.T) {
 	}
 }
 
+func BenchmarkInternetManifest(b *testing.B) {
+	app := manifestOptions{MinSDK: defaultMinSDK, ID: "io.example.video", Internet: true}
+	for b.Loop() {
+		if _, err := app.render(); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func TestAllowCleartext(t *testing.T) {
+	app := manifestOptions{MinSDK: defaultMinSDK, ID: "io.example.video", Internet: true}
+	data, err := app.render()
+	if err != nil || bytes.Contains(data, []byte("networkSecurityConfig")) || app.networkConfig() != "" {
+		t.Fatal("unexpected default network policy", string(data), err)
+	}
+	app.AllowCleartext = true
+	data, err = app.render()
+	if err != nil || !bytes.Contains(data, []byte(`android:networkSecurityConfig="@xml/network"`)) {
+		t.Fatal(string(data), err)
+	}
+	if got := app.networkConfig(); got != `<network-security-config><base-config cleartextTrafficPermitted="true"/></network-security-config>` {
+		t.Fatal(got)
+	}
+	app.Internet = false
+	if _, err := app.render(); err == nil {
+		t.Fatal("accepted -allow-cleartext without -internet")
+	}
+	app.Internet = true
+	app.HTTPHost = "example.org"
+	if _, err := app.render(); err == nil {
+		t.Fatal("accepted -allow-cleartext with -http-host")
+	}
+}
+
 func TestHTTPHost(t *testing.T) {
 	app := manifestOptions{MinSDK: defaultMinSDK, ID: "io.example.video", HTTPHost: "127.0.0.1"}
 	if _, err := app.render(); err == nil {
@@ -129,6 +163,9 @@ func TestHTTPHost(t *testing.T) {
 	data, err := app.render()
 	if err != nil || !bytes.Contains(data, []byte(`android:networkSecurityConfig="@xml/network"`)) || bytes.Contains(data, []byte("usesCleartextTraffic")) {
 		t.Fatal(string(data), err)
+	}
+	if got := app.networkConfig(); got != `<network-security-config><domain-config cleartextTrafficPermitted="true"><domain>127.0.0.1</domain></domain-config></network-security-config>` {
+		t.Fatal(got)
 	}
 	for _, host := range []string{"*.example.org", "localhost:8080", "http://host", "host</domain>"} {
 		app.HTTPHost = host
