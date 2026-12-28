@@ -29,7 +29,8 @@ func (s *windowState) backendConfig(o Options) backend.Config {
 		Title:        o.Title, Renderer: o.Renderer, Icon: o.Icon, Width: o.Width, Height: o.Height,
 		MinWidth: o.MinWidth, MinHeight: o.MinHeight, MaxWidth: o.MaxWidth, MaxHeight: o.MaxHeight,
 		FixedSize: o.FixedSize, Maximized: o.Maximized, Fullscreen: o.Fullscreen, Scale: o.Scale,
-		Input: s.backendInput(),
+		PinchZoom: o.PinchZoom,
+		Input:     s.backendInput(),
 		Open: func(d backend.Driver, copyText func(string) bool) {
 			s.driver, s.copyText = d, copyText
 			s.window.CanDragFiles = d.DragFiles != nil

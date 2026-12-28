@@ -2,6 +2,10 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## Mobile pinch zoom, 2026-12-28
+
+Linux amd64, Ryzen 7 9800X3D, Go 1.27.5: `go test ./internal/backend -run '^$' -bench PinchMove -benchmem -benchtime=300ms -count=3 -cpu=1`. Simulated warm two-finger moves alternating between 50 and 100 dp separation outside a capturing canvas. Before: 51.86–56.08 ns/move. After: 50.95–52.33 ns default, 51.66–53.08 ns opted in. All runs used 0 B and 0 allocations per move. No measurable regression. Excludes contact setup, rendering and device event delivery.
+
 ## Layout playground, 2026-12-27
 
 Linux amd64, Ryzen 7 9800X3D, Go 1.27.5. `go test ./cmd/goi-playground -bench . -benchmem -count=3 -benchtime=300ms -cpu=1`, medians. New command with no previous release baseline. A repeated edit (parse, validate, build calls and highlight, excluding rendering) took 18.1 µs, 16,560 B and 448 allocations on Split & tabs; adding 1,500 label calls took 788 µs, 766,960 B and 21,476 allocations. The first prototype measured 15.6 µs and 767 µs with a smaller example that lacked the nested tab layout. Work scales with source size, capped at 32 KiB. Only changed drafts are reparsed; the five in-memory drafts each keep one valid program.

@@ -72,17 +72,42 @@ func TestNativeFlingHandoff(t *testing.T) {
 	}
 }
 
+func BenchmarkPinchMove(b *testing.B) {
+	b.Run("default", func(b *testing.B) { benchmarkPinchMove(b, false) })
+	b.Run("enabled", func(b *testing.B) { benchmarkPinchMove(b, true) })
+}
+
+func benchmarkPinchMove(b *testing.B, enabled bool) {
+	w := Config{Scale: 2, PinchZoom: enabled, Input: Input{
+		DirectTouch:  func(float32, float32) bool { return false },
+		SetPosition:  func(float32, float32) {},
+		CanvasScroll: func(float32, float32) bool { return false },
+	}}
+	touch := Touch{Base: w.Scale}
+	now := time.Unix(1, 0)
+	touch.Handle(&w, nil, "pointerdown", 1, 40, 50, now)
+	touch.Handle(&w, nil, "pointerdown", 2, 40, 100, now)
+	y := float32(100)
+	for b.Loop() {
+		y = 250 - y
+		touch.Handle(&w, nil, "pointermove", 2, 40, y, now)
+	}
+}
+
 func TestTouchInertiaAndCancellation(t *testing.T) {
-	var moved, anchor float32
+	var moved, anchor, canvasDelta float32
 	var cancels int
 	canvas := false
 	w := Config{Scale: 2, Input: Input{
-		DirectTouch:  func(float32, float32) bool { return false },
-		SetPosition:  func(_, y float32) { anchor = y },
-		CanvasScroll: func(float32, float32) bool { return canvas },
-		Wheel:        func(y float32) { moved += y },
-		CancelDrag:   func() { cancels++ },
-		Button:       func(float32, float32, bool) { t.Fatal("gesture produced a tap") },
+		DirectTouch: func(float32, float32) bool { return false },
+		SetPosition: func(_, y float32) { anchor = y },
+		CanvasScroll: func(_, dy float32) bool {
+			canvasDelta = dy
+			return canvas
+		},
+		Wheel:      func(y float32) { moved += y },
+		CancelDrag: func() { cancels++ },
+		Button:     func(float32, float32, bool) { t.Fatal("gesture produced a tap") },
 	}}
 	touch := Touch{Base: w.Scale}
 	now := time.Unix(1, 0)
@@ -106,16 +131,23 @@ func TestTouchInertiaAndCancellation(t *testing.T) {
 		event("down", 1, 50)
 		event("down", 2, 100)
 		canvas = true
+		canvasDelta = 0
 		event("move", 2, 150)
-		if w.Scale != 2 || anchor != 50 || touch.Coasting {
-			t.Fatal(w.Scale, anchor, touch.Coasting)
+		if w.Scale != 2 || anchor != 50 || touch.Coasting || canvasDelta != -180 {
+			t.Fatal(w.Scale, anchor, touch.Coasting, canvasDelta)
 		}
 		canvas = false
-		event("move", 2, 250)
+		event("move", 2, 100)
+		if w.Scale != 2 {
+			t.Fatal("pinch changed scale by default", w.Scale)
+		}
+		w.PinchZoom = true
+		event("move", 2, 150)
 		if w.Scale != 4 {
 			t.Fatal(w.Scale)
 		}
-		event("cancel", 2, 250)
+		w.PinchZoom = false
+		event("cancel", 2, 150)
 		event("up", 1, 50)
 		if touch.Active() || touch.Coasting {
 			t.Fatal("cancel retained gesture")

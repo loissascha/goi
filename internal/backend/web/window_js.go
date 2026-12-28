@@ -58,6 +58,11 @@ func (w *Window) listen(target js.Value, name string, handle func(js.Value)) {
 	})
 }
 
+func (w *Window) initTouch() {
+	w.touch.Base = w.Scale
+	w.PinchZoom = true
+}
+
 func (w *Window) Run(display *render.Frame, draw func(int, int, float32) (bool, error)) error {
 	g := js.Global()
 	doc := g.Get("document")
@@ -121,7 +126,7 @@ func (w *Window) Run(display *render.Frame, draw func(int, int, float32) (bool, 
 		}
 	})
 	w.listen(g, "pagehide", func(js.Value) { w.video.close() })
-	w.touch.Base = w.Scale
+	w.initTouch()
 	if media := g.Get("matchMedia"); media.Truthy() {
 		w.touch.Reduced = g.Call("matchMedia", "(prefers-reduced-motion: reduce)").Get("matches").Bool()
 	}

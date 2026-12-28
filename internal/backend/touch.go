@@ -144,7 +144,8 @@ func (t *Touch) Handle(w *Config, focus func(), kind string, id int, x, y float3
 				return
 			}
 			in.SetPosition((x+q.x)/(2*w.Scale), (y+q.y)/(2*w.Scale))
-			if !in.CanvasScroll(0, float32(-180*math.Log2(b/a))) {
+			// Capturing canvases receive pinches independently of app-wide zoom.
+			if !in.CanvasScroll(0, float32(-180*math.Log2(b/a))) && w.PinchZoom {
 				w.Scale = max(t.Base*.65, min(t.Base*3, w.Scale*float32(b/a)))
 			}
 		}

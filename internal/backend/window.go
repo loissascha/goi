@@ -73,6 +73,7 @@ type Config struct {
 	MinWidth, MinHeight              int
 	MaxWidth, MaxHeight              int
 	FixedSize, Maximized, Fullscreen bool
+	PinchZoom                        bool
 	Scale                            float32
 	Input                            Input
 	Open                             func(Driver, func(string) bool)

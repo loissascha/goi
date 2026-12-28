@@ -13,7 +13,8 @@ import (
 
 func TestTouchScrollAndPinch(t *testing.T) {
 	w := Window{}
-	w.Scale, w.touch.Base = 2, 2
+	w.Scale = 2
+	w.initTouch()
 	var moved float32
 	w.Input = backend.Input{
 		DirectTouch:  func(float32, float32) bool { return false },

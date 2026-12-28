@@ -34,6 +34,7 @@ type Options struct {
 	TitleBar            *TitleBarStyle           // appearance of Goi-drawn decorations
 	Theme               *Theme                   // nil selects the system theme when the window opens
 	Scale               float32                  // multiplier for the OS display scale
+	PinchZoom           bool                     // enable app-wide pinch zoom on Android and iOS; web always enables it
 	Font                []byte                   // optional TrueType/OpenType font
 	Renderer            string                   // "auto" prefers acceleration with software fallback. Empty keeps the backend default.
 	FrameInterval       time.Duration            // Goi Linux, Cocoa and Win32: minimum time between frame starts

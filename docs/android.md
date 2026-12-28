@@ -16,6 +16,8 @@ GLES draws into an offscreen EGL surface and reads changed pixels into the Activ
 
 ## Touch scrolling
 
+Pinching leaves the app scale unchanged by default on Android and iOS. Set `PinchZoom: true` in `goi.Options` to enable app-wide zoom. Canvases with `CaptureWheel: true` still receive pinch gestures as wheel deltas either way. Web apps keep app-wide pinch zoom enabled.
+
 Dragging follows the finger. On release, Android's `VelocityTracker` measures the swipe speed and `OverScroller` supplies the remaining movement using the device's fling settings. A new touch stops the motion. To pick up this behavior, rebuild the APK with the `goi-android` command from the same version as the app's Goi dependency.
 
 ## Launcher icon

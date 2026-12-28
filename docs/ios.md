@@ -81,6 +81,8 @@ Metal presents directly to a `CAMetalLayer` under the selection handles. It shar
 
 Both renderers use UIKit pan velocity and the normal `UIScrollView` deceleration rate. Touch again to stop a fling. Reduce Motion disables momentum.
 
+Set `PinchZoom: true` in `goi.Options` to enable app-wide pinch zoom. It defaults to off. Dynamic Type and pinch gestures on canvases with `CaptureWheel: true` work independently of this option.
+
 ```sh
 go run ./cmd/goi-ios -run -id io.goi.metalprobe -name MetalProbe ./cmd/goi-ios/testdata/scroll
 SIMCTL_CHILD_GOI_RENDERER=software xcrun simctl launch --terminate-running-process --console booted io.goi.metalprobe

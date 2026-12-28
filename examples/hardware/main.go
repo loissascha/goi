@@ -285,7 +285,7 @@ func (a *lab) flush() {
 func main() {
 	a := newLab()
 	a.load()
-	err := goi.Run(goi.Options{Title: "Goi Hardware", AppID: appID, Width: 420, Height: 810, ScreenReader: true}, a.frame)
+	err := goi.Run(goi.Options{Title: "Goi Hardware", AppID: appID, Width: 420, Height: 810, ScreenReader: true, PinchZoom: true}, a.frame)
 	a.stop()
 	a.flush()
 	if err != nil {
