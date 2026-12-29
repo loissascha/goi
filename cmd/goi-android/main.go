@@ -42,6 +42,9 @@ var audioJava []byte
 //go:embed GoiVideo.java
 var videoJava []byte
 
+//go:embed GoiBrowser.java
+var browserJava []byte
+
 //go:embed GoiPlayback.java
 var playbackJava []byte
 
@@ -295,9 +298,11 @@ func build(pkg string, app manifestOptions, out string, targets []string, icon, 
 	files := map[string][]byte{"AndroidManifest.xml": xmlFile, "GoiActivity.java": java, "entry.go": entry}
 	files["GoiAudio.java"] = audioJava
 	files["GoiVideo.java"] = videoJava
+	files["GoiBrowser.java"] = browserJava
 	files["GoiPlayback.java"] = playbackJava
 	files["GoiDocuments.java"] = documentsJava
 	sources := []string{path("GoiActivity.java"), path("GoiDocuments.java"), path("GoiAudio.java"), path("GoiVideo.java"), path("GoiPlayback.java")}
+	sources = append(sources, path("GoiBrowser.java"))
 	if app.Camera {
 		files["GoiCamera.java"] = cameraJava
 		sources = append(sources, path("GoiCamera.java"))

@@ -331,12 +331,14 @@ public final class GoiActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         surface.paused = false;
+        if (surface.browser != null) surface.browser.pause(false);
         // CAMERA: GoiCamera.resume(this);
         surface.invalidate();
     }
 
     @Override protected void onPause() {
         surface.paused = true;
+        if (surface.browser != null) surface.browser.pause(true);
         surface.stopFling();
         if (surface.video != null) {
             surface.video.leaveActivity(isFinishing());
@@ -370,6 +372,7 @@ public final class GoiActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (surface.browser != null) surface.browser.close();
         if (isFinishing() && current == surface) GoiDocuments.cancelPending();
         // CAMERA: GoiCamera.detach(this);
         if (current == surface) {
@@ -397,6 +400,7 @@ public final class GoiActivity extends Activity {
         float offsetX, offsetY;
         Bitmap bitmap;
         GoiVideo video;
+        GoiBrowser browser;
         volatile boolean paused;
         boolean editing, multiline, password, nextField, movingField;
         final boolean television;
@@ -586,6 +590,10 @@ public final class GoiActivity extends Activity {
                 video.update();
             }
             canvas.drawBitmap(bitmap, 0, 0, null);
+            if ((flags & 8192) != 0) {
+                if (browser == null) browser = new GoiBrowser((android.widget.FrameLayout)getParent());
+                browser.update();
+            }
             boolean range = (handles[0] & RANGE) != 0;
             if ((flags & 8) != 0 || range && held) showHandles = true;
             if (!touching && showHandles && (held || range && (flags & 8) != 0)) {
@@ -645,6 +653,7 @@ public final class GoiActivity extends Activity {
             if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_CANCEL) stopFling();
             if (dragHandle(e,d)) return true;
             if (a == MotionEvent.ACTION_DOWN) {
+                if (browser != null && !isFocused()) requestFocus();
                 velocity = VelocityTracker.obtain();
                 remoteEditor = false;
                 dismissEditing();

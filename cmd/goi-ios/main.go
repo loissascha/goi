@@ -34,6 +34,9 @@ var documents []byte
 //go:embed video.m.txt
 var video []byte
 
+//go:embed browser.m.txt
+var browser []byte
+
 //go:embed accessibility.m.txt
 var accessibility []byte
 
@@ -260,7 +263,7 @@ func build(pkg, id, name, out, icon string, launch bool, d deployment, p permiss
 	if err := os.WriteFile(filepath.Join(dir, "input.inc"), input, 0600); err != nil {
 		return err
 	}
-	if err := os.WriteFile(src, bytes.Join([][]byte{host, metal, documents, video, accessibility}, []byte("\n")), 0600); err != nil {
+	if err := os.WriteFile(src, bytes.Join([][]byte{host, metal, documents, video, browser, accessibility}, []byte("\n")), 0600); err != nil {
 		return err
 	}
 	app := filepath.Join(dir, "Goi.app")
@@ -295,6 +298,7 @@ func build(pkg, id, name, out, icon string, launch bool, d deployment, p permiss
 }
 
 var linkFlags = []string{"-framework", "UIKit", "-framework", "QuartzCore", "-framework", "Metal",
+	"-framework", "WebKit",
 	"-framework", "Foundation", "-framework", "CoreGraphics", "-framework", "CoreFoundation", "-framework", "CoreText",
 	"-framework", "AudioToolbox", "-framework", "AVFoundation", "-framework", "CoreMedia", "-framework", "CoreVideo", "-framework", "MediaPlayer",
 	"-framework", "Security", "-framework", "UniformTypeIdentifiers", "-framework", "GameController", "-lresolv"}

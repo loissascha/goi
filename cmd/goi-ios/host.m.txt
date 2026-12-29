@@ -19,6 +19,7 @@ extern void GoiSelect(int start,int end);
 extern int GoiDraw(void *pixels, int width, int height, float scale, int fresh, float handles[6]);
 
 static void updateVideo(UIView *view);
+static void updateBrowsers(UIView *view);
 static void updateAccessibility(UIView *view);
 static void suspendVideo(void);
 static CAMetalLayer *metalLayer;
@@ -270,6 +271,7 @@ int GoiClipboard(const void *src, int length, void **out, int limit) {
         [root setNeedsUpdateOfHomeIndicatorAutoHidden];
     }
     if (flags & VideoChanged) updateVideo(self);
+    if (flags & 8192) updateBrowsers(self);
     updateAccessibility(self);
     BOOL traitsChanged = ((flags ^ _edit) & (Password | FormEditor | NextEditor)) != 0;
     [self syncInput:flags handles:handles];

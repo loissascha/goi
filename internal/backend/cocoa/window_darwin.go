@@ -32,6 +32,7 @@ type Window struct {
 	drawErr           error
 	surface           surface
 	video             videoSurface
+	browsers          map[id]*Browser
 	link              id
 	syncing, tick     bool
 	editing, selected bool

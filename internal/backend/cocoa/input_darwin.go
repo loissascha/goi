@@ -69,6 +69,9 @@ func trackPointer(_ id, action objc.SEL, e id) {
 
 func (w *Window) input(e id) bool {
 	ev := nativeEvent(e, int(msg(e, "type")))
+	if len(w.browsers) > 0 && (ev.Kind == Key || ev.Kind == KeyUp) && w.browserFocused() {
+		return false
+	}
 	switch ev.Kind {
 	case 12: // flagsChanged
 		w.events = append(w.events, ev)
@@ -94,6 +97,17 @@ func (w *Window) input(e id) bool {
 			ev.Kind = Drag
 		}
 		p := objc.Send[point](e, sel("locationInWindow"))
+		if len(w.browsers) > 0 && !w.dragging {
+			for _, browser := range w.browsers {
+				c := browser.clip
+				if p.X >= c.X && p.Y >= c.Y && p.X < c.X+c.W && p.Y < c.Y+c.H {
+					return false
+				}
+			}
+			if ev.Kind == Down && w.browserFocused() {
+				msg(w.obj, "makeFirstResponder:", 0)
+			}
+		}
 		b := objc.Send[rect](w.view, sel("bounds"))
 		if !w.dragging && ev.Kind != Drag && ev.Kind != MiddleUp && ev.Kind != RightUp && (p.X < 0 || p.Y < 0 || p.X >= b.W || p.Y >= b.H) {
 			return false
@@ -206,6 +220,10 @@ func validateMenuItem(_ id, _ objc.SEL, item id) bool {
 	for _, entry := range editCommands {
 		if action == sel(entry.action) {
 			w := keyWindow()
+			if w != nil && !w.closed && !w.blocked() && len(w.browsers) > 0 && w.browserFocused() {
+				receiver := msg(app, "targetForAction:", action)
+				return receiver != 0 && receiver != target
+			}
 			return w != nil && !w.closed && !w.blocked() && w.editing &&
 				(w.selected || entry.key == "v" || entry.key == "a")
 		}
@@ -215,6 +233,14 @@ func validateMenuItem(_ id, _ objc.SEL, item id) bool {
 
 func editAction(_ id, action objc.SEL, _ id) {
 	w := keyWindow()
+	if w != nil && !w.closed && !w.blocked() && len(w.browsers) > 0 && w.browserFocused() {
+		// The application delegate is also Goi's Edit menu target. Don't
+		// route an unhandled action back into this method.
+		if receiver := msg(app, "targetForAction:", action); receiver != 0 && receiver != target {
+			msg(app, "sendAction:to:from:", action, receiver, 0)
+		}
+		return
+	}
 	if w == nil || w.closed || w.blocked() || !w.editing {
 		return
 	}

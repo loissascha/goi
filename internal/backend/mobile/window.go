@@ -43,6 +43,8 @@ type Window struct {
 	controlVideo      func(int, int)
 	reportAudio       func(backend.AudioSelection)
 	backgroundCommand func() Video
+	browsers          map[int64]*Browser
+	browserDirty      bool
 }
 
 // Video describes the single native texture for the current mobile frame.
@@ -264,6 +266,9 @@ func (w *Window) frame(dst *image.RGBA, density float32, fresh, focused bool, no
 	}
 	if w.video != previous || fresh && w.video.ID != 0 {
 		flags |= videoChanged
+	}
+	if w.browserDirty || fresh && len(w.browsers) > 0 {
+		flags |= 8192
 	}
 	changed, err := w.present(dst, fresh)
 	if err != nil {

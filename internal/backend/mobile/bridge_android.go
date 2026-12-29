@@ -10,7 +10,7 @@ static void setHandles(JNIEnv *env, jintArray dst, jint *values) {
     (*env)->SetIntArrayRegion(env, dst, 0, 7, values);
 }
 static jbyteArray videoData(JNIEnv *env, jintArray dst, jint *values, jint count, void *src, jint n) {
-    (*env)->SetIntArrayRegion(env, dst, 0, count, values);
+    if (count) (*env)->SetIntArrayRegion(env, dst, 0, count, values);
     jbyteArray data = (*env)->NewByteArray(env, n);
     if (data && n) (*env)->SetByteArrayRegion(env, data, 0, n, src);
     return data;
@@ -43,6 +43,20 @@ import (
 
 //export Java_io_goi_GoiActivity_waitRedraw
 func Java_io_goi_GoiActivity_waitRedraw(env *C.JNIEnv, cls C.jclass) { <-redraw }
+
+//export Java_io_goi_GoiBrowser_frames
+func Java_io_goi_GoiBrowser_frames(env *C.JNIEnv, cls C.jclass, reset C.jboolean) C.jbyteArray {
+	data := browserFrames(reset != 0)
+	return C.videoData(env, 0, nil, 0, unsafe.Pointer(unsafe.SliceData(data)), C.jint(len(data)))
+}
+
+//export Java_io_goi_GoiBrowser_report
+func Java_io_goi_GoiBrowser_report(env *C.JNIEnv, cls C.jclass, data C.jbyteArray) {
+	n := C.textLength(env, data)
+	buf := make([]byte, n)
+	C.textCopy(env, data, n, unsafe.Pointer(unsafe.SliceData(buf)))
+	browserReport(buf)
+}
 
 //export Java_io_goi_GoiVideo_command
 func Java_io_goi_GoiVideo_command(env *C.JNIEnv, cls C.jclass, dst C.jintArray, hidden C.jboolean) C.jbyteArray {

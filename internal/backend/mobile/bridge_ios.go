@@ -30,6 +30,12 @@ const (
 //export GoiWait
 func GoiWait() { <-redraw }
 
+//export GoiBrowserFrames
+func GoiBrowserFrames() *C.char { return C.CString(string(browserFrames(false))) }
+
+//export GoiBrowserReport
+func GoiBrowserReport(data unsafe.Pointer, n C.int) { browserReport(C.GoBytes(data, n)) }
+
 //export GoiAccessibleAction
 func GoiAccessibleAction(id *C.char, n C.int, action *C.char) C.int {
 	if a11y.IOSAction(C.GoStringN(id, n), C.GoString(action)) {

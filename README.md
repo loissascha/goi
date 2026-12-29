@@ -6,7 +6,7 @@ Goi is an immediate-mode GUI library for Go desktop applications with experiment
 
 **[v1.13.0: Form submission and mobile keyboard navigation](docs/releases/v1.13.0.md)** · [Upgrading from v1.11.x](docs/releases/v1.12.0.md#upgrading) · [Migrating from GoGPU](docs/backends.md#migrating-from-gogpu) · [Earlier releases](docs/releases/)
 
-[Video playback](docs/video.md) · [Sound and microphone](docs/sound.md) · [Camera](docs/camera.md) · [Device coverage](docs/device-roadmap.md) · [Media release checklist](docs/media-release.md)
+[WebView](docs/webview.md) · [Video playback](docs/video.md) · [Sound and microphone](docs/sound.md) · [Camera](docs/camera.md) · [Device coverage](docs/device-roadmap.md) · [Media release checklist](docs/media-release.md)
 
 ## Installation
 
@@ -130,6 +130,7 @@ For a new project, [copy a starter into a fresh Go module](docs/starters.md). Th
 | `go run ./examples/stream` | [Generate stereo PCM](examples/stream/main.go) on a worker and adjust pitch and gain during playback. |
 | `go run ./examples/microphone` | [Select an audio input and watch its level](docs/sound.md#microphone-input). Includes web, Android and macOS permission instructions. |
 | `go run ./examples/webcam` | [Preview a webcam](docs/camera.md) on Linux or Windows. See the guide for macOS, Android and browser launch instructions. |
+| `go run ./examples/webview` | [Embed local HTML or a website](docs/webview.md). Try `-html page.html` or `-app https://example.com`. |
 | `go run ./examples/video` | [Play an embedded clip, local file or stream](docs/video.md) on Linux (Wayland/X11 with GStreamer), Windows amd64 or macOS. For Web use `go run ./cmd/goi-web -serve ./examples/video`. For Android use `go run ./cmd/goi-android -tv ./examples/video`; add `-abi armeabi-v7a` for a 32-bit Fire TV Stick. |
 | `go run ./examples/envelope` | [Drag curve handles](examples/envelope/main.go), edit decimal parameters, undo changes and export JSON. |
 

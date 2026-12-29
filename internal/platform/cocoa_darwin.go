@@ -25,6 +25,8 @@ type Graphics struct {
 	videoWindow *cocoa.Window
 }
 
+func (r *Graphics) CocoaWindow() *cocoa.Window { return r.videoWindow }
+
 func (r *Graphics) PresentVideo(v cocoa.Video) cocoa.VideoState {
 	if r.videoWindow == nil {
 		return cocoa.VideoState{Err: fmt.Errorf("video: requires a live Cocoa window")}

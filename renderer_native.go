@@ -9,6 +9,7 @@ import (
 	"github.com/loissascha/goi/internal/platform"
 	"github.com/loissascha/goi/internal/render"
 	"github.com/loissascha/goi/internal/titlebar"
+	"github.com/loissascha/goi/internal/webhost"
 )
 
 type Rect struct{ X, Y, W, H float32 }
@@ -112,9 +113,11 @@ func run(o Options, s *windowState) error {
 		Draw: func(w, h int, width, height, scale float32) (bool, error) {
 			s.beginFrame(r, w, h, scale)
 			closed, _, err := s.draw(r, width, height, scale)
+			r.surfaces.Finish(false, s.modalID != "" || s.popup != nil || s.panel != nil)
 			return closed, err
 		},
 		Close: func() {
+			r.surfaces.Finish(true, false)
 			if o.OnClose != nil {
 				o.OnClose(r)
 			}
@@ -158,9 +161,27 @@ func run(o Options, s *windowState) error {
 // paths consume the same clipped batches in declaration order.
 type Renderer struct {
 	renderBackend
+	surfaces webhost.Registry
 	commands render.Encoder
 	headless bool
 }
+
+// TrackSurface registers a native child for the current layout, including
+// fully clipped children whose canvas callbacks will not run.
+func (u *UI) TrackSurface(s webhost.Surface) bool {
+	r := u.r
+	if r.headless {
+		return false
+	}
+	if r.surfaces == nil {
+		r.surfaces = make(webhost.Registry)
+	}
+	r.surfaces[s] = webhost.Clipped
+	return true
+}
+
+// ShowSurface marks a registered child as visible in this frame.
+func (r *Renderer) ShowSurface(s webhost.Surface) { r.surfaces[s] = webhost.Visible }
 
 // Name reports the active renderer.
 func (r *Renderer) Name() (string, error) {

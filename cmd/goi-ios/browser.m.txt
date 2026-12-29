@@ -1,0 +1,96 @@
+#import <WebKit/WebKit.h>
+extern char *GoiBrowserFrames(void);
+extern void GoiBrowserReport(void *data, int length);
+
+@interface GoiBrowser : NSObject <WKNavigationDelegate>
+@property NSNumber *identifier;
+@property UIView *mask;
+@property WKWebView *web;
+@property NSString *error;
+@end
+
+@implementation GoiBrowser
+- (instancetype)init {
+    if ((self = [super init])) {
+        _mask = [UIView new];
+        _mask.clipsToBounds = YES;
+        _web = [[WKWebView alloc] initWithFrame:CGRectZero configuration:[WKWebViewConfiguration new]];
+        [_mask addSubview:_web];
+        _web.navigationDelegate = self;
+        [_web addObserver:self forKeyPath:@"title" options:0 context:nil];
+    }
+    return self;
+}
+- (void)dealloc {
+    [_web removeObserver:self forKeyPath:@"title"];
+    _web.navigationDelegate = nil;
+    [_web stopLoading];
+    [_mask removeFromSuperview];
+}
+- (void)publish {
+    if (!_identifier) return;
+    NSDictionary *state = @{@"ID":_identifier, @"URL":_web.URL.absoluteString ?: @"",
+        @"Title":_web.title ?: @"", @"Loading":@(_web.loading), @"Error":_error ?: @"",
+        @"CanGoBack":@(_web.canGoBack), @"CanGoForward":@(_web.canGoForward)};
+    NSData *data = [NSJSONSerialization dataWithJSONObject:state options:0 error:nil];
+    GoiBrowserReport((void *)data.bytes,(int)data.length);
+}
+- (void)observeValueForKeyPath:(NSString *)path ofObject:(id)obj change:(NSDictionary *)change context:(void *)context {
+    [self publish];
+}
+- (void)webView:(WKWebView *)web didStartProvisionalNavigation:(WKNavigation *)nav {
+    _error = nil;
+    [self publish];
+}
+- (void)webView:(WKWebView *)web didFinishNavigation:(WKNavigation *)nav { [self publish]; }
+- (void)webView:(WKWebView *)web didFailNavigation:(WKNavigation *)nav withError:(NSError *)error {
+    if (error.code != NSURLErrorCancelled) _error = error.localizedDescription;
+    [self publish];
+}
+- (void)webView:(WKWebView *)web didFailProvisionalNavigation:(WKNavigation *)nav withError:(NSError *)error {
+    [self webView:web didFailNavigation:nav withError:error];
+}
+- (void)update:(NSDictionary *)frame canvas:(UIView *)view {
+    // Keep Goi's canvas gesture recognizers outside the WKWebView hierarchy.
+    if (_mask.superview != view.superview) [view.superview addSubview:_mask];
+    NSArray *b = frame[@"Bounds"];
+    CGFloat s = view.contentScaleFactor;
+    CGFloat x = [b[4] doubleValue]/s, y = [b[5] doubleValue]/s;
+    _mask.hidden = ![b[6] intValue];
+    _mask.frame = [view convertRect:CGRectMake(x,y,[b[6] doubleValue]/s,[b[7] doubleValue]/s)
+                             toView:view.superview];
+    _web.frame = CGRectMake([b[0] doubleValue]/s-x,[b[1] doubleValue]/s-y,
+                            [b[2] doubleValue]/s,[b[3] doubleValue]/s);
+    if (![frame[@"Commands"] isKindOfClass:NSArray.class]) return;
+    for (NSDictionary *command in frame[@"Commands"]) {
+        NSString *kind = command[@"Kind"], *data = command[@"Data"];
+        if ([kind isEqual:@"html"]) [_web loadHTMLString:data baseURL:nil];
+        else if ([kind isEqual:@"url"]) {
+            NSURL *url = [NSURL URLWithString:data];
+            if (url) [_web loadRequest:[NSURLRequest requestWithURL:url]];
+            else { _error = @"Invalid URL"; [self publish]; }
+        } else if ([kind isEqual:@"back"]) [_web goBack];
+        else if ([kind isEqual:@"forward"]) [_web goForward];
+        else if ([kind isEqual:@"reload"]) [_web reload];
+        else if ([kind isEqual:@"stop"]) { [_web stopLoading]; [self publish]; }
+        else if ([kind isEqual:@"eval"]) [_web evaluateJavaScript:data completionHandler:nil];
+    }
+}
+@end
+
+static void updateBrowsers(UIView *view) {
+    static NSMutableDictionary<NSNumber *,GoiBrowser *> *pages;
+    if (!pages) pages = [NSMutableDictionary new];
+    char *raw = GoiBrowserFrames();
+    NSData *data = [NSData dataWithBytesNoCopy:raw length:strlen(raw) freeWhenDone:YES];
+    NSArray *list = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    NSMutableSet *unused = [NSMutableSet setWithArray:pages.allKeys];
+    for (NSDictionary *frame in list) {
+        NSNumber *key = frame[@"ID"];
+        [unused removeObject:key];
+        if (!pages[key]) pages[key] = [GoiBrowser new];
+        pages[key].identifier = key;
+        [pages[key] update:frame canvas:view];
+    }
+    [pages removeObjectsForKeys:unused.allObjects];
+}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local page</title>
+<style>
+body { background:#edf2ff; color:#19264a; margin:0; font: 17px/1.5 system-ui }
+main { max-width:36rem; margin:auto; padding: 6vw }
+input,button { font:inherit; border: 1px solid #8794b7; border-radius:.6em; padding:.45em .7em; max-width:90% }
+button { background:#3048b8;color:white;cursor:pointer }
+footer { margin-top:75vh }
+</style>
+<main>
+<strong>GOI / OFFLINE</strong>
+<h1>Local HTML</h1>
+<p>This page, its styles and its script are embedded in the Go binary.</p>
+<p><label>Test typing and paste<br><input placeholder="Hello, 世界"></label></p>
+<button id="count">Clicks: 0</button>
+<p>Scroll inside the page to find the link below.</p>
+<footer><a href="https://example.com/">Visit example.com</a></footer>
+</main>
+<script>
+let n = 0;
+document.querySelector('#count').onclick = e => {
+  document.title = e.target.textContent = `Clicks: ${++n}`;
+};
+document.title = 'Local ready';
+</script>
+</html>
