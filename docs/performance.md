@@ -2,6 +2,25 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## Linux WebView, 2026-12-29
+
+openSUSE Tumbleweed amd64, Wayland session, AMD Ryzen 7 9800X3D, Go 1.27.5. `CGO_ENABLED=0 go build -o /tmp/opencode/wv ./examples/webview`, default combined Linux backend, `-renderer software`, 900×680 window, offline demo. Compared the original `3f905cb` driver with `GOI_CHROMIUM` pointing to cached Chrome for Testing 147.0.7727.15 and the [WebKitGTK 4.1 driver](webview.md#linux-runtime) with WebKit 2.54.4. No compiler time included.
+
+| Measurement | Chromium | WebKitGTK |
+| --- | ---: | ---: |
+| New process through `-check` exit, three runs | 443–452 ms | 166–172 ms |
+| Process tree PSS at 15 / 35 seconds | 307 / 390 MiB | 215 / 215 MiB |
+| Process tree CPU time from 15 to 35 seconds | 0.09 s | 0.00 s observed |
+| Moving rectangle, CPU as % of one core | 45.5% | 13.1% |
+
+Launch times are wall clock with warm filesystem caches and fresh browser state. `-check` waits for page title changes from inline JS and Go evaluation, not first paint. For idle, launched without `-check` and summed psutil `memory_full_info().pss` and user + system CPU for the app and recursive children at each endpoint. One run per engine; process churn (Chrome 14 → 13 processes), shared mappings and 10 ms CPU accounting limit precision. A zero delta does not guarantee no wakeups.
+
+Earlier 3–13 s samples included initial activity: Chromium used 0.05 CPU seconds, WebKit 0.22. GTK reported 183 full-viewport damage events in the first few seconds on the static demo. Skipping publication of identical frames reduced the WebKit sample to 0.16 s. The later interval above measures settled idle. The GTK thread blocks in GLib; Goi has no WebKit frame timer.
+
+For motion, used the same updated binary with `GOI_WEBVIEW=chromium` and `GOI_WEBVIEW=webkit`, `-renderer software -app -html motion.html`. The page had a heading and a 128×128 solid square positioned absolutely at `top:200px`, with `left` set to `300+250*Math.sin(t/500)` pixels each `requestAnimationFrame(t)`. Summed psutil `cpu_percent()` for the app and descendants sampled from 3 to 13 seconds. One run each; frame counts, GPU consumption, latency and dropped frames were not measured. This compares resource use for the same page, not throughput at matched FPS.
+
+`CGO_ENABLED=0 go test ./webview -run '^$' -bench Cairo -benchmem -benchtime=300ms -count=3 -cpu=1`: warm synthetic Cairo-to-NRGBA conversion took 252–270 µs at 900×500 and 1.15–1.29 ms at 1920×1080, 0 B and 0 allocations per conversion. This new stage has no direct JPEG-driver equivalent. Excludes GTK painting, mapping, duplicate comparison, resizing, atlas copies and GLES uploads. Two reusable pixel arrays cost eight bytes per pixel combined; large animated pages still incur full-frame bandwidth.
+
 ## Mobile pinch zoom, 2026-12-28
 
 Linux amd64, Ryzen 7 9800X3D, Go 1.27.5: `go test ./internal/backend -run '^$' -bench PinchMove -benchmem -benchtime=300ms -count=3 -cpu=1`. Simulated warm two-finger moves alternating between 50 and 100 dp separation outside a capturing canvas. Before: 51.86–56.08 ns/move. After: 50.95–52.33 ns default, 51.66–53.08 ns opted in. All runs used 0 B and 0 allocations per move. No measurable regression. Excludes contact setup, rendering and device event delivery.

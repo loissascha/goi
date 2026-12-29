@@ -73,13 +73,11 @@ The page's own scripts run automatically. After the page loads, `browser.Eval("d
 | --- | --- | --- |
 | macOS | Cocoa, system WKWebView loaded on first use | Local HTML and Go script evaluation on software and Metal; synthetic native click reached the page. |
 | Windows amd64 | Win32, Microsoft Edge WebView2 Runtime. WebView2 limits `NavigateToString` to 2 MB. | Cross-built; test the runtime and child window placement on Windows. |
-| Linux X11 and Wayland | Installed Chromium or Chrome. Set `GOI_CHROMIUM` to the browser executable if needed. | Both backends cross-built. Chromium transport and drawing exercised on macOS with Brave. Linux desktop input and performance still need testing. |
+| Linux X11 and Wayland | System WebKitGTK 4.1 (GTK3), loaded on first use. | Local HTML and Go evaluation on both backends with software and GLES. [Linux details](#linux-runtime) below. |
 | Android | System WebView. Build with `-internet` for websites. | API 35 emulator: local page, touch counter, Go script and HTTPS navigation. Physical device checks pending. |
 | iOS | System WKWebView. Prefer HTTPS under App Transport Security. | iPhone 18 Pro simulator: embedded HTML and script title. Physical device checks pending. |
 | WebAssembly | Sandboxed iframe with scripts and forms enabled. | Local `srcdoc` and JavaScript counter verified in Chromium. |
 | SDL3, headless and other targets | `webview.ErrUnsupported` | Provide a fallback in the application. |
-
-Linux starts one headless browser process per view with a temporary profile. It uses private pipes, keeps the Chromium sandbox enabled, disables downloads and decodes JPEG frames on the CPU. This adds latency and memory use. Primary pointer, wheel and basic keyboard input are implemented; check complex text input separately. Browser wrappers must preserve file descriptors 3 and 4.
 
 On the web, sites may block framing via CSP or `X-Frame-Options`. An iframe load event does not guarantee that the website allowed embedding. The sandbox prevents inspecting the document and running `Eval` or `Stop`. The toolbar tracks only sources opened by Goi, including for Back, Forward and Reload. The embedded page can still run its own scripts.
 
@@ -96,7 +94,37 @@ See [Android setup](android.md), [iOS device signing](ios.md) and [Web hosting](
 ```sh
 go run ./examples/webview -check -renderer software
 GOI_TEST_COCOA=1 go test -count=1 -run '^TestCocoaWebView$' ./internal/backend/cocoa
+CGO_ENABLED=0 GOI_TEST_WEBKIT=1 go test -count=1 -run '^TestWebKitGTK$' ./webview
 GOI_TEST_CHROMIUM=1 go test -count=1 ./internal/chromium
 ```
 
 `-check` loads the offline page, waits for `Local ready`, runs a script from Go, verifies `From Goi` and exits. For a manual pass, increment the counter, enter text, scroll to the link and return with Back. Resize or rotate, switch focus between the address bar and the page, then try **Run JS** on the local page. Report the OS, browser/runtime version, Goi backend and renderer, and which step failed.
+
+## Linux runtime
+
+Install the distribution's WebKitGTK 4.1 runtime (WebKit 2.40 or newer for `evaluate_javascript`) with its normal dependencies, including WebKit's helper processes and sandbox support. Keep the system package updated.
+
+| Distribution | Runtime package |
+| --- | --- |
+| Debian / Ubuntu | `libwebkit2gtk-4.1-0` |
+| Fedora | `webkit2gtk4.1` |
+| Arch | `webkit2gtk-4.1` |
+| openSUSE Tumbleweed | `libwebkit2gtk-4_1-0` |
+
+No browser installation, headers, engine bundle or version build tag is needed. The first visible view uses purego to open `libwebkit2gtk-4.1.so.0` and check its symbols. Missing libraries or display initialization failures appear in `State().Err`. Applications without a visible WebView never initialize WebKit. `CGO_ENABLED=0` works. For development comparisons only, set `GOI_WEBVIEW=chromium` and optionally `GOI_CHROMIUM=/path/to/browser` to use the old headless pipe/JPEG driver. There is no automatic browser fallback.
+
+Goi still owns the Wayland or X11 window. A locked thread services GTK's default GLib context for the process lifetime. Each view has a sandbox-enabled ephemeral WebKit context and a [GTK3 offscreen window](https://docs.gtk.org/gtk3/class.OffscreenWindow.html). Closing the view destroys its widget tree. WebKit runs its own subprocesses. GTK initialization and JavaScriptCore's signal handlers are process-wide; applications that already drive GTK or use SIGUSR1 should check compatibility. JavaScriptCore reported replacing the handler for signal 10 on this machine.
+
+GTK damage delivers opaque Cairo pixels to reusable Goi image buffers. The normal canvas applies clipping and placement, including in columns. WebKit hardware acceleration is disabled for this offscreen surface. GLES uploads changed frames; the path still converts pixels on the CPU. Limit each viewport to 8192 pixels per side and 16 megapixels total. Two Goi pixel buffers alone can reach 128 MiB at that limit.
+
+Input uses GDK events and Goi focus. Ctrl+A selects all. Ctrl+C/X/V transfer plain text through Goi's desktop clipboard. Copy and cut read the main document's selection in an isolated script world; password inputs are excluded. Rich formats, cross-origin frame selections, IME composition, complex key layouts and browser-specific shortcuts are limited. Tab follows Goi focus traversal. Context menus, script dialogs and file chooser UI are suppressed.
+
+### Engine selection
+
+- **WebKitGTK 4.1** supplies both offscreen damage and public GTK3 input events. This lets both backends share one driver without reparenting a GTK widget or exposing a second desktop window.
+- **WebKitGTK 6.0** uses GTK4. Its [migration guide](https://docs.gtk.org/gtk4/migrating-3to4.html) documents removal of offscreen GDK surfaces and public event construction. Widget snapshots alone would leave input and hosting unresolved. **4.0** uses GTK3 but pulls in libsoup 2, which conflicts with libsoup 3 in the same process. Neither ABI is selected as a fallback.
+- **[WPE WebKit](https://wpewebkit.org/about/architecture.html)** is a strong future option for high-rate rendering. WPEPlatform (default since 2.54) has a headless target. A [custom platform](https://blogs.igalia.com/llepage/the-wpe-platform-api/) can receive SHM buffers for software or import DMA-BUF via EGLImage for GLES. Goi would need to negotiate formats, retain buffers until presentation, return render/release notifications, integrate input and clipboard, and add an external texture path. Older libwpe/WPEBackend-fdo uses a separate export and frame-completion API. WPE was unavailable locally. No WPE performance claim is based on these GTK tests.
+
+### Linux validation, 2026-12-29
+
+openSUSE Tumbleweed amd64: WebKitGTK 4.1 and 6.0 both installed at 2.54.4, GTK3 3.24.53; no 4.0 or WPE. Ran `CGO_ENABLED=0 go run -tags goiwayland ./examples/webview -check -renderer software` and repeated with `goix11`, `gles` and both combinations. `TestWebKitGTK` checked two independent views, CSS pixels, synthetic click, typing and Backspace, Go evaluation, loopback HTTP, history, reload, stopping a pending request, connection failure and recovery. X11/Xvfb with synthetic desktop input also exercised the counter, address-field focus, text clipboard in both directions, wheel, resize and `https://example.com`. Xvfb's GLES run lacked hardware acceleration. Wayland desktop clipboard, physical keyboard/IME, fractional scaling and visual clipping in nested layouts still need manual verification. Linux arm64 cross-built only. See [measurements](performance.md#linux-webview-2026-12-29).

@@ -76,7 +76,7 @@ func (v *View) layout(u *goi.UI, height float32) {
 			prev.CanGoBack != v.state.CanGoBack || prev.CanGoForward != v.state.CanGoForward || (prev.Err == nil) != (v.state.Err == nil) {
 			u.RequestRedraw()
 		}
-		// Mobile and Chromium publish state changes through the window waker.
+		// Mobile and Linux publish state changes through the window waker.
 		if runtime.GOOS == "darwin" || runtime.GOOS == "windows" || runtime.GOOS == "js" {
 			u.RequestRedrawAfter(150 * time.Millisecond)
 		}

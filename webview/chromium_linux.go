@@ -22,7 +22,7 @@ type chrome struct {
 	x, y float32
 }
 
-func open(_ *goi.Renderer, id int64, w goi.Waker) (driver, error) {
+func openChrome(id int64, w goi.Waker) (driver, error) {
 	b, err := chromium.Start(w.RequestRedraw)
 	return &chrome{Browser: b, id: "webview:" + strconv.FormatInt(id, 10)}, err
 }
