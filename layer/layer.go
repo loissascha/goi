@@ -188,6 +188,7 @@ func Run(o Options, draw func(*goi.UI)) error {
 }
 
 type nativeView interface {
+	SetInputRegion([]image.Rectangle) error
 	Close()
 	Redraw()
 	Update(layercfg.Config) error
@@ -262,6 +263,26 @@ func (s *Surface) hide() {
 // same callback and application-owned state.
 func (s *Surface) Hide() { s.app.Post(s.hide) }
 func (s *Surface) Show() { s.app.enqueue(s.show) }
+
+// SetInputRegion replaces the clickable area of a layer or popup. Pass nil
+// to restore normal input or an empty slice to let every click through.
+func (s *Surface) SetInputRegion(region []image.Rectangle) error {
+	cfg := layercfg.Config{Width: 1, Height: 1, InputRegion: region}
+	if err := cfg.Validate(); err != nil {
+		return err
+	}
+	rects := slices.Clone(region)
+	if !s.app.enqueue(func() error {
+		s.opts.InputRegion = rects
+		if s.view != nil {
+			return s.view.SetInputRegion(rects)
+		}
+		return nil
+	}) {
+		return ErrStopped
+	}
+	return nil
+}
 func (s *Surface) RequestRedraw() {
 	if s.redraw.Swap(true) {
 		return

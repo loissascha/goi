@@ -10,6 +10,7 @@ import (
 	"github.com/loissascha/goi/internal/backend"
 	"github.com/loissascha/goi/internal/backend/linuxui"
 	"github.com/loissascha/goi/internal/fileuri"
+	"github.com/loissascha/goi/internal/layercfg"
 	"github.com/loissascha/goi/internal/render"
 	"github.com/loissascha/goi/internal/render/gles"
 	"github.com/loissascha/goi/internal/render/software"
@@ -116,7 +117,10 @@ func Run(o *Window) error {
 	}
 	err = run(opts, func(f linuxui.Frame) (*image.RGBA, bool, error) {
 		if f.Window == nil {
-			driver = backend.Driver{Backend: f.Backend}
+			// A layer has no toplevel. Reject window-only operations before
+			// they can be encoded against the wrong Wayland interface.
+			unsupported := func() error { return layercfg.Feature }
+			driver = backend.Driver{Backend: f.Backend, Title: func(string) error { return layercfg.Feature }, Minimize: unsupported, Maximize: unsupported, Restore: unsupported, Fullscreen: func(bool) error { return layercfg.Feature }}
 		} else if driver.Title == nil {
 			driver = backend.Driver{Backend: f.Backend, Title: f.Window.SetTitle, Minimize: f.Window.Minimize, Maximize: f.Window.Maximize, Restore: f.Window.Restore, Fullscreen: f.Window.SetFullscreen}
 		}

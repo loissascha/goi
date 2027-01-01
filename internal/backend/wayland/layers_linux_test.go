@@ -137,6 +137,24 @@ func TestLayerConfigureAndUpdate(t *testing.T) {
 	}
 }
 
+func TestGrabbedPopupRouting(t *testing.T) {
+	c, _ := pair(t)
+	d := &Layers{client: c}
+	parent := &View{client: &client{surface: 11}}
+	child := &View{client: &client{surface: 12}, parent: parent, grab: true}
+	menu := &View{client: &client{surface: 13}, parent: child, grab: true}
+	d.views = []*View{parent, child, menu}
+	var called bool
+	menu.OnKey = func(k string) bool { called = k == "Escape"; return called }
+	c.frame.Events = []Event{{Kind: Key, Sym: 0xff1b}, {Kind: Motion}, {Kind: Key, Rune: 'x'}}
+	if err := d.deliver(parent); err != nil {
+		t.Fatal(err)
+	}
+	if !called || len(parent.frame.Events) != 1 || parent.frame.Events[0].Kind != Motion || len(child.frame.Events) != 0 || len(menu.frame.Events) != 1 || menu.frame.Events[0].Rune != 'x' {
+		t.Fatal("incorrect grab routing")
+	}
+}
+
 func BenchmarkLayerIdle(b *testing.B) {
 	for _, n := range []int{1, 3, 6, 12} {
 		b.Run(fmt.Sprint(n), func(b *testing.B) {

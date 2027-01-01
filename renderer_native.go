@@ -129,6 +129,27 @@ func run(o Options, s *windowState) error {
 	if s.app == nil && w.App != nil {
 		w.App.Quit = nil
 	}
+	if s.app != nil && s.app.surface != nil {
+		// Restore widget focus only after the compositor returns the seat.
+		// Blur must still clear held keys, preedit and pointer capture.
+		var saved string
+		restore := func() {
+			if s.window.Focused && saved != "" {
+				if s.focus == "" {
+					for _, t := range s.targets {
+						if t.id == saved {
+							s.focus = saved
+							break
+						}
+					}
+				}
+				saved = ""
+			}
+		}
+		state, blur := w.State, w.Input.Blur
+		w.State = func(maximized, fullscreen, focused bool) { state(maximized, fullscreen, focused); restore() }
+		w.Input.Blur = func() { saved = s.focus; blur(); restore() }
+	}
 	if platform.ClientBars {
 		bar, h, err := newTitleBar(o, s.theme)
 		if err != nil {

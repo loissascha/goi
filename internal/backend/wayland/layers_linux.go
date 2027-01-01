@@ -220,6 +220,15 @@ func (v *View) Update(o layercfg.Config) error {
 }
 func (v *View) Redraw() { v.pacer.Wake() }
 
+func (v *View) SetInputRegion(region []image.Rectangle) error {
+	if v.closed {
+		return nil
+	}
+	v.region(region)
+	v.send(v.surface, 6)
+	return v.err
+}
+
 func (v *View) createPopup(anchor image.Rectangle) {
 	d, p := v.owner, v.parent
 	pos := v.id()
@@ -244,6 +253,7 @@ func (v *View) createPopup(anchor image.Rectangle) {
 		v.send(p.shell, 5, v.popup)
 	}
 	if v.grab {
+		d.repeat.stop()
 		v.send(v.popup, 1, d.seat, p.serial)
 		p.serial = 0
 	}
@@ -277,6 +287,10 @@ func (v *View) Close() {
 		d.ime.target = ""
 	}
 	if v.popup != 0 {
+		if v.grab {
+			d.repeat.stop()
+			d.clipboard.read.close()
+		}
 		v.destroy(v.popup, 0)
 		v.destroy(v.shell, 0)
 	} else {
@@ -461,7 +475,20 @@ func (d *Layers) route(id, op uint32, m message) error {
 func (d *Layers) deliver(v *View) error {
 	if v != nil {
 		for _, e := range d.frame.Events {
-			if e.Kind == Key && v.OnKey != nil {
+			// Some compositors retain keyboard focus on the layer during
+			// a popup grab. Route its keys to the deepest grabbed child.
+			target := v
+			if e.Kind == Key || e.Kind == linuxui.KeyRelease || e.Kind == linuxui.Modifiers || e.Kind == Paste {
+				for _, child := range d.views {
+					if child.parent == target && child.grab && !child.closed {
+						target = child
+					}
+				}
+				if e.Kind == Key && target != v {
+					target.serial = v.serial
+				}
+			}
+			if e.Kind == Key && target.OnKey != nil {
 				var k string
 				switch e.Sym {
 				case 0xff1b:
@@ -473,12 +500,12 @@ func (d *Layers) deliver(v *View) error {
 				case 0xff54:
 					k = "Down"
 				}
-				if k != "" && v.OnKey(k) {
-					v.Redraw()
+				if k != "" && target.OnKey(k) {
+					target.Redraw()
 					continue
 				}
 			}
-			if err := v.enqueue(e); err != nil {
+			if err := target.enqueue(e); err != nil {
 				return err
 			}
 		}

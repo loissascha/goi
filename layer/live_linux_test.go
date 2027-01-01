@@ -3,6 +3,7 @@
 package layer
 
 import (
+	"errors"
 	"fmt"
 	"image"
 	"os"
@@ -21,12 +22,23 @@ func TestLiveLayers(t *testing.T) {
 		t.Fatal(ver, out, err)
 	}
 	t.Log(ver, out)
+	if err := Run(Options{Width: 100, Height: 100, Renderer: "invalid"}, func(*goi.UI) { t.Error("frame on invalid renderer") }); err == nil {
+		t.Fatal("invalid renderer accepted")
+	}
+	if err := Run(Options{Width: 100, Height: 100, Output: "absent-output"}, func(*goi.UI) { t.Error("unexpected output") }); !errors.Is(err, ErrOutputUnavailable) {
+		t.Fatal(err)
+	}
+	if err := Run(Options{Width: 100, Height: 100, Layer: Top}, func(u *goi.UI) { u.Window().Minimize() }); !errors.Is(err, ErrUnsupportedFeature) {
+		t.Fatal(err)
+	}
 	for _, renderer := range []string{"software", "gles"} {
 		t.Run(renderer, func(t *testing.T) {
 			a := NewApp()
 			var panels []*Surface
 			var counts [2]int
 			var stage, popups, closed int
+			var updated bool
+			var second Options
 			check := func(f func()) { time.AfterFunc(300*time.Millisecond, func() { a.Post(f) }) }
 			var cycle func()
 			cycle = func() {
@@ -55,9 +67,15 @@ func TestLiveLayers(t *testing.T) {
 				}
 				for i, o := range out {
 					opts := Options{Namespace: "goi-test", OutputID: o.ID, Layer: Top, Anchor: AnchorTop | AnchorLeft | AnchorRight, Height: 40, ExclusiveZone: 40, Transparent: true, Renderer: renderer, OnClose: func() { closed++ }}
+					if i == 1 {
+						second = opts
+					}
 					p, err := a.Open(opts, func(u *goi.UI) {
 						counts[i]++
-						if u.Width <= 0 || u.Height != 40 {
+						if i == 1 && u.Height == 56 && u.Theme.Background == goi.Light().Background {
+							updated = true
+						}
+						if u.Width <= 0 || (u.Height != 40 && u.Height != 56) {
 							t.Errorf("size %v x %v", u.Width, u.Height)
 						}
 						u.Label(fmt.Sprintf("%d", stage))
@@ -89,7 +107,22 @@ func TestLiveLayers(t *testing.T) {
 								t.Error("show did not redraw")
 							}
 							t.Log("frames", counts)
-							cycle()
+							second.Height, second.ExclusiveZone = 56, 56
+							if err := panels[1].Update(second); err != nil {
+								t.Error(err)
+							}
+							if err := panels[1].SetTheme(goi.Light()); err != nil {
+								t.Error(err)
+							}
+							if err := panels[1].SetInputRegion([]image.Rectangle{}); err != nil {
+								t.Error(err)
+							}
+							check(func() {
+								if !updated {
+									t.Error("no resize/theme update")
+								}
+								cycle()
+							})
 						})
 					})
 				})
