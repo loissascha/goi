@@ -285,6 +285,11 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Next priorities
 
+2027-01-01: native Wayland layers on disposable Sway, software and GLES.
+`python3 scripts/try-layers.py --check` covers launcher text and key
+routing, popup dismissal and changes to overlapping input regions.
+Physical IME and clipboard exchange remain open. No Pici workaround removed.
+
 Track 3 (Linux X11, 2027-01-01): a disposable Xvfb session passed `GOI_CLIPBOARD_LIVE=1 go test -race -count=1 -tags goix11 ./desktop -run '^TestClipboardLive'`. `TestClipboardLiveX11` exchanged 1,310,720 bytes of UTF-8 both ways with `xclip`, timed out a nonresponding selection owner and recovered. Other desktop providers and shutdown during a transfer remain open. No Pici workaround removed.
 
 Track 2 verification (Linux, 2027-01-01): [Notebook and Workbench](advanced-widgets.md) ran with Wayland software/GLES and SDL3 software. `TestRichSelectionAndLinks` copies across blocks to the headless clipboard; `TestCodeEditor` covers selection, typing and folding. Native exchange and real IME checks below remain open. No Pici workaround removed.

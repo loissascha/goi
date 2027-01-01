@@ -52,6 +52,8 @@ variables unset when running the normal test suite.
   KWin's X11 mode exited during startup here, so use Sway for XTest.
 - Windows amd64, Darwin amd64 and WebAssembly example builds passed;
   these are compile checks only. [Measurements](performance.md#wayland-desktop-surfaces).
+- Ordinary `examples/canvas -renderer software -frames 4` binaries
+  passed on headless Goi WM with both native Wayland and SDL3.
 
 ## Manual walkthrough
 

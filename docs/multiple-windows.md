@@ -1,5 +1,8 @@
 # Multiple windows
 
+For panels, docks and other Wayland shell surfaces, see
+[`layer.App`](layer-shell.md). It shares one display connection across surfaces.
+
 [Application guide](guide.md) · [Postcard example](../examples/windows/main.go) · [Window controls](windows.md) · [Tray app](tray.md)
 
 Run `go run ./examples/windows`. Type a destination, resize the title and toggle the sailboat. Click **Next palette** in the preview to update the editor. Watch the focus labels as you move between windows. Close either view and use **Reopen** in the other. The postcard lives in memory until both windows close.

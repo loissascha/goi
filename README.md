@@ -159,6 +159,7 @@ For a new project, [copy a starter into a fresh Go module](docs/starters.md). Th
 | `go run ./examples/plots` | [Explore plots](docs/advanced-widgets.md#2-signals), live metrics and a million-sample waveform. |
 | `go run ./examples/ide` | [Try the code editor](docs/advanced-widgets.md#3-workbench), diff and dockable tools. Add `-gopls gopls` for language features. |
 | `go run ./examples/window` | [Control a window](examples/window/main.go) and try custom title bars on Win32, Cocoa, Wayland or X11. |
+| `python3 scripts/try-layers.py panel` | Try a [native Wayland desktop panel](docs/layer-shell.md) in a [disposable nested KWin](docs/layer-shell-testing.md). |
 | `go run ./examples/sound` | [Play an embedded chime](examples/sound/main.go), adjust its volume or loop it. |
 | `go run ./examples/stream` | [Generate stereo PCM](examples/stream/main.go) on a worker and adjust pitch and gain during playback. |
 | `go run ./examples/microphone` | [Select an audio input and watch its level](docs/sound.md#microphone-input). Includes web, Android and macOS permission instructions. |

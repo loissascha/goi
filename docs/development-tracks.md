@@ -1,6 +1,8 @@
 # Development tracks
 
-[Desktop surfaces milestone](layer-shell.md) — optional native Wayland layer shell.
+[Desktop surfaces milestone](layer-shell.md) — native Wayland client and five
+examples implemented. [Automated checks and remaining device tests](layer-shell-testing.md).
+Native clipboard interoperability remains the highest open [desktop editor priority](editor-followups.md#next-priorities).
 
 [Widget roadmap](widget-roadmap.md) · [Editor priorities](editor-followups.md#next-priorities) · [Platform checks](platform-parity.md) · [Performance](performance.md)
 
