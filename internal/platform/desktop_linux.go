@@ -108,7 +108,9 @@ func Run(o *Window) error {
 		}
 		return linuxCursor(o.Cursor())
 	}
-	run := linuxui.Host(runLinux)
+	run := func(opts linuxui.Options, draw func(linuxui.Frame) (*image.RGBA, bool, error)) error {
+		return runLinux(opts, draw)
+	}
 	if o.App != nil && o.App.Surface != nil {
 		run = o.App.Surface.(linuxui.Host)
 	}
