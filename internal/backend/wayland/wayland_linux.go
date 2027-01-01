@@ -23,6 +23,7 @@ type drawFrame func(Frame) (*image.RGBA, bool, error)
 
 type client struct {
 	*wire
+	discovery                                                        *discovery
 	registry, compositor, shm, wm, seat, decorations, icons, cursors uint32
 	surface, shell, top, callback                                    uint32
 	exporter, exported                                               uint32
@@ -272,6 +273,13 @@ func (c *client) updateBuffer(b *buffer, pixels *image.RGBA, dirty image.Rectang
 func (c *client) open(o Options) error {
 	c.registry = c.id()
 	c.send(1, 1, c.registry) // get_registry
+	if err := c.roundtrip(); err != nil {
+		return err
+	}
+	return c.openTop(o)
+}
+
+func (c *client) roundtrip() error {
 	sync := c.id()
 	c.send(1, 0, sync)
 	deadline := time.Now().Add(startupTimeout)
@@ -300,6 +308,10 @@ func (c *client) open(o Options) error {
 			return err
 		}
 	}
+	return c.err
+}
+
+func (c *client) openTop(o Options) error {
 	if c.compositor == 0 || c.shm == 0 || c.wm == 0 {
 		return errors.New("Wayland requires wl_compositor, wl_shm and xdg_wm_base")
 	}
@@ -335,6 +347,24 @@ func (c *client) bind(m message) error {
 	var target *uint32
 	version := uint32(1)
 	switch name {
+	case "zwlr_layer_shell_v1":
+		if c.discovery == nil {
+			return nil
+		}
+		target = &c.discovery.manager
+		version = min(4, m.word(len(m)/4-1))
+		if *target == 0 {
+			c.discovery.version = version
+		}
+	case "zxdg_output_manager_v1":
+		if c.discovery == nil {
+			return nil
+		}
+		target = &c.discovery.xdg
+		version = min(3, m.word(len(m)/4-1))
+		if *target == 0 {
+			c.discovery.xdgVersion = version
+		}
 	case "wl_compositor":
 		target = &c.compositor
 		version = min(6, m.word(len(m)/4-1))
@@ -343,6 +373,9 @@ func (c *client) bind(m message) error {
 		}
 	case "wl_output":
 		version = min(3, m.word(len(m)/4-1))
+		if c.discovery != nil {
+			version = min(4, m.word(len(m)/4-1))
+		}
 		if version < 2 {
 			return nil
 		}
@@ -352,6 +385,9 @@ func (c *client) bind(m message) error {
 		id := c.id()
 		c.outputs[id] = &output{name: m.word(0), version: version, scale: 1}
 		c.send(c.registry, 0, m.word(0), name, version, id)
+		if c.discovery != nil {
+			c.trackOutput(id, c.outputs[id])
+		}
 		return c.err
 	case "wl_shm":
 		target = &c.shm
@@ -374,6 +410,9 @@ func (c *client) bind(m message) error {
 	case "xdg_wm_base":
 		target = &c.wm
 		version = min(6, m.word(len(m)/4-1)) // xdg_toplevel.state.suspended
+		if c.discovery != nil && *target == 0 {
+			c.discovery.wmVersion = version
+		}
 	case "zxdg_exporter_v2":
 		target = &c.exporter
 	case "zxdg_decoration_manager_v1":
@@ -393,6 +432,11 @@ func (c *client) bind(m message) error {
 		}
 		*target = c.id()
 		c.send(c.registry, 0, m.word(0), name, version, *target)
+		if name == "zxdg_output_manager_v1" {
+			for id, o := range c.outputs {
+				c.trackOutput(id, o)
+			}
+		}
 		c.clipboard.bind(c)
 		if c.seat != 0 && c.ime.manager != 0 && c.ime.id == 0 {
 			c.ime.id = c.id()
@@ -452,6 +496,12 @@ func (c *client) dispatch(id, op uint32, m message) error {
 			}
 			for id, o := range c.outputs {
 				if o.name == m.word(0) {
+					if c.discovery != nil {
+						if o.info.xdg != 0 {
+							c.destroy(o.info.xdg, 0)
+						}
+						c.discovery.changed = true
+					}
 					if o.version >= 3 {
 						c.destroy(id, 0)
 					}
@@ -540,6 +590,13 @@ func (c *client) dispatch(id, op uint32, m message) error {
 	default:
 		if o := c.outputs[id]; o != nil {
 			return c.outputEvent(o, op, m)
+		}
+		if c.discovery != nil {
+			for _, o := range c.outputs {
+				if o.info.xdg == id {
+					return c.outputMetadata(o, op, m, true)
+				}
+			}
 		}
 		if id == c.tablet.id || c.tablet.tools[id] != nil || c.tablet.devices[id] {
 			return c.tabletEvent(id, op, m)

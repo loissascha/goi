@@ -5,12 +5,18 @@ package wayland
 import "errors"
 
 type output struct {
+	info           *metadata
 	name, version  uint32
 	inside         bool
 	scale, pending int
 }
 
 func (c *client) outputEvent(o *output, op uint32, m message) error {
+	if o.info != nil {
+		if err := c.outputMetadata(o, op, m, false); err != nil {
+			return err
+		}
+	}
 	switch op {
 	case 3: // scale, applied atomically at wl_output.done
 		if len(m) != 4 || m.word(0) < 1 || m.word(0) > 64 {
