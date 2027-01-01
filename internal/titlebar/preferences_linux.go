@@ -27,7 +27,6 @@ func watchButtons(changed func(appearance.Layout)) func() {
 		return nil
 	}
 	config := filepath.Join(dir, "appearance.toml")
-	kwin := filepath.Join(root, "kwinrc")
 	_ = w.Add(dir)
 	done := make(chan struct{})
 	go func() {
@@ -46,7 +45,7 @@ func watchButtons(changed func(appearance.Layout)) func() {
 					if event.Has(fsnotify.Create) {
 						_ = w.Add(dir)
 					}
-				case config, kwin:
+				case config:
 				default:
 					continue
 				}

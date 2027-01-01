@@ -118,7 +118,7 @@ func iconTheme(prefersDark func() bool) (string, error) {
 }
 
 // WindowButtons returns the global title bar layout in visual order. A
-// missing or automatic preference follows the desktop and platform defaults.
+// missing preference places Minimize, Maximize and Close on the right.
 func WindowButtons() (left, right []goi.WindowButton, err error) {
 	layout, err := appearance.WindowButtons()
 	for _, button := range layout.Left {

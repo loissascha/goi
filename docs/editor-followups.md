@@ -287,10 +287,11 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 2027-01-01: `examples/window -standard`, Xvfb and Sway inside Xvfb,
 software and Mesa GLES. With private `XDG_CONFIG_HOME`, clicked Close
-for left, right, split, simulated KDE auto and live right-to-left changes;
+for left, right, split, missing settings and live right-to-left changes;
 an invalid duplicate retained the last layout. Also checked the explicit
-demo style against global right. `TestFollowButtons` covers capture reset.
-Check real desktop preferences, macOS and Windows on device. No Pici
+demo style against global right. `TestFollowButtons` covers capture reset
+and mirrored hit targets. `TestIgnoreDesktopButtons` checks the default
+with left-hand GTK and KWin settings. Check macOS and Windows on device. No Pici
 workaround removed. Native clipboard interoperability remains first.
 
 2027-01-01: native fractional Wayland scaling (`scripts/check-layers.py sway`)

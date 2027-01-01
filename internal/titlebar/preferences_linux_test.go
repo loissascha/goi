@@ -72,6 +72,9 @@ func TestFollowButtons(t *testing.T) {
 	write("left")
 	await()
 	check(CloseButton, 0)
+	if b.buttonAt(60, 20) != MaximizeButton || b.buttonAt(96, 20) != MinimizeButton {
+		t.Fatal("left controls should mirror the right controls")
+	}
 	b.Pressed = CloseButton
 	write("maximize:close")
 	await()
@@ -87,6 +90,6 @@ func TestFollowButtons(t *testing.T) {
 	await()
 	check(0, CloseButton)
 	if b.Count != 3 {
-		t.Fatal("did not return to desktop defaults")
+		t.Fatal("did not return to right-hand defaults")
 	}
 }

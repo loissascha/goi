@@ -16,9 +16,13 @@ The new selector lookup with warm filesystem caches took 1.98–2.02 µs
 for missing settings (579 B, 11 allocations), 2.00–2.04 µs for `left`
 (1682–1683 B, 12 allocations) and 2.10–2.52 µs for a split layout
 (1714–1715 B, 13 allocations). No previous selector baseline. These
-measurements exclude cold disk access, watcher setup and desktop commands.
-The first visible standard client bar reads settings synchronously;
-GSettings or Xfce queries have a 150 ms timeout and 50 ms pipe wait limit.
+measurements exclude cold disk access and watcher setup.
+
+After removing desktop detection, repeating the same command gave
+0.71–0.73 µs for missing settings (227 B, five allocations), 2.01–2.02 µs
+for `left` and 2.07–2.11 µs for split (unchanged allocations). Explicit
+and watched layouts took 9.07–9.30 and 10.53–10.76 ns with zero allocations.
+The first visible standard client bar reads only Goi's selector.
 Each following Linux window uses one fsnotify watcher, with changes
 debounced for 80 ms. Subsequent layouts check for a pending update
 without file I/O.

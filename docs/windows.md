@@ -49,23 +49,20 @@ window_buttons = "left"
 
 | Value | Layout in left-to-right order |
 |---|---|
-| `"auto"` or omitted | Desktop preference, then left on macOS and right elsewhere |
-| `"left"` | Close, Minimize, Maximize on the left |
-| `"right"` | Minimize, Maximize, Close on the right |
+| `"right"` or omitted | Minimize, Maximize, Close on the right |
+| `"left"` | Close, Maximize, Minimize on the left |
 | `"close:minimize,maximize"` | Close on the left; Minimize and Maximize on the right |
 
 Custom layouts separate the two sides with `:`. List each button at most
 once and include at least one. `"close:"` shows only Close. Fixed-size
-windows skip Maximize. Desktop-specific menu buttons and spacers are ignored
-when detecting the layout.
+windows skip Maximize. Use `"close,minimize,maximize:"` for that exact
+order on the left.
 
-On Linux, automatic detection uses KWin's `kwinrc`, GNOME-family, Cinnamon
-or MATE `gsettings`, or Xfce's `xfconf-query` according to the active desktop.
-GTK 4 and 3 `settings.ini` provide a fallback on desktops without a resolved
-layout. When the config root exists and watches are available, open Linux
-client bars reload changes to `appearance.toml` and `kwinrc`. An invalid edit
-keeps the previous layout; invalid startup settings use the platform default.
-Reopen the window for other desktop changes or on Windows and macOS.
+Goi ignores desktop button preferences on every platform. When the config
+root exists and watches are available, open Linux client bars reload
+`appearance.toml`. An invalid edit keeps the previous layout; invalid
+startup settings use the right-hand default. Reopen the window on Windows
+and macOS to pick up changes.
 
 To try this, run `go run ./examples/window -standard`. An explicit
 `Options.TitleBar` always wins, including a style from `DefaultTitleBar`.

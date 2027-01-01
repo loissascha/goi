@@ -2,7 +2,6 @@ package appearance
 
 import (
 	"fmt"
-	"runtime"
 	"strings"
 )
 
@@ -16,38 +15,32 @@ const (
 
 type Layout struct{ Left, Right []Button }
 
-func standard(left bool) Layout {
-	if left {
-		return Layout{Left: []Button{Close, Minimize, Maximize}}
-	}
+func defaultLayout() Layout {
 	return Layout{Right: []Button{Minimize, Maximize, Close}}
 }
 
 func WindowButtons() (Layout, error) {
 	c, err := Read()
 	if err != nil {
-		return standard(runtime.GOOS == "darwin"), err
+		return defaultLayout(), err
 	}
-	return resolve(c.WindowButtons, desktopButtons)
+	return resolve(c.WindowButtons)
 }
 
-func resolve(value string, desktop func() Layout) (Layout, error) {
+func resolve(value string) (Layout, error) {
 	switch value {
-	case "", "auto":
-		if l := desktop(); len(l.Left)+len(l.Right) > 0 {
-			return l, nil
-		}
-		return standard(runtime.GOOS == "darwin"), nil
-	case "left", "right":
-		return standard(value == "left"), nil
+	case "", "right":
+		return defaultLayout(), nil
+	case "left":
+		return Layout{Left: []Button{Close, Maximize, Minimize}}, nil
 	}
-	if l, ok := parse(value, false); ok {
+	if l, ok := parse(value); ok {
 		return l, nil
 	}
-	return standard(runtime.GOOS == "darwin"), fmt.Errorf("invalid window_buttons %q: expected auto, left, right or a left:right layout with unique close, minimize and maximize buttons", value)
+	return defaultLayout(), fmt.Errorf("invalid window_buttons %q: expected left, right or a left:right layout with unique close, minimize and maximize buttons", value)
 }
 
-func parse(value string, native bool) (Layout, bool) {
+func parse(value string) (Layout, bool) {
 	left, right, ok := strings.Cut(value, ":")
 	if !ok || strings.Contains(right, ":") {
 		return Layout{}, false
@@ -68,10 +61,6 @@ func parse(value string, native bool) (Layout, bool) {
 			case "close":
 				b = Close
 			default:
-				// Desktop layouts can contain menu, appmenu, spacer, etc.
-				if native {
-					continue
-				}
 				return Layout{}, false
 			}
 			if seen[b] {

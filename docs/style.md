@@ -47,13 +47,13 @@ theme_light = "Paper"
 theme_dark = "Harbor"
 icons = "system"
 icons_dark = "lucide"
-window_buttons = "auto"
+window_buttons = "right"
 ```
 
 `window_buttons` also works by itself, independently of themes and icons.
 Use `"left"`, `"right"` or a split layout such as `"close:minimize,maximize"`.
 See [window button placement](windows.md#window-button-placement) for
-desktop detection and live updates.
+the default order and live updates.
 
 `theme.Global()` uses `goi.PrefersDark()` when either override is set. The matching override wins. If omitted, `theme` supplies the fallback, so `theme = "Paper"` plus `theme_dark = "Harbor"` also works. A mode with neither a matching override nor a fallback uses Goi's built-in appearance. Only the selected file is loaded. A fixed `theme` alone skips the OS lookup. Open windows retain their theme by default.
 

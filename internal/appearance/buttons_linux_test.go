@@ -9,25 +9,9 @@ import (
 	"testing"
 )
 
-func TestDesktopButtons(t *testing.T) {
+func TestIgnoreDesktopButtons(t *testing.T) {
 	root := t.TempDir()
-	noQuery := func(string, ...string) string { t.Fatal("unexpected subprocess"); return "" }
-	check := func(l Layout, left, right []Button) {
-		t.Helper()
-		if !slices.Equal(l.Left, left) || !slices.Equal(l.Right, right) {
-			t.Fatal(l)
-		}
-	}
-	for desktop, schema := range map[string]string{"ubuntu:GNOME": "org.gnome.desktop.wm.preferences", "X-Cinnamon": "org.cinnamon.desktop.wm.preferences", "MATE": "org.mate.Marco.general"} {
-		l := detect(root, desktop, func(program string, args ...string) string {
-			if program != "gsettings" || !slices.Equal(args, []string{"get", schema, "button-layout"}) {
-				t.Fatal(program, args)
-			}
-			return "appmenu,close:spacer,minimize,maximize"
-		})
-		check(l, []Button{Close}, []Button{Minimize, Maximize})
-	}
-	check(detect(root, "XFCE", func(string, ...string) string { return "OC|HM" }), []Button{Close}, []Button{Minimize, Maximize})
+	t.Setenv("XDG_CONFIG_HOME", root)
 	write := func(file, data string) {
 		path := filepath.Join(root, file)
 		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
@@ -38,11 +22,14 @@ func TestDesktopButtons(t *testing.T) {
 		}
 	}
 	write("kwinrc", "[org.kde.kdecoration2]\nButtonsOnLeft=MXIA\nButtonsOnRight=\n[Other]\nButtonsOnRight=X")
-	check(detect(root, "KDE", noQuery), []Button{Close, Minimize, Maximize}, nil)
-	write("gtk-3.0/settings.ini", "[Settings]\ngtk-decoration-layout=menu:close\n")
-	check(detect(root, "sway", noQuery), nil, []Button{Close})
-	write("gtk-4.0/settings.ini", "[Settings]\ngtk-decoration-layout=close:\n")
-	check(detect(root, "GNOME", func(string, ...string) string { return "" }), []Button{Close}, nil)
+	write("gtk-4.0/settings.ini", "[Settings]\ngtk-decoration-layout=close,maximize,minimize:icon\n")
+	for _, desktop := range []string{"Goi", "KDE"} {
+		t.Setenv("XDG_CURRENT_DESKTOP", desktop)
+		l, err := WindowButtons()
+		if err != nil || len(l.Left) != 0 || !slices.Equal(l.Right, []Button{Minimize, Maximize, Close}) {
+			t.Fatal(desktop, l, err)
+		}
+	}
 }
 
 func BenchmarkWindowButtons(b *testing.B) {
