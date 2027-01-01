@@ -1,5 +1,7 @@
 # Development tracks
 
+[Desktop surfaces milestone](layer-shell.md) — optional native Wayland layer shell.
+
 [Widget roadmap](widget-roadmap.md) · [Editor priorities](editor-followups.md#next-priorities) · [Platform checks](platform-parity.md) · [Performance](performance.md)
 
 Use this as the development backlog. Start with **Track 1**. Charts, release checks and the CLI can proceed independently. Build rich text and the code editor on the same text geometry used by ordinary controls. Keep the existing simple calls and optional package boundaries. API names below are proposals until linked to a reference.
