@@ -42,10 +42,13 @@ def exercise(name, proc, display, runtime):
     window.set_input_focus(X.RevertToParent, X.CurrentTime)
     pos = root.translate_coords(window, 0, 0)
 
-    def click(x, y):
+    def move(x, y):
         xtest.fake_input(display, X.MotionNotify, x=pos.x+x, y=pos.y+y)
         display.sync()
         time.sleep(.06)
+
+    def click(x, y):
+        move(x,y)
         for action in (X.ButtonPress, X.ButtonRelease):
             xtest.fake_input(display, action, 1)
             display.sync()
@@ -82,9 +85,45 @@ def exercise(name, proc, display, runtime):
             before = frame()
             assert before.getpixel((width//2-141, height-75)) == before.getpixel((1, 1)), "corner alpha"
             assert before.getpixel((width//2, height-62)) != before.getpixel((1, 1)), "dock fill"
+            box = (width//2-100, height-130, width//2, height-77)
+            empty = before.crop(box).tobytes()
+            move(width//2-52, height-39)
+            assert frame().crop(box).tobytes() == empty, "early tooltip"
+            time.sleep(.6)
+            assert frame().crop(box).tobytes() != empty, "missing native tooltip"
+            move(100, 200)
+            assert frame().crop(box).tobytes() == empty, "stale tooltip"
             click(width//2-52, height-39)
             assert before.tobytes() != frame().tobytes(), "dock selection"
             click(width//2+103, height-39)
+        elif name == "showcase":
+            # The panel and dock share a display with transient popups,
+            # the exclusive launcher and a click-through notification.
+            raw = frame()
+            clock = width//2-57
+            box = (clock-140, 60, clock+140, 364)
+            click(clock, 22)
+            assert frame().crop(box).tobytes() != raw.crop(box).tobytes(), "calendar"
+            key("Escape")
+            assert frame().crop(box).tobytes() == raw.crop(box).tobytes(), "calendar dismissal"
+            click(width-148, 22)
+            box = (width-390, 68, width-100, 230)
+            assert frame().crop(box).tobytes() != raw.crop(box).tobytes(), "settings"
+            click(width-195, 153)
+            click(width-195, 225)
+            assert frame().crop(box).tobytes() == raw.crop(box).tobytes(), "settings dismissal"
+            click(width//2, height-39)
+            box = (width//2-170, height//2-144, width//2+170, height//2+144)
+            assert frame().crop(box).tobytes() != raw.crop(box).tobytes(), "dock search"
+            key("e")
+            key("Down")
+            key("Return")
+            assert frame().crop(box).tobytes() == raw.crop(box).tobytes(), "launcher dismissal"
+            notice = (width//2-120, 55, width//2+120, 130)
+            assert frame().crop(notice).tobytes() != raw.crop(notice).tobytes(), "notification"
+            time.sleep(2)
+            assert frame().crop(notice).tobytes() == raw.crop(notice).tobytes(), "notification expiry"
+            click(width-36, 22)
         elif name == "popover":
             box = (width-284, 56, width-34, 222)
             before = frame().crop(box).tobytes()
@@ -116,7 +155,7 @@ def exercise(name, proc, display, runtime):
         proc.wait(timeout=3)
         if proc.returncode:
             raise RuntimeError(f"{name} exited with {proc.returncode}")
-        if name == "launcher":
+        if name in ("launcher", "showcase"):
             assert proc.stdout.readline().strip() == b"Selected: Editor", "launcher filtering"
     except Exception:
         print("private test screenshot colors:", frame().getcolors(65536) and
@@ -124,20 +163,32 @@ def exercise(name, proc, display, runtime):
         raise
 
 
+def private_display(stack, flags, env, root):
+    wm = stack.enter_context(launch(["dbus-run-session", "--", *flags], env=env, cwd=root))
+    for _ in range(150):
+        if wm.poll() is not None:
+            raise RuntimeError(f"{flags[0]} exited {wm.returncode}")
+        sockets = [p for p in Path(root).glob("wayland-*") if p.is_socket()]
+        if len(sockets) == 1:
+            return wm, sockets[0]
+        time.sleep(.05)
+    raise RuntimeError("No private Wayland display")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    examples = ["panel", "dock", "multimonitor", "launcher", "popover"]
+    examples = ["panel", "dock", "multimonitor", "launcher", "popover", "showcase"]
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--renderer", choices=["software", "gles"], default="software")
-    parser.add_argument("--wm", help="absolute path to Goi WM for manual testing")
+    parser.add_argument("--wm", help="path to Goi WM for manual or isolated testing")
     parser.add_argument("--sway", action="store_true", help="use nested Sway for manual testing")
     parser.add_argument("examples", nargs="*")
     args = parser.parse_args()
     names = args.examples or examples
     if args.sway and (args.check or args.wm):
         parser.error("--sway is a standalone manual mode")
-    if not set(names) <= set(examples) or (args.check and args.wm):
-        parser.error("Choose panel, dock, multimonitor, launcher or popover. --check requires Sway.")
+    if not set(names) <= set(examples):
+        parser.error("Choose " + ", ".join(examples) + ". --check requires Sway.")
     with tempfile.TemporaryDirectory() as root, contextlib.ExitStack() as stack:
         subprocess.run(["go", "build", "-o", root + "/", *["./examples/layer-"+n for n in names]],
                        env=dict(os.environ, CGO_ENABLED="0"), check=True)
@@ -160,8 +211,16 @@ def main():
             env.update(LIBGL_ALWAYS_SOFTWARE="1", DISPLAY=display,
                        WLR_BACKENDS="x11", WLR_RENDERER="pixman")
             config = Path(root)/"sway.conf"
-            config.write_text("xwayland disable\n")
+            config.write_text("xwayland disable\ndefault_border none\n")
             flags = ["sway", "-c", str(config)]
+            if args.wm:
+                # Sway supplies the single virtual monitor and input seat.
+                # Give the inner compositor a separate socket directory.
+                outer = Path(root)/"outer"
+                outer.mkdir(mode=0o700)
+                _, parent = private_display(stack, flags, dict(env, XDG_RUNTIME_DIR=str(outer)), outer)
+                env.pop("DISPLAY")
+                env["WLR_BACKENDS"] = "wayland"
         else:
             parent = Path(os.environ["XDG_RUNTIME_DIR"]) / os.environ["WAYLAND_DISPLAY"]
             if not parent.is_absolute() or not parent.is_socket():
@@ -178,23 +237,14 @@ def main():
                         WLR_RENDERER="pixman", WLR_WL_OUTPUTS="2" if "multimonitor" in names else "1")
         if args.wm:
             flags = [str(Path(args.wm).resolve()), "-backend", "wayland", "-no-shell", "-no-xwayland"]
-            host.update(WAYLAND_DISPLAY=str(parent), WLR_WL_OUTPUTS="2" if "multimonitor" in names else "1")
-        wm = stack.enter_context(launch(["dbus-run-session", "--", *flags], env=host, cwd=root))
-        for _ in range(150):
-            if wm.poll() is not None:
-                raise RuntimeError("Nested compositor exited")
-            sockets = [p for p in Path(root).glob("wayland-*") if p.is_socket()]
-            if len(sockets) == 1:
-                break
-            time.sleep(.05)
-        else:
-            raise RuntimeError("No private Wayland display")
-        env["WAYLAND_DISPLAY"] = sockets[0].name
+            host.update(WAYLAND_DISPLAY=str(parent), WLR_WL_OUTPUTS="2" if not args.check and "multimonitor" in names else "1")
+        wm, socket = private_display(stack, flags, host, root)
+        env["WAYLAND_DISPLAY"] = socket.name
         env.pop("DISPLAY", None)
         if args.check:
             time.sleep(.5)
             if wm.poll() is not None:
-                raise RuntimeError(f"Sway exited {wm.returncode}")
+                raise RuntimeError(f"{flags[0]} exited {wm.returncode}")
         for name in names:
             print("Opening", name, flush=True)
             with launch([root+"/layer-"+name, "-renderer", args.renderer], env=env, cwd=root,

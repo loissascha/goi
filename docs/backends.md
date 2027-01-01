@@ -62,7 +62,7 @@ Both Linux backends default to software rendering. Set `Options.Renderer` to `"g
 
 Both renderers support optional [Linux video playback](video.md#linux) through GStreamer. Frame extraction uses the FFmpeg command-line tools. Ordinary windows require neither runtime.
 
-**Wayland limitations:** no public GPU device, IME, touchscreen input or fractional-scale protocol. Clipboard transfers require `wl_data_device_manager`. Fields accept up to 1 MiB of UTF-8 text; the [desktop clipboard](desktop.md#clipboard) also handles PNG and local file references. Cursor shapes require `wp_cursor_shape_manager_v1`. Goi prefers server decorations and [draws its own title bar](windows.md#title-bars) when necessary.
+**Wayland limitations:** no public GPU device or touchscreen input. [Fractional scaling](wayland.md#support-by-feature) requires `wp_fractional_scale_manager_v1` and `wp_viewporter`. Clipboard transfers require `wl_data_device_manager`. Fields accept up to 1 MiB of UTF-8 text; the [desktop clipboard](desktop.md#clipboard) also handles PNG and local file references. Cursor shapes require `wp_cursor_shape_manager_v1`. Goi prefers server decorations and [draws its own title bar](windows.md#title-bars) when necessary.
 
 ## SDL3 (optional fallback)
 

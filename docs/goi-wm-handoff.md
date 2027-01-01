@@ -22,9 +22,11 @@ and optional `icons` packages. [API](layer-shell.md) · [Tests](layer-shell-test
    Keep workspace actions and IPC outside Goi.
 4. **Docks.** Use the same `a.Open` with a separate callback and
    `AnchorBottom`, fixed width/height and `Transparent: true`. Reuse the
-   [dock](../examples/layer-dock/main.go) rounding and input region.
+   [dock](../examples/internal/layerdemo/dock.go) rounding and input region.
+   Set `NativeTooltips: true` and `TooltipPlacement: layer.Placement{Side: layer.Above}`
+   on the dock and call `col.Tooltip(id, appName)` after each icon.
    Resolve application icons on a worker and share immutable results.
-5. **Launcher.** Adapt [launcher](../examples/layer-launcher/main.go) to
+5. **Launcher.** Adapt [launcher](../examples/internal/layerdemo/launcher.go) to
    `a.Open`. Use `Overlay`, fixed dimensions and `KeyboardExclusive`;
    request `u.Focus("search")` once per open. Reset first-frame state
    when showing again. Handle navigation in `OnKey` and consume Enter or
@@ -33,8 +35,8 @@ and optional `icons` packages. [API](layer-shell.md) · [Tests](layer-shell-test
    keyboard interaction. Read `WidgetBounds` after the button, then call
    `panel.Popup(anchor, true, …)` in response to that gesture. Clear
    the child handle in its `OnClose`. See [popover](../examples/layer-popover/main.go).
-   Goi WM still needs layer focus and popup policy. Test against Sway or
-   KWin independently. Use a separate layer for independent lifetime.
+   Current Goi WM supports layer focus and attached popups. Compare with
+   Sway or KWin independently. Use a separate layer for independent lifetime.
 7. **Worker updates.** Read network, audio or WM events off the frame
    thread. Publish a snapshot, for example
    `a.Post(func(){ model.Volume = next; panel.RequestRedraw() })`.

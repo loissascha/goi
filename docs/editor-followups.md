@@ -285,6 +285,12 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Next priorities
 
+2027-01-01: native fractional Wayland scaling (`scripts/check-layers.py sway`)
+passed for decorated windows, layers and popups at 125% with software
+and Mesa GLES. The output test also exercised 150% and 175%. Check physical
+monitor moves, text quality and caret alignment with a real IME. Native
+clipboard interoperability remains first priority. No Pici workaround removed.
+
 2027-01-01: native Wayland layers on disposable Sway, software and GLES.
 `python3 scripts/try-layers.py --check` covers launcher text and key
 routing, popup dismissal and changes to overlapping input regions.

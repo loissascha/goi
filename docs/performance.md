@@ -17,6 +17,34 @@ Two shm buffers per view at most, each capped at 2^26 pixels plus capacity
 rounding. Each visible view has its own text cache, renderer and optional
 EGL context. Hide releases them and makes Show a cold open.
 
+### Fractional scale and desktop effects
+
+2027-01-01, same host and Go version as above. Before and after:
+`go test . ./internal/backend/wayland -run '^$' -bench 'Benchmark(BuildFrame|LayerIdle|CopyPixels)$' -benchmem -benchtime=200ms -count=2`.
+Warm 20/200-button command construction was 15.09–15.15/31.53–32.24 µs
+before and 15.01–15.10/30.96–31.09 µs after (1216 B, two allocations).
+Simulated 1/3/6/12-view scheduling stayed near 41/122/244/489 ns with
+zero allocations. The first 1080p ARGB run rose from 903–911 to
+991–1002 µs. Repeating `BenchmarkCopyPixels` alone with `-count=3`
+gave 898–913 µs. 2160p ARGB stayed around 3.58–3.61 ms. 2160p ABGR
+ranged from 421–433 µs before to 432–499 µs on repeat. Copy routines
+were unchanged, with zero allocations. No consistent slowdown across
+formats; ABGR timings varied. At a fixed logical size 1.25× uses about
+1.56× the pixels of 1×, versus 4× at 2×. This is a buffer area estimate.
+
+Adding `PanelShadow|AnimationSample` to the benchmark pattern gave
+6.49–6.53 ns per active animation sample, zero allocations. A warm
+one-button panel took 1.65 µs (1936 B, 12 allocations) plain and
+2.90–2.99 µs (2000 B, 13 allocations) with elevation. This measures
+command construction, excluding rasterization. A soft shadow emits
+61 vertices and 100 triangles and needs no texture cache. These are new
+benchmarks. The [showcase checks](layer-shell-testing.md) sampled
+41.2/41.3 MiB software RSS and 137.5/138.6 MiB Mesa GLES RSS under
+Sway/nested Goi WM, before interaction. All four recorded zero extra CPU
+ticks in 0.5 seconds at 10 ms resolution. A native tooltip opens its own
+renderer after the delay and releases it on dismissal. These idle samples
+exclude popup startup, animation and physical GPU costs.
+
 `go test . -run '^TestBadgeBounds$' -bench 'Benchmark(BuildFrame|BadgedButton)$' -benchmem -benchtime=200ms -count=2`:
 warm headless command construction before/after adding badge support
 15.22–15.27/15.32–15.33 µs for 20 buttons, 31.92–33.08/31.73–31.84 µs

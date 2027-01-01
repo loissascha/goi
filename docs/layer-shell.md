@@ -66,6 +66,8 @@ and other I/O errors retain their details. No X11 or regular-window retry.
 | `Renderer`, `Theme`, `Font` | Software by default, `gles` or `auto`. Nil theme selects built-in system defaults. Pass the result of `theme.Global()` for shared files. Treat font bytes and supplied themes as immutable. |
 | `OnKey` | Optional `func(layer.Key) bool` for `Up`, `Down`, `Enter`, `Escape`. True consumes the command before widgets. Ordinary editing uses Goi's XKB and text input paths. |
 | `OnClose` | Called on final teardown of an open surface, including compositor closure or parent destruction. Hide releases resources without this notification. |
+| `Placement` | Preferred side, alignment and logical offset when creating a popup. |
+| `NativeTooltips`, `TooltipPlacement` | Opt into click-through native hover labels and choose their position when opening the parent. |
 
 ### Lifetime, rendering and threading
 
@@ -112,8 +114,12 @@ integer `Scale` and `Transform` (wl_output enum) depend on the server.
 `X`, `Y`, `Width`, `Height` are logical xdg-output geometry. Missing
 metadata can be zero. The client binds wl_output v2–4 and optional
 xdg-output v1–3. Output removal closes explicitly targeted views. Use
-`ui.Scale()` for the actual drawing scale. Fractional-scale protocol and
-multiple input seats remain outside this implementation.
+`ui.Scale()` for the actual drawing scale. On compositors offering
+`wp_fractional_scale_manager_v1` and `wp_viewporter`, a surface can
+report 1.25× even when the output advertises an integer scale of 2.
+Goi maps the rounded buffer back to the logical size. Keep input,
+margins, anchor rectangles and exclusive zones in logical units.
+Multiple input seats remain outside this implementation.
 
 `parent.Popup(anchor, grab, options, draw)` creates a separate xdg_popup
 with explicit dimensions, inherited keyboard policy and a surface-local
@@ -126,6 +132,59 @@ Escape closes the popup unless consumed. A grabbed popup can receive
 policy. A pointer-only parent cannot guarantee keyboard dismissal. Use
 an independent layer for long-lived or separately focused content.
 No arbitrary global positioning. See the [popover example](../examples/layer-popover/main.go).
+
+### Dock tooltips and popup placement
+
+```go
+// Before opening the dock:
+o.NativeTooltips = true
+o.TooltipPlacement = layer.Placement{Side: layer.Above, Offset: image.Pt(0, -12)}
+
+// Inside the frame, immediately after declaring the icon button:
+col.Describe(id, goi.Accessible{Name: name})
+col.Tooltip(id, name, goi.TooltipOptions{Delay: 2 * time.Second})
+```
+
+`UI.Tooltip` waits for a stationary pointer (450 ms by default) and
+schedules the necessary wakeup. The [dock](../examples/internal/layerdemo/dock.go)
+uses 650 ms. With `NativeTooltips`, a single-line label can extend beyond
+the dock. It has no grab and an empty input region. Moving away, pressing
+the control or replacing the tooltip with an explicit popup dismisses it.
+Wrapping, multiline text, sizes over 1024×512, unsupported popup creation
+and a missing configure after 500 ms use the inline path. An actual display
+disconnect or protocol error still ends the connection. Ordinary windows
+keep inline tooltips. A custom host can install `SetTooltipPresenter` each
+frame, return false for inline drawing and dismiss on empty text.
+
+For `Surface.Popup` use `Options.Placement`, for example
+`layer.Placement{Side: layer.Right, Align: layer.Start, Offset: image.Pt(6, 0)}`.
+Choose `Above`/`Below` to align the left (`Start`), center (`Center`)
+or right (`End`) edges; `Left`/`Right` align top, center or bottom.
+Positive offsets move right and down. The compositor may slide on either
+axis or flip across the anchor to fit the output.
+
+### Motion and elevation
+
+Keep a `goi.Animation` per animated property next to application state.
+The zero value starts at zero; `Reset(value)` sets an initial value.
+Pass the desired target every frame. Changing direction continues from
+the current value, and redraw requests stop at the destination.
+
+```go
+progress := u.Animate(&reveal, target, 160*time.Millisecond, goi.EaseInOut)
+u.Space(8 * (1 - progress))
+u.Panel(goi.PanelStyle{Radius: 12, Padding: 10, Shadow: u.Theme.Elevation(2)}, draw)
+```
+
+`EaseOut` is the default; `Linear` gives a constant rate. Zero duration
+and `AccessibilityOptions.ReducedMotion` jump to the target. `UI.Hovered`
+checks a declared widget. `Theme.Elevation(0)` disables shadows; levels
+1–5 increase blur distance and offset. `UI.DrawShadow` accepts a custom
+`goi.Shadow` with color, offset, blur and spread. It uses a soft geometry
+gradient. Draw the fill afterwards. Leave space for the shadow within
+the clip and keep that space outside the input region when appropriate.
+See the [integrated shell](../examples/layer-showcase/main.go) for popup
+transitions, a calendar, mock settings and an animated notification.
 
 ## Milestone
 
@@ -142,7 +201,9 @@ owner waits during presentation; workers never concurrently touch the wire.
 - [x] Linux global theme observation (`TestWatchGlobal`); see [style](style.md)
 - [x] `WidgetBounds`, `Badge` (`TestBadgeBounds`), existing widget and application icon review
 - [x] [Examples and isolation tests](layer-shell-testing.md), [performance](performance.md#wayland-desktop-surfaces) and [handoff](goi-wm-handoff.md)
-- [x] Human verification of all five examples on nested Goi WM and Sway
+- [x] Human verification of the original five examples on nested Goi WM and Sway
+- [x] Native hover labels, popup placement, animated shell showcase, elevation and fractional scaling (`TestTooltipPresenter`, `TestPopupPlacement`, `TestAnimationRetarget`, `TestPanelElevation`, `TestFractionalWindows`)
+- [ ] Human review of the animated showcase and native hover labels
 - [ ] Physical mixed-DPI hardware, GPU and long-session verification
 
 ## Widget choices
