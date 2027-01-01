@@ -1,0 +1,89 @@
+# Development tracks
+
+[Widget roadmap](widget-roadmap.md) · [Editor priorities](editor-followups.md#next-priorities) · [Platform checks](platform-parity.md) · [Performance](performance.md)
+
+Use this as the development backlog. Start with **Track 1**. Charts, release checks and the CLI can proceed independently. Build rich text and the code editor on the same text geometry used by ordinary controls. Keep the existing simple calls and optional package boundaries. API names below are proposals until linked to a reference.
+
+Check off only the scope demonstrated by a test or reproducer. Link the example, docs and results, including the backend and device. Keep cross-builds, automated runtime tests and human verification separate. Record comparable before/after timings and allocations, including cold loads, warm frames and cache limits. For every new interactive control include keyboard use, focus, accessible names/actions and headless tests.
+
+## Track 1 — Text, editing and accessibility
+
+### 1A. Shared layout and rendering
+
+- [ ] Baseline ASCII, multilingual and long-document measurement, drawing, wrapping, hit testing and edits. Compare software and accelerated rendering with fixed fonts; track cache growth under changing text and sizes.
+- [ ] Evaluate pure-Go shaping and segmentation (go-text, x/text). Preserve desktop builds without cgo and existing UTF-8 byte offsets. Map source bytes to graphemes, shaped clusters, glyph IDs, visual runs and caret positions.
+- [ ] Shape contextual Arabic, Indic conjuncts, combining marks and ligatures. Resolve paragraph direction and mixed Hebrew/Arabic, English, digits and punctuation. Break lines without splitting clusters and reorder each line in paragraph context.
+- [ ] Share results across labels, canvas, fields, text areas and custom editors. Test measurement, painted pixels, clipping, styled spans, disjoint selection rectangles, zoom and inverse hit testing. Keep a measured simple-text path, bounded caches and visible-line work for large documents.
+- [ ] Extend [Fonts](../examples/fonts) with a reproducible multilingual specimen, including decomposed accents, flags, family emoji, mixed directions and missing characters. Document font requirements and screenshot tests.
+
+### 1B. Fonts and editing
+
+- [ ] Discover Linux, Windows and macOS fonts on demand. Resolve aliases, family, weight and style; expose discovery to the picker. Allow deterministic embedded-only operation. Test unavailable, corrupt and duplicate fonts.
+- [ ] Select fallback by cluster/script, support variable axes and color emoji. Validate fallback metrics, missing glyph reporting, licensing of fixtures and bounded font loading.
+- [ ] Move, select and delete by grapheme in standard and custom editors. Preserve byte offsets; specify length limits and behavior for programmatic offsets. Test decomposed text, emoji modifiers, flags, ZWJ sequences, undo and redo.
+- [ ] Add visual bidi navigation, Unicode word boundaries, line/paragraph selection, horizontal preference across wrapped lines, selection while scrolling, indentation and platform shortcuts. Check passwords, paste and undo grouping. Evaluate optional spellchecking separately.
+- [ ] Complete IME preedit, selected segment, commit, cancellation, focus and candidate rectangle handling through scrolling and transforms. Compare SDL3 with Win32, Cocoa, Wayland, X11, Android, iOS and browser composition. Verify real CJK keyboards in [Editor](../examples/editor). Track physical Android TV Next/Done/Back and iOS Return in [follow-ups](editor-followups.md).
+
+### 1C. Accessibility
+
+- [ ] Extend the [shared semantics](accessibility.md) with stable identities, hierarchy, bounds, names, roles, states, values, activation, adjustment, announcements and focus synchronization. Test password redaction, modal isolation, custom controls and removal of stale nodes.
+- [ ] Expose text ranges and selections using the shared layout; support menus, table cells, virtualized rows and trees without materializing the entire dataset. Test native offset conversions and scrolling to offscreen focus.
+- [ ] Implement Windows UI Automation (Narrator/NVDA), Cocoa NSAccessibility (VoiceOver) and Android virtual nodes (TalkBack). Check discovery, traversal, actions and focus events separately on each.
+- [ ] Complete Linux AT-SPI Text/Value and screen coordinates (Orca), iOS VoiceOver navigation and browser ARIA. Validate contrast, text scaling and reduced motion.
+- [ ] Extend [Accessibility](../examples/accessibility): open a menu, create and edit a document, select a row, adjust a slider, save through a dialog and return focus. Record keyboard-only and spoken results per platform.
+
+## Track 2 — Advanced widgets
+
+### 2A. Rich text and Markdown
+
+- [ ] Build a selectable rich document model on 1A: styled runs, paragraphs, links, images, lists, tables, theme inheritance and cross-block copy. Expose both Go construction and Markdown parsing; evaluate Goldmark.
+- [ ] Render headings, emphasis, strikeout, inline/fenced code, numbered, bullet and task lists, quotes, rules, links, images and tables. Report link activation to the app. Keep raw HTML, external navigation and remote image loading under explicit application control.
+- [ ] Add anchors, contents, search, syntax highlighting, lazy images, visible-block layout and custom renderers. Evaluate math and editable rich documents separately. Test malformed input, long files, selection and accessible reading order.
+- [ ] Ship a split Markdown editor with file tree, tabs, source, live preview, synchronized scrolling, search and theme switching.
+
+### 2B. Optional `goi/plot`
+
+- [ ] Provide simple and multi-series APIs. Implement linear/time axes, tick formatting, labels, legends, line, area, bar, scatter and histogram plots. Add streaming data, autoscale and reset.
+- [ ] Support wheel/pinch zoom, pan, crosshairs, tooltips, point/range selection, annotations and multiple vertical axes. Offer keyboard navigation and a textual data alternative.
+- [ ] Clip to the visible range, preserve extrema during downsampling, reuse buffers and cache static layers. Benchmark one million samples at 1,000 pixels, including gaps, spikes and ring-buffer updates. Verify against original data.
+- [ ] Add log scales, pie/donut, heatmaps, candlesticks, spectrograms and PNG/SVG export. Evaluate box, radar and polar charts. Demonstrate a live CPU, memory, network and frame-time dashboard and a waveform.
+
+### 2C. Code editor
+
+- [ ] Reuse TextEditor and TextArea geometry, history, spans, scrolling and search. Add gutter, active line, monospace style, configurable tabs/wrap, indentation guides, auto-indent, bracket matching/pairing, comments, whitespace, replace and go-to-line.
+- [ ] Compare go/scanner, Chroma and optional incremental parsers. Re-highlight only affected lines until lexical state stabilizes. Test multiline tokens, distant edits, 10,000 paragraphs and a 100,000-character line.
+- [ ] Add multiple cursors, rectangular selection, folding, bookmarks, breakpoint gutter, minimap, diagnostics, hover, completion, snippets and diff views.
+- [ ] Keep LSP optional. Test UTF-16 conversions, cancellation and stale responses; demonstrate gopls definition, references, rename, formatting, actions and workspace symbols in a dockable mini IDE.
+
+## Track 3 — CLI, distribution and release confidence
+
+### 3A. One entry point
+
+- [ ] Introduce `cmd/goi` with `new`, `run`, `test`, `build`, `package`, `serve web`, `doctor`, `playground` and `theme`. Extract shared builders behind existing `goi-*` commands; test compatibility from a separate consumer module.
+- [ ] Define optional `goi.toml` metadata: name, reverse-DNS ID, version/build, description, icon, publisher, platform targets and formats. Specify defaults, flag precedence, validation, output directories and example projects. Keep signing keys and credentials outside the manifest and logs.
+- [ ] `doctor` checks Go, host/target toolchains, packagers, cross-builds, SDKs and optional runtimes. Distinguish compiled support, installed dependencies and permissions/devices checked at use time. Provide actionable diagnostics and graceful degradation.
+
+### 3B. Linux packages — first distribution priority
+
+- [ ] Stage one reusable installation tree with executable, icons, desktop entry, AppStream metadata, licenses and optional MIME associations. Validate IDs, paths, architecture and version conversion. Preserve portable tar archives. Document WebKitGTK, media, fonts and graphics requirements.
+- [ ] **Flatpak:** generate a manifest with pinned runtime/SDK and offline build sources. Request only required permissions, exercise portal file access, Wayland and X11 fallback. Build, install, run, update and remove in an isolated user installation.
+- [ ] **AppImage:** generate an AppDir with AppRun, desktop entry and icon. Check relocatability, dependency policy, FUSE and extracted execution on clean distributions.
+- [ ] **DEB:** generate control metadata, dependencies and architecture mappings. Inspect contents and test install, launcher, version upgrade and removal in Debian/Ubuntu.
+- [ ] **RPM:** generate spec/metadata, dependencies and file ownership. Inspect artifacts and exercise install, upgrade and removal on Fedora/openSUSE.
+- [ ] Run `goi package linux --format …` on a starter and a media app. Verify launcher integration, user data preservation on update, absent optional runtimes and no dependency on the checkout.
+
+### 3C. Other targets
+
+- [ ] Windows: portable ZIP, version resources, icon, DPI manifest, shortcuts, associations and an installer with upgrade/uninstall. Choose one installer tool first; support optional signing and verify on clean Windows.
+- [ ] macOS: reuse [goi-bundle](macos-packaging.md), automate universal app, entitlements, Developer ID signing, notarization, stapling and DMG creation. Verify Gatekeeper on a separate machine.
+- [ ] Android: reuse [signed APK/AAB support](android-release.md). Verify Play internal delivery and an update preserving data on phone and TV, including permissions and media.
+- [ ] iOS: add version/build, entitlements, privacy declarations, distribution profiles, archive and IPA export. Validate with Xcode, App Store Connect and TestFlight, including upgrades.
+- [ ] Web: exercise [static and PWA deployment](web.md), subpaths, offline reload, cache updates, browser fallback and mobile browsers.
+
+### 3D. Reliability
+
+- [ ] PR checks: default/SDL3 tests, cgo-free Linux variants, backend selection, headless screenshots, native desktop smoke tests, Wasm/browser and starter packaging. Start with [existing scripts](../scripts).
+- [ ] Scheduled checks: emulators/simulators, renderers, memory and teardown, large documents and dependency compatibility. Release checks: published module in a fresh consumer, signed artifacts, clean installs and updates, documentation examples and benchmark comparison.
+- [ ] Expand [Goi Hardware](../examples/hardware) with exportable revision, OS, backend, renderer, DPI and pass/fail/untested results. Cover input, pen, multi-display, accessibility, files, storage, network, notifications, WebViews and [media](media-release.md).
+- [ ] Highest open desktop editor priority: [native clipboard interoperability](editor-followups.md#next-priorities), including large transfers, blocked providers and shutdown. Use a disposable clipboard. [Audio hardware](audio-followups.md): Windows physical speaker/microphone, latency, unplug and restart remain open.
+- [ ] Publish a support matrix and compatibility policy for stable/experimental APIs, deprecation, migration and visual changes. Where available, build and test Pici, Soundi, Localstream and Phil before release. Record evidence before retiring any workaround.

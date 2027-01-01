@@ -1,5 +1,7 @@
 # Widget and desktop roadmap
 
+**Next: [Development tracks and TODOs](development-tracks.md)** — text and accessibility, advanced widgets, CLI and distribution.
+
 [Application guide](guide.md) · [Widget reference](widgets/README.md) · [Editor follow-ups](editor-followups.md) · [Audio follow-ups](audio-followups.md)
 
 **Current: [Round 11 — Developer experience](#round-11--developer-experience).** Rounds 1–5 delivered the widget set. Rounds 6–11 focus on using it in desktop applications. Each checkpoint includes a runnable example or reproducer, a reference, automated checks and a list of remaining platform tests. Checkmarks indicate implementation with the documented scope. Record runtime coverage separately from [build and dependency checks](../AGENTS.md).
