@@ -14,6 +14,7 @@ type textLine struct{ start, end int }
 // Retain just the last layout for each live area. Wrapping a large unchanged
 // document should cost nothing when scrolling or moving the caret.
 type areaLayoutKey struct {
+	fold                                                   uint64
 	text                                                   string
 	font                                                   *textCache
 	pixels                                                 int
@@ -88,8 +89,11 @@ func (u *UI) wrapRows(text string, width float32, limit int) []textLine {
 // TextArea edits multiline UTF-8 text with soft wrapping. Enter inserts
 // a newline. It returns true when the text changes.
 func (u *UI) TextArea(id, placeholder string, value *string, height float32, options ...TextAreaOptions) bool {
+	return u.textArea(id, placeholder, value, height, option(options), nil)
+}
+
+func (u *UI) textArea(id, placeholder string, value *string, height float32, o TextAreaOptions, code *CodeEditor) bool {
 	id = u.widgetID(id)
-	o := option(options)
 	b := u.next(max(0, height))
 	node := u.semanticControl(id, "textarea", placeholder, b)
 	s, events := u.field(id, b, o.Style, o.ReadOnly)
@@ -108,7 +112,11 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 	h := positive(o.LineHeight, u.Theme.FontSize+8)
 	b.Y += 4
 	b.H = max(0, b.H-8)
-	v := u.beginView(id, b, nil)
+	var scroll *float32
+	if o.Scroll != nil {
+		scroll = &o.Scroll.Offset.Y
+	}
+	v := u.beginView(id, b, scroll)
 	v.bar.Hidden = v.bar.Hidden || o.HideScrollbar
 	b = inset(b, s.Padding)
 	b.W = max(0, b.W-max(2, s.CaretWidth))
@@ -120,6 +128,9 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 		key.gutter = 0
 	}
 	layout := func(text string) {
+		if code != nil {
+			key.fold = code.revision + 1
+		}
 		b = content
 		key.text = text
 		cached := v.textLayout
@@ -137,6 +148,9 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 		}
 		if o.LineNumbers {
 			space := min(b.W, face.width(strconv.Itoa(count), u.scale)+u.Theme.Gap)
+			if code != nil {
+				space = min(b.W, space+16)
+			}
 			b.X += space
 			b.W -= space
 		}
@@ -160,6 +174,9 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 			width = -1
 		}
 		if lines == nil {
+			if code != nil && len(code.folds) > 0 {
+				cached = nil
+			}
 			lines = u.reflow(cached, next, width)
 		}
 		next.lines = lines
@@ -172,6 +189,24 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 					numbers[j] = number
 				}
 			}
+		}
+		if code != nil && len(code.folds) > 0 {
+			end, number, k := 0, 0, 0
+			for j, l := range lines {
+				if numbers[j] != 0 {
+					number = numbers[j]
+				}
+				if number <= end {
+					continue
+				}
+				lines[k], numbers[k] = l, numbers[j]
+				k++
+				if j+1 == len(lines) || numbers[j+1] != 0 {
+					end = max(end, code.folds[number])
+				}
+			}
+			lines, numbers = lines[:k], numbers[:k]
+			next.lines = lines
 		}
 		next.numbers = numbers
 		v.textLayout = next
@@ -218,10 +253,17 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 	u.input.history(id, *value, o.ReadOnly)
 	for _, e := range events {
 		if u.input.restore(id, value, &sel, e, o.ReadOnly) {
+			if code != nil {
+				code.Extra = nil
+				code.UnfoldAll()
+			}
 			layout(*value)
 			continue
 		}
 		snapshot := editSnapshot{*value, sel}
+		if code != nil && !e.drag && (e.key == keyHome || e.key == keyEnd || e.key == keyUp || e.key == keyDown || e.key == keyLeft || e.key == keyRight || e.indent) {
+			code.Extra = nil
+		}
 		j := lineAt(sel.cursor)
 		l := lines[j]
 		if e.key != keyUp && e.key != keyDown {
@@ -232,12 +274,32 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 		case e.indent:
 			if !o.ReadOnly {
 				sel.indent(value, o.Indent, o.MaxLength, e.shift)
+				if code != nil {
+					code.UnfoldAll()
+				}
 				u.input.record(id, snapshot, *value, sel, e, false)
 				layout(*value)
 			}
 		case e.drag:
 			line := min(len(lines)-1, int(max(0, e.y-b.Y+v.offset)/h))
+			if code != nil && e.x < b.X {
+				if e.press && numbers[line] > 0 {
+					if e.mods.Shift() {
+						code.ToggleBookmark(numbers[line])
+					} else {
+						code.ToggleBreakpoint(numbers[line])
+					}
+				}
+				continue
+			}
 			pos := index(line, e.x-b.X-shift(line)+sel.offset, u.input.textHitFraction(id, e))
+			if code != nil && e.press {
+				if e.mods&ModShortcut != 0 {
+					code.Extra = append(code.Extra, CodeRange{min(sel.anchor, sel.cursor), max(sel.anchor, sel.cursor)})
+				} else {
+					code.Extra = nil
+				}
+			}
 			u.input.selectAt(id, &sel, *value, pos, e, false)
 		case e.key == keyHome || e.key == keyEnd || e.key == keyUp || e.key == keyDown:
 			if !v.textLayout.vertical && (e.key == keyUp || e.key == keyDown) {
@@ -269,8 +331,13 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 				e.text = "\n"
 			}
 			old := *value
-			sel.fieldEdit(value, e, u.input.copyText, true, o.ReadOnly, o.MaxLength)
+			if code == nil || o.ReadOnly || !code.edit(value, &sel, e) {
+				sel.fieldEdit(value, e, u.input.copyText, true, o.ReadOnly, o.MaxLength)
+			}
 			if old != *value {
+				if code != nil {
+					code.UnfoldAll()
+				}
 				u.input.record(id, snapshot, *value, sel, e, o.ReadOnly)
 				layout(*value)
 			}
@@ -284,6 +351,11 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 		node.Anchor, node.Cursor = sel.anchor, sel.cursor
 	}
 	v.measure(float32(len(lines)) * h)
+	if o.Scroll != nil && o.Scroll.Reveal != nil {
+		r := o.Scroll.Reveal
+		v.reveal(r.Y, r.H)
+		o.Scroll.Reveal = nil
+	}
 	focused := u.input.focus == id
 	caret := lineAt(sel.cursor)
 	if focused {
@@ -325,6 +397,21 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 		if row.Y >= b.Y+b.H {
 			break
 		}
+		if code != nil {
+			if j == caret {
+				body.fill(row, u.Theme.Hover)
+			}
+			num := numbers[j]
+			if code.Breakpoints[num] {
+				body.fill(Rect{X: content.X, Y: row.Y + h/2 - 4, W: 8, H: 8}, u.Theme.Danger)
+			}
+			if code.Bookmarks[num] {
+				body.fill(Rect{X: content.X + 9, Y: row.Y + 3, W: 3, H: h - 6}, u.Theme.Accent)
+			}
+			if code.folds[num] > num {
+				body.label(Rect{X: row.X + row.W - 26, Y: row.Y, W: 26, H: h}, "…", u.Theme.Accent, 0)
+			}
+		}
 		if o.LineNumbers && numbers[j] > 0 {
 			body.alignedLabel(Rect{X: content.X, Y: row.Y, W: b.X - content.X - u.Theme.Gap, H: h}, strconv.Itoa(numbers[j]), u.Theme.Muted, AlignRight)
 		}
@@ -350,6 +437,67 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 		}
 		if focused && lo != hi && lo <= l.end && hi > l.start {
 			paintRange(lo, hi, row.Y, h, s.Selection, hi > l.end)
+		}
+		if code != nil {
+			for _, r := range code.Extra {
+				if r.End < l.start || r.Start > l.end {
+					continue
+				}
+				if r.Start == r.End {
+					left := caretAt(l, max(l.start, min(l.end, r.Start))) - sel.offset
+					if left >= 0 && left < row.W {
+						body.fill(Rect{X: row.X + left, Y: row.Y + 2, W: 1, H: h - 4}, s.Caret)
+					}
+				} else {
+					paintRange(r.Start, r.End, row.Y, h, s.Selection, false)
+				}
+			}
+			for _, p := range code.match {
+				if p >= l.start && p < l.end {
+					paintRange(p, p+1, row.Y+h-3, 2, u.Theme.Accent, false)
+				}
+			}
+			for _, d := range code.Diagnostics {
+				if d.End <= l.start || d.Start >= l.end {
+					continue
+				}
+				paintRange(d.Start, d.End, row.Y+h-2, 2, u.Theme.Danger, false)
+				if contains(row, u.input.x, u.input.y) {
+					at := index(j, u.input.x-row.X+sel.offset, 1)
+					if at >= d.Start && at < d.End {
+						code.Hover = d.Message
+					}
+				}
+			}
+			advance := face.width(" ", u.scale)
+			if advance > 0 {
+				leading := true
+				for k := 0; k < l.end-l.start; k++ {
+					if (*value)[l.start+k] != ' ' {
+						leading = false
+						if !code.Whitespace {
+							break
+						}
+						continue
+					}
+					if !code.Whitespace && k%code.width() != 0 {
+						continue
+					}
+					x := caretAt(l, l.start+k) - sel.offset
+					if x > row.W {
+						break
+					}
+					if x < 0 {
+						continue
+					}
+					if leading && k%code.width() == 0 {
+						body.fill(Rect{X: row.X + x, Y: row.Y, W: 1, H: h}, u.Theme.Divider)
+					}
+					if code.Whitespace {
+						body.fill(Rect{X: row.X + x + advance/2, Y: row.Y + h/2, W: 2, H: 2}, u.Theme.Muted)
+					}
+				}
+			}
 		}
 		start, offset := v.textLayout.visibleStart(l, sel.offset)
 		if node != nil {
@@ -395,5 +543,10 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 		}
 	}
 	u.scrollbar(v)
+	if o.Scroll != nil {
+		o.Scroll.Offset.Y = v.offset
+		o.Scroll.Visible = v.box
+		o.Scroll.ContentHeight = float32(len(lines)) * h
+	}
 	return u.markChanged(id, before != *value)
 }

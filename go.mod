@@ -15,6 +15,7 @@ require (
 	github.com/srwiley/oksvg v0.1.0
 	github.com/srwiley/rasterx v0.0.0-20261128054241-78f2104be592
 	github.com/wailsapp/go-webview2 v1.0.22
+	github.com/yuin/goldmark v1.8.8
 	golang.org/x/image v0.41.0
 	golang.org/x/sys v0.48.0
 	golang.org/x/text v0.44.0

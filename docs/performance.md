@@ -2,6 +2,28 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## Advanced widgets
+
+Linux amd64, Ryzen 7 9800X3D, Go 1.27.5, 16 logical CPUs, 2027-01-01. Run `go test . ./plot ./markdown -run '^$' -bench 'Benchmark(Million|CodeHighlight|GoScanner10k|RichViewport|Parse$|AreaWorkload$)' -benchmem -benchtime=250ms -count=2`. Repeated `Benchmark(RichViewport|AreaWorkload)$` three times after isolating rich styles. All measurements below are CPU tests; no display, GPU upload, server or device latency included. New widgets have no pre-Track 2 equivalents. [Examples and limits](advanced-widgets.md).
+
+| Workload | Time/op | Bytes/op | Allocations/op |
+|---|---:|---:|---:|
+| Markdown, cold parse and build 10,000 short paragraphs | 11.5–11.8 ms | 30.29 MB | ~170,065 |
+| Rich document, warm 440-unit viewport over 10,000 blocks | 190–192 µs | 1,503,822–1,503,829 | 51 |
+| Highlight one changed tail in 10,000 Go lines | 125–126 µs | 199–203 amortized | 0 rounded |
+| Highlight one changed 100,000-character identifier | 104–107 µs | 0 | 0 |
+| `go/scanner`, full scan of 10,000 lines, no spans | 627–756 µs | ~397,840 | 10,022 |
+| 1M points to 1,000 columns, spike pair and NaN gap | 2.05–2.11 ms | 0 | 0 |
+| 1M ring, push and copy in order to reused slice | 535–541 µs | 0–10 | 0 rounded |
+| 1M chart, invalidated layer, 1086×380, unchanged axes | 6.42–6.46 ms | 60–70 | 3 |
+| Same chart, clean cache lookup only | 10.4 ns | 0 | 0 |
+
+`Headless.Draw` includes rasterization and cloning a 720×520 RGBA screenshot (1,497,600 bytes of pixel data). Layout retains at most 513 cached blocks per view plus a height index. Measuring an unseen block can adjust all later offsets. Very large single paragraphs still wrap in full. Preallocating the block and span arrays reduced cold parse cost from 40.1 MB to 30.3 MB; keep parsing off the frame for large files. The Go lexer reuses two line buffers and token slices, reducing 10k updates from 194–212 µs and ~647 KB. It still compares lines and rebuilds spans. Scanner does a different job; the measurement gives a full-tokenization reference.
+
+The plot test verifies every original column's extrema and gap ordering. Hoisting linear scale math, using sorted endpoints and caching the background cut reduction from 5.27–5.38 ms and redraw from 15.5–15.7 ms. Warm lookup excludes painting and input. Each view retains two four-byte pixel layers, a dynamic image and reduction scratch space. At 1,000 columns expect roughly 4,000 retained points plus gap boundaries; many discontinuities can approach the source length. A 1M ring and chronological copy occupy 32 MB together.
+
+**Shared TextArea regression check.** Baseline `450ed24`, same `BenchmarkAreaWorkload` flags and machine. Two initial baseline runs: wrapped middle edit 127.7–128.7 µs, warm long-line end 7.27–7.36 µs, end edit 37.4–37.5 µs. An interleaved comparison (four runs each, compiled `go test -c` binaries, before/after/after/before twice) found 134→144 µs, 7.54→7.99 µs and 38.7→40.7 µs. Moving rich variants out of the ordinary glyph loop recovered the first two. Checking only the changed tail for newlines on a single unwrapped line removed the remaining paragraph scan. Final three runs: 129.9–130.4 µs (1,215,560 B, 27 allocations), 7.14–7.21 µs (2,440 B, 10), 11.6–11.7 µs (68,662–68,664 B, 14 vs 15 before). Wrapped timing overlaps the interleaved baseline range across runs. `TestSingleLineReflowNewline` checks splitting and rejoining.
+
 ## International text
 
 2027-01-01, Linux amd64, Ryzen 7 9800X3D, Go 1.27.5, 16 logical CPUs. Baseline `0653147` plus roadmap and benchmark harness. `go test . -run '^$' -bench 'Benchmark(Typography|AreaWorkload)$' -benchmem -benchtime=250ms -count=2`. Ranges across two runs, ns/op. Typography measures warm width plus a midpoint hit with embedded DejaVu Sans at 18 px. AreaWorkload draws to a command buffer, 640×480: edit the middle of 10,000 wrapped paragraphs or the end of one unwrapped 100,000-character line.

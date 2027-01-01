@@ -71,6 +71,12 @@ func (u *UI) reflow(old, next *areaLayout, width float32) []textLine {
 			}
 		}
 	}
+	// A single unwrapped line has no paragraph boundaries to recover.
+	// The prefix is known to contain no newline; inspect only the edit tail.
+	if width < 0 && len(old.lines) == 1 && old.lines[0].end == len(prev) && strings.IndexByte(text[prefix:], '\n') < 0 {
+		old.lines[0].end = len(text)
+		return old.lines
+	}
 	start := strings.LastIndexByte(text[:prefix], '\n') + 1
 	suffix := sharedSuffix(prev[prefix:], text[prefix:])
 	end := len(text)

@@ -125,6 +125,9 @@ For a new project, [copy a starter into a fresh Go module](docs/starters.md). Th
 | `go run ./examples/canvas` | [Drag a triangle](examples/canvas/main.go) and change the canvas height. |
 | `go run ./examples/linked` | [Paint in two linked views](examples/linked/main.go), zoom at the pointer and pan with the middle button. |
 | `go run ./examples/editor` | [Select words and lines](docs/editor.md#word-and-line-selection) with double clicks, triple clicks and drags in standard fields and a custom editor. |
+| `go run ./examples/markdown` | [Edit Markdown](docs/advanced-widgets.md#1-notebook) with a selectable preview, contents and synchronized scrolling. |
+| `go run ./examples/plots` | [Explore plots](docs/advanced-widgets.md#2-signals), live metrics and a million-sample waveform. |
+| `go run ./examples/ide` | [Try the code editor](docs/advanced-widgets.md#3-workbench), diff and dockable tools. Add `-gopls gopls` for language features. |
 | `go run ./examples/window` | [Control a window](examples/window/main.go) and try custom title bars on Win32, Cocoa, Wayland or X11. |
 | `go run ./examples/sound` | [Play an embedded chime](examples/sound/main.go), adjust its volume or loop it. |
 | `go run ./examples/stream` | [Generate stereo PCM](examples/stream/main.go) on a worker and adjust pitch and gain during playback. |

@@ -40,26 +40,31 @@ Implemented `SystemFonts`, `SystemFontPicker`, `WithAxes`, grapheme editing, wor
 
 ## Track 2 — Advanced widgets
 
+[Walkthrough, API choices and limits](advanced-widgets.md) · [Benchmark record](performance.md#advanced-widgets). Implemented against Track 1 byte offsets and layout. Checked items below cover implementation and automated verification. Human checks are listed separately.
+
 ### 2A. Rich text and Markdown
 
-- [ ] Build a selectable rich document model on 1A: styled runs, paragraphs, links, images, lists, tables, theme inheritance and cross-block copy. Expose both Go construction and Markdown parsing; evaluate Goldmark.
-- [ ] Render headings, emphasis, strikeout, inline/fenced code, numbered, bullet and task lists, quotes, rules, links, images and tables. Report link activation to the app. Keep raw HTML, external navigation and remote image loading under explicit application control.
-- [ ] Add anchors, contents, search, syntax highlighting, lazy images, visible-block layout and custom renderers. Evaluate math and editable rich documents separately. Test malformed input, long files, selection and accessible reading order.
-- [ ] Ship a split Markdown editor with file tree, tabs, source, live preview, synchronized scrolling, search and theme switching.
+- [x] Selectable `RichDocument` with styled runs, paragraphs, links, images, lists, tables, theme inheritance and cross-block copy. Go construction and optional [Goldmark parser](../markdown). `TestRichSelectionAndLinks`.
+- [x] Render headings, emphasis, strikeout, inline/fenced code, numbered, bullet and task lists, quotes, rules, links, images and tables. Application control over activation, raw HTML and images. `TestGFM`, `TestNotebook`.
+- [x] Anchors, contents, search, syntax highlighting, lazy images, visible-block layout and custom renderers. [Math and editing evaluation](advanced-widgets.md#api-and-content-policy). `FuzzParse`, `TestRichLazy`, `TestRichAccessibleOrder`.
+- [x] [Split Markdown editor](../examples/markdown) with file tree, tabs, source, live preview, proportional scroll sync, search and theme switching.
+- [ ] Check selection, scroll alignment, real clipboard exchange and spoken link order on target desktops.
 
 ### 2B. Optional `goi/plot`
 
-- [ ] Provide simple and multi-series APIs. Implement linear/time axes, tick formatting, labels, legends, line, area, bar, scatter and histogram plots. Add streaming data, autoscale and reset.
-- [ ] Support wheel/pinch zoom, pan, crosshairs, tooltips, point/range selection, annotations and multiple vertical axes. Offer keyboard navigation and a textual data alternative.
-- [ ] Clip to the visible range, preserve extrema during downsampling, reuse buffers and cache static layers. Benchmark one million samples at 1,000 pixels, including gaps, spikes and ring-buffer updates. Verify against original data.
-- [ ] Add log scales, pie/donut, heatmaps, candlesticks, spectrograms and PNG/SVG export. Evaluate box, radar and polar charts. Demonstrate a live CPU, memory, network and frame-time dashboard and a waveform.
+- [x] [Simple and multi-series APIs](../plot), linear/time axes, tick formatting, labels, legends, line, area, bar, scatter and histogram plots. Streaming ring, autoscale and reset. `TestDashboard`, `TestGallery`.
+- [x] Wheel/pinch input through canvas scrolling, pan, crosshairs, tooltips, point/range selection, annotations and multiple vertical axes. Keyboard navigation and `Chart.Table`. `TestInteract`, `TestAxesExport`.
+- [x] Visible clipping, extrema-preserving reduction, buffer reuse and static layers. `BenchmarkMillion` and `TestReduce` cover 1,000 pixels, gaps, spikes, original extrema and ring updates.
+- [x] Log scales, pie/donut, heatmaps, candlesticks, spectrograms and PNG/SVG export. [Box, radar and polar evaluation](advanced-widgets.md#api-and-workload). [Live dashboard and waveform](../examples/plots).
+- [ ] Verify physical pinch gestures, chart announcements and device-scale readability.
 
 ### 2C. Code editor
 
-- [ ] Reuse TextEditor and TextArea geometry, history, spans, scrolling and search. Add gutter, active line, monospace style, configurable tabs/wrap, indentation guides, auto-indent, bracket matching/pairing, comments, whitespace, replace and go-to-line.
-- [ ] Compare go/scanner, Chroma and optional incremental parsers. Re-highlight only affected lines until lexical state stabilizes. Test multiline tokens, distant edits, 10,000 paragraphs and a 100,000-character line.
-- [ ] Add multiple cursors, rectangular selection, folding, bookmarks, breakpoint gutter, minimap, diagnostics, hover, completion, snippets and diff views.
-- [ ] Keep LSP optional. Test UTF-16 conversions, cancellation and stale responses; demonstrate gopls definition, references, rename, formatting, actions and workspace symbols in a dockable mini IDE.
+- [x] Reuse TextEditor and TextArea geometry, history, spans, scrolling and search. Gutter, active line, monospace style, configurable tabs/wrap, indentation guides, auto-indent, bracket matching/pairing, comments, whitespace, replace and go-to-line. `TestCodeEditor`.
+- [x] [Scanner, Chroma and incremental parser comparison](advanced-widgets.md#api-and-design-choices). Incremental line token reuse; `TestIncrementalGo`, `BenchmarkCodeHighlight` and `BenchmarkGoScanner10k` cover multiline state, distant edits, 10,000 paragraphs and a 100,000-character line.
+- [x] Multiple cursors, rectangular selection, folding, bookmarks, breakpoint gutter, minimap, diagnostics, hover, completion, snippets and diff views. `TestCodeMarksAndDiff`, `TestWorkbench`.
+- [x] [Optional LSP](../lsp) with UTF-16, cancellation and stale response tests. [Dockable mini IDE](../examples/ide) with gopls definition, references, rename, formatting, actions and workspace symbols. `TestGopls` ran against gopls v0.25.0 on Linux.
+- [ ] Verify native editing, focus across floating panes, IME candidate placement and spoken feedback. No Pici workaround removed.
 
 ## Track 3 — CLI, distribution and release confidence
 

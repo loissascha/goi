@@ -23,9 +23,10 @@ type TextFieldOptions struct {
 }
 
 type TextAreaOptions struct {
-	Spans               []TextSpan  // Sorted, non-overlapping decorations for the input text.
-	Editor              *TextEditor // Optional application-owned selection, in UTF-8 bytes.
-	Indent              int         // Positive: Tab indents by this many spaces; Shift+Tab outdents.
+	Scroll              *ScrollState // Optional application-owned vertical scroll and reveal request.
+	Spans               []TextSpan   // Sorted, non-overlapping decorations for the input text.
+	Editor              *TextEditor  // Optional application-owned selection, in UTF-8 bytes.
+	Indent              int          // Positive: Tab indents by this many spaces; Shift+Tab outdents.
 	Style               TextFieldStyle
 	ReadOnly            bool
 	NoWrap, LineNumbers bool
