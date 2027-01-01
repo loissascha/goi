@@ -34,6 +34,7 @@ type client struct {
 	keyboardFocused                                                  bool // guarded by session
 	repeat                                                           keyRepeat
 	clipboard                                                        clipboard
+	ime                                                              textInput
 	tablet                                                           tabletSeat
 	axis                                                             scrollAxis
 	enterSerial                                                      uint32
@@ -77,6 +78,7 @@ func Run(o Options, draw drawFrame) error {
 		return err
 	}
 	c.frame.SetCursor = c.setCursor
+	c.frame.TextInput = c.updateIME
 	if c.idleManager != 0 {
 		c.frame.InhibitIdle = c.inhibitIdle
 	}
@@ -365,6 +367,8 @@ func (c *client) bind(m message) error {
 		if *target == 0 {
 			c.clipboard.version = version
 		}
+	case "zwp_text_input_manager_v3":
+		target = &c.ime.manager
 	case "zwp_tablet_manager_v2":
 		target = &c.tablet.manager
 	case "xdg_wm_base":
@@ -390,6 +394,10 @@ func (c *client) bind(m message) error {
 		*target = c.id()
 		c.send(c.registry, 0, m.word(0), name, version, *target)
 		c.clipboard.bind(c)
+		if c.seat != 0 && c.ime.manager != 0 && c.ime.id == 0 {
+			c.ime.id = c.id()
+			c.send(c.ime.manager, 1, c.ime.id, c.seat)
+		}
 	}
 	return c.err
 }
@@ -525,6 +533,8 @@ func (c *client) dispatch(id, op uint32, m message) error {
 				c.buffers[i].busy = false
 			}
 		}
+	case c.ime.id:
+		return c.imeEvent(op, m)
 	case c.seat, c.pointer, c.keyboard:
 		return c.input(id, op, m)
 	default:

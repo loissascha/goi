@@ -18,6 +18,8 @@ type glyph struct {
 }
 
 type textCache struct {
+	source       *fontSource
+	layout       *shapeCache
 	families     map[*Typeface]*textCache
 	sizes        map[int]*textCache
 	used         bool
@@ -44,10 +46,14 @@ func newTextCache(data []byte) (*textCache, error) {
 		data = goregular.TTF
 	}
 	f, err := opentype.Parse(data)
-	return &textCache{font: f}, err
+	return &textCache{font: f, source: &fontSource{data: data}}, err
 }
 
 func (c *textCache) close() {
+	if c.layout != nil {
+		c.layout.close()
+		c.layout = nil
+	}
 	for _, family := range c.families {
 		family.close()
 	}
@@ -94,7 +100,7 @@ func (u *UI) typeface() *textCache {
 			c.families = make(map[*Typeface]*textCache)
 		}
 		if c.families[f] == nil {
-			c.families[f] = &textCache{font: f.font, stack: f.stack}
+			c.families[f] = &textCache{font: f.font, source: f.source, stack: f.stack}
 		}
 		c = c.families[f]
 	}
@@ -103,7 +109,7 @@ func (u *UI) typeface() *textCache {
 	}
 	face := c.sizes[pixels]
 	if face == nil {
-		face = &textCache{font: c.font, stack: c.stack}
+		face = &textCache{font: c.font, source: c.source, stack: c.stack}
 		if err := face.resize(float32(pixels)); err != nil {
 			u.check(err)
 			return c
@@ -211,6 +217,9 @@ func fillGlyphPixels(pixels []byte, mask image.Image, origin image.Point, w, h i
 }
 
 func (c *textCache) width(s string, scale float32) float32 {
+	if l := c.shaped(s); l != nil {
+		return l.width / scale
+	}
 	return float32(font.MeasureString(c.face, s)) / (64 * scale)
 }
 
@@ -233,6 +242,10 @@ func (c *textCache) draw(r *Renderer, b, visible Rect, s string, col Color, scal
 }
 
 func (c *textCache) drawSpans(r *Renderer, b, visible Rect, s string, col Color, scale, offset float32, start int, spans []TextSpan) error {
+	return c.drawLine(r, b, visible, s, col, scale, offset, start, spans, c.shaped(s))
+}
+
+func (c *textCache) drawLine(r *Renderer, b, visible Rect, s string, col Color, scale, offset float32, start int, spans []TextSpan, l *shapedLine) error {
 	if s == "" {
 		return nil
 	}
@@ -243,6 +256,9 @@ func (c *textCache) drawSpans(r *Renderer, b, visible Rect, s string, col Color,
 	metrics := c.face.Metrics()
 	baseline := b.Y + b.H/2 + float32(metrics.Ascent-metrics.Descent)/(128*scale)
 	x := b.X - offset
+	if l != nil {
+		return c.drawLayout(r, l, b, x, baseline, scale, col, start, spans)
+	}
 	var prev rune
 	for at, ch := range s {
 		if prev != 0 {

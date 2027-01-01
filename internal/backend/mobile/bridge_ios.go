@@ -38,7 +38,7 @@ func GoiBrowserReport(data unsafe.Pointer, n C.int) { browserReport(C.GoBytes(da
 
 //export GoiAccessibleAction
 func GoiAccessibleAction(id *C.char, n C.int, action *C.char) C.int {
-	if a11y.IOSAction(C.GoStringN(id, n), C.GoString(action)) {
+	if a11y.MobileAction(C.GoStringN(id, n), C.GoString(action)) {
 		return 1
 	}
 	return 0
@@ -48,7 +48,7 @@ var accessibilityScale float32 // published to UIKit by synchronous draw
 
 //export GoiAccessibility
 func GoiAccessibility(scale *C.float) *C.char {
-	data := a11y.IOSSnapshot(accessibilityScale != float32(*scale))
+	data := a11y.MobileSnapshot(accessibilityScale != float32(*scale))
 	*scale = C.float(accessibilityScale)
 	if len(data) == 0 {
 		return nil

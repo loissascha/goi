@@ -184,10 +184,12 @@ func (c *client) event(event xgb.Event) error {
 	case x.ExposeEvent:
 		c.exposed = c.exposed.Union(image.Rect(int(e.X), int(e.Y), int(e.X)+int(e.Width), int(e.Y)+int(e.Height)))
 	case x.ConfigureNotifyEvent:
+		c.origin = nil
 		f.Width, f.Height = int(e.Width), int(e.Height)
 	case x.FocusInEvent:
 		f.State.Focused = true
 	case x.FocusOutEvent:
+		c.ime.close()
 		f.State.Focused = false
 		if s := &c.keys.xkb; s.compose != 0 {
 			s.reset(s.compose)
@@ -253,6 +255,9 @@ func (c *client) event(event xgb.Event) error {
 	case x.KeyPressEvent:
 		c.keyTime = e.Time
 		key := c.keys.key(e)
+		if c.filterIME(key.Sym, e.Detail, e.State, e.Time, false) {
+			return nil
+		}
 		if key.Sym == 0xff1b && c.source.data != nil && !c.source.released {
 			c.endDrag()
 			return nil
@@ -274,6 +279,9 @@ func (c *client) event(event xgb.Event) error {
 		}
 		c.push(key)
 	case x.KeyReleaseEvent:
+		if c.ime.conn != nil && c.keys.xkb.state != 0 {
+			c.filterIME(c.keys.xkb.symbol(c.keys.xkb.state, uint32(e.Detail)), e.Detail, e.State, e.Time, true)
+		}
 		c.keys.released, c.keys.time = e.Detail, e.Time
 		// X11's state describes the instant just before release.
 		if c.keys.xkb.state != 0 {

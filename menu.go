@@ -1,5 +1,7 @@
 package goi
 
+import "strconv"
+
 // MenuStyle applies to the bar and its popup, or to an individual ContextMenu.
 type MenuStyle struct {
 	Background, HoverBackground                           Paint
@@ -158,6 +160,14 @@ func (u *UI) MenuBar(id string, menus []MenuItem, style ...MenuStyle) {
 	}
 	i := u.input
 	events := i.actions[id]
+	if u.semantics != nil {
+		for j, item := range menus {
+			if u.readerItem(id, strconv.Itoa(j), item.Label, cells[j], item.Disabled || item.Separator, false) {
+				cell := cells[j]
+				events = append(events, action{click: true, x: cell.X + cell.W/2, y: cell.Y + cell.H/2})
+			}
+		}
+	}
 	for n, e := range events {
 		j := 0
 		switch {
@@ -243,6 +253,18 @@ func (u *UI) preparePopup(root, menus []MenuItem, s MenuStyle) {
 	i := u.input
 	m := i.popup
 	items := m.level(root)
+	if f := u.semantics; f != nil && f.request.action != "" && u.canFocus() {
+		for j, item := range items {
+			if !item.Disabled && !item.Separator && f.request.id == m.readerKey(j, item.Label) {
+				m.index = j
+				if f.request.action == "activate" {
+					m.events = append(m.events, action{key: keyEnter})
+				}
+				f.request = readerAction{}
+				break
+			}
+		}
+	}
 	h := positive(s.ItemHeight, u.Theme.rowHeight())
 	m.reveal = false
 	for _, e := range m.events {
@@ -321,6 +343,14 @@ func (u *UI) preparePopup(root, menus []MenuItem, s MenuStyle) {
 	u.menuTheme, u.menuStyle = u.Theme, s
 }
 
+func (m *popup) readerKey(j int, label string) string {
+	key := strconv.Itoa(m.header)
+	for _, i := range m.path {
+		key += "/" + strconv.Itoa(i)
+	}
+	return itemKey(m.owner, "popup:"+key+"/"+strconv.Itoa(j)+":"+label)
+}
+
 // Popups render last, outside the declaring widget's scroll clip.
 func (u *UI) drawPopup() {
 	local := *u
@@ -364,6 +394,9 @@ func (u *UI) drawPopup() {
 	u.paintBox(m.box, paintOr(s.Background, Solid(colorOr(u.Theme.Overlay, u.Theme.Surface))), s.Radius)
 	body := *u
 	body.view = v
+	if body.semantics != nil {
+		body.semantics.popupStart = len(body.semantics.nodes) + 1
+	}
 	for j := int(m.scroll / h); j < len(items); j++ {
 		item := items[j]
 		row := Rect{X: m.box.X, Y: m.box.Y + float32(j)*h - m.scroll, W: w, H: h}
@@ -377,6 +410,12 @@ func (u *UI) drawPopup() {
 			continue
 		}
 		label := item.Label
+		if body.semantics != nil {
+			node := body.semanticControl(m.readerKey(j, label), "button", label, row)
+			node.Disabled = node.Disabled || item.Disabled
+			node.Focused = j == m.index
+			node.Checked = item.Checked
+		}
 		if item.Checkable && item.Checked {
 			label = "•  " + label
 		}

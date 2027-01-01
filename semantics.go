@@ -56,7 +56,29 @@ func (u *UI) Describe(id string, info Accessible) {
 // Bridge callbacks may run concurrently, including while a frame is being
 // built. They never hold a UI or a widget callback.
 type readerAction struct{ id, role, action string }
+
+func acceptsReaderAction(n a11y.Node, action string) bool {
+	if slices.Contains(n.Actions, action) {
+		return true
+	}
+	if n.Disabled || n.Password || n.Hidden || !slices.Contains(n.Actions, "focus") {
+		return false
+	}
+	if raw, ok := strings.CutPrefix(action, "value:"); ok && n.Role == "slider" && n.Maximum > n.Minimum {
+		v, err := strconv.ParseFloat(raw, 64)
+		return err == nil && v >= n.Minimum && v <= n.Maximum
+	}
+	if raw, ok := strings.CutPrefix(action, "select:"); ok && (n.Role == "text" || n.Role == "textarea") {
+		left, right, _ := strings.Cut(raw, ":")
+		a, e1 := strconv.Atoi(left)
+		z, e2 := strconv.Atoi(right)
+		return e1 == nil && e2 == nil && min(a, z) >= 0 && max(a, z) <= min(len(n.Value), 4096)
+	}
+	return false
+}
+
 type screenReader struct {
+	origin       a11y.Origin
 	bridge       a11y.Bridge
 	wake         Waker
 	mu           sync.Mutex
@@ -69,7 +91,7 @@ func (r *screenReader) request(id, action string) bool {
 	r.mu.Lock()
 	if len(r.queue) < 32 {
 		for _, n := range r.current {
-			if n.ID == id && slices.Contains(n.Actions, action) {
+			if n.ID == id && acceptsReaderAction(n, action) {
 				r.queue = append(r.queue, readerAction{id, n.Role, action})
 				r.mu.Unlock()
 				r.wake.RequestRedraw()
@@ -89,8 +111,10 @@ func (r *screenReader) close() {
 }
 
 type semanticFrame struct {
-	nodes   []a11y.Node
-	request readerAction
+	applied    readerAction
+	popupStart int
+	nodes      []a11y.Node
+	request    readerAction
 }
 
 func (r *screenReader) begin() *semanticFrame {
@@ -104,7 +128,7 @@ func (r *screenReader) begin() *semanticFrame {
 		r.queue[0] = readerAction{}
 		r.queue = r.queue[1:]
 		for _, n := range r.current {
-			if q.id == n.ID && q.role == n.Role && slices.Contains(n.Actions, q.action) {
+			if q.id == n.ID && q.role == n.Role && acceptsReaderAction(n, q.action) {
 				f.request = q
 				return f
 			}
@@ -131,6 +155,7 @@ func (u *UI) semanticControl(id, role, name string, b Rect) *a11y.Node {
 	if q.id == id && q.action != "" && u.canFocus() && u.input.popup == nil && b.W > 0 && b.H > 0 &&
 		(q.role == role || role == "custom" && (q.action == "focus" || q.action == "activate")) {
 		f.request = readerAction{}
+		f.applied = q
 		u.input.keyboardFocus = true
 		u.focusRequest = id
 		u.setFocus(id)
@@ -164,10 +189,60 @@ func (u *UI) semanticControl(id, role, name string, b Rect) *a11y.Node {
 	return &f.nodes[len(f.nodes)-1]
 }
 
+func (u *UI) readerSelection(id, text string, s *selection) {
+	if u.semantics == nil || u.semantics.applied.id != id {
+		return
+	}
+	if raw, ok := strings.CutPrefix(u.semantics.applied.action, "select:"); ok {
+		left, right, _ := strings.Cut(raw, ":")
+		s.anchor, _ = strconv.Atoi(left)
+		s.cursor, _ = strconv.Atoi(right)
+		s.clamp(text)
+	}
+}
+
 func (u *UI) semanticLabel(b Rect, role, text string) {
 	if u.semantics != nil && text != "" {
 		// This prefix cannot be produced by widgetID, including scoped IDs.
 		u.semanticControl("\x00label:"+strconv.Itoa(len(u.semantics.nodes)), role, text, b)
+	}
+}
+
+// Virtual children share the owner's keyboard target. Only visible children
+// are visited and their actions are validated again against this frame.
+func itemKey(owner, key string) string {
+	return "\x00item:" + strconv.Itoa(len(owner)) + ":" + owner + key
+}
+
+func (u *UI) readerItem(owner, key, name string, box Rect, disabled, selected bool) bool {
+	if u.semantics == nil {
+		return false
+	}
+	id := itemKey(owner, key)
+	q := u.semantics.request
+	// Consume separately: the item itself is not a keyboard target.
+	match := q.id == id && q.role == "button"
+	if match {
+		u.semantics.request = readerAction{}
+	}
+	n := u.semanticControl(id, "button", name, box)
+	n.Disabled = n.Disabled || disabled
+	n.Focused = selected && u.input.focus == owner
+	if selected {
+		n.Description = "Selected"
+	}
+	if !match || n.Disabled || n.Hidden || u.input.popup != nil || !u.canFocus() {
+		return false
+	}
+	u.input.keyboardFocus = true
+	u.setFocus(owner)
+	u.RequestRedraw()
+	return q.action == "activate"
+}
+
+func (u *UI) readerRow(owner string, index int, name string, b Rect, disabled bool, selected *int) {
+	if u.readerItem(owner, strconv.Itoa(index), name, b, disabled, index == *selected) {
+		*selected = index
 	}
 }
 
@@ -186,23 +261,29 @@ func accessibleText(s string) string {
 
 func (r *screenReader) publish(s *windowState, f *semanticFrame) {
 	nodes := f.nodes
-	// Menus have separate keyboard routing; never operate on their backdrop.
+	// Expose only popup items. Other overlays without semantics stay isolated.
 	if s.popup != nil {
-		nodes = nil
+		if f.popupStart > 0 && f.popupStart <= len(nodes) {
+			nodes = nodes[f.popupStart-1:]
+		} else {
+			nodes = nil
+		}
 	}
 	for j := range nodes {
 		n := &nodes[j]
 		n.Name = accessibleText(n.Name)
 		n.Description = accessibleText(n.Description)
 		if n.Password {
+			n.Characters = nil
 			n.Value = ""
+			n.Anchor, n.Cursor = 0, 0
 		} else {
 			n.Value = accessibleText(n.Value)
 		}
 		if n.Disabled || n.Role == "label" || n.Role == "status" {
 			continue
 		}
-		n.Focused = s.focus == n.ID
+		n.Focused = n.Focused || s.focus == n.ID
 		switch n.Role {
 		case "button", "checkbox", "radio", "switch":
 			// Assistive clients commonly invoke action zero as the default.
@@ -227,8 +308,45 @@ func (r *screenReader) publish(s *windowState, f *semanticFrame) {
 	r.current = nodes
 	more := len(r.queue) > 0
 	r.mu.Unlock()
-	r.bridge.Update(a11y.Snapshot{Title: s.window.Title, Modal: s.modalID != "" || s.panel != nil, Nodes: nodes})
+	r.bridge.Update(a11y.Snapshot{Title: s.window.Title, Modal: s.modalID != "" || s.panel != nil, Nodes: nodes, Origin: r.origin})
 	if more {
 		r.wake.RequestRedraw()
+	}
+}
+
+func readerLine(n *a11y.Node, face *textCache, text string, start int, line *shapedLine, b Rect, scale, offset float32) {
+	if n == nil || n.Password || start >= 4096 || n.Hidden {
+		return
+	}
+	add := func(a, z int, x, y float32) {
+		if a+start >= 4096 {
+			return
+		}
+		left := int32(math.Floor(float64(b.X - offset + min(x, y)/scale)))
+		right := int32(math.Ceil(float64(b.X - offset + max(x, y)/scale)))
+		n.Characters = append(n.Characters, a11y.Character{Start: start + a, End: start + z, X: left, Y: int32(b.Y), Width: max(1, right-left), Height: int32(b.H)})
+	}
+	if line != nil {
+		for _, c := range line.cells {
+			if c.start+start >= 4096 {
+				break
+			}
+			add(c.start, c.end, c.from, c.to)
+		}
+		return
+	}
+	var prev rune
+	var x float32
+	for i, r := range text {
+		if start+i >= 4096 {
+			break
+		}
+		if prev != 0 {
+			x += float32(face.face.Kern(prev, r)) / 64
+		}
+		advance, _ := face.face.GlyphAdvance(r)
+		y := x + float32(advance)/64
+		add(i, i+utf8.RuneLen(r), x, y)
+		x, prev = y, r
 	}
 }

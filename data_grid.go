@@ -228,6 +228,10 @@ func (u *UI) DataGrid(local string, columns []GridColumn, source GridSource, sel
 			cell := Rect{X: tr.box.X, Y: row.Y, W: tr.box.W, H: h}
 			clip := Rect{X: tr.clip.X, Y: row.Y, W: tr.clip.W, H: h}
 			value := source.Text(j, col.ID)
+			if body.semantics != nil && col.Layout == nil && body.readerItem(id, itemKey(it.ID, col.ID), col.Title+": "+value, clip, it.Disabled, set[it.ID]) {
+				result.Changed = result.Changed || len(selected.IDs) != 1 || !set[it.ID]
+				selected.Set(it.ID)
+			}
 			editing := g.editing != nil && g.editing.RowID == it.ID && g.editing.Column == col.ID && col.Editable && !u.disabled && !it.Disabled
 			cv, child := &labelView, &labelUI
 			// Deferred labels retain the child and its clip until replay.

@@ -5,18 +5,28 @@ import "golang.org/x/image/font/opentype"
 // Typeface holds a parsed application font. Share it across frames and
 // windows; each renderer owns its own glyph cache.
 type Typeface struct {
-	Name  string
-	font  *opentype.Font
-	stack *fontStack
+	Name   string
+	font   *opentype.Font
+	stack  *fontStack
+	source *fontSource
 }
 
-// NewTypeface parses a single OpenType or TrueType face. Keep data immutable.
+// NewTypeface parses an OpenType or TrueType face (the first in a collection).
+// Keep data immutable.
 func NewTypeface(name string, data []byte) (*Typeface, error) {
-	f, err := opentype.Parse(data)
-	if err != nil {
-		return nil, err
+	return loadFace(name, data, 0)
+}
+
+// SystemFontPicker selects a family from a cached catalog. Load the selected
+// style on change only; indexing the catalog does not open every face.
+func (u *UI) SystemFontPicker(id string, catalog *FontCatalog, selected *int) bool {
+	if catalog == nil {
+		return false
 	}
-	return &Typeface{Name: name, font: f}, nil
+	open := u.input.popup != nil && u.input.popup.owner == u.widgetID(id)
+	before := *selected
+	u.Select(id, "System family", catalog.names, selected, &open, SelectOptions{Mode: SelectPopup, Searchable: true, MaxVisibleItems: 8})
+	return before != *selected
 }
 
 // FontPicker selects an index into an application-provided list. A nil

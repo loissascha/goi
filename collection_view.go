@@ -104,7 +104,7 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 	if v.grid != nil {
 		body.autoGrid(items, hits, s, membership, &o, paint, style.Align)
 	} else {
-		body.fixedCollection(r, hits, s, membership, o, paint, style.Align, layout, cols)
+		body.fixedCollection(r, hits, s, membership, o, paint, style.Align, layout, cols, &result)
 	}
 	if v.autoHeight && box.H != v.box.H {
 		// Tree actions and visible row measurements can change the extent.
@@ -144,7 +144,7 @@ func (u *UI) collection(local string, items []CollectionItem, s *Selection, heig
 	return result
 }
 
-func (u *UI) fixedCollection(r collectionRows, hits *collectionHits, s *Selection, membership func(string) bool, o CollectionOptions, paint TableStyle, align TextAlign, layout collectionLayout, cols int) {
+func (u *UI) fixedCollection(r collectionRows, hits *collectionHits, s *Selection, membership func(string) bool, o CollectionOptions, paint TableStyle, align TextAlign, layout collectionLayout, cols int, result *CollectionResult) {
 	body := u
 	v := u.view
 	box, id, local, grid, h := v.box, v.id, hits.local, hits.grid, paint.RowHeight
@@ -179,6 +179,12 @@ func (u *UI) fixedCollection(r collectionRows, hits *collectionHits, s *Selectio
 		it := row.item
 		hit := itemHit{id: it.ID, box: b, disabled: it.Disabled, branch: it.Branch || len(it.Children) > 0}
 		selected := membership(it.ID)
+		if body.readerItem(id, it.ID, it.Label, b, it.Disabled, selected) {
+			result.Changed = result.Changed || len(s.IDs) != 1 || !selected
+			s.Set(it.ID)
+			result.Activated = it.ID
+			u.markChanged(id, result.Changed)
+		}
 		focused := u.input.focus == id && s.Cursor == it.ID
 		hover := u.input.hovered(visible)
 		text := body.collectionBackground(b, &paint, j/cols, it.Disabled, selected, focused, hover)

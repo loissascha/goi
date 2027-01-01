@@ -69,6 +69,9 @@ func (u *UI) list(id string, count int, item func(int) ListItem, selected *int, 
 	}
 	return u.rows(v, events, selected, count, s.RowHeight, func(i int) bool { return item(i).Disabled }, func(body *UI, j int, row Rect, active bool) {
 		it := item(j)
+		if body.semantics != nil {
+			body.readerRow(id, j, it.Label, row, it.Disabled, selected)
+		}
 		text := body.rowBackground(b, row, j, active, it.Disabled, s)
 		if s.RowSeparator.A != 0 && j+1 < count {
 			body.tableRule(b, row, s.SeparatorWidth, s.RowSeparator)

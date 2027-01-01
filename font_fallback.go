@@ -9,7 +9,10 @@ import (
 )
 
 // A stack contains only original, single-font faces, in lookup order.
-type fontStack struct{ faces []*Typeface }
+type fontStack struct {
+	faces            []*Typeface
+	color, shapeOnly bool
+}
 
 // WithFallbacks returns a typeface that tries f first and then the supplied
 // faces in order. Existing stacks are expanded; nil and repeated faces are
@@ -21,6 +24,8 @@ func (f *Typeface) WithFallbacks(extra ...*Typeface) *Typeface {
 		if face != nil && face.font != nil && !seen[face.font] {
 			seen[face.font] = true
 			stack.faces = append(stack.faces, face)
+			stack.color = stack.color || face.source != nil && face.source.color
+			stack.shapeOnly = stack.shapeOnly || face.source != nil && (len(face.source.axes) > 0 || face.source.shapeOnly && !face.source.color)
 		}
 	}
 	for _, face := range append([]*Typeface{f}, extra...) {
@@ -39,12 +44,18 @@ func (f *Typeface) WithFallbacks(extra ...*Typeface) *Typeface {
 	if len(stack.faces) == 1 {
 		return first
 	}
-	return &Typeface{Name: first.Name, font: first.font, stack: &stack}
+	return &Typeface{Name: first.Name, font: first.font, source: first.source, stack: &stack}
 }
 
 func (f *Typeface) covers(ch rune) bool {
 	if f == nil || f.font == nil {
 		return false
+	}
+	if f.source != nil && (f.source.color || f.source.shapeOnly) {
+		if font := f.source.load(); font != nil {
+			_, ok := font.NominalGlyph(ch)
+			return ok
+		}
 	}
 	id, err := f.font.GlyphIndex(nil, ch)
 	return err == nil && id != 0

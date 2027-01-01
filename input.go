@@ -102,6 +102,7 @@ type input struct {
 	pressX, pressY           float32
 	preedit                  Composition
 	preeditID                string
+	passwordEditor           string
 	textCaret                Rect
 	handles                  backend.TextHandles
 	imePreview               backend.EditorText
@@ -520,7 +521,13 @@ func (s *windowState) backendInput() backend.Input {
 		Composing: s.composing,
 		Preedit:   s.setPreedit,
 		TextCaret: func() (float32, float32, float32, float32) { b := s.textCaret; return b.X, b.Y, b.W, b.H },
-		Text:      func(text string) { s.clearComposition(); s.send(s.focus, action{text: text}) },
+		EditorID: func() (string, bool) {
+			if !s.editing() || s.remoteFocus {
+				return "", false
+			}
+			return s.focus, s.passwordEditor == s.focus
+		},
+		Text: func(text string) { s.clearComposition(); s.send(s.focus, action{text: text}) },
 		DeleteSurrounding: func(before, after int, codePoints bool) {
 			if before < 0 || after < 0 || before == 0 && after == 0 || !s.editing() {
 				return

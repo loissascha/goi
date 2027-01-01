@@ -137,6 +137,9 @@ func selectionUnit(text string, pos int, count uint8, whole bool) (int, int) {
 		pos -= n
 	}
 	r, n := utf8.DecodeRuneInString(text[pos:])
+	if lo, hi, ok := unicodeWord(text, pos, true); ok && lo <= pos {
+		return clusterFloor(text, lo), clusterCeil(text, hi)
+	}
 	kind := textClass(r)
 	lo, hi := pos, pos+n
 	for lo > 0 && text[lo-1] != '\n' {
@@ -153,7 +156,7 @@ func selectionUnit(text string, pos int, count uint8, whole bool) (int, int) {
 		}
 		hi += n
 	}
-	return lo, hi
+	return clusterFloor(text, lo), clusterCeil(text, hi)
 }
 
 type runeClass uint8

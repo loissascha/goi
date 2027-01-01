@@ -119,7 +119,7 @@ For a new project, [copy a starter into a fresh Go module](docs/starters.md). Th
 | `go run ./examples/preferences` | [Remap shortcuts, switch languages and mirror the reading preferences layout](docs/preferences.md). |
 | `go run ./examples/inspector` | [Resize a mixer and inspector](examples/inspector/main.go), edit a range, drag numeric values and scroll in two dimensions. |
 | `go run ./examples/images` | [Compare fit modes and sampling](docs/widgets/images.md) or pass a PNG, JPEG or SVG path. |
-| `go run ./examples/fonts` | [Edit a multilingual sample](examples/fonts/main.go), toggle [font fallback](docs/widgets/studio.md#font-fallback) and inspect missing Unicode characters. |
+| `go run ./examples/fonts` | [Verify international text, installed fonts, editing and accessibility](docs/text-verification.md). Toggle fallback and inspect missing Unicode characters. |
 | `go run ./examples/layers` | [Reveal a sunset](examples/layers/main.go) with a draggable [alpha mask, opacity and blend modes](docs/widgets/surfaces.md). |
 | `go run ./examples/vector` | [Bend a shooting star’s trail](examples/vector/main.go), rotate and zoom with [paths and transforms](docs/widgets/canvas.md#paths-and-transforms). |
 | `go run ./examples/canvas` | [Drag a triangle](examples/canvas/main.go) and change the canvas height. |

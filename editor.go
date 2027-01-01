@@ -168,6 +168,7 @@ func (u *UI) EditText(id string, value *string, editor *TextEditor) bool {
 				u.input.selectAt(id, &s, *value, hit.cursor, a, false)
 			case editor.Multiline && (a.key == keyHome || a.key == keyEnd || a.key == keyUp || a.key == keyDown):
 				s.moveLine(*value, a)
+			case (a.key == keyLeft || a.key == keyRight) && s.moveInParagraph(u.typeface(), *value, a):
 			default:
 				if a.key == keyEnter && editor.Multiline {
 					a.text = "\n"
@@ -184,6 +185,7 @@ func (u *UI) EditText(id string, value *string, editor *TextEditor) bool {
 					node.Role = "textarea"
 				}
 				node.ReadOnly, node.Value = editor.ReadOnly, *value
+				node.Anchor, node.Cursor = s.anchor, s.cursor
 			}
 		}
 		if u.input.focus == id {
@@ -196,6 +198,12 @@ func (u *UI) EditText(id string, value *string, editor *TextEditor) bool {
 	return false
 }
 
+func (s *selection) moveInParagraph(face *textCache, text string, e action) bool {
+	start := strings.LastIndexByte(text[:s.cursor], '\n') + 1
+	line, _, _ := strings.Cut(text[start:], "\n")
+	return s.moveShaped(face.shaped(line), start, start+len(line), e, text)
+}
+
 func (s *selection) moveLine(text string, a action) {
 	start := strings.LastIndexByte(text[:s.cursor], '\n') + 1
 	line, _, _ := strings.Cut(text[s.cursor:], "\n")
@@ -206,7 +214,7 @@ func (s *selection) moveLine(text string, a action) {
 	case keyEnd:
 		s.cursor = end
 	default:
-		col := utf8.RuneCountInString(text[start:s.cursor])
+		_, col := clusterColumn(text[start:s.cursor], -1)
 		if a.key == keyUp {
 			if start == 0 {
 				return
@@ -218,11 +226,9 @@ func (s *selection) moveLine(text string, a action) {
 			}
 			start = end + 1
 		}
-		s.cursor = start
-		for ; col > 0 && s.cursor < len(text) && text[s.cursor] != '\n'; col-- {
-			_, n := utf8.DecodeRuneInString(text[s.cursor:])
-			s.cursor += n
-		}
+		line, _, _ := strings.Cut(text[start:], "\n")
+		at, _ := clusterColumn(line, col)
+		s.cursor = start + at
 	}
 	if !a.shift {
 		s.anchor = s.cursor

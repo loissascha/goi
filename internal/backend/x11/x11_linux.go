@@ -19,6 +19,8 @@ import (
 )
 
 type client struct {
+	origin             *x.TranslateCoordinatesReply
+	ime                fcitx
 	source             dragSource
 	pressTime          x.Timestamp
 	logical            ui.Options
@@ -181,6 +183,7 @@ func (q *queue) read(conn *xgb.Conn) {
 }
 
 func (c *client) loop(q *queue, wake <-chan struct{}, draw drawFrame) error {
+	defer c.ime.close()
 	var last time.Time
 	var batch []xgb.Event
 	timer := time.NewTimer(0)
@@ -218,6 +221,13 @@ func (c *client) loop(q *queue, wake <-chan struct{}, draw drawFrame) error {
 		}
 		select {
 		case <-tick:
+		case signal := <-c.ime.signals:
+			if signal == nil {
+				c.ime.close()
+			} else {
+				c.imeSignal(signal)
+			}
+			c.pacer.Wake()
 		case <-wake:
 			c.closed = c.opts.Dispatch()
 			c.pacer.Wake()

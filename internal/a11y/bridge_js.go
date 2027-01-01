@@ -55,6 +55,9 @@ func (b *browserBridge) Close() {
 }
 
 func sameNode(a, b Node) bool {
+	if a.Minimum != b.Minimum || a.Maximum != b.Maximum || a.Current != b.Current {
+		return false
+	}
 	return a.ID == b.ID && a.Role == b.Role && a.Name == b.Name && a.Description == b.Description && a.Value == b.Value &&
 		a.Focused == b.Focused && a.Disabled == b.Disabled && a.Checked == b.Checked && a.Mixed == b.Mixed && a.ReadOnly == b.ReadOnly && a.Password == b.Password && a.Hidden == b.Hidden
 }
@@ -120,7 +123,7 @@ func (b *browserBridge) Update(s Snapshot) {
 }
 
 func setNode(el js.Value, n Node) {
-	for _, key := range []string{"role", "aria-label", "aria-description", "aria-checked", "aria-readonly", "aria-valuetext", "aria-valuenow", "tabindex"} {
+	for _, key := range []string{"role", "aria-label", "aria-description", "aria-checked", "aria-readonly", "aria-valuetext", "aria-valuenow", "aria-valuemin", "aria-valuemax", "aria-multiline", "tabindex"} {
 		el.Call("removeAttribute", key)
 	}
 	el.Set("hidden", n.Hidden)
@@ -152,6 +155,10 @@ func setNode(el js.Value, n Node) {
 		}
 		attr("aria-checked", checked)
 	case "slider":
+		if n.Maximum > n.Minimum {
+			attr("aria-valuemin", strconv.FormatFloat(n.Minimum, 'f', -1, 32))
+			attr("aria-valuemax", strconv.FormatFloat(n.Maximum, 'f', -1, 32))
+		}
 		attr("aria-valuetext", value)
 		if val, _, _ := strings.Cut(value, " "); val != "" {
 			attr("aria-valuenow", val)
@@ -160,6 +167,7 @@ func setNode(el js.Value, n Node) {
 		role = "group"
 		attr("aria-label", strings.TrimSpace(n.Name+" "+value))
 	case "text", "textarea":
+		attr("aria-multiline", strconv.FormatBool(role == "textarea"))
 		role = "textbox"
 		attr("aria-readonly", strconv.FormatBool(n.ReadOnly))
 	case "custom":

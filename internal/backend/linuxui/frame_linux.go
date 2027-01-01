@@ -54,12 +54,14 @@ type Frame struct {
 	State           State
 	Window          Toplevel
 	// Window operations are valid only inside the draw callback.
-	SetCursor   func(Cursor)
-	InhibitIdle func(bool)            // nil without a surface-specific idle inhibitor
-	Damage      func(image.Rectangle) // changed physical pixels; defaults to full frame
-	Copy        func(string) bool
-	Paste       func(string)
-	DragFiles   func([]byte) bool
+	SetCursor    func(Cursor)
+	ScreenOrigin func() (int32, int32, bool)
+	TextInput    func(id string, password, multiline bool, caret [4]int)
+	InhibitIdle  func(bool)            // nil without a surface-specific idle inhibitor
+	Damage       func(image.Rectangle) // changed physical pixels; defaults to full frame
+	Copy         func(string) bool
+	Paste        func(string)
+	DragFiles    func([]byte) bool
 	// Events is borrowed for the duration of the draw callback only.
 	Events []Event
 }
@@ -84,9 +86,12 @@ const (
 	KeyRelease
 	BackPress
 	ForwardPress
+	Preedit
+	Commit
 )
 
 type Event struct {
+	Start, Length        int
 	Code                 uint32
 	Pen                  backend.PenState
 	WithPen              bool

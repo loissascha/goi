@@ -38,8 +38,44 @@ import (
 	"unicode/utf16"
 	"unsafe"
 
+	"github.com/loissascha/goi/internal/a11y"
 	"github.com/loissascha/goi/internal/backend"
 )
+
+// Accessed only from the Android UI thread after synchronous frame delivery.
+var readerScale C.jfloat
+var androidEditor string
+
+//export Java_io_goi_GoiActivity_accessibility
+func Java_io_goi_GoiActivity_accessibility(env *C.JNIEnv, cls C.jclass, force C.jboolean) C.jbyteArray {
+	data := a11y.MobileSnapshot(force != 0)
+	if len(data) == 0 {
+		return 0
+	}
+	return C.videoData(env, 0, nil, 0, unsafe.Pointer(unsafe.SliceData(data)), C.jint(len(data)))
+}
+
+//export Java_io_goi_GoiActivity_accessibilityScale
+func Java_io_goi_GoiActivity_accessibilityScale(env *C.JNIEnv, cls C.jclass) C.jfloat {
+	return readerScale
+}
+
+//export Java_io_goi_GoiActivity_accessibilityAction
+func Java_io_goi_GoiActivity_accessibilityAction(env *C.JNIEnv, cls C.jclass, key C.jbyteArray, action C.jint) C.jboolean {
+	actions := [...]string{"focus", "activate", "increment", "decrement"}
+	if key == 0 || action < 0 || int(action) >= len(actions) {
+		return 0
+	}
+	n := C.textLength(env, key)
+	buf := make([]byte, n)
+	if n > 0 {
+		C.textCopy(env, key, n, unsafe.Pointer(&buf[0]))
+	}
+	if a11y.MobileAction(string(buf), actions[action]) {
+		return 1
+	}
+	return 0
+}
 
 //export Java_io_goi_GoiActivity_waitRedraw
 func Java_io_goi_GoiActivity_waitRedraw(env *C.JNIEnv, cls C.jclass) { <-redraw }
@@ -224,6 +260,16 @@ func Java_io_goi_GoiActivity_draw(env *C.JNIEnv, cls C.jclass, bitmap C.jobject,
 		var closed bool
 		var err error
 		flags, closed, err = w.frame(dst, float32(density), fresh != 0, focused != 0, time.Now())
+		readerScale = C.jfloat(w.Scale) * density
+		if w.Input.EditorID != nil {
+			// Two adjacent fields can have identical keyboard options.
+			// Invalidate the previous InputConnection and its draft anyway.
+			id, _ := w.Input.EditorID()
+			if androidEditor != id {
+				flags |= 1 << 16
+				androidEditor = id
+			}
+		}
 		h := w.Input.TextHandles()
 		if h.Selected {
 			coords[0] |= 1

@@ -129,6 +129,12 @@ func (u *UI) TreeView(id string, nodes []TreeNode, selected *string, height floa
 		}
 		row := rows[j]
 		box := Rect{X: b.X, Y: y, W: v.contentWidth(), H: h}
+		if body.readerItem(id, row.node.ID, row.node.Label, box, row.node.Disabled, j == index) {
+			*selected = row.node.ID
+			if len(row.node.Children) > 0 {
+				row.node.Expanded = !row.node.Expanded
+			}
+		}
 		text := body.rowBackground(b, box, j, j == index, row.node.Disabled, s)
 		if s.RowSeparator.A != 0 && j+1 < len(rows) {
 			body.tableRule(b, box, s.SeparatorWidth, s.RowSeparator)

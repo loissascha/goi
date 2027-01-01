@@ -4,11 +4,12 @@ package main
 import (
 	"log"
 
+	"github.com/go-fonts/dejavu/dejavusans"
 	"github.com/loissascha/goi"
 )
 
 func main() {
-	text := "Click or drag to edit this label"
+	text := "Cafe\u0301 · שלום 123 · مرحبا"
 	name := "mountain_lake — Étude 2026"
 	notes := "A line can wrap across several rows. Triple-click anywhere on this paragraph to select the entire logical line.\nDouble-click and drag across words.\nTry dragging back to the first line."
 	var area goi.TextEditor
@@ -19,7 +20,7 @@ func main() {
 	names := []string{"Sky", "Mountains", "Forest", "Lake", "Foreground"}
 	selected := make([]bool, len(names))
 	anchor := 0
-	if err := goi.Run(goi.Options{Title: "Custom text and selection", Width: 620, Height: 734}, func(u *goi.UI) {
+	if err := goi.Run(goi.Options{Title: "Custom text and selection", Width: 620, Height: 734, Font: dejavusans.TTF}, func(u *goi.UI) {
 		u.Label("Double-click a word or triple-click a line. Hold the last click and drag.")
 		fields := u.Split(goi.Flex(1), goi.Fixed(190))
 		fields[0].TextField("name", "Name", &name)
@@ -37,25 +38,26 @@ func main() {
 		_ = u.DrawBorder(b, ink, 1)
 		b.X += 8
 		b.W -= 16
-		width := func(n int) float32 { return u.MeasureText(text[:n], style).W }
-		caret := width(editor.Cursor)
-		scroll = max(0, min(scroll, caret, width(len(text))-b.W), caret-b.W+2)
+		caret := u.TextCaretX(text, editor.Cursor, style)
+		scroll = max(0, min(scroll, caret, u.MeasureText(text, style).W-b.W), caret-b.W+2)
 		var preedit goi.Composition
 		if box.Focused {
 			lo, hi := editor.Selection()
-			x := max(0, min(b.W, width(lo)-scroll))
-			end := min(b.W, width(hi)-scroll)
 			preedit = u.TextComposition("title", goi.Rect{X: b.X + caret - scroll, Y: b.Y + 6, W: 1, H: b.H - 12})
+			paint := func(left, right float32) {
+				x, end := max(0, left-scroll), min(b.W, right-scroll)
+				if end >= x {
+					_ = u.DrawRect(u.SnapRect(goi.Rect{X: b.X + x, Y: b.Y + 8, W: max(1/u.Scale(), end-x), H: b.H - 16}), ink)
+				}
+			}
 			if hi != lo {
 				ink.A = 100
+				u.TextSelectionX(text, lo, hi, paint, style)
+			} else {
+				paint(caret, caret)
 			}
-			_ = u.DrawRect(u.SnapRect(goi.Rect{X: b.X + x, Y: b.Y + 8, W: max(1/u.Scale(), end-x), H: b.H - 16}), ink)
 		}
-		start := u.TextIndexAt(text, scroll, style)
-		line := b
-		line.X += width(start) - scroll
-		line.W += b.X - line.X
-		_ = u.DrawText(text[start:], line, style)
+		_ = u.DrawTextScrolled(text, b, scroll, style)
 		if preedit.Text != "" {
 			b.X += caret - scroll
 			b.W -= caret - scroll

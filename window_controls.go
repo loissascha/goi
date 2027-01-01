@@ -2,6 +2,7 @@ package goi
 
 import (
 	"fmt"
+	"github.com/loissascha/goi/internal/a11y"
 
 	"github.com/loissascha/goi/internal/backend"
 	"github.com/loissascha/goi/internal/fileuri"
@@ -22,7 +23,15 @@ type windowDriver = backend.Driver
 
 func (s *windowState) backendConfig(o Options) backend.Config {
 	s.allowClose = o.OnCloseRequest
+	var reader *a11y.Desktop
+	var origin func(a11y.Origin)
+	if s.reader != nil {
+		reader, _ = s.reader.bridge.(*a11y.Desktop)
+		origin = func(o a11y.Origin) { s.reader.origin = o }
+	}
 	return backend.Config{
+		ReaderOrigin: origin,
+		Reader:       reader,
 		CursorHidden: func() bool { return s.hideCursor },
 		Cursor:       func() uint8 { return uint8(s.cursor()) },
 		AllowClose:   s.requestClose,

@@ -10,11 +10,17 @@ go run ./examples/accessibility
 
 The export preview uses in-memory settings and writes no files.
 
-1. Press Tab. A black and white outline marks **High contrast**. Press Space, then Tab and Space to turn on **Reduce motion**. The activity indicator stops moving.
-2. Tab through **Show focus after pointer clicks** and **Image title** to the format tabs. Right selects PNG. Tab skips the disabled JPEG slider and reaches **Include notes**.
-3. Press Space and Tab to enter the notes. Tab now indents. Press Esc to release the editor, then Tab to reach **Review export**. Shift+Tab would go back to **Include notes**.
+1. Tab to **File**, press Enter, Down and Enter to create a document. Tab to **High contrast**. Press Space, then Tab and Space to turn on **Reduce motion**. The activity indicator stops moving.
+2. Tab through **Show focus after pointer clicks**, enter an **Image title**, then Tab through the format tabs to the preset list. Select **Print** with Down. Tab to JPEG quality and adjust it with Left. Return to the format tabs and select PNG. Verify that Tab now skips the disabled slider after the list.
+3. Ensure **Include notes** is checked and Tab into the notes. Enter some text. Tab now indents. Press Esc to release the editor, then Tab to reach **Review export**. Shift+Tab would go back to **Include notes**.
 4. Press Enter. The dialog starts on **Cancel**. Shift+Tab wraps to **Approve**. Press Enter to approve the preview, or Esc to dismiss. Focus returns to **Review export**.
-5. Shorten the window and repeat. The focused control should scroll into view.
+5. Check the saved title, preset and notes below the button. Shorten the window and repeat. The focused control should scroll into view.
+
+## Platform checks
+
+Run `go run ./examples/accessibility -screen-reader` on desktop. Native Windows exposes a UI Automation fragment tree, macOS uses NSAccessibility elements, and Android exposes virtual children through `AccessibilityNodeProvider`. The mobile example opts in automatically. Use `go run ./cmd/goi-android -abi x86_64 -id io.goi.accessibility -o /tmp/goi-accessibility.apk ./examples/accessibility` for an x86_64 emulator. See the [verification matrix](text-verification.md#automated-checks-and-remaining-devices) for what has run on each platform.
+
+The shared tree exposes visible menu entries and fixed-height collection items as actions, including standard table rows, tree items and plain data grid cells. A row action selects the item. Use application descriptions for custom cells. This is a flat representation; nested table navigation and full document traversal are still open. Keep private information out of names, descriptions and IDs.
 
 ## Set visual preferences
 
@@ -45,7 +51,7 @@ Call `SetAccessibility` before laying out controls each frame. Columns, scoped c
 
 Set `goi.Options{ScreenReader: true}` to expose visible controls as UIKit accessibility elements. The [accessibility example](../examples/accessibility/main.go) opts in. Use `Describe` for controls that need a name. The adapter exposes names, descriptions, values, disabled and selected states, activation and adjustable controls. Password values are omitted. Only the active dialog is exposed while a modal is open.
 
-Run `go run ./cmd/goi-ios -run -name Accessibility -id io.goi.accessibility ./examples/accessibility`. With VoiceOver enabled, toggle **High contrast**, increment **Image format**, check that **JPEG quality** is disabled, then activate **Review export** and **Approve**. Verify spoken labels and focus after dismissal. The bridge exposes a flat control list; popup menu items, individual collection rows and rich text navigation remain outside its coverage.
+Run `go run ./cmd/goi-ios -run -name Accessibility -id io.goi.accessibility ./examples/accessibility`. With VoiceOver enabled, toggle **High contrast**, increment **Image format**, check that **JPEG quality** is disabled, then activate **Review export** and **Approve**. Verify spoken labels and focus after dismissal.
 
 The iOS backend follows Dynamic Type by scaling the whole interface from 0.8× to 2×, preserving the app and pinch scale. Reduce Motion disables touch inertia. Both preferences are independent of `ScreenReader`.
 
@@ -67,7 +73,7 @@ go run ./examples/accessibility -screen-reader
 
 Open an AT-SPI inspector such as Accerciser and find **Export preview**. Select **Image title** and inspect its name and value. Invoke `increment` on **Image format**. The format switches to PNG and **JPEG quality** loses its actions. Invoke `activate` on **Review export**. Only the dialog contents should remain. Activate **Approve** and verify that the page returns with **Review export** focused and the approved PNG message visible.
 
-Enable the adapter per window with `goi.Options{ScreenReader: true}`. The default is off. On Linux, Goi connects to the accessibility bus asynchronously and publishes a flat list of visible controls in declaration order. If the bus is unavailable at startup, the application continues without the adapter. Native Windows and macOS builds currently ignore this flag.
+Enable the adapter per window with `goi.Options{ScreenReader: true}`. The default is off. On Linux, Goi connects to the accessibility bus asynchronously and publishes a flat list of visible controls in declaration order. If the bus is unavailable at startup, the application continues without the adapter.
 
 **Privacy:** Clients on the accessibility bus can read exposed text and request actions. Password fields omit their values. Keep secrets out of labels, descriptions, placeholders and custom values. Names, descriptions and values longer than 4096 bytes are truncated at a UTF-8 boundary and marked with an ellipsis.
 
@@ -101,7 +107,7 @@ Requests wake on-demand windows. Goi handles one queued action per frame through
 
 ### Coverage and limits
 
-The adapter exposes values in descriptions and the `value` attribute. Full AT-SPI Text and Value interfaces, screen-relative coordinates, menu items, collection rows and richer document navigation remain open. Bounds use window-relative logical units. Windows UI Automation and macOS accessibility adapters are pending.
+AT-SPI Text supports character, word, logical line and paragraph queries, one selection, caret changes, and character geometry for visible lines in standard fields. AT-SPI uses character offsets; Goi converts them to UTF-8 bytes. Text queries cover a bounded preview (4096 bytes plus an ellipsis). Passwords omit the text interface. Single sliders expose Value bounds, increment and current value; changes go through the control's snapping rules. X11 provides screen coordinates; Wayland provides window-relative bounds because the compositor owns global placement.
 
 The export walkthrough passed on private X11/Xvfb displays with native Goi, SDL3 and GoGPU. A libatspi client verified discovery, focus events, actions, disabled controls and dialog transitions. Spoken feedback with Orca and physical desktop testing remain open.
 

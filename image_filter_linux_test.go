@@ -24,7 +24,7 @@ func TestFontFallbackGLES(t *testing.T) {
 		theme.Typeface = stack
 		u.WithTheme(theme, func(v *UI) {
 			v.BackgroundCanvas(func(_ *Renderer, b Rect) error {
-				return v.DrawText("A♞✓\nԲա☂", b, LabelStyle{FontSize: 18, Height: 28})
+				return v.DrawText("A♞✓\nԲա☂\nسلام é", b, LabelStyle{FontSize: 18, Height: 28})
 			})
 		})
 	})

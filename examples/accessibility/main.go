@@ -10,7 +10,7 @@ import (
 )
 
 func main() {
-	reader := flag.Bool("screen-reader", goi.Backend == "goiweb" || goi.Backend == "goiios", "Expose the preview to screen readers")
+	reader := flag.Bool("screen-reader", goi.Backend == "goiweb" || goi.Backend == "goiios" || goi.Backend == "goiandroid", "Expose the preview to screen readers")
 	flag.Parse()
 	standard, contrast := goi.Dark(), goi.HighContrast()
 	var prefs goi.AccessibilityOptions
@@ -19,6 +19,9 @@ func main() {
 	notes := "Photo: Mountain lake\nLocation: Alpine trail"
 	quality := float32(85)
 	format := 0
+	preset := 0
+	presets := []string{"Web", "Print"}
+	var saved string
 	formats := []string{"JPEG", "PNG"}
 	status := "Preview only. No files are written."
 	err := goi.Run(goi.Options{
@@ -30,6 +33,10 @@ func main() {
 			_ = u.DrawRect(goi.Rect{W: u.Width, H: u.Height}, contrast.Background)
 		}
 		u.SetAccessibility(prefs)
+		u.MenuBar("file", []goi.MenuItem{{Label: "File", Submenu: []goi.MenuItem{
+			{Label: "New document", Action: func() { name, notes, metadata = "", "", true; status = "New document" }},
+			{Label: "Review export", Action: func() { confirm = true }},
+		}}})
 		u.Label("Export preview", u.HeadingStyle())
 		u.Label("Tab or Shift+Tab to move. Space toggles a choice. Arrows adjust settings.", goi.LabelStyle{Wrap: true})
 		if u.Checkbox("contrast", "High contrast", &high) {
@@ -44,6 +51,9 @@ func main() {
 		title[1].Describe("title", goi.Accessible{Name: "Image title"})
 		u.Tabs("format", formats, &format)
 		u.Describe("format", goi.Accessible{Name: "Image format", Description: "Left and Right switch between JPEG and PNG."})
+		if u.ListView("preset", presets, &preset, 76) {
+			quality = []float32{85, 100}[preset]
+		}
 		u.Disabled(format != 0, func(p *goi.UI) {
 			caption := fmt.Sprintf("JPEG quality: %.0f%%", quality)
 			if format != 0 {
@@ -74,7 +84,11 @@ func main() {
 				m.CloseModal()
 			}
 			if buttons[1].Button("approve", "Approve", m.PrimaryButton()) {
-				status = "Approved " + formats[format] + " preview. No files were written."
+				saved = fmt.Sprintf("%s · %s · %s", name, presets[preset], formats[format])
+				if metadata {
+					saved += "\n" + notes
+				}
+				status = "Approved " + formats[format] + " preview. Saved in memory: " + saved
 				m.CloseModal()
 			}
 		})

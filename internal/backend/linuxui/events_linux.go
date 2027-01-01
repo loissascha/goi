@@ -14,6 +14,18 @@ func Deliver(in *backend.Input, e Event, zoom, height float32) {
 	}
 	mods := backend.Mods(e.Shift, e.Ctrl, e.Alt, e.Super)
 	switch e.Kind {
+	case Preedit, Commit:
+		if in.EditorID == nil {
+			return
+		}
+		if id, _ := in.EditorID(); id == "" || id != e.Target {
+			return
+		}
+		if e.Kind == Preedit {
+			in.Preedit(e.Text, e.Start, e.Length)
+		} else {
+			in.Text(e.Text)
+		}
 	case BackPress, ForwardPress:
 		if in.Navigate != nil {
 			in.Navigate(e.Kind == ForwardPress)

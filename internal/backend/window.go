@@ -4,6 +4,8 @@ package backend
 import (
 	"image"
 	"runtime"
+
+	"github.com/loissascha/goi/internal/a11y"
 )
 
 // EditChord keeps AltGr, shifted commands and auto-repeat out of clipboard actions.
@@ -65,6 +67,8 @@ type Driver struct {
 
 // Config carries shared window options and the UI callbacks for one window.
 type Config struct {
+	ReaderOrigin                     func(a11y.Origin)
+	Reader                           *a11y.Desktop
 	CursorHidden                     func() bool
 	Cursor                           func() uint8
 	Title, Renderer                  string
@@ -113,6 +117,7 @@ type Input struct {
 	Editing                  func() bool                          // focused text target, including before the next draw
 	Preedit                  func(text string, start, length int) // Character offsets, before commit.
 	TextCaret                func() (x, y, w, h float32)
+	EditorID                 func() (id string, password bool)
 	Composing                func() bool
 	KeyState                 func(code uint32, key rune, down, repeat bool)
 	HeldLetters              [26]bool // for adapters without an explicit key repeat flag

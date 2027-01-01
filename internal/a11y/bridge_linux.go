@@ -152,6 +152,14 @@ func notify(conn *dbus.Conn, old, next *tree) {
 				if prev.Value != n.Value {
 					emit(path, "AttributesChanged", "value", 0, n.Value)
 				}
+				if n.text() && prev.text() {
+					if prev.Cursor != n.Cursor {
+						emit(path, "TextCaretMoved", "", n.charOffset(n.Cursor), int32(0))
+					}
+					if (prev.Anchor != prev.Cursor || n.Anchor != n.Cursor) && (prev.Anchor != n.Anchor || prev.Cursor != n.Cursor) {
+						emit(path, "TextSelectionChanged", "", 0, int32(0))
+					}
+				}
 				if prev.Checked != n.Checked {
 					emit(path, "StateChanged", "checked", flag(n.Checked), int32(0))
 				}

@@ -16,6 +16,7 @@ type ref struct {
 }
 
 type object struct {
+	origin Origin
 	Node
 	app, parent ref
 	children    []ref
@@ -44,7 +45,7 @@ func build(s Snapshot, bus string, old *tree) *tree {
 	app, win := ref{bus, root}, ref{bus, window}
 	title := clean(s.Title)
 	t.objects[root] = &object{Node: Node{Name: title, Role: "application"}, app: app, parent: ref{registry, root}, children: []ref{win}, index: -1}
-	w := &object{Node: Node{Name: title, Role: "frame"}, app: app, parent: app, modal: s.Modal}
+	w := &object{Node: Node{Name: title, Role: "frame"}, app: app, parent: app, modal: s.Modal, origin: s.Origin}
 	t.objects[window] = w
 	for _, n := range s.Nodes {
 		if n.Hidden {
@@ -63,7 +64,6 @@ func build(s Snapshot, bus string, old *tree) *tree {
 		if n.Password {
 			n.Value = ""
 		} else if n.Value != "" {
-			// Snapshots supply formatted values, without numeric range or step.
 			n.Value = clean(n.Value)
 			if n.Description == "" {
 				n.Description = n.Value
@@ -74,7 +74,7 @@ func build(s Snapshot, bus string, old *tree) *tree {
 		if n.Focused {
 			t.focus = path
 		}
-		t.objects[path] = &object{Node: n, app: app, parent: win, index: int32(len(w.children))}
+		t.objects[path] = &object{Node: n, app: app, parent: win, index: int32(len(w.children)), origin: s.Origin}
 		w.children = append(w.children, ref{bus, path})
 	}
 	return t

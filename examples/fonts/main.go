@@ -15,11 +15,13 @@ import (
 	"golang.org/x/image/font/gofont/goregular"
 )
 
-const sample = `Café on the terrace  •  24°C
+const sample = `Café / Café    שלום 123    مرحبا بالعالم
+العربية Go 42   नमस्ते   🇩🇪   👨‍👩‍👧‍👦
+Try Backspace after: é  👍🏽  🏳️‍🌈
 Forecast    ☀  ☁  ☂  ☃
 Chess        ♔  ♕  ♖  ♗  ♘  ♙
 Checklist   ✓  ✔  ✗  ✘
-Greetings   გამარჯობა   Բարև`
+Greetings   გამარჯობა   Բարև   Missing: ` + "\U0010ffff"
 
 func face(name string, data []byte) *goi.Typeface {
 	f, err := goi.NewTypeface(name, data)
@@ -32,6 +34,7 @@ func face(name string, data []byte) *goi.Typeface {
 func main() {
 	renderer := flag.String("renderer", "", "renderer (software, gles or metal)")
 	path := flag.String("font", "", "fallback TTF or OTF file instead of DejaVu Sans")
+	system := flag.String("system", "", "comma-separated installed families to try before the bundled fallback")
 	flag.Parse()
 
 	name, data := "DejaVu Sans", dejavusans.TTF
@@ -45,7 +48,29 @@ func main() {
 	}
 	primary := face("Go Regular", goregular.TTF)
 	stack := primary.WithFallbacks(face(name, data))
+	var catalog *goi.FontCatalog
+	var families []string
+	picked := -1
+	if *system != "" {
+		fonts, err := goi.SystemFonts()
+		if err != nil {
+			log.Fatal(err)
+		}
+		catalog, families = fonts, fonts.Families()
+		var extra []*goi.Typeface
+		for _, family := range strings.Split(*system, ",") {
+			f, err := fonts.Load(family, 400, false)
+			if err != nil {
+				log.Print(err)
+				continue
+			}
+			extra = append(extra, f)
+		}
+		stack = primary.WithFallbacks(extra...).WithFallbacks(stack)
+		name = *system + " and " + name
+	}
 	text, enabled := sample, true
+	defaultStack, defaultName := stack, name
 
 	if err := goi.Run(goi.Options{
 		Title: "Font fallback • Goi", Renderer: *renderer, OnDemand: true,
@@ -55,6 +80,14 @@ func main() {
 		header[0].Label("Font fallback", u.HeadingStyle())
 		if header[1].Button("reset", "Reset") {
 			text, enabled = sample, true
+			stack, name, picked = defaultStack, defaultName, -1
+		}
+		if catalog != nil && u.SystemFontPicker("family", catalog, &picked) && picked >= 0 && picked < len(families) {
+			if f, err := catalog.Load(families[picked], 400, false); err != nil {
+				log.Print(err)
+			} else {
+				stack, name, enabled = primary.WithFallbacks(f, defaultStack), f.Name+" and "+defaultName, true
+			}
 		}
 		u.Label("Edit the sample and toggle fallback.", goi.LabelStyle{
 			Text: u.Theme.Muted, Wrap: true,

@@ -42,6 +42,7 @@ const (
 )
 
 type event struct {
+	preedit          string
 	pen              backend.PenState
 	id, wp, lp       uintptr
 	x, y             int32
@@ -81,6 +82,16 @@ func (w *Window) SetCursor(cursor int) {
 func (w *Window) inputMessage(id, wp, lp uintptr) (uintptr, bool) {
 	e := event{id: id, wp: wp, lp: lp}
 	switch id {
+	case 0x10f, 0x10e: // WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION
+		if w.Input.Preedit != nil {
+			if id == 0x10f {
+				e.preedit, e.x, e.y = w.imeDraft()
+			}
+			w.active = true
+			w.pending = append(w.pending, e)
+		}
+		// Let DefWindowProc generate the committed WM_CHAR exactly once.
+		return 0, false
 	case 0x245, 0x246, 0x247, 0x24a: // WM_POINTERUPDATE, DOWN, UP, LEAVE
 		if w.Input.Pen == nil || getPointerPenInfo.Find() != nil {
 			return 0, false
@@ -196,6 +207,10 @@ func (w *Window) deliver(scale, height float32) {
 	w.pending = w.spare[:0]
 	in := &w.Input
 	for _, e := range events {
+		if e.id == 0x10f || e.id == 0x10e {
+			in.Preedit(e.preedit, int(e.x), int(e.y))
+			continue
+		}
 		x, y := float32(e.x)/scale, float32(e.y)/scale
 		if w.barInput(e.id, x, y) {
 			in.SetPosition(-1, -1)

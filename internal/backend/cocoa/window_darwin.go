@@ -14,6 +14,9 @@ import (
 )
 
 type Window struct {
+	imeView           id
+	imeTarget         string
+	ax                map[string]id
 	Routing           bool
 	HandlesCloseKey   func() bool
 	paste             chan Event
@@ -203,6 +206,8 @@ func Open(o Options) (*Window, error) {
 
 func (w *Window) Close() {
 	defer pool()()
+	w.endInput()
+	w.clearAccessibility()
 	w.video.close()
 	if w.dragEvent != 0 {
 		msg(w.dragEvent, "release")

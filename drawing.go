@@ -38,6 +38,12 @@ func (u *UI) MeasureText(text string, style ...LabelStyle) Rect {
 // DrawText draws inside window-relative bounds and preserves the canvas clip.
 // Single lines are vertically centered. Multiline text starts at the top.
 func (u *UI) DrawText(text string, b Rect, style ...LabelStyle) error {
+	return u.DrawTextScrolled(text, b, 0, style...)
+}
+
+// DrawTextScrolled clips to b and translates text left by scroll logical
+// units without cutting off the shaping context before the viewport.
+func (u *UI) DrawTextScrolled(text string, b Rect, scroll float32, style ...LabelStyle) error {
 	if !u.canDraw() {
 		return fmt.Errorf("goi: expired UI")
 	}
@@ -67,7 +73,7 @@ func (u *UI) DrawText(text string, b Rect, style ...LabelStyle) error {
 		case AlignRight:
 			offset = w - b.W
 		}
-		return face.draw(u.r, row, visible, line, colorOr(s.Text, u.Theme.Text), u.scale, offset)
+		return face.draw(u.r, row, visible, line, colorOr(s.Text, u.Theme.Text), u.scale, offset+scroll)
 	})
 }
 

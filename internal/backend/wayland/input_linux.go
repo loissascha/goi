@@ -163,6 +163,10 @@ func (c *client) forgetKeyboard() {
 }
 
 func (c *client) removeSeat() error {
+	if c.ime.id != 0 {
+		c.destroy(c.ime.id, 0)
+		c.ime = textInput{manager: c.ime.manager}
+	}
 	if c.tablet.id != 0 {
 		for id := range c.tablet.tools {
 			c.send(id, 1)

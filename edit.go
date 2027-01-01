@@ -14,19 +14,18 @@ type selection struct {
 }
 
 func (s *selection) clamp(text string) {
-	boundary := func(p int) int {
-		p = max(0, min(p, len(text)))
-		for p > 0 && p < len(text) && !utf8.RuneStart(text[p]) {
-			p--
-		}
-		return p
-	}
-	s.anchor, s.cursor = boundary(s.anchor), boundary(s.cursor)
+	s.anchor, s.cursor = clusterFloor(text, s.anchor), clusterFloor(text, s.cursor)
 }
 
 // Skip separators, then traverse one word in the requested direction.
 // Keep combining marks with their base letters and return a UTF-8 byte index.
 func wordBoundary(text string, pos int, forward bool) int {
+	if lo, hi, ok := unicodeWord(text, pos, forward); ok {
+		if forward {
+			return hi
+		}
+		return lo
+	}
 	inWord := false
 	for {
 		var r rune
@@ -77,9 +76,11 @@ func (d surroundingDelete) apply(value *string, s *selection) {
 			d.after--
 		}
 	}
+	left, right = clusterFloor(text, left), clusterCeil(text, right)
 	*value = text[:left] + text[lo:hi] + text[right:]
 	s.anchor -= lo - left
 	s.cursor -= lo - left
+	s.clamp(*value)
 }
 
 func (s *selection) edit(value *string, e action, copyText func(string) bool, multiline bool) {
@@ -89,8 +90,6 @@ func (s *selection) edit(value *string, e action, copyText func(string) bool, mu
 	}
 	text := *value
 	lo, hi := min(s.anchor, s.cursor), max(s.anchor, s.cursor)
-	_, prev := utf8.DecodeLastRuneInString(text[:s.cursor])
-	_, next := utf8.DecodeRuneInString(text[s.cursor:])
 	move := func(p int) {
 		s.cursor = p
 		if !e.shift {
@@ -110,14 +109,14 @@ func (s *selection) edit(value *string, e action, copyText func(string) bool, mu
 		if !e.shift && lo != hi {
 			move(lo)
 		} else {
-			move(s.cursor - prev)
+			move(previousCluster(text, s.cursor))
 		}
 		return
 	case keyRight:
 		if !e.shift && lo != hi {
 			move(hi)
 		} else {
-			move(s.cursor + next)
+			move(nextCluster(text, s.cursor))
 		}
 		return
 	case keyHome:
@@ -127,7 +126,11 @@ func (s *selection) edit(value *string, e action, copyText func(string) bool, mu
 		move(len(text))
 		return
 	case keyWordLeft, keyWordRight:
-		move(wordBoundary(text, s.cursor, e.key == keyWordRight))
+		if e.key == keyWordRight {
+			move(clusterCeil(text, wordBoundary(text, s.cursor, true)))
+		} else {
+			move(clusterFloor(text, wordBoundary(text, s.cursor, false)))
+		}
 		return
 	case keyDeleteWordLeft, keyDeleteWordRight, keyDeleteToStart, keyDeleteToEnd:
 		if lo == hi {
@@ -152,11 +155,11 @@ func (s *selection) edit(value *string, e action, copyText func(string) bool, mu
 		}
 	case keyBackspace:
 		if lo == hi {
-			lo -= prev
+			lo = previousCluster(text, lo)
 		}
 	case keyDelete:
 		if lo == hi {
-			hi += next
+			hi = nextCluster(text, hi)
 		}
 	default:
 		insert = cleanText(e.text, multiline)
@@ -164,8 +167,9 @@ func (s *selection) edit(value *string, e action, copyText func(string) bool, mu
 			return
 		}
 	}
+	lo, hi = clusterFloor(text, lo), clusterCeil(text, hi)
 	*value = text[:lo] + insert + text[hi:]
-	s.cursor = lo + len(insert)
+	s.cursor = clusterCeil(*value, lo+len(insert))
 	s.anchor = s.cursor
 }
 
@@ -191,6 +195,13 @@ func (c *textCache) indexAt(text string, x, scale float32) int {
 
 // Hit testing uses the glyph midpoint; wrapping requires the whole advance.
 func (c *textCache) advanceTo(text string, x, scale, fraction float32) int {
+	if l := c.shaped(text); l != nil {
+		return l.hit(x*scale, fraction)
+	}
+	return c.simpleAdvance(text, x, scale, fraction)
+}
+
+func (c *textCache) simpleAdvance(text string, x, scale, fraction float32) int {
 	var prev rune
 	var pos float32
 	for i, r := range text {

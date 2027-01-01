@@ -20,9 +20,9 @@ editor.HitTest = nil // release this frame's UI
 if err := ui.DrawText(title, box.Bounds); err != nil { log.Print(err) }
 ```
 
-`HitTest` receives local logical coordinates. Reverse your artwork transform and subtract any text padding before measuring. Pass the same label style to `TextIndexAt`, `MeasureText` and `DrawText`. `Cursor` and `Anchor` are UTF-8 byte offsets. `Select(anchor, cursor)` changes them; `Selection()` sorts them and `SelectedText(title)` returns the selected substring. Paint your own caret and highlight. The example uses a single line without horizontal scrolling.
+`HitTest` receives local logical coordinates. Reverse your artwork transform and subtract padding before measuring. Use the same style for `TextIndexAt`, `TextCaretX`, `TextSelectionX` and `DrawTextScrolled`. `Cursor` and `Anchor` are UTF-8 byte offsets. `Select(anchor, cursor)` changes them; `Selection()` sorts them and `SelectedText(title)` returns the selected substring. See [international text](text-verification.md) for visual intervals and scrolling.
 
-`Multiline` enables line breaks and vertical navigation by rune column on explicit lines. Supply your own line hit test. `MaxLength` counts runes; zero is unlimited. `ReadOnly` allows selection and copying. See [search and highlighting](widgets/text-area.md#search-and-highlighting) for sharing a selection with standard fields.
+`Multiline` enables line breaks and vertical navigation by grapheme column on explicit lines. Supply your own line hit test. `MaxLength` counts runes; zero is unlimited. `ReadOnly` allows selection and copying. See [search and highlighting](widgets/text-area.md#search-and-highlighting) for sharing a selection with standard fields.
 
 ## Word and line selection
 
@@ -38,7 +38,7 @@ Run `go run ./examples/editor`. The gestures work automatically in `TextField`, 
 
 On macOS use **Option** for word operations. Command with those arrows or deletion keys acts on line boundaries. Repeated presses must land in the same control within 500 ms and four logical units of the previous press. A fourth click starts over.
 
-Letters, numbers, combining marks and underscores form words. Consecutive spaces and consecutive punctuation or symbols each form separate runs. This is a simple Unicode grouping rule; it does not do language-specific segmentation. Custom editors select at the byte position returned by their hit test.
+Unicode word segmentation keeps apostrophes inside words and decimal separators inside numbers. Contiguous Han characters remain grouped. Spaces and punctuation outside words are selected in runs. Custom editors select at the byte position returned by their hit test.
 
 Double-click a numeric draft to select its entire value, including sign and decimal point. Password fields select the entire masked value and keep copy and cut disabled. Read-only text supports selection and copy. In a [data grid](widgets/data-grid.md), double-click an editable cell to open its editor, then double-click within the editor to select a word.
 
@@ -46,7 +46,7 @@ Double-click a numeric draft to select its entire value, including sign and deci
 
 SDL3 delivers provisional IME text separately from committed edits. `TextField` and `TextArea` display it automatically. After `EditText`, custom controls can call `draft := ui.TextComposition("title", caret)` every frame. Pass a logical window rectangle after applying zoom, scroll and padding. Draw `draft.Text` separately, highlighting `draft.Text[draft.Start:draft.End]` (UTF-8 bytes). Never append it to the document. Commit arrives through normal input; cancellation or focus loss clears the draft.
 
-Try `go run -tags sdl3 ./examples/editor` and adjust the font size to exercise caret tracking and horizontal scrolling. Other backends keep their existing text input paths and return empty composition. Candidate placement depends on the platform IME. Use a font covering your input language; editing still works by code point and lacks complex shaping.
+Try `go run -tags sdl3 ./examples/editor` and adjust the font size to exercise caret tracking and horizontal scrolling. Compare the native backend using the [IME checklist](text-verification.md#automated-checks-and-remaining-devices). Candidate placement depends on the platform IME.
 
 ## Undo and redo
 

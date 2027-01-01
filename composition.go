@@ -73,14 +73,29 @@ func (u *UI) drawPreedit(id string, b Rect, x float32, password bool) {
 	}
 	f := u.typeface()
 	text := fieldText(c.Text, password)
-	width := func(n int) float32 { return f.width(fieldText(c.Text[:n], password), u.scale) }
+	width := func(n int) float32 {
+		if password {
+			return f.width(fieldText(c.Text[:n], true), u.scale)
+		}
+		return f.caretAt(text, n, u.scale)
+	}
 	left, right := width(c.Start), width(c.End)
 	w := min(b.W, f.width(text, u.scale)+2)
 	b.X = min(max(b.X, x), b.X+b.W-w)
 	b.W = w
 	offset := max(0, right-w+2)
 	u.fill(b, u.Theme.Hover)
-	u.fill(Rect{X: b.X + max(0, left-offset), Y: b.Y, W: min(right-offset, w) - max(0, left-offset), H: b.H}, u.Theme.Accent)
+	paint := func(a, z float32) {
+		a, z = max(0, a-offset), min(w, z-offset)
+		if z > a {
+			u.fill(Rect{X: b.X + a, Y: b.Y, W: z - a, H: b.H}, u.Theme.Accent)
+		}
+	}
+	if l := f.shaped(text); l != nil && c.Start != c.End {
+		l.ranges(c.Start, c.End, u.scale, paint)
+	} else {
+		paint(left, right)
+	}
 	u.label(b, text, u.Theme.Text, offset)
 	u.fill(Rect{X: b.X, Y: b.Y + b.H - 2, W: w, H: 2}, u.Theme.Accent)
 	x = b.X + min(w-1, right-offset)

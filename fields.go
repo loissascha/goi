@@ -94,6 +94,7 @@ func (s *selection) fieldEdit(value *string, e action, copyText func(string) boo
 		if !readOnly {
 			s.anchor = utf16ByteOffset(*value, e.imeRange[0])
 			s.cursor = utf16ByteOffset(*value, e.imeRange[1])
+			s.clamp(*value)
 		}
 		return
 	}
@@ -113,7 +114,7 @@ func (s *selection) fieldEdit(value *string, e action, copyText func(string) boo
 		e.text = cleanText(e.text, multiline)
 		for i := range e.text {
 			if left == 0 {
-				e.text = e.text[:i]
+				e.text = e.text[:clusterFloor(e.text, i)]
 				break
 			}
 			left--

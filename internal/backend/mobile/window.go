@@ -364,6 +364,10 @@ func (w *Window) event(kind, id int, x, y float32, text string) (bool, error) {
 		return true, nil
 	case 7:
 		in.Text(text)
+	case 17: // Android composing text is provisional until commit/finish.
+		if in.Preedit != nil {
+			in.Preedit(text, id, 0)
+		}
 	case 9:
 		if w.touch.Hold(&w.Config) {
 			w.showKeyboard = in.Editing()

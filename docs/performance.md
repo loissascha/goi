@@ -2,6 +2,24 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## International text
+
+2027-01-01, Linux amd64, Ryzen 7 9800X3D, Go 1.27.5, 16 logical CPUs. Baseline `0653147` plus roadmap and benchmark harness. `go test . -run '^$' -bench 'Benchmark(Typography|AreaWorkload)$' -benchmem -benchtime=250ms -count=2`. Ranges across two runs, ns/op. Typography measures warm width plus a midpoint hit with embedded DejaVu Sans at 18 px. AreaWorkload draws to a command buffer, 640×480: edit the middle of 10,000 wrapped paragraphs or the end of one unwrapped 100,000-character line.
+
+| Workload | Before | After | Bytes/op before → after | Allocs/op both |
+|---|---:|---:|---:|---:|
+| WrappedEdit | 131723–133096 | 129306–129359 | 1215467–1215470 → 1215544–1215552 | 27 |
+| LongLineEnd | 7096–7124 | 7181–7259 | 2440 → 2440 | 10 |
+| LongLineEdit | 37907–38998 | 37261–37689 | 68590 → 68662–68670 | 15 |
+| Open document | 1461–1472 | 1517–1540 | 0 → 0 | 0 |
+| Mixed accent, Hebrew, digits, Arabic | 2146–2194 | 28.62–29.25 | 0 → 0 | 0 |
+
+The first long-line implementation rescanned unchanged simple prefixes (~75 µs/edit). Reusing the verified prefix restored ~38 µs. A later WrappedEdit run varied from 126 to 223 µs; the repeat above was stable. Simple text still pays a small classification cost. The mixed result is a cache hit on a short repeated string; it does not measure new text or rasterization.
+
+Same flags with `-bench 'Benchmark(ColdTypography|TypographyFrame)$'`: fresh parser, 18 px face and first mixed measurement 1.953–1.972 ms, 3514637–3514689 B, 29589–29590 allocations. Warm 140×70 headless software draw including the returned image: 6068–6072 ns, 42324 B, 8 allocations. These workloads were added after integration; no matching pre-change measurements. No disk scan, screen reader or real device presentation in those numbers.
+
+Per renderer/face/size, cache up to 256 layouts and 128 KiB of string keys; skip keys over 64 KiB. Raster cache resets at 2048 entries or an estimated 16 MiB (one large glyph may exceed that). Text areas keep one paragraph's levels and up to 128 contextual lines of at most 4096 bytes each. Source byte limits exclude glyph arrays, shaping scratch space and native textures. Very long non-ASCII lines can incur repeated shaping and segmentation; these timings do not predict that workload. Font discovery is opt-in. Screen reader geometry and mobile JSON add work only when enabled.
+
 ## Linux WebView, 2026-12-29
 
 openSUSE Tumbleweed amd64, Wayland session, AMD Ryzen 7 9800X3D, Go 1.27.5. `CGO_ENABLED=0 go build -o /tmp/opencode/wv ./examples/webview`, default combined Linux backend, `-renderer software`, 900×680 window, offline demo. Compared the original `3f905cb` driver with `GOI_CHROMIUM` pointing to cached Chrome for Testing 147.0.7727.15 and the [WebKitGTK 4.1 driver](webview.md#linux-runtime) with WebKit 2.54.4. No compiler time included.

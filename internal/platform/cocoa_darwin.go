@@ -189,6 +189,17 @@ func openCocoa(o *Window) (*cocoa.Loop, error) {
 		cursors = cocoaCursors(cursors[:0], o.Target, o.Scale, top, bar)
 		w.SetCursors(cursors)
 		w.SetEditor(o.Editor())
+		if in.EditorID != nil {
+			id, password := in.EditorID()
+			x, y, _, h := in.TextCaret()
+			if password {
+				id = ""
+			}
+			w.InputCaret(id, x*o.Scale, top+y*o.Scale, h*o.Scale)
+		}
+		if o.Reader != nil {
+			w.Accessibility(o.Reader, o.Scale, top)
+		}
 		if r.gpu != nil {
 			changed, err := metal.Present(r.gpu, o.Frame, &r.history, f.Scale)
 			if !changed {

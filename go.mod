@@ -7,6 +7,7 @@ require (
 	github.com/ebitengine/purego v0.10.2
 	github.com/fsnotify/fsnotify v1.9.0
 	github.com/go-fonts/dejavu v0.3.4
+	github.com/go-text/typesetting v0.3.5
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/jezek/xgb v1.3.1
 	github.com/jfreymuth/pulse v0.1.3
@@ -16,10 +17,10 @@ require (
 	github.com/wailsapp/go-webview2 v1.0.22
 	golang.org/x/image v0.41.0
 	golang.org/x/sys v0.48.0
+	golang.org/x/text v0.44.0
 )
 
 require (
 	github.com/Zyko0/purego-gen v0.0.2 // indirect
 	github.com/jchv/go-winloader v0.0.0-20210711035445-715c2860da7e // indirect
-	golang.org/x/text v0.44.0 // indirect
 )

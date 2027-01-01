@@ -586,6 +586,9 @@ func (u *UI) textField(id, placeholder string, value *string, kind fieldKind, o 
 		copyText = nil
 	}
 	sel, _ := u.input.fieldSelection(id, *value, o.Editor)
+	if !o.Password {
+		u.readerSelection(id, *value, &sel)
+	}
 	noHistory := o.Password || o.ReadOnly
 	u.input.history(id, *value, noHistory)
 	for _, e := range events {
@@ -611,10 +614,13 @@ func (u *UI) textField(id, placeholder string, value *string, kind fieldKind, o 
 					_, n := utf8.DecodeRuneInString((*value)[pos:])
 					pos += n
 				}
+				pos = clusterFloor(*value, pos)
 			}
 			u.input.selectAt(id, &sel, *value, pos, e, o.Password || kind != plainField)
 		} else if e.key == keyEnter {
 			submit = !o.ReadOnly
+		} else if !o.Password && sel.visualMove(face, *value, 0, e) {
+			continue
 		} else {
 			old, prev := *value, sel
 			sel.fieldEdit(value, e, copyText, false, o.ReadOnly, o.MaxLength)
@@ -633,6 +639,7 @@ func (u *UI) textField(id, placeholder string, value *string, kind fieldKind, o 
 		node.ReadOnly, node.Password = o.ReadOnly, o.Password
 		if !o.Password {
 			node.Value = *value
+			node.Anchor, node.Cursor = sel.anchor, sel.cursor
 		}
 	}
 	s, c := fieldText(*value, o.Password), style.Text
@@ -645,7 +652,13 @@ func (u *UI) textField(id, placeholder string, value *string, kind fieldKind, o 
 	var offset float32
 	var caretX float32
 	if u.input.focus == id {
-		caret := face.width(fieldText((*value)[:sel.cursor], o.Password), u.scale)
+		caretAt := func(pos int) float32 {
+			if o.Password {
+				return face.width(fieldText((*value)[:pos], true), u.scale)
+			}
+			return face.caretAt(*value, pos, u.scale)
+		}
+		caret := caretAt(sel.cursor)
 		// Keep the visible range stable while selecting backwards in a long field.
 		margin := max(2, style.CaretWidth)
 		offset = max(0, min(caret, sel.offset), caret-b.W+margin)
@@ -654,6 +667,10 @@ func (u *UI) textField(id, placeholder string, value *string, kind fieldKind, o 
 		}
 		sel.offset = offset
 		caretX = b.X + caret - offset
+		u.input.passwordEditor = ""
+		if o.Password {
+			u.input.passwordEditor = id
+		}
 		u.input.editor, u.input.selection = id, sel
 		if u.input.wantHandles {
 			if !o.Password && !o.ReadOnly && len(*value) <= 16<<10 {
@@ -662,7 +679,7 @@ func (u *UI) textField(id, placeholder string, value *string, kind fieldKind, o 
 				u.input.imePreview.Anchor, u.input.imePreview.Cursor = sel.anchor, sel.cursor
 			}
 			u.setTextHandles(*value, sel, o.ReadOnly, o.Password, func(pos int) Rect {
-				x := face.width(fieldText((*value)[:pos], o.Password), u.scale) - offset
+				x := caretAt(pos) - offset
 				if x < 0 || x > b.W {
 					return Rect{}
 				}
@@ -671,14 +688,29 @@ func (u *UI) textField(id, placeholder string, value *string, kind fieldKind, o 
 		}
 		if b.W >= margin {
 			if sel.cursor != sel.anchor {
-				other := face.width(fieldText((*value)[:sel.anchor], o.Password), u.scale)
-				left, right := max(0, min(caret, other)-offset), min(b.W, max(caret, other)-offset)
-				u.fill(Rect{X: b.X + left, Y: b.Y + 5, W: right - left, H: b.H - 10}, style.Selection)
+				paint := func(a, z float32) {
+					left, right := max(0, a-offset), min(b.W, z-offset)
+					if right > left {
+						u.fill(Rect{X: b.X + left, Y: b.Y + 5, W: right - left, H: b.H - 10}, style.Selection)
+					}
+				}
+				if o.Password {
+					other := caretAt(sel.anchor)
+					paint(min(caret, other), max(caret, other))
+				} else if l := face.shaped(*value); l != nil {
+					l.ranges(min(sel.anchor, sel.cursor), max(sel.anchor, sel.cursor), u.scale, paint)
+				} else {
+					other := caretAt(sel.anchor)
+					paint(min(caret, other), max(caret, other))
+				}
 			}
 			if !o.ReadOnly {
 				u.fill(Rect{X: b.X + caret - offset, Y: b.Y + 6, W: style.CaretWidth, H: b.H - 12}, style.Caret)
 			}
 		}
+	}
+	if node != nil && !o.Password && *value != "" {
+		readerLine(node, face, *value, 0, face.shaped(*value), b, u.scale, offset)
 	}
 	u.label(b, s, c, offset)
 	if !o.ReadOnly && u.input.focus == id {

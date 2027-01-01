@@ -15,6 +15,64 @@ type recordingBridge struct{ a11y.Snapshot }
 func (b *recordingBridge) Update(s a11y.Snapshot) { b.Snapshot = s }
 func (b *recordingBridge) Close()                 {}
 
+func TestReaderRanges(t *testing.T) {
+	value := float32(10)
+	text := "e\u0301 שלום"
+	var ed TextEditor
+	r, b, draw := readerFrames(t, func(u *UI) {
+		u.Slider("level", &value, 0, 100, SliderOptions{Step: 5})
+		u.TextField("field", "Title", &text, TextFieldOptions{Editor: &ed})
+	})
+	if r.request("level", "value:NaN") || r.request("level", "value:101") || !r.request("level", "value:39") {
+		t.Fatal("range validation")
+	}
+	draw()
+	if value != 40 || len(b.Nodes[1].Characters) == 0 {
+		t.Fatal(value, b.Nodes)
+	}
+	if !r.request("field", "select:1:3") {
+		t.Fatal("selection rejected")
+	}
+	draw()
+	if ed.Anchor != 0 || ed.Cursor != 3 {
+		t.Fatal(ed)
+	}
+}
+
+func TestReaderItemsAndMenu(t *testing.T) {
+	selected := -1
+	opened := false
+	r, b, draw := readerFrames(t, func(u *UI) {
+		u.MenuBar("menu", []MenuItem{{Label: "File", Submenu: []MenuItem{{Label: "New", Action: func() { opened = true }}}}})
+		u.ListView("list", []string{"A", "B", "C", "D", "E", "F"}, &selected, 72)
+	})
+	activate := func(name string) {
+		t.Helper()
+		for _, n := range b.Nodes {
+			if n.Name == name && r.request(n.ID, "activate") {
+				draw()
+				return
+			}
+		}
+		t.Fatalf("no %q in %+v", name, b.Nodes)
+	}
+	if len(b.Nodes) >= 7 {
+		t.Fatal("offscreen rows materialized")
+	}
+	activate("B")
+	if selected != 1 {
+		t.Fatal(selected)
+	}
+	activate("File")
+	if len(b.Nodes) != 1 {
+		t.Fatalf("popup leaked controls: %+v", b.Nodes)
+	}
+	activate("New")
+	if !opened {
+		t.Fatal("missing menu activation")
+	}
+}
+
 func readerFrames(t *testing.T, frame func(*UI)) (*screenReader, *recordingBridge, func()) {
 	t.Helper()
 	s, draw := widgetFrames(t, frame)

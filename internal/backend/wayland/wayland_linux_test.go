@@ -26,6 +26,45 @@ func pair(t *testing.T) (*client, *wire) {
 	return c, server
 }
 
+func TestIMEBatch(t *testing.T) {
+	c, server := pair(t)
+	c.surface = 6
+	c.ime.id = 7
+	if err := c.imeEvent(0, words(6)); err != nil {
+		t.Fatal(err)
+	}
+	c.updateIME("editor", false, true, [4]int{1, 2, 3, 4})
+	for _, code := range []uint32{1, 5, 6, 7} {
+		id, op, _, err := server.receive()
+		if err != nil || id != 7 || op != code {
+			t.Fatal(id, op, err)
+		}
+	}
+	server.send(7, 3, "字")
+	server.send(7, 2, "漢字", 3, 6)
+	server.send(7, 5, 1)
+	for i := 0; i < 3; i++ {
+		id, op, m, err := c.receive()
+		if err != nil || id != 7 {
+			t.Fatal(id, err)
+		}
+		if len(c.frame.Events) != 0 {
+			t.Fatal("input before done")
+		}
+		if err := c.dispatch(id, op, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	events := c.frame.Events
+	if len(events) != 2 || events[0].Text != "字" || events[0].Kind != linuxui.Commit || events[1].Text != "漢字" || events[1].Start != 1 || events[1].Length != 1 {
+		t.Fatal(events)
+	}
+	c.updateIME("other", true, false, [4]int{})
+	if err := c.imeEvent(5, words(1)); err != nil || len(c.frame.Events) != 2 {
+		t.Fatal("stale batch")
+	}
+}
+
 func TestVideoIdleInhibitor(t *testing.T) {
 	c, server := pair(t)
 	c.surface = 6

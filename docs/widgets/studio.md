@@ -46,7 +46,7 @@ The searchable picker returns true when the index changes. Keep the index valid 
 
 ## Font fallback
 
-Run `go run ./examples/fonts` to [compare coverage](../../examples/fonts/main.go). The sample uses Go Regular for 22 distinct non-whitespace code points and DejaVu Sans for 25 more, including chess pieces, weather symbols, Georgian and Armenian letters. Disable the checkbox to see the missing codes. Use `go run ./examples/fonts -font /path/to/font.otf` to replace the second face.
+Run `go run ./examples/fonts` to [compare coverage](../../examples/fonts/main.go). Disable DejaVu Sans to see which characters Go Regular lacks. Use `-font /path/to/font.otf` to replace the second face or `-system sans-serif` to enable the system picker.
 
 Build an ordered stack once. This example imports `golang.org/x/image/font/gofont/goregular` and `github.com/go-fonts/dejavu/dejavusans`. You can supply your own immutable TTF or OTF bytes instead.
 
@@ -71,4 +71,4 @@ For just one editor, use `WithTheme` as above. Supplying a `Theme.Typeface` repl
 
 Measurement, wrapping, `TextIndexAt`, labels and editors share the same selection. Kerning applies only within one face. The stack uses a common baseline and reserves the largest ascent and descent. Increase explicit row heights or `TextAreaOptions.LineHeight` for taller fonts. Native renderers reuse identical glyph masks across face changes; the 1,024 × 1,024 glyph atlas can still fill with many distinct glyphs or sizes.
 
-Selection currently operates per Unicode code point. A mapping does not guarantee correct combining-mark placement, ligatures, contextual forms, bidirectional ordering or multi-code-point emoji. There is no system font discovery or color emoji rendering. The example and tests import DejaVu Sans; ordinary Goi builds do not embed it. Include the [font license](../../examples/fonts/LICENSE-DejaVu) and [package license](../../examples/fonts/LICENSE-go-fonts) when redistributing the example.
+See [international text](../text-verification.md) for grapheme fallback, shaping, color emoji, variable axes and limitations. The examples and tests import DejaVu Sans; ordinary Goi builds do not embed it. Include the [font license](../../examples/fonts/LICENSE-DejaVu) and [package license](../../examples/fonts/LICENSE-go-fonts) when redistributing the examples.

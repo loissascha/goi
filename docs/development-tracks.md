@@ -8,15 +8,19 @@ Check off only the scope demonstrated by a test or reproducer. Link the example,
 
 ## Track 1 — Text, editing and accessibility
 
+[Verification guide and platform matrix](text-verification.md) · [Benchmark record](performance.md#international-text). Partial features remain unchecked below. The highest outstanding [Pici priority](editor-followups.md#next-priorities) is native clipboard interoperability.
+
 ### 1A. Shared layout and rendering
 
 - [ ] Baseline ASCII, multilingual and long-document measurement, drawing, wrapping, hit testing and edits. Compare software and accelerated rendering with fixed fonts; track cache growth under changing text and sizes.
-- [ ] Evaluate pure-Go shaping and segmentation (go-text, x/text). Preserve desktop builds without cgo and existing UTF-8 byte offsets. Map source bytes to graphemes, shaped clusters, glyph IDs, visual runs and caret positions.
+- [x] Evaluate pure-Go shaping and segmentation (go-text, x/text). Preserve desktop builds without cgo and existing UTF-8 byte offsets. Map source bytes to graphemes, shaped clusters, glyph IDs, visual runs and caret positions. `TestShapedGeometry`, `TestShapedWrappingAndArrows` and the Linux backend matrix.
 - [ ] Shape contextual Arabic, Indic conjuncts, combining marks and ligatures. Resolve paragraph direction and mixed Hebrew/Arabic, English, digits and punctuation. Break lines without splitting clusters and reorder each line in paragraph context.
 - [ ] Share results across labels, canvas, fields, text areas and custom editors. Test measurement, painted pixels, clipping, styled spans, disjoint selection rectangles, zoom and inverse hit testing. Keep a measured simple-text path, bounded caches and visible-line work for large documents.
-- [ ] Extend [Fonts](../examples/fonts) with a reproducible multilingual specimen, including decomposed accents, flags, family emoji, mixed directions and missing characters. Document font requirements and screenshot tests.
+- [x] Extend [Fonts](../examples/fonts) with a reproducible multilingual specimen, including decomposed accents, flags, family emoji, mixed directions and missing characters. [Font requirements and pixel tests](text-verification.md): `TestTypographyPixels`, `TestFontFallbackGLES`.
 
 ### 1B. Fonts and editing
+
+Implemented `SystemFonts`, `SystemFontPicker`, `WithAxes`, grapheme editing, word movement, mixed-direction visual stops, preferred X and platform input adapters. `TestSystemTypography`, `TestTypographyAxes`, `TestGraphemeEdits`, `TestClusterLimitsAndWords` and `TestIMEBatch` cover Linux and simulated input. Pending: native font discovery on Windows/macOS, real CJK keyboards, complex wrap and secondary caret affinity checks.
 
 - [ ] Discover Linux, Windows and macOS fonts on demand. Resolve aliases, family, weight and style; expose discovery to the picker. Allow deterministic embedded-only operation. Test unavailable, corrupt and duplicate fonts.
 - [ ] Select fallback by cluster/script, support variable axes and color emoji. Validate fallback metrics, missing glyph reporting, licensing of fixtures and bounded font loading.
@@ -25,6 +29,8 @@ Check off only the scope demonstrated by a test or reproducer. Link the example,
 - [ ] Complete IME preedit, selected segment, commit, cancellation, focus and candidate rectangle handling through scrolling and transforms. Compare SDL3 with Win32, Cocoa, Wayland, X11, Android, iOS and browser composition. Verify real CJK keyboards in [Editor](../examples/editor). Track physical Android TV Next/Done/Back and iOS Return in [follow-ups](editor-followups.md).
 
 ### 1C. Accessibility
+
+`TestReaderItemsAndMenu`, `TestReaderRanges`, `TestTextOffsets` and the live Linux registry test cover menu isolation, visible rows, slider and selection requests, offsets and privacy. Android emulator node discovery passed. [Example and remaining checks](accessibility.md#platform-checks): desktop and mobile speech, native actions, hierarchy and long-document ranges.
 
 - [ ] Extend the [shared semantics](accessibility.md) with stable identities, hierarchy, bounds, names, roles, states, values, activation, adjustment, announcements and focus synchronization. Test password redaction, modal isolation, custom controls and removal of stale nodes.
 - [ ] Expose text ranges and selections using the shared layout; support menus, table cells, virtualized rows and trees without materializing the entire dataset. Test native offset conversions and scrolling to offscreen focus.

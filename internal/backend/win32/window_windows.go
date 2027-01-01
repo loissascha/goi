@@ -111,6 +111,7 @@ func PumpShell() {
 }
 
 type Window struct {
+	readerTree *automationTree
 	backend.Config
 	FrameInterval, IdleInterval time.Duration
 	OnDemand                    bool
@@ -263,6 +264,10 @@ func (w *Window) outer(width, height int) (uintptr, uintptr, error) {
 }
 
 func (w *Window) Destroy() {
+	if w.readerTree != nil {
+		w.readerTree.close()
+		w.readerTree = nil
+	}
 	w.CloseVideo()
 	if w.ReleaseMedia != nil {
 		w.ReleaseMedia()
@@ -311,6 +316,9 @@ func wndProc(h, id, wp, lp uintptr) uintptr {
 			return 0
 		}
 	case *Window:
+		if id == 0x003d && int32(lp) == -25 && w.readerTree != nil { // WM_GETOBJECT, UiaRootObjectId
+			return w.readerTree.provider(wp, lp)
+		}
 		if result, handled := w.windowMessage(id, wp, lp); handled {
 			return result
 		}
@@ -469,6 +477,12 @@ func (w *Window) Run(draw drawFrame) error {
 					}
 					w.videoVisible = false
 					pixels, dirty, closed, err := draw(int(r.Right), height, scale)
+					if !closed && err == nil {
+						w.positionIME(scale)
+					}
+					if !closed && err == nil && w.Reader != nil {
+						w.updateAutomation(scale)
+					}
 					if !w.videoVisible {
 						w.CloseVideo()
 					}

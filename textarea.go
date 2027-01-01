@@ -1,11 +1,11 @@
 package goi
 
 import (
+	ubidi "github.com/go-text/typesetting/bidi"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 )
 
 // A visual line excludes the newline; soft wraps share a byte boundary.
@@ -21,11 +21,18 @@ type areaLayoutKey struct {
 	noWrap, numbered                                       bool
 }
 type areaLayout struct {
-	key              areaLayoutKey
-	inset, bodyWidth float32
-	lines            []textLine
-	numbers          []int
-	long             map[int][]lineMark
+	key                    areaLayoutKey
+	inset, bodyWidth       float32
+	lines                  []textLine
+	numbers                []int
+	long                   map[int][]lineMark
+	simpleStart, simpleEnd int
+	preferredX             float32
+	vertical               bool
+	paragraph              textLine
+	runeOffsets            map[int]int
+	levels                 []ubidi.Level
+	contextLines           map[textLine]*shapedLine
 }
 
 func (u *UI) wrap(text string, width float32) []textLine {
@@ -38,16 +45,30 @@ func (u *UI) wrapRows(text string, width float32, limit int) []textLine {
 	start := 0
 	for {
 		line, _, more := strings.Cut(text[start:], "\n")
+		paragraph := start
+		var shaped *shapedLine
+		if width >= 0 && line != "" {
+			shaped = u.typeface().shaped(line)
+		}
 		for len(line) > 0 && width >= 0 {
-			n := u.typeface().advanceTo(line, width, u.scale, 1)
+			var n int
+			if shaped != nil {
+				n = shaped.fit(start-paragraph, width*u.scale)
+			} else {
+				n = u.typeface().simpleAdvance(line, width, u.scale, 1)
+			}
 			if n == 0 {
-				_, n = utf8.DecodeRuneInString(line)
+				if shaped != nil {
+					n = shaped.firstCluster(start - paragraph)
+				} else {
+					n = nextCluster(line, 0)
+				}
 			}
 			if n == len(line) {
 				break
 			}
 			if space := strings.LastIndexByte(line[:n], ' '); space >= 0 {
-				n = space + 1
+				n = clusterCeil(line, space+1)
 			}
 			lines = append(lines, textLine{start, start + n})
 			if len(lines) == limit {
@@ -78,6 +99,7 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 	face := u.typeface()
 	before := *value
 	sel, moved := u.input.fieldSelection(id, before, o.Editor)
+	u.readerSelection(id, before, &sel)
 	if !o.ReadOnly && !u.disabled && len(u.targets) > 0 && u.targets[len(u.targets)-1].id == id {
 		t := &u.targets[len(u.targets)-1]
 		t.indent = o.Indent > 0
@@ -165,14 +187,24 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 		j = max(0, min(j, len(lines)-1))
 		l := lines[j]
 		start, offset := v.textLayout.visibleStart(l, x)
-		pos := start + face.advanceTo((*value)[start:l.end], offset, u.scale, fraction)
+		var pos int
+		if line := v.textLayout.shaped(l); line != nil {
+			pos = l.start + line.hit(x*u.scale, fraction)
+		} else {
+			pos = start + face.simpleAdvance((*value)[start:l.end], offset, u.scale, fraction)
+		}
 		if pos == l.end && j+1 < len(lines) && lines[j+1].start == pos {
-			_, n := utf8.DecodeLastRuneInString((*value)[l.start:pos])
-			pos -= n
+			pos = l.start + previousCluster((*value)[l.start:pos], pos-l.start)
 		}
 		return pos
 	}
 	width := func(start, end int) float32 { return v.textLayout.advance(start, end) }
+	caretAt := func(l textLine, at int) float32 {
+		if layout := v.textLayout.shaped(l); layout != nil {
+			return layout.caret(at-l.start) / u.scale
+		}
+		return width(l.start, at)
+	}
 	shift := func(j int) float32 {
 		if s.Align != AlignCenter && s.Align != AlignRight {
 			return 0
@@ -192,7 +224,11 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 		snapshot := editSnapshot{*value, sel}
 		j := lineAt(sel.cursor)
 		l := lines[j]
+		if e.key != keyUp && e.key != keyDown {
+			v.textLayout.vertical = false
+		}
 		switch {
+		case (e.key == keyLeft || e.key == keyRight) && sel.moveShaped(v.textLayout.shaped(l), l.start, l.end, e, *value):
 		case e.indent:
 			if !o.ReadOnly {
 				sel.indent(value, o.Indent, o.MaxLength, e.shift)
@@ -204,6 +240,10 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 			pos := index(line, e.x-b.X-shift(line)+sel.offset, u.input.textHitFraction(id, e))
 			u.input.selectAt(id, &sel, *value, pos, e, false)
 		case e.key == keyHome || e.key == keyEnd || e.key == keyUp || e.key == keyDown:
+			if !v.textLayout.vertical && (e.key == keyUp || e.key == keyDown) {
+				v.textLayout.preferredX = caretAt(l, sel.cursor)
+				v.textLayout.vertical = true
+			}
 			switch e.key {
 			case keyHome:
 				sel.cursor = l.start
@@ -214,11 +254,11 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 				}
 			case keyUp:
 				if j > 0 {
-					sel.cursor = index(j-1, width(l.start, sel.cursor), .5)
+					sel.cursor = index(j-1, v.textLayout.preferredX, .5)
 				}
 			case keyDown:
 				if j+1 < len(lines) {
-					sel.cursor = index(j+1, width(l.start, sel.cursor), .5)
+					sel.cursor = index(j+1, v.textLayout.preferredX, .5)
 				}
 			}
 			if !e.shift {
@@ -241,13 +281,14 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 	}
 	if node != nil {
 		node.ReadOnly, node.Value = o.ReadOnly, *value
+		node.Anchor, node.Cursor = sel.anchor, sel.cursor
 	}
 	v.measure(float32(len(lines)) * h)
 	focused := u.input.focus == id
 	caret := lineAt(sel.cursor)
 	if focused {
 		if o.NoWrap {
-			x := width(lines[caret].start, sel.cursor)
+			x := caretAt(lines[caret], sel.cursor)
 			sel.offset = max(0, min(sel.offset, x, width(lines[caret].start, lines[caret].end)-b.W), x-b.W)
 		}
 		if moved || len(events) > 0 || u.input.editor != id || u.focusRequest == id {
@@ -267,7 +308,7 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 		}
 		body.setTextHandles(*value, sel, o.ReadOnly, false, func(pos int) Rect {
 			j := lineAt(pos)
-			x := shift(j) + width(lines[j].start, pos) - sel.offset
+			x := shift(j) + caretAt(lines[j], pos) - sel.offset
 			if x < 0 || x > b.W {
 				return Rect{}
 			}
@@ -287,38 +328,56 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 		if o.LineNumbers && numbers[j] > 0 {
 			body.alignedLabel(Rect{X: content.X, Y: row.Y, W: b.X - content.X - u.Theme.Gap, H: h}, strconv.Itoa(numbers[j]), u.Theme.Muted, AlignRight)
 		}
-		if focused && lo != hi && lo <= l.end && hi > l.start {
-			left := max(0, width(l.start, max(lo, l.start))-sel.offset)
-			right := width(l.start, min(hi, l.end)) - sel.offset
-			if hi > l.end {
-				right = row.W
+		paintRange := func(a, z int, y, height float32, color Color, extend bool) {
+			paint := func(left, right float32) {
+				left, right = max(0, left-sel.offset), min(row.W, right-sel.offset)
+				if right > left {
+					body.fill(Rect{X: row.X + left, Y: y, W: right - left, H: height}, color)
+				}
 			}
-			body.fill(Rect{X: row.X + left, Y: row.Y, W: min(right, row.W) - left, H: h}, s.Selection)
+			if line := v.textLayout.shaped(l); line != nil {
+				line.ranges(a-l.start, z-l.start, u.scale, paint)
+				if extend {
+					paint(line.width/u.scale, row.W+sel.offset)
+				}
+				return
+			}
+			right := width(l.start, min(z, l.end))
+			if extend {
+				right = row.W + sel.offset
+			}
+			paint(width(l.start, max(a, l.start)), right)
+		}
+		if focused && lo != hi && lo <= l.end && hi > l.start {
+			paintRange(lo, hi, row.Y, h, s.Selection, hi > l.end)
 		}
 		start, offset := v.textLayout.visibleStart(l, sel.offset)
+		if node != nil {
+			readerLine(node, face, (*value)[l.start:l.end], l.start, v.textLayout.shaped(l), row, u.scale, sel.offset)
+		}
 		if *value == "" {
 			body.alignedLabel(Rect{X: b.X, Y: row.Y, W: b.W, H: h}, placeholder, s.Placeholder, s.Align)
-		} else if len(o.Spans) > 0 && before == *value {
+		} else if layout := v.textLayout.shaped(l); layout != nil || len(o.Spans) > 0 && before == *value {
 			// Find the first span overlapping this visible line. The glyph
 			// loop keeps kerning across adjacent color changes.
-			at := sort.Search(len(o.Spans), func(i int) bool { return o.Spans[i].End > start })
-			spans := o.Spans[at:]
+			spans := o.Spans
+			if before != *value {
+				spans = nil
+			}
+			at := sort.Search(len(spans), func(i int) bool { return spans[i].End > start })
+			spans = spans[at:]
 			end := sort.Search(len(spans), func(i int) bool { return spans[i].Start >= l.end })
 			spans = spans[:end]
 			for _, span := range spans {
 				if span.Underline.A == 0 || span.End <= span.Start {
 					continue
 				}
-				left := max(0, width(l.start, max(l.start, span.Start))-sel.offset)
-				right := min(row.W, width(l.start, min(l.end, span.End))-sel.offset)
-				if right > left {
-					body.fill(Rect{X: row.X + left, Y: row.Y + h - 3, W: right - left, H: 1}, span.Underline)
-				}
+				paintRange(span.Start, span.End, row.Y+h-3, 1, span.Underline, false)
 			}
 			line := (*value)[start:l.end]
 			visible := body.visible(row)
 			if visible.W > 0 && visible.H > 0 {
-				draw := func() { u.check(face.drawSpans(u.r, row, visible, line, s.Text, u.scale, offset, start, spans)) }
+				draw := func() { u.check(face.drawLine(u.r, row, visible, line, s.Text, u.scale, offset, start, spans, layout)) }
 				if u.pending != nil {
 					spans = slices.Clone(spans)
 					u.pending = append(u.pending, draw)
@@ -330,7 +389,7 @@ func (u *UI) TextArea(id, placeholder string, value *string, height float32, opt
 			body.label(row, (*value)[start:l.end], s.Text, offset)
 		}
 		if focused && j == caret && !o.ReadOnly {
-			x := row.X + min(row.W, width(l.start, sel.cursor)-sel.offset)
+			x := row.X + min(row.W, caretAt(l, sel.cursor)-sel.offset)
 			body.fill(Rect{X: x, Y: row.Y + 2, W: s.CaretWidth, H: h - 4}, s.Caret)
 			body.drawPreedit(id, row, x, false)
 		}

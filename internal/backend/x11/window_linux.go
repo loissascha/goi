@@ -132,6 +132,16 @@ func (c *client) open() error {
 	f.DesktopParent = fmt.Sprintf("x11:%x", c.win)
 	f.Window = c
 	f.SetCursor = c.setCursor
+	f.ScreenOrigin = func() (int32, int32, bool) {
+		if c.origin == nil {
+			c.origin, _ = x.TranslateCoordinates(c.conn, c.win, c.screen.Root, 0, 0).Reply()
+		}
+		if c.origin == nil {
+			return 0, 0, false
+		}
+		return int32(c.origin.DstX), int32(c.origin.DstY), true
+	}
+	f.TextInput = c.updateIME
 	f.InhibitIdle = c.inhibitIdle
 	f.Copy = c.copyText
 	f.DragFiles = c.startDrag

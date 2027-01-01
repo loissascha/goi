@@ -12,6 +12,13 @@ import android.graphics.Canvas;
 import android.graphics.Insets;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityNodeProvider;
+import android.view.accessibility.AccessibilityManager;
+import android.util.SparseArray;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import android.os.Build;
 import android.os.Bundle;
 import android.media.AudioDeviceInfo;
@@ -55,6 +62,9 @@ public final class GoiActivity extends Activity {
     private static native boolean event(int kind, int id, float x, float y, byte[] text);
     private static native void deleteSurrounding(int before, int after, boolean codePoints);
     private static native String editorText(int[] selection);
+    private static native byte[] accessibility(boolean force);
+    private static native float accessibilityScale();
+    private static native boolean accessibilityAction(byte[] key, int action);
 
     // One Go application per process. A recreated Activity can reattach
     // without restarting main or retaining a reference to the old View.
@@ -383,6 +393,167 @@ public final class GoiActivity extends Activity {
     }
 
     private static final class Surface extends View {
+        private Reader reader;
+        @Override public AccessibilityNodeProvider getAccessibilityNodeProvider() { return reader; }
+        @Override public boolean dispatchHoverEvent(MotionEvent e) {
+            if (reader != null && getContext().getSystemService(AccessibilityManager.class).isTouchExplorationEnabled()) {
+                int hit = -1;
+                if (e.getActionMasked() != MotionEvent.ACTION_HOVER_EXIT) {
+                    for (int i = reader.order.size() - 1; i >= 0; --i) {
+                        int id = reader.order.get(i);
+                        if (reader.bounds(reader.nodes.get(id)).contains((int)e.getX(), (int)e.getY())) {
+                            hit = id;
+                            break;
+                        }
+                    }
+                }
+                if (hit != reader.hover) {
+                    reader.notifyNode(hit, AccessibilityEvent.TYPE_VIEW_HOVER_ENTER);
+                    reader.notifyNode(reader.hover, AccessibilityEvent.TYPE_VIEW_HOVER_EXIT);
+                    reader.hover = hit;
+                }
+                return hit != -1;
+            }
+            return super.dispatchHoverEvent(e);
+        }
+
+        private final class Reader extends AccessibilityNodeProvider {
+            SparseArray<JSONObject> nodes = new SparseArray<>();
+            java.util.ArrayList<Integer> order = new java.util.ArrayList<>();
+            java.util.HashMap<String,Integer> ids = new java.util.HashMap<>();
+            int serial, focus = -1, hover = -1, keyboard = -1;
+            float scale;
+
+            void update(JSONObject snapshot, float density) {
+                scale = density;
+                java.util.HashMap<String,Integer> next = new java.util.HashMap<>();
+                SparseArray<JSONObject> visible = new SparseArray<>();
+                order.clear();
+                int current = -1;
+                JSONArray list = snapshot.optJSONArray("Nodes");
+                for (int i = 0; list != null && i < list.length(); ++i) {
+                    JSONObject node = list.optJSONObject(i);
+                    if (node == null || node.optBoolean("Hidden")) continue;
+                    String key = node.optString("ID");
+                    Integer id = ids.get(key);
+                    if (id == null) id = ++serial;
+                    next.put(key, id);
+                    visible.put(id, node);
+                    order.add(id);
+                    if (node.optBoolean("Focused")) current = id;
+                }
+                if (visible.get(focus) == null) {
+                    notifyNode(focus, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);
+                    focus = -1;
+                }
+                if (visible.get(hover) == null) hover = -1;
+                ids = next;
+                nodes = visible;
+                if (keyboard != current) notifyNode(current, AccessibilityEvent.TYPE_VIEW_FOCUSED);
+                keyboard = current;
+                sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+            }
+            Rect bounds(JSONObject n) {
+                int x = n.optInt("X"), y = n.optInt("Y");
+                return new Rect(Math.round(x*scale), Math.round(y*scale),
+                    Math.round((x+n.optInt("Width"))*scale), Math.round((y+n.optInt("Height"))*scale));
+            }
+            void notifyNode(int id, int kind) {
+                if (nodes.get(id) == null || getParent() == null) return;
+                AccessibilityEvent event = AccessibilityEvent.obtain(kind);
+                event.setSource(Surface.this, id);
+                event.setPackageName(getContext().getPackageName());
+                event.setClassName("android.view.View");
+                getParent().requestSendAccessibilityEvent(Surface.this, event);
+            }
+            @Override public AccessibilityNodeInfo findFocus(int kind) {
+                int id = kind == AccessibilityNodeInfo.FOCUS_ACCESSIBILITY ? focus : keyboard;
+                return id == -1 ? null : createAccessibilityNodeInfo(id);
+            }
+            @Override public AccessibilityNodeInfo createAccessibilityNodeInfo(int id) {
+                if (id == HOST_VIEW_ID) {
+                    AccessibilityNodeInfo host = AccessibilityNodeInfo.obtain(Surface.this);
+                    Surface.this.onInitializeAccessibilityNodeInfo(host);
+                    for (int child : order) host.addChild(Surface.this, child);
+                    return host;
+                }
+                JSONObject n = nodes.get(id);
+                if (n == null) return null;
+                AccessibilityNodeInfo info = AccessibilityNodeInfo.obtain(Surface.this, id);
+                info.setParent(Surface.this);
+                info.setPackageName(getContext().getPackageName());
+                String role = n.optString("Role");
+                String widget = "TextView";
+                switch (role) {
+                case "button": widget = "Button"; break;
+                case "slider": widget = "SeekBar"; break;
+                case "radio": widget = "RadioButton"; break;
+                case "checkbox": widget = "CheckBox"; break;
+                case "switch": widget = "Switch"; break;
+                case "text": case "textarea": widget = "EditText"; break;
+                }
+                info.setClassName("android.widget."+widget);
+                info.setContentDescription((n.optString("Name")+" "+n.optString("Description")).trim());
+                info.setPassword(n.optBoolean("Password"));
+                info.setMultiLine(role.equals("textarea"));
+                if (role.equals("slider") && n.optDouble("Maximum") > n.optDouble("Minimum")) {
+                    info.setRangeInfo(AccessibilityNodeInfo.RangeInfo.obtain(
+                        AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_FLOAT,
+                        (float)n.optDouble("Minimum"), (float)n.optDouble("Maximum"), (float)n.optDouble("Current")));
+                    info.setScrollable(true);
+                }
+                if (!info.isPassword()) info.setText(n.optString("Value"));
+                info.setCheckable(role.equals("checkbox") || role.equals("switch") || role.equals("radio"));
+                info.setChecked(n.optBoolean("Checked"));
+                info.setEnabled(!n.optBoolean("Disabled"));
+                info.setFocused(n.optBoolean("Focused"));
+                info.setAccessibilityFocused(focus == id);
+                info.addAction(focus == id ? AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS :
+                    AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS);
+                JSONArray actions = n.optJSONArray("Actions");
+                for (int i = 0; actions != null && i < actions.length(); ++i) {
+                    switch (actions.optString(i)) {
+                    case "focus": info.setFocusable(true); info.addAction(AccessibilityNodeInfo.ACTION_FOCUS); break;
+                    case "activate": info.setClickable(true); info.addAction(AccessibilityNodeInfo.ACTION_CLICK); break;
+                    case "increment": info.addAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD); break;
+                    case "decrement": info.addAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD); break;
+                    }
+                }
+                Rect r = bounds(n);
+                info.setBoundsInParent(r);
+                int[] location = new int[2];
+                getLocationOnScreen(location);
+                r.offset(location[0], location[1]);
+                info.setBoundsInScreen(r);
+                info.setVisibleToUser(isShown());
+                return info;
+            }
+            @Override public boolean performAction(int id, int action, android.os.Bundle args) {
+                if (id == HOST_VIEW_ID) return Surface.this.performAccessibilityAction(action, args);
+                JSONObject n = nodes.get(id);
+                if (n == null) return false;
+                int cmd;
+                switch (action) {
+                case AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS:
+                    if (focus == id) return false;
+                    notifyNode(focus, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);
+                    focus = id;
+                    notifyNode(id, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);
+                    return true;
+                case AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS:
+                    if (focus != id) return false;
+                    focus = -1;
+                    notifyNode(id, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);
+                    return true;
+                case AccessibilityNodeInfo.ACTION_FOCUS: cmd = 0; break;
+                case AccessibilityNodeInfo.ACTION_CLICK: cmd = 1; break;
+                case AccessibilityNodeInfo.ACTION_SCROLL_FORWARD: cmd = 2; break;
+                case AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD: cmd = 3; break;
+                default: return false;
+                }
+                return accessibilityAction(n.optString("ID").getBytes(StandardCharsets.UTF_8), cmd);
+            }
+        }
         final ClipboardManager clipboard;
         volatile boolean foreground;
         boolean immersive;
@@ -578,6 +749,22 @@ public final class GoiActivity extends Activity {
                 if (!scroller.isFinished()) postInvalidateOnAnimation();
             }
             int flags = GoiActivity.draw(bitmap, density, fresh, hasWindowFocus(), handles);
+            if (getContext().getSystemService(AccessibilityManager.class).isEnabled()) {
+                float scale = accessibilityScale();
+                byte[] snapshot = accessibility(reader == null || scale != reader.scale);
+                if (snapshot != null) {
+                    try {
+                        JSONObject data = new JSONObject(new String(snapshot, StandardCharsets.UTF_8));
+                        if (reader == null) {
+                            reader = new Reader();
+                            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+                        }
+                        reader.update(data, scale);
+                    } catch (org.json.JSONException invalid) {
+                        android.util.Log.w("Goi", "Invalid accessibility data", invalid);
+                    }
+                }
+            }
             if (flags < 0) throw new IllegalStateException("Goi: invalid bitmap");
             if (immersive != ((flags & 64) != 0)) {
                 immersive = !immersive;
@@ -609,10 +796,13 @@ public final class GoiActivity extends Activity {
             boolean wantsLines = (flags & 4) != 0;
             boolean wantsPassword = (handles[0] & PASSWORD) != 0;
             boolean wantsNext = (flags & (1 << 15)) != 0;
-            boolean restart = movingField || wantsNext != nextField || wantsEditor != editing || wantsLines != multiline || wantsPassword != password;
+            boolean restart = (flags & (1 << 16)) != 0 || movingField || wantsNext != nextField || wantsEditor != editing || wantsLines != multiline || wantsPassword != password;
             movingField = false;
             if (restart) connection = null;
             else if ((flags & 16) != 0 && connection != null) connection.refresh();
+            if (connection != null && connection.monitorCaret &&
+                    (connection.caretX != handles[1] || connection.caretY != handles[2] ||
+                     connection.caretH != handles[3])) connection.updateCaret();
             if (restart || (flags & 8) != 0) {
                 editing = wantsEditor;
                 multiline = wantsLines;
@@ -760,6 +950,33 @@ public final class GoiActivity extends Activity {
 
         private final class EditorConnection extends BaseInputConnection {
             final boolean preview;
+            String composing = "";
+            boolean monitorCaret;
+            int caretX, caretY, caretH;
+            @Override public boolean requestCursorUpdates(int mode) {
+                if (connection != this || !editing) return false;
+                monitorCaret = (mode & InputConnection.CURSOR_UPDATE_MONITOR) != 0;
+                if ((mode & InputConnection.CURSOR_UPDATE_IMMEDIATE) != 0) updateCaret();
+                return true;
+            }
+            void updateCaret() {
+                if (handles[3] <= 0 || connection != this) return;
+                caretX = handles[1];
+                caretY = handles[2];
+                caretH = handles[3];
+                int[] location = new int[2];
+                getLocationOnScreen(location);
+                android.graphics.Matrix matrix = new android.graphics.Matrix();
+                matrix.setTranslate(location[0], location[1]);
+                android.view.inputmethod.CursorAnchorInfo.Builder builder =
+                    new android.view.inputmethod.CursorAnchorInfo.Builder();
+                builder.setMatrix(matrix);
+                float top = handles[2], bottom = top + handles[3];
+                builder.setInsertionMarkerLocation(handles[1], top, bottom, bottom,
+                    android.view.inputmethod.CursorAnchorInfo.FLAG_HAS_VISIBLE_REGION);
+                getContext().getSystemService(InputMethodManager.class)
+                    .updateCursorAnchorInfo(Surface.this, builder.build());
+            }
             int monitor = -1;
             EditorConnection(boolean preview) {
                 super(Surface.this, false);
@@ -801,8 +1018,24 @@ public final class GoiActivity extends Activity {
                 return false;
             }
             @Override public boolean commitText(CharSequence value, int cursor) {
+                if (connection != this || !editing) return false;
+                composing = "";
                 text(value);
                 return true;
+            }
+            @Override public boolean setComposingText(CharSequence value, int cursor) {
+                if (connection != this || !editing) return false;
+                composing = value.toString();
+                int pos = cursor > 0 ? composing.length() + cursor - 1 : cursor;
+                pos = Math.min(composing.length(), Math.max(0, pos));
+                event(17, composing.codePointCount(0, pos), 0, 0,
+                    composing.getBytes(StandardCharsets.UTF_8));
+                postInvalidateOnAnimation();
+                return true;
+            }
+            @Override public boolean finishComposingText() {
+                if (connection != this || !editing) return false;
+                return composing.isEmpty() || commitText(composing, 1);
             }
             @Override public boolean deleteSurroundingText(int before, int after) {
                 return remove(before, after, false);
@@ -811,7 +1044,7 @@ public final class GoiActivity extends Activity {
                 return remove(before, after, true);
             }
             private boolean remove(int before, int after, boolean codePoints) {
-                if (before < 0 || after < 0 || !editing) return false;
+                if (connection != this || before < 0 || after < 0 || !editing) return false;
                 if (before == 0 && after == 0) return true;
                 dismissEditing();
                 // Clear-all can request Integer.MAX_VALUE characters on each side.
@@ -821,6 +1054,7 @@ public final class GoiActivity extends Activity {
             }
             @Override public boolean performEditorAction(int action) {
                 if (connection != this || movingField) return false;
+                finishComposingText();
                 dismissEditing();
                 if (action == EditorInfo.IME_ACTION_NEXT && nextField) {
                     movingField = true;

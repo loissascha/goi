@@ -3,6 +3,7 @@ package goi
 import (
 	"math"
 	"strconv"
+	"strings"
 )
 
 type SliderScale uint8
@@ -182,6 +183,12 @@ func (u *UI) slider(local string, lower, upper *float32, low, high float32, o Sl
 		v[1] = *upper
 	}
 	before := v
+	if u.semantics != nil && count == 1 && u.semantics.applied.id == id {
+		if raw, ok := strings.CutPrefix(u.semantics.applied.action, "value:"); ok {
+			value, _ := strconv.ParseFloat(raw, 32)
+			v[0] = a.snap(a.position(float32(value)), o)
+		}
+	}
 	if v[1] != v[1] {
 		v[1] = high
 	}
@@ -243,6 +250,8 @@ func (u *UI) slider(local string, lower, upper *float32, low, high float32, o Sl
 		node.Value = strconv.FormatFloat(float64(v[0]), 'f', -1, 32)
 		if count == 2 {
 			node.Value += " – " + strconv.FormatFloat(float64(v[1]), 'f', -1, 32)
+		} else {
+			node.Minimum, node.Maximum, node.Current, node.Step = float64(low), float64(high), float64(v[0]), float64(o.Step)
 		}
 	}
 	return u.markChanged(id, v != before)

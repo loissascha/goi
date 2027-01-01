@@ -8,6 +8,7 @@ import (
 )
 
 type Event struct {
+	Start, Length                           int
 	Code                                    uint32
 	Pen                                     backend.PenState
 	Target                                  string
@@ -43,6 +44,8 @@ const (
 	EditMenu
 	BackPress
 	ForwardPress
+	Preedit
+	Commit
 )
 
 func nativeEvent(e id, kind int) Event {
@@ -160,6 +163,9 @@ func (w *Window) input(e id) bool {
 		ev.Code = uint32(objc.Send[uint16](e, sel("keyCode")))
 		ev.Repeat = flag(e, "isARepeat")
 		ev.Text = text(msg(e, "characters"))
+		if !ev.Command && !ev.Control && w.interpret(e, ev) {
+			return true
+		}
 		if ev.Option || ev.Command {
 			// Option can change the character produced by Delete. Use
 			// virtual key codes only for these non-printing editing keys.

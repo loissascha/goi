@@ -323,7 +323,7 @@ func (u *UI) iconLabel(b Rect, icon *Icon, text string, s LabelStyle) {
 
 func (u *UI) ellipsize(text string, width float32) string {
 	f := u.typeface()
-	n := f.advanceTo(text, max(0, width-f.width("…", u.scale)), u.scale, 1)
+	n := f.fit(text, max(0, width-f.width("…", u.scale)), u.scale)
 	return text[:n] + "…"
 }
 

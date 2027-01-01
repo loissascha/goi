@@ -3,6 +3,7 @@ package goi
 import (
 	"math"
 	"slices"
+	"strings"
 )
 
 // TableColumn describes one column. Width defaults to Flex(1), Align to
@@ -100,6 +101,18 @@ func (u *UI) Table(id string, columns []TableColumn, rows [][]string, selected *
 		u.alignedLabel(cells[i].bounds(header), col.Title, s.HeaderText, align)
 	}
 	changed := u.rows(view, u.input.actions[id], selected, len(rows), s.RowHeight, nil, func(v *UI, j int, row Rect, active bool) {
+		if v.semantics != nil {
+			var name strings.Builder
+			for i, cell := range rows[j][:min(len(rows[j]), len(columns))] {
+				if i > 0 {
+					name.WriteString(", ")
+				}
+				name.WriteString(columns[i].Title)
+				name.WriteString(": ")
+				name.WriteString(cell)
+			}
+			v.readerRow(id, j, name.String(), row, false, selected)
+		}
 		text := v.rowBackground(b, row, j, active, false, s)
 		for i, value := range rows[j][:min(len(rows[j]), len(cells))] {
 			v.alignedLabel(cells[i].bounds(row), value, text, columns[i].Align)

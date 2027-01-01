@@ -4,17 +4,20 @@ package a11y
 
 import (
 	"slices"
+	"strconv"
 
 	"github.com/godbus/dbus/v5"
 )
 
 const (
-	accessible  = "org.a11y.atspi.Accessible"
-	application = "org.a11y.atspi.Application"
-	component   = "org.a11y.atspi.Component"
-	action      = "org.a11y.atspi.Action"
-	cache       = "org.a11y.atspi.Cache"
-	cachePath   = "/org/a11y/atspi/cache"
+	accessible     = "org.a11y.atspi.Accessible"
+	application    = "org.a11y.atspi.Application"
+	component      = "org.a11y.atspi.Component"
+	action         = "org.a11y.atspi.Action"
+	textInterface  = "org.a11y.atspi.Text"
+	valueInterface = "org.a11y.atspi.Value"
+	cache          = "org.a11y.atspi.Cache"
+	cachePath      = "/org/a11y/atspi/cache"
 )
 
 func (b *bridge) lookup(m dbus.Message) (*object, *dbus.Error) {
@@ -97,6 +100,13 @@ func (b *bridge) export(c *dbus.Conn) error {
 			}),
 		},
 		component: {"GrabFocus": b.grabFocus, "GetExtents": b.extents},
+		textInterface: {
+			"SetCaretOffset": b.setCaret, "AddSelection": b.addSelection, "SetSelection": b.setSelection, "RemoveSelection": b.removeSelection,
+			"GetCharacterExtents": b.characterExtents, "GetOffsetAtPoint": b.offsetAtPoint,
+			"GetText": b.getText, "GetCharacterAtOffset": b.getCharacter,
+			"GetNSelections": query(b, func(o *object) int32 { return flag(o.text() && o.Anchor != o.Cursor) }),
+			"GetSelection":   b.getSelection, "GetStringAtOffset": b.stringAt,
+		},
 		action: {
 			"GetName": b.actionName, "GetLocalizedName": b.actionName,
 			"GetDescription": empty, "GetKeyBinding": empty,
@@ -122,10 +132,17 @@ func (o *object) interfaces() []string {
 	if o.Role == "application" {
 		return []string{accessible, application}
 	}
+	out := []string{accessible, component}
 	if len(o.Actions) > 0 {
-		return []string{accessible, component, action}
+		out = append(out, action)
 	}
-	return []string{accessible, component}
+	if o.text() {
+		out = append(out, textInterface)
+	}
+	if o.Role == "slider" && o.Maximum > o.Minimum {
+		out = append(out, valueInterface)
+	}
+	return out
 }
 
 func (b *bridge) getAll(m dbus.Message, iface string) (map[string]dbus.Variant, *dbus.Error) {
@@ -135,6 +152,14 @@ func (b *bridge) getAll(m dbus.Message, iface string) (map[string]dbus.Variant, 
 	}
 	v := dbus.MakeVariant
 	switch iface {
+	case textInterface:
+		if o.text() {
+			return map[string]dbus.Variant{"CharacterCount": v(o.charOffset(len(o.Value))), "CaretOffset": v(o.charOffset(o.Cursor))}, nil
+		}
+	case valueInterface:
+		if o.Role == "slider" && o.Maximum > o.Minimum {
+			return map[string]dbus.Variant{"MinimumValue": v(o.Minimum), "MaximumValue": v(o.Maximum), "CurrentValue": v(o.Current), "MinimumIncrement": v(o.Step), "Text": v(o.Value)}, nil
+		}
 	case accessible:
 		return map[string]dbus.Variant{
 			"Name": v(o.Name), "Description": v(o.Description), "Parent": v(o.parent),
@@ -165,6 +190,17 @@ func (b *bridge) get(m dbus.Message, iface, key string) (dbus.Variant, *dbus.Err
 }
 
 func (b *bridge) set(m dbus.Message, iface, key string, v dbus.Variant) *dbus.Error {
+	if iface == valueInterface && key == "CurrentValue" {
+		o, err := b.lookup(m)
+		if err != nil {
+			return err
+		}
+		value, ok := v.Value().(float64)
+		if ok && !o.Disabled && o.Role == "slider" && o.Maximum > o.Minimum && value >= o.Minimum && value <= o.Maximum && b.request != nil && b.request(o.ID, "value:"+strconv.FormatFloat(value, 'g', -1, 64)) {
+			return nil
+		}
+		return &dbus.ErrMsgInvalidArg
+	}
 	id, ok := v.Value().(int32)
 	if m.Headers[dbus.FieldPath].Value() == dbus.ObjectPath(root) && iface == application && key == "Id" && ok {
 		b.appID.Store(id)
@@ -189,11 +225,19 @@ func (b *bridge) extents(m dbus.Message, coords uint32) (rect, *dbus.Error) {
 	if err != nil {
 		return rect{}, err
 	}
+	return o.convert(rect{o.X, o.Y, o.Width, o.Height}, coords)
+}
+
+func (o *object) convert(r rect, coords uint32) (rect, *dbus.Error) {
+	if coords == 0 && o.origin.Scale > 0 {
+		scale := func(v int32) int32 { return int32(float32(v) * o.origin.Scale) }
+		return rect{o.origin.X + scale(r.X), o.origin.Y + scale(r.Y), scale(r.Width), scale(r.Height)}, nil
+	}
 	// Window and parent coordinates coincide in this flat hierarchy.
 	if coords != 1 && coords != 2 {
 		return rect{}, dbus.NewError("org.freedesktop.DBus.Error.NotSupported", nil)
 	}
-	return rect{o.X, o.Y, o.Width, o.Height}, nil
+	return r, nil
 }
 
 func (b *bridge) actionName(m dbus.Message, i int32) (string, *dbus.Error) {

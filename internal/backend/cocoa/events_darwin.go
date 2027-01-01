@@ -35,6 +35,17 @@ func Deliver(in *backend.Input, e Event, zoom, height float32) {
 	// Paste completions and menu actions have no physical key transition
 	// or modifier snapshot. Keep the last native state intact.
 	switch e.Kind {
+	case Preedit, Commit:
+		if in.EditorID != nil {
+			if id, _ := in.EditorID(); id != "" && id == e.Target {
+				if e.Kind == Preedit {
+					in.Preedit(e.Text, e.Start, e.Length)
+				} else {
+					in.Text(e.Text)
+				}
+			}
+		}
+		return
 	case Paste:
 		in.PasteTo(e.Target, e.Text)
 		return

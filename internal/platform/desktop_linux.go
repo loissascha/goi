@@ -4,6 +4,7 @@ package platform
 
 import (
 	"fmt"
+	"github.com/loissascha/goi/internal/a11y"
 	"image"
 
 	"github.com/loissascha/goi/internal/backend"
@@ -154,6 +155,13 @@ func Run(o *Window) error {
 		r.visible = false
 		r.SurfaceIdle = f.Backend == "goiwayland" && f.InhibitIdle != nil
 		r.KeepAwake = false
+		if o.ReaderOrigin != nil && f.ScreenOrigin != nil {
+			origin := a11y.Origin{}
+			if x, y, ok := f.ScreenOrigin(); ok {
+				origin = a11y.Origin{X: x, Y: y + int32(f.BarHeight), Scale: zoom}
+			}
+			o.ReaderOrigin(origin)
+		}
 		closed, err := o.Draw(f.Width*f.Scale, (f.Height-f.BarHeight)*f.Scale, width, height, scale)
 		if r.Video != nil && f.InhibitIdle != nil {
 			f.InhibitIdle(r.KeepAwake)
@@ -162,6 +170,11 @@ func Run(o *Window) error {
 			r.closeVideo()
 		}
 		if err == nil && !closed {
+			if f.TextInput != nil && in.EditorID != nil {
+				id, password := in.EditorID()
+				x, y, w, h := in.TextCaret()
+				f.TextInput(id, password, in.Multiline(), [4]int{int(x * zoom), int(y*zoom) + f.BarHeight, max(1, int(w*zoom)), max(1, int(h*zoom))})
+			}
 			f.SetCursor(bar.Cursor(o.Captured(), cursor))
 			if err := o.PaintBar(f.BarHeight * f.Scale); err != nil {
 				return nil, false, err
