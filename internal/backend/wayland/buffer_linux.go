@@ -32,9 +32,24 @@ func (b *buffer) unmap() {
 	}
 }
 
+func (c *client) bindScale(display *client) {
+	if display.fractionalManager == 0 || display.viewporter == 0 {
+		return
+	}
+	c.viewport = c.id()
+	c.send(display.viewporter, 1, c.viewport, c.surface)
+	c.fractional = c.id()
+	c.send(display.fractionalManager, 1, c.fractional, c.surface)
+}
+
 func (c *client) prepare(b *buffer) error {
 	if b.busy {
 		return errors.New("Wayland buffer still in compositor use")
+	}
+	if c.frame.Scale120 != 0 {
+		// The viewport maps the full rounded buffer to logical units.
+		// Never multiply a fractional preference by the integer hint.
+		c.pendingScale = 1
 	}
 	if c.pendingScale > 0 && c.pendingScale != c.frame.Scale {
 		c.frame.Scale = c.pendingScale
@@ -44,7 +59,15 @@ func (c *client) prepare(b *buffer) error {
 	if f.Scale < 1 || f.Scale > 64 || f.Width <= 0 || f.Height <= 0 || f.Width > 32768/f.Scale || f.Height > 32768/f.Scale {
 		return errors.New("Wayland surface dimensions too large")
 	}
-	w, h := f.Width*f.Scale, f.Height*f.Scale
+	w, h := f.Pixels(f.Width), f.Pixels(f.Height)
+	if w > 32768 || h > 32768 {
+		return errors.New("Wayland scaled dimensions too large")
+	}
+	if f.Scale120 != 0 && (c.destWidth != f.Width || c.destHeight != f.Height) {
+		c.send(c.viewport, 2, f.Width, f.Height)
+		c.destWidth, c.destHeight = f.Width, f.Height
+		c.forcePresent = true
+	}
 	if b.width == w && b.height == h {
 		return nil
 	}

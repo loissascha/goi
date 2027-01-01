@@ -20,6 +20,24 @@ type Keyboard = layercfg.Keyboard
 type Margins = layercfg.Margins
 type Output = layercfg.Output
 
+// Placement positions a popup relative to its anchor. Offset is applied
+// in logical coordinates (+X right, +Y down). The compositor may flip or slide.
+type Placement = layercfg.Placement
+type Side = layercfg.Side
+type Alignment = layercfg.Alignment
+
+const (
+	Below Side = iota
+	Above
+	Left
+	Right
+)
+const (
+	Center Alignment = iota
+	Start            // left for vertical placement, top for horizontal placement
+	End
+)
+
 const (
 	Background Layer = iota
 	Bottom
@@ -53,6 +71,9 @@ var (
 // for compositor placement. Nil InputRegion accepts the whole surface;
 // a non-nil empty slice makes it click-through.
 type Options struct {
+	Placement                    Placement // Popup only. Zero means centered below.
+	NativeTooltips               bool      // Present UI.Tooltip in a click-through popup when available.
+	TooltipPlacement             Placement
 	Namespace, Output            string
 	OutputID                     uint32
 	Layer                        Layer
@@ -80,7 +101,7 @@ const (
 )
 
 func (o Options) config() layercfg.Config {
-	return layercfg.Config{Namespace: o.Namespace, Output: o.Output, OutputID: o.OutputID, Layer: o.Layer, Anchor: o.Anchor, Width: o.Width, Height: o.Height, ExclusiveZone: o.ExclusiveZone, Margins: o.Margins, Keyboard: o.Keyboard, InputRegion: slices.Clone(o.InputRegion)}
+	return layercfg.Config{Placement: o.Placement, Namespace: o.Namespace, Output: o.Output, OutputID: o.OutputID, Layer: o.Layer, Anchor: o.Anchor, Width: o.Width, Height: o.Height, ExclusiveZone: o.ExclusiveZone, Margins: o.Margins, Keyboard: o.Keyboard, InputRegion: slices.Clone(o.InputRegion)}
 }
 
 // RoundedRegion returns merged scanlines for a rounded rectangle.
@@ -206,6 +227,9 @@ type Surface struct {
 	parent         *Surface
 	anchor         image.Rectangle
 	grab           bool
+	tip            *Surface
+	tipFallback    bool
+	tipInfo        *goi.TooltipInfo
 }
 
 // Open schedules creation; validation is synchronous, native errors are
@@ -214,8 +238,8 @@ func (a *App) Open(o Options, draw func(*goi.UI)) (*Surface, error) {
 	return a.open(o, draw, nil, image.Rectangle{}, false)
 }
 
-// Popup opens an xdg_popup outside the parent's clip, below anchor when
-// possible. Request a grab only in response to a user gesture.
+// Popup opens an xdg_popup outside the parent's clip. Options.Placement
+// defaults to below the anchor. Request a grab only for a user gesture.
 func (s *Surface) Popup(anchor image.Rectangle, grab bool, o Options, draw func(*goi.UI)) (*Surface, error) {
 	if anchor.Empty() || o.Width <= 0 || o.Height <= 0 {
 		return nil, ErrInvalidOptions
@@ -223,10 +247,11 @@ func (s *Surface) Popup(anchor image.Rectangle, grab bool, o Options, draw func(
 	return s.app.open(o, draw, s, anchor, grab)
 }
 func (a *App) open(o Options, draw func(*goi.UI), parent *Surface, anchor image.Rectangle, grab bool) (*Surface, error) {
-	if draw == nil || o.config().Validate() != nil {
+	cfg := o.config()
+	if draw == nil || cfg.Validate() != nil || !o.TooltipPlacement.Valid() {
 		return nil, ErrInvalidOptions
 	}
-	o.InputRegion = slices.Clone(o.InputRegion)
+	o.InputRegion = cfg.InputRegion
 	s := &Surface{app: a, opts: o, frame: draw, parent: parent, anchor: anchor, grab: grab}
 	if !a.enqueue(s.show) {
 		return nil, ErrStopped

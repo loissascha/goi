@@ -133,6 +133,10 @@ func Run(o *Window) error {
 			zoom *= f.CoordinateScale
 		}
 		scale := float32(f.Scale) * zoom
+		if f.Scale120 != 0 {
+			scale = float32(f.Scale120) / 120 * zoom
+		}
+		barPixels := f.Pixels(f.BarHeight)
 		width, height := float32(f.Width)/zoom, float32(f.Height-f.BarHeight)/zoom
 		bar.Layout(width, float32(f.BarHeight)/zoom, !o.FixedSize, f.State.Maximized)
 		for _, e := range f.Events {
@@ -174,7 +178,7 @@ func Run(o *Window) error {
 			}
 			o.ReaderOrigin(origin)
 		}
-		closed, err := o.Draw(f.Width*f.Scale, (f.Height-f.BarHeight)*f.Scale, width, height, scale)
+		closed, err := o.Draw(f.Pixels(f.Width), f.Pixels(f.Height)-barPixels, width, height, scale)
 		if r.Video != nil && f.InhibitIdle != nil {
 			f.InhibitIdle(r.KeepAwake)
 		}
@@ -188,11 +192,11 @@ func Run(o *Window) error {
 				f.TextInput(id, password, in.Multiline(), [4]int{int(x * zoom), int(y*zoom) + f.BarHeight, max(1, int(w*zoom)), max(1, int(h*zoom))})
 			}
 			f.SetCursor(bar.Cursor(o.Captured(), cursor))
-			if err := o.PaintBar(f.BarHeight * f.Scale); err != nil {
+			if err := o.PaintBar(barPixels); err != nil {
 				return nil, false, err
 			}
 			if o.Frame.Video.Pixels != nil {
-				o.Frame.Video.Box = o.Frame.Video.Box.Add(image.Pt(0, f.BarHeight*f.Scale))
+				o.Frame.Video.Box = o.Frame.Video.Box.Add(image.Pt(0, barPixels))
 			}
 			if r.gpu != nil {
 				dirty, err := r.gpu.RenderSurface(o.Frame, &r.history)

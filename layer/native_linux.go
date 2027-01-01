@@ -46,6 +46,15 @@ func (s *Surface) show() error {
 			return nil
 		}
 		parent = s.parent.view.(*wayland.View)
+		if s.tipInfo == nil && s.parent.tip != nil {
+			tip := s.parent.tip
+			s.parent.tip = nil
+			if tip.view != nil {
+				tip.view.Close()
+			} else {
+				tip.closed = true
+			}
+		}
 	}
 	o := s.opts
 	if o.Theme != nil {
@@ -57,9 +66,17 @@ func (s *Surface) show() error {
 	}
 	ui := goi.Options{Width: o.Width, Height: o.Height, Theme: &s.theme, Font: o.Font, Renderer: o.Renderer, FixedSize: true, OnDemand: true}
 	d := s.app.display.(*wayland.Layers)
-	v, err := d.Open(o.config(), parent, s.anchor, s.grab, ui, s.frame, o.Transparent, s.finish)
+	draw := s.frame
+	if o.NativeTooltips {
+		present := s.presentTooltip
+		draw = func(u *goi.UI) { u.SetTooltipPresenter(present); s.frame(u) }
+	}
+	v, err := d.Open(o.config(), parent, s.anchor, s.grab, ui, draw, o.Transparent, s.finish)
 	if err != nil {
 		return err
+	}
+	if s.tipInfo != nil {
+		v.OptionalPopup()
 	}
 	v.OnKey = func(k string) bool {
 		if o.OnKey != nil && o.OnKey(Key(k)) {

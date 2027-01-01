@@ -34,6 +34,7 @@ type View struct {
 	parent         *View
 	popup          uint32
 	grab           bool
+	optional       bool
 	serial         uint32
 	deadline, last time.Time
 	wake           atomic.Bool
@@ -152,6 +153,7 @@ func (d *Layers) Open(o layercfg.Config, parent *View, anchor image.Rectangle, g
 	d.views = append(d.views, v)
 	c.surface = c.id()
 	c.send(d.compositor, 0, c.surface)
+	c.bindScale(d.client)
 	if parent == nil {
 		c.shell = c.id()
 		c.send(d.discovery.manager, 0, c.shell, c.surface, id, uint32(o.Layer), o.Namespace)
@@ -229,15 +231,33 @@ func (v *View) SetInputRegion(region []image.Rectangle) error {
 	return v.err
 }
 
+// xdg_positioner uses cardinal edges and corners, not a bitmask. For
+// start/end, grow toward the opposite edge along the alignment axis.
+func position(p layercfg.Placement) (anchor, gravity, adjust uint32) {
+	edges := [4][3]uint32{{2, 6, 8}, {1, 5, 7}, {3, 5, 6}, {4, 7, 8}}
+	anchor = edges[p.Side][p.Align]
+	opposite := [3]int{0, 2, 1}
+	gravity = edges[p.Side][opposite[p.Align]]
+	adjust = 11 // slide X/Y, flip Y
+	if p.Side >= 2 {
+		adjust = 7 // slide X/Y, flip X
+	}
+	return
+}
+
 func (v *View) createPopup(anchor image.Rectangle) {
 	d, p := v.owner, v.parent
 	pos := v.id()
 	v.send(d.wm, 1, pos)
 	v.send(pos, 1, v.config.Width, v.config.Height)
 	v.send(pos, 2, anchor.Min.X, anchor.Min.Y, anchor.Dx(), anchor.Dy())
-	v.send(pos, 3, 2) // bottom center
-	v.send(pos, 4, 2)
-	v.send(pos, 5, 11) // slide X/Y and flip Y
+	a, g, adjust := position(v.config.Placement)
+	v.send(pos, 3, a)
+	v.send(pos, 4, g)
+	v.send(pos, 5, adjust)
+	if off := v.config.Placement.Offset; off != (image.Point{}) {
+		v.send(pos, 6, off.X, off.Y)
+	}
 	if d.discovery.wmVersion >= 3 {
 		v.send(pos, 7)
 	} // reactive
@@ -295,6 +315,10 @@ func (v *View) Close() {
 		v.destroy(v.shell, 0)
 	} else {
 		v.destroy(v.shell, 7)
+	}
+	if v.fractional != 0 {
+		v.destroy(v.fractional, 0)
+		v.destroy(v.viewport, 0)
 	}
 	v.destroy(v.surface, 0)
 	if v.callback != 0 {
@@ -389,7 +413,7 @@ func (d *Layers) route(id, op uint32, m message) error {
 				return nil
 			}
 			return v.dispatch(id, op, m)
-		case v.callback, v.buffers[0].id, v.buffers[1].id:
+		case v.fractional, v.callback, v.buffers[0].id, v.buffers[1].id:
 			return v.dispatch(id, op, m)
 		}
 	}
@@ -535,6 +559,13 @@ func (d *Layers) syncOutputs() {
 	}
 }
 
+// OptionalPopup lets a tooltip fall back inline on compositors that expose
+// xdg-shell but never configure popups attached to a layer.
+func (v *View) OptionalPopup() {
+	v.optional = true
+	v.deadline = time.Now().Add(500 * time.Millisecond)
+}
+
 func (v *View) step(now time.Time) (time.Time, error) {
 	if v.wake.Swap(false) {
 		if v.geometry.Dispatch() {
@@ -545,6 +576,10 @@ func (v *View) step(now time.Time) (time.Time, error) {
 	}
 	if !v.configured {
 		if !now.Before(v.deadline) {
+			if v.optional {
+				v.closed = true
+				return time.Time{}, nil
+			}
 			return time.Time{}, errors.New("layer surface configure timeout")
 		}
 		return v.deadline, nil

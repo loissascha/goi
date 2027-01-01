@@ -42,6 +42,8 @@ type client struct {
 	shape                                                            Cursor
 	inside                                                           bool
 	pendingWidth, pendingHeight, pendingScale                        int
+	fractionalManager, viewporter, fractional, viewport              uint32
+	destWidth, destHeight                                            int
 	outputs                                                          map[uint32]*output
 	compositorVersion                                                uint32
 	preferred                                                        bool
@@ -239,10 +241,16 @@ func (c *client) present(b *buffer, draw drawFrame) error {
 			return err
 		}
 		c.send(c.surface, 1, b.id, 0, 0) // attach
-		// wl_surface.damage takes logical coordinates, rounded outward.
-		scale := c.frame.Scale
-		x, y := dirty.Min.X/scale, dirty.Min.Y/scale
-		c.send(c.surface, 2, x, y, (dirty.Max.X+scale-1)/scale-x, (dirty.Max.Y+scale-1)/scale-y)
+		if c.frame.Scale120 != 0 && c.compositorVersion >= 4 {
+			c.send(c.surface, 9, dirty.Min.X, dirty.Min.Y, dirty.Dx(), dirty.Dy()) // damage_buffer
+		} else if c.frame.Scale120 != 0 {
+			c.send(c.surface, 2, 0, 0, c.frame.Width, c.frame.Height)
+		} else {
+			// wl_surface.damage takes logical coordinates, rounded outward.
+			scale := c.frame.Scale
+			x, y := dirty.Min.X/scale, dirty.Min.Y/scale
+			c.send(c.surface, 2, x, y, (dirty.Max.X+scale-1)/scale-x, (dirty.Max.Y+scale-1)/scale-y)
+		}
 		b.busy = true
 	}
 	c.send(c.surface, 6) // commit
@@ -319,6 +327,7 @@ func (c *client) openTop(o Options) error {
 	c.send(c.compositor, 0, c.surface)  // create_surface
 	c.send(c.wm, 2, c.shell, c.surface) // get_xdg_surface
 	c.send(c.shell, 1, c.top)           // get_toplevel
+	c.bindScale(c)
 	c.send(c.top, 2, o.Title)
 	c.send(c.top, 3, o.AppID)
 	c.initToplevel(o)
@@ -347,6 +356,10 @@ func (c *client) bind(m message) error {
 	var target *uint32
 	version := uint32(1)
 	switch name {
+	case "wp_fractional_scale_manager_v1":
+		target = &c.fractionalManager
+	case "wp_viewporter":
+		target = &c.viewporter
 	case "zwlr_layer_shell_v1":
 		if c.discovery == nil {
 			return nil
@@ -552,6 +565,15 @@ func (c *client) dispatch(id, op uint32, m message) error {
 			c.forcePresent = true
 			c.applyConfigure()
 		}
+	case c.fractional:
+		if op != 0 || len(m) != 4 || m.word(0) == 0 || m.word(0) > 64*120 {
+			return errors.New("invalid fractional buffer scale")
+		}
+		if scale := int(m.word(0)); c.frame.Scale120 != scale {
+			c.frame.Scale120 = scale
+			c.preferred, c.forcePresent = true, true
+			c.pacer.Wake()
+		}
 	case c.surface:
 		if op <= 1 && len(m) == 4 {
 			if o := c.outputs[m.word(0)]; o != nil {
@@ -559,7 +581,7 @@ func (c *client) dispatch(id, op uint32, m message) error {
 				c.outputScale()
 			}
 		}
-		if op == 2 {
+		if op == 2 && c.frame.Scale120 == 0 {
 			if len(m) != 4 || int32(m.word(0)) <= 0 {
 				return errors.New("invalid preferred buffer scale")
 			}

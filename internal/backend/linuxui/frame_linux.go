@@ -53,6 +53,7 @@ type Frame struct {
 	Backend              string
 	DesktopParent        string
 	Width, Height, Scale int
+	Scale120             int // Wayland fractional preference, zero until advertised
 	// CoordinateScale is the number of window units per logical unit when
 	// the server uses physical coordinates (X11). Zero means one.
 	CoordinateScale float32
@@ -70,6 +71,14 @@ type Frame struct {
 	DragFiles    func([]byte) bool
 	// Events is borrowed for the duration of the draw callback only.
 	Events []Event
+}
+
+// Pixels rounds the entire extent once, including any client decoration.
+func (f Frame) Pixels(n int) int {
+	if f.Scale120 != 0 && n > 0 {
+		return max(1, (n*f.Scale120+60)/120)
+	}
+	return n * f.Scale
 }
 
 type Kind uint8

@@ -13,6 +13,31 @@ import (
 	"github.com/loissascha/goi"
 )
 
+func TestTooltipLifecycle(t *testing.T) {
+	a := NewApp()
+	s := &Surface{app: a}
+	info := goi.TooltipInfo{Text: "Files", Theme: goi.Dark(), Width: 62, Anchor: goi.Rect{X: 1, Y: 1, W: 42, H: 40}}
+	if !s.presentTooltip(info) || s.tip == nil || s.tip.grab || s.tip.opts.InputRegion == nil || len(s.tip.opts.InputRegion) != 0 {
+		t.Fatal("expected a click-through tooltip")
+	}
+	old := s.tip
+	s.presentTooltip(goi.TooltipInfo{})
+	if _, err := a.dispatch(); err != nil || s.tip != nil || s.tipFallback || old.view != nil {
+		t.Fatal("cancel before open", err)
+	}
+	s.presentTooltip(info)
+	// With the parent gone, show cannot create a popup. Do not retry
+	// every frame while the same hover remains active.
+	if _, err := a.dispatch(); err != nil || !s.tipFallback || s.presentTooltip(info) {
+		t.Fatal("inline fallback", err)
+	}
+	s.presentTooltip(goi.TooltipInfo{})
+	info.Options.MaxWidth = 20
+	if s.presentTooltip(info) || s.tipFallback {
+		t.Fatal("wrapping should stay inline")
+	}
+}
+
 // TestLiveRegions is driven only by try-layers.py on an isolated X server.
 // Both surfaces are opaque so visual alpha cannot explain a passed click.
 func TestLiveRegions(t *testing.T) {
@@ -61,6 +86,64 @@ func TestLiveRegions(t *testing.T) {
 	defer timer.Stop()
 	if err = a.Run(); err != nil || hits != "ABAB" {
 		t.Fatal(hits, err)
+	}
+}
+
+// TestFractionalWindows runs on one Sway output scaled to 1.25, including
+// an odd-sized, client-decorated toplevel and a popup with its own viewport.
+func TestFractionalWindows(t *testing.T) {
+	if os.Getenv("GOI_LAYER_FRACTIONAL") != "1" {
+		t.Skip("use scripts/check-layers.py sway")
+	}
+	for _, renderer := range []string{"software", "gles"} {
+		t.Run(renderer, func(t *testing.T) {
+			var frames int
+			o := goi.Options{Width: 371, Height: 203, Renderer: renderer, FixedSize: true, Decorations: goi.DecorationsClient}
+			err := goi.Run(o, func(u *goi.UI) {
+				u.Button("button", "Fractional scaling")
+				if u.Scale() == 1.25 {
+					frames++
+				}
+				if frames >= 3 {
+					u.Close()
+				}
+			})
+			if err != nil || frames < 3 {
+				t.Fatal(frames, err)
+			}
+			a := NewApp()
+			var parent *Surface
+			var opened bool
+			var childFrames int
+			parent, err = a.Open(Options{Layer: Top, Width: 301, Height: 73, Renderer: renderer}, func(u *goi.UI) {
+				u.Label("Parent")
+				if u.Scale() != 1.25 || opened {
+					return
+				}
+				opened = true
+				opts := Options{Width: 183, Height: 57, Renderer: renderer, Placement: Placement{Side: Right, Align: Start, Offset: image.Pt(4, 0)}}
+				if _, err := parent.Popup(image.Rect(20, 12, 120, 56), false, opts, func(p *goi.UI) {
+					p.Label("Child")
+					if p.Scale() == 1.25 && p.Width == 183 && p.Height == 57 {
+						childFrames++
+					}
+					if childFrames == 2 {
+						a.Quit()
+					}
+				}); err != nil {
+					t.Error(err)
+					a.Quit()
+				}
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			timer := time.AfterFunc(5*time.Second, a.Quit)
+			defer timer.Stop()
+			if err = a.Run(); err != nil || childFrames < 2 {
+				t.Fatal(childFrames, err)
+			}
+		})
 	}
 }
 

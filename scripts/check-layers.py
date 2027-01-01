@@ -31,18 +31,24 @@ def hotplug(env, root):
                     time.sleep(.05)
                 raise RuntimeError(f"Expected {needle} in {data}")
 
-            expect(f"{first}: 1.0x")
-            expect(f"{second}: 1.0x")
-            command("output", first, "scale", "2")
-            expect(f"{first}: 2.0x")
+            expect(f"{first}: 1.00x")
+            expect(f"{second}: 1.00x")
+            for scale in ("1.25", "1.50", "1.75", "2.00"):
+                command("output", first, "scale", scale)
+                expect(f"{first}: {scale}x")
             command("create_output")
             expect("Outputs: 3")
             third, = [o["name"] for o in json.loads(command("-t", "get_outputs"))
                       if o["name"] not in (first, second)]
-            expect(f"{third}: 1.0x")
+            expect(f"{third}: 1.00x")
             command("output", third, "unplug")
             command("output", second, "unplug")
             expect("Outputs: 1")
+            command("output", first, "scale", "1.25")
+            subprocess.run([root+"/layer.test", "-test.v", "-test.timeout=20s",
+                            "-test.run=^TestFractionalWindows$"],
+                           env=dict(env, GOI_LAYER_FRACTIONAL="1"), cwd=root,
+                           timeout=25, check=True)
             print(os.pread(log.fileno(), 8192, 0).decode())
         finally:
             p.terminate()
@@ -54,16 +60,15 @@ def check(target):
         env = dict(PATH=os.environ["PATH"], HOME=root, XDG_RUNTIME_DIR=root,
                    XDG_CONFIG_HOME=root, XDG_CACHE_HOME=root, XDG_DATA_HOME=root,
                    WLR_HEADLESS_OUTPUTS="2", WLR_RENDERER="pixman",
-                   LIBGL_ALWAYS_SOFTWARE="1", GOI_LAYER_TEST="1")
+                   LIBGL_ALWAYS_SOFTWARE="1", GOI_LAYER_TEST="1", GOI_LAYER_POPUPS="1")
         if target == "kwin":
             cmd = ["kwin_wayland", "--virtual", "--output-count", "2",
                    "--socket", "wayland-0"]
-            env["GOI_LAYER_POPUPS"] = "1"
         elif target == "sway":
             config = Path(root)/"sway.conf"
             config.write_text("xwayland disable\n")
             cmd = ["sway", "-c", str(config)]
-            env.update(WLR_BACKENDS="headless", GOI_LAYER_POPUPS="1")
+            env.update(WLR_BACKENDS="headless")
             subprocess.run(["go", "build", "-o", root+"/multi", "./examples/layer-multimonitor"],
                            env=dict(os.environ, CGO_ENABLED="0"), check=True)
         else:

@@ -56,6 +56,19 @@ func TestWorkerDispatch(t *testing.T) {
 	}
 }
 
+func TestPlacementValidation(t *testing.T) {
+	for _, p := range []Placement{{Side: 4}, {Align: 3}, {Offset: image.Pt(-32769, 0)}} {
+		o := Options{Width: 1, Height: 1, Placement: p}
+		if _, err := NewApp().Open(o, func(*goi.UI) {}); !errors.Is(err, ErrInvalidOptions) {
+			t.Fatal(p, err)
+		}
+		o.Placement, o.TooltipPlacement = Placement{}, p
+		if _, err := NewApp().Open(o, func(*goi.UI) {}); !errors.Is(err, ErrInvalidOptions) {
+			t.Fatal(p, err)
+		}
+	}
+}
+
 func TestNoFallback(t *testing.T) {
 	t.Setenv("WAYLAND_DISPLAY", t.TempDir()+"/missing")
 	t.Setenv("DISPLAY", ":99999")

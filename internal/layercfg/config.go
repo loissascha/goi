@@ -21,6 +21,13 @@ var (
 type Layer uint32
 type Anchor uint32
 type Keyboard uint32
+type Side uint8
+type Alignment uint8
+type Placement struct {
+	Side   Side
+	Align  Alignment
+	Offset image.Point
+}
 type Margins struct{ Top, Right, Bottom, Left int }
 
 // Output describes a single connection's live global. Missing fields are zero.
@@ -34,6 +41,7 @@ type Output struct {
 }
 
 type Config struct {
+	Placement                    Placement
 	Namespace, Output            string
 	OutputID                     uint32
 	Layer                        Layer
@@ -44,7 +52,14 @@ type Config struct {
 	InputRegion                  []image.Rectangle
 }
 
+func (p Placement) Valid() bool {
+	return p.Side <= 3 && p.Align <= 2 && p.Offset.X >= -32768 && p.Offset.X <= 32768 && p.Offset.Y >= -32768 && p.Offset.Y <= 32768
+}
+
 func (o Config) Validate() error {
+	if !o.Placement.Valid() {
+		return Invalid
+	}
 	if o.Layer > 3 || o.Anchor > 15 || o.Keyboard > 2 || o.Width < 0 || o.Height < 0 || o.Width > 32768 || o.Height > 32768 ||
 		o.Width == 0 && o.Anchor&12 != 12 || o.Height == 0 && o.Anchor&3 != 3 ||
 		o.OutputID != 0 && o.Output != "" || len(o.Namespace) > 1024 || !utf8.ValidString(o.Namespace) || strings.ContainsRune(o.Namespace, 0) || len(o.InputRegion) > 512 {

@@ -66,6 +66,82 @@ func TestMissingLayerProtocol(t *testing.T) {
 	}
 }
 
+func TestPopupPlacement(t *testing.T) {
+	for side, expected := range [4][3][2]uint32{
+		{{2, 2}, {6, 8}, {8, 6}}, {{1, 1}, {5, 7}, {7, 5}},
+		{{3, 3}, {5, 6}, {6, 5}}, {{4, 4}, {7, 8}, {8, 7}},
+	} {
+		for align, want := range expected {
+			a, g, adjust := position(layercfg.Placement{Side: layercfg.Side(side), Align: layercfg.Alignment(align)})
+			if [2]uint32{a, g} != want || side < 2 && adjust != 11 || side >= 2 && adjust != 7 {
+				t.Fatal(side, align, a, g, adjust)
+			}
+		}
+	}
+	v := View{client: &client{}}
+	v.OptionalPopup()
+	if _, err := v.step(v.deadline); err != nil || !v.closed {
+		t.Fatal("tooltip configure timeout", err)
+	}
+}
+
+func TestFractionalScale(t *testing.T) {
+	c, wire := pair(t)
+	c.surface, c.compositorVersion, c.fractionalManager = 6, 6, 7
+	c.bindScale(c)
+	if c.fractional != 0 {
+		t.Fatal("missing viewporter")
+	}
+	c.viewporter = 8
+	c.bindScale(c)
+	c.frame = Frame{Width: 101, Height: 43, Scale: 2}
+	d := Layers{client: &client{wire: c.wire}, views: []*View{{client: c}}}
+	for _, m := range []message{nil, words(0), words(7681)} {
+		if d.route(c.fractional, 0, m) == nil {
+			t.Fatal("invalid scale", m)
+		}
+	}
+	if err := d.route(c.fractional, 0, words(150)); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.route(c.surface, 2, words(2)); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.present(&c.buffers[0], func(f Frame) (*image.RGBA, bool, error) {
+		if f.Scale != 1 || f.Scale120 != 150 || f.Pixels(101) != 126 || f.Pixels(43) != 54 || f.Pixels(2) != 3 {
+			t.Fatal(f)
+		}
+		return image.NewRGBA(image.Rect(0, 0, 126, 54)), false, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var viewport, damage, reset bool
+	for {
+		id, op, m, err := wire.receive()
+		if err == unix.EAGAIN {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch {
+		case id == c.viewport && op == 2:
+			viewport = m.word(0) == 101 && m.word(1) == 43
+		case id == c.surface && op == 8:
+			reset = m.word(0) == 1
+		case id == c.surface && op == 9:
+			damage = m.word(2) == 126 && m.word(3) == 54
+		}
+	}
+	if !viewport || !damage || !reset {
+		t.Fatal(viewport, damage, reset)
+	}
+	c.frame.Width = 32768
+	if err := c.prepare(&c.buffers[1]); err == nil {
+		t.Fatal("oversized buffer")
+	}
+}
+
 func TestLayerInputAndRemoval(t *testing.T) {
 	c, _ := pair(t)
 	c.keyboard, c.seat, c.capabilities = 6, 7, hasPointer|hasKeyboard

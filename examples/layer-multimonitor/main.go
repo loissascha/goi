@@ -36,10 +36,10 @@ func main() {
 				info := current[id]
 				if lastScale != u.Scale() {
 					lastScale = u.Scale()
-					fmt.Printf("%s: %.1fx\n", info.Name, lastScale)
+					fmt.Printf("%s: %.2fx\n", info.Name, lastScale)
 				}
 				row := u.Split(goi.Flex(1), goi.Fixed(140), goi.Fixed(120))
-				row[0].Label(fmt.Sprintf("%s (#%d) • %dx%d logical • %.1fx", info.Name, id, info.Width, info.Height, u.Scale()))
+				row[0].Label(fmt.Sprintf("%s (#%d) • %dx%d logical • %.2fx", info.Name, id, info.Width, info.Height, u.Scale()))
 				if row[1].Button("count", fmt.Sprintf("Clicks: %d", n)) {
 					n++
 				}
