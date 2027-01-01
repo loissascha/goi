@@ -6,16 +6,18 @@ Goi is an immediate-mode GUI library for Go desktop applications with experiment
 
 **We recommend the [Goi CLI](docs/cli.md) for new projects.** It creates a Go module with a working app, an icon and a `goi.toml` file, then helps you run, test and package it.
 
-Install [Go 1.27.4 or newer](https://go.dev/dl/). From the root of this checkout, run:
+Install [Go 1.27.4 or newer](https://go.dev/dl/), then run these commands wherever you want to create your project. No repository clone is needed.
 
 ```sh
-go install ./cmd/goi
-goi new --local . ../counter
-cd ../counter
+go install github.com/loissascha/goi/cmd/goi@latest
+goi new counter
+cd counter
 goi run
 ```
 
-Click **Add one** and **Reset**, then close the window. `--local .` connects the new project to this checkout. If your shell can't find `goi`, add Go's install directory (`go env GOBIN`, or `bin` under `go env GOPATH` if empty) to `PATH`.
+Click **Add one** and **Reset**, then close the window.
+
+If `@latest` resolves to a release older than v1.15.0, use `go install github.com/loissascha/goi/cmd/goi@v1.15.0`. If your shell can't find `goi`, add Go's install directory (`go env GOBIN`, or `bin` under `go env GOPATH` if empty) to `PATH`.
 
 | From your project directory | Run |
 |---|---|

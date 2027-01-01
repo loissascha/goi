@@ -2,17 +2,14 @@
 
 [Release checks](release-checks.md) · [Manifest example](../examples/starterchecklist/goi.toml) · [Manual packaging](shipping.md)
 
-## Try it from a checkout
+## Install the CLI and create an app
 
-Use Go 1.27.4 or newer. These Linux shell commands keep the new app outside the repository:
+With [Go 1.27.4 or newer](https://go.dev/dl/), install the CLI directly from the module. The first release with `cmd/goi` is v1.15.0. If your proxy still returns an older version, replace `@latest` with `@v1.15.0`.
 
 ```sh
-root=$PWD
-work=$(mktemp -d)
-go build -o "$work/goi" ./cmd/goi
-export PATH="$work:$PATH"
-goi new --local "$root" --name "Goi Notes" --id org.example.GoiNotes "$work/notes"
-cd "$work/notes"
+go install github.com/loissascha/goi/cmd/goi@latest
+goi new --name "Goi Notes" --id org.example.GoiNotes notes
+cd notes
 goi doctor linux --check
 goi test
 goi run -- -smoke
@@ -24,9 +21,20 @@ goi serve web --format pwa -- -routes /notes/
 
 Click **Add one** and **Reset**, then close the desktop window. Open `http://127.0.0.1:8080/notes/` for the web version. Stop the server with Ctrl+C. Outputs are under `dist/`. Keep the generated `go.mod`, `go.sum`, icon and source. Replace the sample module path, ID, homepage, artwork, publisher and licensing before release. Match `Options.AppID` to the installed ID. Changing CLI metadata never rewrites application code.
 
-`goi new` requires a new directory. Without `--local` it uses the CLI's release tag or `@latest` for development builds. A local checkout adds a machine-specific `replace`; remove it and pin a published Goi version before sharing. After a release containing `cmd/goi`, install with `go install github.com/loissascha/goi/cmd/goi@<tag>` using the actual tag. Older releases lack the unified command.
+`goi new` requires a new directory. It uses the CLI's release tag or `@latest` for development builds.
 
 `goi version`, `goi playground` and `goi theme` work outside a project. `goi test -- -race` runs `go test -race ./...`. `goi build [target]` creates a standalone desktop executable (Windows GUI subsystem); universal macOS, web and mobile use their native builders. `goi doctor [target]` reports tools and optional components; `--check` compiles into a temporary directory, including a debug APK or simulator app for mobile. A missing optional tool only blocks its own feature. Linker or pkg-config results cannot confirm a sandbox, device, codec or driver will work.
+
+## For contributors: test a local checkout
+
+From the repository root, build a separate CLI and point the starter at your working tree:
+
+```sh
+go build -o ./dist/goi ./cmd/goi
+./dist/goi new --local . ../counter
+```
+
+`--local` adds a machine-specific `replace` to the new project's `go.mod`. Remove it and pin a published Goi version before sharing.
 
 ## Configuration
 
