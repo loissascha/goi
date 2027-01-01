@@ -19,9 +19,9 @@ serving that window. In a combined Linux build this is `goiwayland` or
 | None on iOS | `goiios` | [iOS](ios.md) with software by default or Metal. |
 | None on Windows, or `-tags goiwin32` | `goiwin32` | [Win32](win32.md) with software/GDI by default or Direct3D 11. |
 | None on macOS, or `-tags goicocoa` | `goicocoa` | Cocoa with software rendering or opt-in Metal. |
-| `-tags goiwayland` | `goiwayland` | Wayland only. |
+| `-tags goiwayland` | `goiwayland` | Wayland only, including optional [desktop surfaces](layer-shell.md). |
 | `-tags goix11` | `goix11` | [X11 only](x11.md), including XWayland. |
-| None on Linux, or `-tags goiwayland,goix11` | `goilinux` | Prefer Wayland with [X11 fallback](x11.md). |
+| None on Linux, or `-tags goiwayland,goix11` | `goilinux` | Prefer Wayland with [X11 fallback](x11.md) for ordinary windows. Explicit `layer` requests require native Wayland. |
 | `-tags sdl3` | `sdl3` | Alternative window and rendering implementation requiring SDL 3.4. |
 
 Run these commands in your application module. Replace `.` with your main package if it lives elsewhere.

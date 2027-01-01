@@ -313,6 +313,7 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	c := t.Background
 	u.check(r.SetDrawColor(c.R, c.G, c.B, c.A))
 	u.check(r.Clear())
+	s.clearSurface(r)
 	s.frame(&u)
 	u.finishColumns()
 	if u.dockPreview != nil {

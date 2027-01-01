@@ -108,8 +108,14 @@ func Run(o *Window) error {
 		}
 		return linuxCursor(o.Cursor())
 	}
-	err = runLinux(opts, func(f linuxui.Frame) (*image.RGBA, bool, error) {
-		if driver.Title == nil {
+	run := linuxui.Host(runLinux)
+	if o.App != nil && o.App.Surface != nil {
+		run = o.App.Surface.(linuxui.Host)
+	}
+	err = run(opts, func(f linuxui.Frame) (*image.RGBA, bool, error) {
+		if f.Window == nil {
+			driver = backend.Driver{Backend: f.Backend}
+		} else if driver.Title == nil {
 			driver = backend.Driver{Backend: f.Backend, Title: f.Window.SetTitle, Minimize: f.Window.Minimize, Maximize: f.Window.Maximize, Restore: f.Window.Restore, Fullscreen: f.Window.SetFullscreen}
 		}
 		driver.DragFiles = f.DragFiles

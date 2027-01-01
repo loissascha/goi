@@ -13,6 +13,28 @@ import (
 	"github.com/loissascha/goi/internal/render"
 )
 
+func TestLayerAlpha(t *testing.T) {
+	d := openTestGPU(t)
+	defer d.Close()
+	var enc render.Encoder
+	var h render.History
+	enc.ResetAtlas()
+	enc.Begin(8, 4, 1)
+	enc.Clear()
+	enc.ClearVideo(enc.Frame.Bounds)
+	enc.SetDrawColor(255, 0, 0, 128)
+	enc.RenderFillRect(&render.Rect{X: 1, Y: 1, W: 4, H: 2})
+	if _, err := d.Render(&enc.Frame, &h); err != nil {
+		t.Fatal(err)
+	}
+	if got := enc.Frame.Pixels.RGBAAt(0, 0); got != (color.RGBA{}) {
+		t.Fatal(got)
+	}
+	if got := enc.Frame.Pixels.RGBAAt(2, 1); got != (color.RGBA{R: 128, A: 128}) {
+		t.Fatal(got)
+	}
+}
+
 func TestPresentationReadback(t *testing.T) {
 	d := openTestGPU(t)
 	var enc render.Encoder

@@ -4,6 +4,7 @@
 package platform
 
 type App struct {
+	Surface any
 	Group   *Group
 	Name    string
 	Tray    bool

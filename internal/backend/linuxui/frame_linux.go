@@ -20,6 +20,12 @@ type Toplevel interface {
 	SetFullscreen(bool) error
 }
 
+// Host lends the existing synchronous platform renderer to a surface owner.
+type Host func(Options, func(Frame) (*image.RGBA, bool, error)) error
+
+// RunUI is installed by Goi to avoid importing the widget package here.
+var RunUI func(Host, any, any, bool) error
+
 type Options struct {
 	Suspend func(bool)
 	// With a retained GPU surface, read only the pixels needed by the

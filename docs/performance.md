@@ -1,5 +1,22 @@
 # Measuring idle and active work
 
+## Wayland desktop surfaces
+
+2027-01-01, Ryzen 7 9800X3D, Linux amd64, Go 1.27.5, 16 logical CPUs.
+`go test ./internal/backend/wayland -run '^$' -bench CopyPixels -benchmem -benchtime=200ms -count=2`
+before the surface changes and again with `./layer` and
+`-bench 'CopyPixels|LayerIdle|CoalescedRedraw'`. Warm 1080p ARGB/ABGR:
+889–907/106–107 µs before, 893–895/107–110 µs after. 2160p:
+3554–3573/429–480 µs before, 3578–3583/420–430 µs after. No allocations,
+no consistent change across formats. New simulated idle scheduling scans
+for 1/3/6/12 surfaces took 41/122/244/488–489 ns, zero allocations.
+Already queued redraw requests cost 4.2 ns, zero allocations. These
+operations have no prior baseline. The display sleeps in ppoll between
+events; the scan measures work per wake, not CPU use per second.
+Two shm buffers per view at most, each capped at 2^26 pixels plus capacity
+rounding. Each visible view has its own text cache, renderer and optional
+EGL context. Hide releases them and makes Show a cold open.
+
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
 ## CLI and packaging

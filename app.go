@@ -43,6 +43,8 @@ type windowRequest struct {
 // App owns at most one open window and an optional tray across window closes.
 // Construct with NewApp. Call Run once on the main goroutine.
 type App struct {
+	surface                  any
+	transparent              bool
 	group                    *WindowGroup
 	options                  AppOptions
 	ctx                      context.Context
@@ -269,7 +271,7 @@ func (a *App) platformApp() *platform.App {
 	if a == nil {
 		return nil
 	}
-	p := &platform.App{Name: a.options.Name, Tray: a.tray != nil, Wake: a.wake, SetWake: a.setWake, Quit: a.Quit,
+	p := &platform.App{Surface: a.surface, Name: a.options.Name, Tray: a.tray != nil, Wake: a.wake, SetWake: a.setWake, Quit: a.Quit,
 		HasWake: func() bool { a.mu.Lock(); defer a.mu.Unlock(); return a.wakeWindow != nil },
 	}
 	if a.group != nil && Backend == "goicocoa" {

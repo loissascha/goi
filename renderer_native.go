@@ -111,6 +111,9 @@ func run(o Options, s *windowState) error {
 		FrameInterval: o.FrameInterval, IdleInterval: o.IdleInterval, OnDrop: o.OnDrop,
 		Graphics: &r.renderBackend, Frame: &r.commands.Frame,
 		Draw: func(w, h int, width, height, scale float32) (bool, error) {
+			if s.app != nil && s.app.surface != nil && o.Theme != nil {
+				s.theme = *o.Theme
+			}
 			s.beginFrame(r, w, h, scale)
 			closed, _, err := s.draw(r, width, height, scale)
 			r.surfaces.Finish(false, s.modalID != "" || s.popup != nil || s.panel != nil)
@@ -217,6 +220,12 @@ func (r *Renderer) SetDrawColor(red, green, blue, alpha uint8) error {
 }
 
 func (r *Renderer) Clear() error { return r.commands.Clear() }
+
+func (s *windowState) clearSurface(r *Renderer) {
+	if s.app != nil && s.app.transparent {
+		r.commands.ClearVideo(r.commands.Frame.Bounds)
+	}
+}
 
 func (r *Renderer) RenderFillRect(b *Rect) error { return r.commands.RenderFillRect((*render.Rect)(b)) }
 

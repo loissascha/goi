@@ -5,9 +5,10 @@ package wayland
 import (
 	"cmp"
 	"fmt"
-	"github.com/loissascha/goi/internal/layercfg"
 	"io"
 	"slices"
+
+	"github.com/loissascha/goi/internal/layercfg"
 )
 
 type discovery struct {
@@ -66,7 +67,7 @@ func (c *client) outputMetadata(o *output, op uint32, m message, xdg bool) error
 		if len(m) != 32+((len(makeName)+4)&^3)+((len(model)+4)&^3) {
 			return io.ErrUnexpectedEOF
 		}
-		p.WidthMM, p.HeightMM, p.Make, p.Model, p.Transform = n(2), n(3), makeName, model, n(len(m)/4-1)
+		p.WidthMM, p.HeightMM, p.Make, p.Model, p.Transform = max(0, n(2)), max(0, n(3)), makeName, model, n(len(m)/4-1)
 	case !xdg && op == 1:
 		if len(m) != 16 {
 			return io.ErrUnexpectedEOF

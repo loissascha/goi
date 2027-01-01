@@ -72,6 +72,8 @@ func Vulkan(r *Renderer) (VulkanContext, bool) {
 	return VulkanContext(ctx), ok
 }
 
+func (*windowState) clearSurface(*Renderer) {}
+
 func run(o Options, s *windowState) error {
 	var setWake func(func())
 	if o.OnDemand {
