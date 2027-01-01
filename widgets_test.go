@@ -158,6 +158,39 @@ func TestIconWidgets(t *testing.T) {
 	}
 }
 
+func TestBadgeBounds(t *testing.T) {
+	hits := 0
+	s, draw := widgetFrames(t, func(u *UI) {
+		if u.Button("mail", "Mail") {
+			hits++
+		}
+		if b, ok := u.WidgetBounds("mail"); !ok || b.W <= 0 || b.H != u.Theme.Height {
+			t.Fatal(b, ok)
+		}
+		if _, ok := u.WidgetBounds("other"); ok {
+			t.Fatal("future widget")
+		}
+		u.Badge("mail", "3")
+		u.Button("other", "Next")
+		u.Badge("other", "")
+	})
+	b := s.targets[0].box
+	s.button(b.X+b.W-9, b.Y+9, true)
+	s.button(b.X+b.W-9, b.Y+9, false)
+	draw()
+	if hits != 1 || len(s.targets) != 2 {
+		t.Fatal(hits, len(s.targets))
+	}
+}
+
+func BenchmarkBadgedButton(b *testing.B) {
+	_, draw := widgetFrames(b, func(u *UI) { u.Button("mail", "Inbox"); u.Badge("mail", "9") })
+	draw()
+	for b.Loop() {
+		draw()
+	}
+}
+
 func TestTabsFocusAndTooltip(t *testing.T) {
 	page := 0
 	s, draw := widgetFrames(t, func(u *UI) {

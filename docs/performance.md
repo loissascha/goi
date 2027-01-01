@@ -17,6 +17,13 @@ Two shm buffers per view at most, each capped at 2^26 pixels plus capacity
 rounding. Each visible view has its own text cache, renderer and optional
 EGL context. Hide releases them and makes Show a cold open.
 
+`go test . -run '^TestBadgeBounds$' -bench 'Benchmark(BuildFrame|BadgedButton)$' -benchmem -benchtime=200ms -count=2`:
+warm headless command construction before/after adding badge support
+15.22–15.27/15.32–15.33 µs for 20 buttons, 31.92–33.08/31.73–31.84 µs
+for 200. One badged button 1.59–1.60 µs (new); all 1216 B, 2 allocations
+per frame. No material regression. Look up bounds immediately after the
+target; lookup searches backward through the current frame's targets.
+
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
 ## CLI and packaging

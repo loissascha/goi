@@ -11,6 +11,22 @@ owner waits during presentation; workers never concurrently touch the wire.
 - [x] Optional public API, unsupported builds and runtime changes (`TestNoFallback`, `TestLayerConfigureAndUpdate`)
 - [x] Transparent rendering (`TestLayerAlpha`, `TestVideoUnderlayDamage`), regions, simulated keyboard routing and KWin native popups
 - [x] Linux global theme observation (`TestWatchGlobal`); see [style](style.md)
-- [ ] Widget and application icon review
+- [x] `WidgetBounds`, `Badge` (`TestBadgeBounds`), existing widget and application icon review
 - [ ] Examples, isolation tests, performance and integration handoff
 - [ ] Human verification on nested desktops and mixed-DPI hardware
+
+## Widget choices
+
+Use `IconButton` with an empty label, `ButtonStyle.IconSize`, `Describe`
+and `Tooltip`. `PrimaryButton` and `GhostButton` distinguish the selected
+item. `Badge(id, "3")` and `Badge(id, "")` add counts and dots without
+another input target. Call `WidgetBounds` immediately after a button for
+its visible anchor. Use `Columns`, `Panel`, `Toggle`, `Slider`, `Focus`,
+`TextField` and [collections](widgets/collections.md) for compact layouts,
+search, scrolling grids and drag-to-reorder.
+
+Reuse [icons](widgets/icons.md): `icons.System().Application(id, size)` or
+`Set.Resolve(icons.Request{App:id, Size:24, Scale:scale})`. Resolve outside
+draw, reuse the set across outputs, and reload on theme changes. The
+existing freedesktop resolver handles search paths, inheritance, PNG/SVG,
+fallbacks and positive/negative caching. Keep requested sizes bounded.
