@@ -49,7 +49,17 @@ icons = "system"
 icons_dark = "lucide"
 ```
 
-`theme.Global()` uses `goi.PrefersDark()` when either override is set. The matching override wins. If omitted, `theme` supplies the fallback, so `theme = "Paper"` plus `theme_dark = "Harbor"` also works. A mode with neither a matching override nor a fallback uses Goi's built-in appearance. Only the selected file is loaded. A fixed `theme` alone skips the OS lookup. Open windows keep their theme until restart.
+`theme.Global()` uses `goi.PrefersDark()` when either override is set. The matching override wins. If omitted, `theme` supplies the fallback, so `theme = "Paper"` plus `theme_dark = "Harbor"` also works. A mode with neither a matching override nor a fallback uses Goi's built-in appearance. Only the selected file is loaded. A fixed `theme` alone skips the OS lookup. Open windows retain their theme by default.
+
+On Linux desktop, `stop, err := theme.WatchGlobal(changed)` opts into an
+initial `Global()` result and debounced directory and portal color-scheme
+updates. The config root must exist; Goi subdirectories may appear later.
+The callback `func(*goi.Theme, error)` runs on a worker. Keep the last
+working theme on parse errors. Nil with no error means use system defaults.
+Publish the snapshot before waking an ordinary window with `goi.Waker`
+and use `ui.WithTheme` for its contents, or call `surface.SetTheme` for a
+[desktop surface](layer-shell.md). Call `stop()` on shutdown. Other
+platforms return `errors.ErrUnsupported`. No watcher starts by default.
 
 The directory is `os.UserConfigDir()/goi`, normally `~/.config/goi` on Linux, respecting `XDG_CONFIG_HOME`. Names exclude the `.toml` extension and cannot contain path separators. Each application owns its settings, layout and behavior.
 
