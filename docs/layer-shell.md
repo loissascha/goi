@@ -142,7 +142,8 @@ owner waits during presentation; workers never concurrently touch the wire.
 - [x] Linux global theme observation (`TestWatchGlobal`); see [style](style.md)
 - [x] `WidgetBounds`, `Badge` (`TestBadgeBounds`), existing widget and application icon review
 - [x] [Examples and isolation tests](layer-shell-testing.md), [performance](performance.md#wayland-desktop-surfaces) and [handoff](goi-wm-handoff.md)
-- [ ] Human verification on nested desktops and mixed-DPI hardware
+- [x] Human verification of all five examples on nested Goi WM and Sway
+- [ ] Physical mixed-DPI hardware, GPU and long-session verification
 
 ## Widget choices
 

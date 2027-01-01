@@ -57,15 +57,23 @@ variables unset when running the normal test suite.
 
 ## Manual walkthrough
 
+2027-01-01: all five software examples passed interactive checks. Nested
+Goi WM passed panel badge/reset/clock, dock selection and rendering, and
+independent counters on WL-1 and WL-2 (both 1×). Nested KWin disconnected
+at launcher startup on this host. Nested Sway passed immediate launcher
+filtering and selection (`Selected: Editor`), popup positioning, slider,
+toggle, Tab, state retention and Done/Escape/outside dismissal.
+
 From a Wayland terminal:
 
 ```sh
 python3 scripts/try-layers.py --wm /path/to/goi-wm/bin/goi-wm panel dock multimonitor
-python3 scripts/try-layers.py launcher popover
-python3 scripts/try-layers.py --renderer gles dock launcher popover
+python3 scripts/try-layers.py --sway launcher popover
+python3 scripts/try-layers.py --sway --renderer gles dock launcher popover
 ```
 
-The second and third commands use a nested KWin. Close each example to
+The second and third commands require Sway on PATH. Omit `--sway` to
+try nested KWin. Use each example's own close control to
 advance. Ctrl+C in the terminal leaves the test. Interact only inside
 the nested display. Use these checks in order:
 

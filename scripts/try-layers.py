@@ -1,4 +1,4 @@
-"""Try Goi desktop surfaces inside a disposable nested KWin.
+"""Try Goi desktop surfaces inside nested KWin, Sway or Goi WM.
 
 Run from the repository root. --check drives Sway in a newly started Xvfb.
 Interactive mode connects the nested compositor to the parent via an
@@ -130,9 +130,12 @@ def main():
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--renderer", choices=["software", "gles"], default="software")
     parser.add_argument("--wm", help="absolute path to Goi WM for manual testing")
+    parser.add_argument("--sway", action="store_true", help="use nested Sway for manual testing")
     parser.add_argument("examples", nargs="*")
     args = parser.parse_args()
     names = args.examples or examples
+    if args.sway and (args.check or args.wm):
+        parser.error("--sway is a standalone manual mode")
     if not set(names) <= set(examples) or (args.check and args.wm):
         parser.error("Choose panel, dock, multimonitor, launcher or popover. --check requires Sway.")
     with tempfile.TemporaryDirectory() as root, contextlib.ExitStack() as stack:
@@ -167,6 +170,12 @@ def main():
             if "multimonitor" in names:
                 flags += ["--output-count", "2"]
         host = env.copy()
+        if args.sway:
+            config = Path(root)/"sway.conf"
+            config.write_text("xwayland disable\n")
+            flags = ["sway", "-c", str(config)]
+            host.update(WAYLAND_DISPLAY=str(parent), WLR_BACKENDS="wayland",
+                        WLR_RENDERER="pixman", WLR_WL_OUTPUTS="2" if "multimonitor" in names else "1")
         if args.wm:
             flags = [str(Path(args.wm).resolve()), "-backend", "wayland", "-no-shell", "-no-xwayland"]
             host.update(WAYLAND_DISPLAY=str(parent), WLR_WL_OUTPUTS="2" if "multimonitor" in names else "1")
