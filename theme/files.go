@@ -2,7 +2,6 @@ package theme
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,15 +9,12 @@ import (
 	"sync"
 
 	"github.com/loissascha/goi"
+	"github.com/loissascha/goi/internal/appearance"
 )
 
 // Dir returns the per-user Goi directory without creating it.
 func Dir() (string, error) {
-	root, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(root, "goi"), nil
+	return appearance.Dir()
 }
 
 // Path returns the shared TOML path for a theme name, excluding extensions.
@@ -56,7 +52,7 @@ func Global() (*goi.Theme, error) {
 }
 
 func global(prefersDark func() bool) (*goi.Theme, error) {
-	c, err := appearance()
+	c, err := appearance.Read()
 	if err != nil {
 		return nil, err
 	}
@@ -75,15 +71,6 @@ func global(prefersDark func() bool) (*goi.Theme, error) {
 	return &t, nil
 }
 
-type preferences struct {
-	Theme      string `toml:"theme"`
-	Light      string `toml:"theme_light"`
-	Dark       string `toml:"theme_dark"`
-	Icons      string `toml:"icons"`
-	IconsLight string `toml:"icons_light"`
-	IconsDark  string `toml:"icons_dark"`
-}
-
 func selectName(base, light, dark string, prefersDark func() bool) string {
 	if light == "" && dark == "" {
 		return base
@@ -100,7 +87,7 @@ func IconTheme() (string, error) {
 }
 
 func iconTheme(prefersDark func() bool) (string, error) {
-	c, err := appearance()
+	c, err := appearance.Read()
 	if err != nil {
 		return "", err
 	}
@@ -130,25 +117,15 @@ func iconTheme(prefersDark func() bool) (string, error) {
 	return d.Icons, nil
 }
 
-func appearance() (*preferences, error) {
-	dir, err := Dir()
-	if err != nil {
-		return nil, err
+// WindowButtons returns the global title bar layout in visual order. A
+// missing or automatic preference follows the desktop and platform defaults.
+func WindowButtons() (left, right []goi.WindowButton, err error) {
+	layout, err := appearance.WindowButtons()
+	for _, button := range layout.Left {
+		left = append(left, goi.WindowButton(button))
 	}
-	path := filepath.Join(dir, "appearance.toml")
-	data, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return &preferences{}, nil
+	for _, button := range layout.Right {
+		right = append(right, goi.WindowButton(button))
 	}
-	if err != nil {
-		return nil, err
-	}
-	var config preferences
-	if err := decode(data, &config); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-	if config == (preferences{}) {
-		return nil, fmt.Errorf("%s: expected a theme or icon preference", path)
-	}
-	return &config, nil
+	return left, right, err
 }

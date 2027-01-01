@@ -53,6 +53,8 @@ type ButtonContext struct {
 }
 
 // DefaultTitleBar returns an independent style matching the widget theme.
+// It uses a fixed right-hand layout. Leave Options.TitleBar nil to follow
+// the user's window_buttons preference automatically.
 func DefaultTitleBar(t Theme) TitleBarStyle {
 	return TitleBarStyle{
 		Height: 40, Padding: 8, ResizeMargin: 5,

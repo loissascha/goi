@@ -3,12 +3,12 @@
 package theme
 
 import (
-	"bytes"
 	"fmt"
 	"math"
 	"strings"
 
 	"github.com/loissascha/goi"
+	"github.com/loissascha/goi/internal/appearance"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -30,20 +30,8 @@ type Document struct {
 // and region overrides before use.
 func Decode(data []byte) (Document, error) {
 	var d Document
-	err := decode(data, &d)
+	err := appearance.Decode(data, &d)
 	return d, err
-}
-
-func decode(data []byte, dst any) error {
-	err := toml.NewDecoder(bytes.NewReader(data)).DisallowUnknownFields().Decode(dst)
-	switch e := err.(type) {
-	case *toml.StrictMissingError:
-		return fmt.Errorf("%s", e.String())
-	case *toml.DecodeError:
-		line, col := e.Position()
-		return fmt.Errorf("line %d, column %d: %w", line, col, err)
-	}
-	return err
 }
 
 // Marshal encodes the editable document as TOML.

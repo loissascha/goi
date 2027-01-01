@@ -6,15 +6,17 @@ package titlebar
 import (
 	"fmt"
 	"math"
+
+	"github.com/loissascha/goi/internal/appearance"
 )
 
 type Rect struct{ X, Y, W, H float32 }
-type Button uint8
+type Button = appearance.Button
 
 const (
-	MinimizeButton Button = iota + 1
-	MaximizeButton
-	CloseButton
+	MinimizeButton = appearance.Minimize
+	MaximizeButton = appearance.Maximize
+	CloseButton    = appearance.Close
 )
 
 type Control struct {
@@ -30,6 +32,7 @@ type Style struct {
 
 type Bar struct {
 	titleBarInput
+	updateButtons        func()
 	style                Style
 	Bounds, Content      Rect
 	Buttons              [3]Control
@@ -80,6 +83,9 @@ func (b *Bar) Layout(width, height float32, resizable, maximized bool) {
 	if height <= 0 {
 		b.Pressed, b.titleBarInput = 0, titleBarInput{}
 		return
+	}
+	if b.updateButtons != nil {
+		b.updateButtons()
 	}
 	s := b.style
 	left := 0

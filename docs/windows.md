@@ -37,6 +37,44 @@ CGO_ENABLED=0 go run ./examples/window -standard
 CGO_ENABLED=0 go run ./examples/window -auto
 ```
 
+### Window button placement
+
+Leave `Options.TitleBar` nil for Goi-drawn controls to follow the user's
+`appearance.toml` (on Linux, `$XDG_CONFIG_HOME/goi/appearance.toml` or
+`~/.config/goi/appearance.toml`). No theme selection or import is required.
+
+```toml
+window_buttons = "left"
+```
+
+| Value | Layout in left-to-right order |
+|---|---|
+| `"auto"` or omitted | Desktop preference, then left on macOS and right elsewhere |
+| `"left"` | Close, Minimize, Maximize on the left |
+| `"right"` | Minimize, Maximize, Close on the right |
+| `"close:minimize,maximize"` | Close on the left; Minimize and Maximize on the right |
+
+Custom layouts separate the two sides with `:`. List each button at most
+once and include at least one. `"close:"` shows only Close. Fixed-size
+windows skip Maximize. Desktop-specific menu buttons and spacers are ignored
+when detecting the layout.
+
+On Linux, automatic detection uses KWin's `kwinrc`, GNOME-family, Cinnamon
+or MATE `gsettings`, or Xfce's `xfconf-query` according to the active desktop.
+GTK 4 and 3 `settings.ini` provide a fallback on desktops without a resolved
+layout. When the config root exists and watches are available, open Linux
+client bars reload changes to `appearance.toml` and `kwinrc`. An invalid edit
+keeps the previous layout; invalid startup settings use the platform default.
+Reopen the window for other desktop changes or on Windows and macOS.
+
+To try this, run `go run ./examples/window -standard`. An explicit
+`Options.TitleBar` always wins, including a style from `DefaultTitleBar`.
+For a custom style that takes a snapshot of the preference, assign the
+two slices from `theme.WindowButtons()` to `bar.Left` and `bar.Right`.
+The function also returns an error for invalid settings.
+
+### Custom title bars
+
 ```go
 bar := goi.DefaultTitleBar(goi.Dark())
 bar.Height = 46

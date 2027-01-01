@@ -1,5 +1,28 @@
 # Measuring idle and active work
 
+## Client title bar preferences
+
+2027-01-01, Ryzen 7 9800X3D, Linux amd64, Go 1.27.5, 16 logical CPUs.
+`go test ./internal/titlebar ./internal/appearance -run '^$' -bench 'ButtonLayout|FollowingButtons|WindowButtons' -benchmem -benchtime=200ms -count=3`.
+Warm 640×40 three-button layout took 9.06–9.35 ns before the change
+(`ButtonLayout` alone), 9.25–9.48 ns with explicit controls and
+10.37–10.82 ns following settings. All three used zero allocations.
+`go test . -run '^$' -bench '^BenchmarkBuildFrame$' -benchmem -benchtime=200ms -count=2`
+gave 14.88–15.22/31.24–32.95 µs before and 14.98–15.47/30.77–31.38 µs
+after for 20/200 widgets (1216 B, two allocations). No consistent frame
+slowdown. The widget benchmark excludes decorations.
+
+The new selector lookup with warm filesystem caches took 1.98–2.02 µs
+for missing settings (579 B, 11 allocations), 2.00–2.04 µs for `left`
+(1682–1683 B, 12 allocations) and 2.10–2.52 µs for a split layout
+(1714–1715 B, 13 allocations). No previous selector baseline. These
+measurements exclude cold disk access, watcher setup and desktop commands.
+The first visible standard client bar reads settings synchronously;
+GSettings or Xfce queries have a 150 ms timeout and 50 ms pipe wait limit.
+Each following Linux window uses one fsnotify watcher, with changes
+debounced for 80 ms. Subsequent layouts check for a pending update
+without file I/O.
+
 ## Wayland desktop surfaces
 
 2027-01-01, Ryzen 7 9800X3D, Linux amd64, Go 1.27.5, 16 logical CPUs.

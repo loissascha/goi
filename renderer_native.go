@@ -157,6 +157,10 @@ func run(o Options, s *windowState) error {
 		}
 		w.ClientDecorations = o.Decorations == DecorationsClient
 		w.Bar, w.BarHeight = &bar.Bar, h
+		if o.TitleBar == nil && (s.app == nil || s.app.surface == nil) {
+			stop := bar.FollowButtons(Waker{s.redraw}.RequestRedraw)
+			defer stop()
+		}
 		w.PaintBar = func(top int) error { return bar.paint(r, s, top) }
 		w.DecorationState = func(parent string, client bool) { s.window.DesktopParent, s.window.ClientDecorated = parent, client }
 		w.Captured = func() bool { return s.capture != "" || s.middle != "" || s.right != "" }

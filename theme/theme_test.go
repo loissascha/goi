@@ -89,6 +89,17 @@ func TestGlobal(t *testing.T) {
 		}
 	}
 	config := filepath.Join(dir, "appearance.toml")
+	write(config, `window_buttons="close:minimize,maximize"`)
+	if th, err := Global(); th != nil || err != nil {
+		t.Fatal(th, err)
+	}
+	if left, right, err := WindowButtons(); err != nil || len(left) != 1 || left[0] != goi.CloseButton || len(right) != 2 || right[0] != goi.MinimizeButton || right[1] != goi.MaximizeButton {
+		t.Fatal(left, right, err)
+	}
+	write(config, `window_buttons="close:close"`)
+	if _, _, err := WindowButtons(); err == nil {
+		t.Fatal("accepted duplicate window buttons")
+	}
 	write(config, `icons = "lucide"`)
 	if th, err := Global(); th != nil || err != nil {
 		t.Fatal(th, err)
