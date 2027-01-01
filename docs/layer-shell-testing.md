@@ -1,0 +1,85 @@
+# Desktop surface verification
+
+Use the scripts from the Goi root. They set private runtime, home and
+configuration directories, launch a compositor on a private session bus
+and stop their own processes. The interactive compositor receives the
+parent socket as an absolute path. Its clients receive the nested socket.
+Do not run an exclusive launcher or a panel directly on your daily desktop
+to test it. No session install, global shortcut or Waybar change is needed.
+
+## Automated
+
+```sh
+go test ./...
+go test -tags sdl3 ./...
+sh scripts/check-backends.sh
+CGO_ENABLED=0 go test -tags goiwayland ./...
+CGO_ENABLED=0 go test -tags goix11 ./...
+CGO_ENABLED=0 go test -tags goiwayland,goix11 ./...
+go test -race . ./layer ./internal/backend/wayland ./theme
+GOI_GLES_LIVE=1 LIBGL_ALWAYS_SOFTWARE=1 go test ./internal/render/gles -run TestLayerAlpha
+python3 scripts/check-layers.py kwin
+python3 scripts/check-layers.py sway
+python3 scripts/check-layers.py /path/to/goi-wm/bin/goi-wm
+python3 scripts/try-layers.py --check
+python3 scripts/try-layers.py --check --renderer gles
+```
+
+Requires Linux, Python 3, D-Bus and Mesa. Choose installed compositors.
+Sway tests require `sway` and `swaymsg` on PATH. The last two commands
+also require Xvfb, Python Xlib and Pillow. They start a fresh X server
+using `-displayfd`, connect Sway's X11 backend only to it, and send XTest
+events to that display. The clients connect to Sway over Wayland. The
+live Go tests are opt-in through the scripts; leave their environment
+variables unset when running the normal test suite.
+
+2027-01-01 on openSUSE Tumbleweed, Linux amd64, Go 1.27.5:
+
+- All three compositors negotiated layer-shell v4. Twelve independent
+  layers opened and closed. Two output-specific panels passed targeted
+  wake, hide/show, resize, theme and input region changes with software
+  and GLES. Invalid renderer, missing output and unsupported window
+  commands returned errors. `TestMissingLayerProtocol` uses a fake socket.
+- KWin virtual and Sway headless passed five attached popup cycles per
+  renderer. Goi WM's layer keyboard policy and popup support are pending;
+  its test skips those cycles. Sway headless also verified simultaneous
+  1×/2× rendering, adding a third output and unplugging two.
+- Sway/Xvfb passed pointer activation, theme file replacement, rounded
+  transparent corners, search filtering and arrow/Enter selection,
+  outside click/Escape/Done dismissal and `TestLiveRegions` on both
+  renderers. Overlapping opaque controls receive clicks in order A/B/A/B
+  as the upper region changes from partial to empty to unrestricted.
+  KWin's X11 mode exited during startup here, so use Sway for XTest.
+- Windows amd64, Darwin amd64 and WebAssembly example builds passed;
+  these are compile checks only. [Measurements](performance.md#wayland-desktop-surfaces).
+
+## Manual walkthrough
+
+From a Wayland terminal:
+
+```sh
+python3 scripts/try-layers.py --wm /path/to/goi-wm/bin/goi-wm panel dock multimonitor
+python3 scripts/try-layers.py launcher popover
+python3 scripts/try-layers.py --renderer gles dock launcher popover
+```
+
+The second and third commands use a nested KWin. Close each example to
+advance. Ctrl+C in the terminal leaves the test. Interact only inside
+the nested display. Use these checks in order:
+
+1. **Panel:** Count twice, check the badge, Reset, wait for the next
+   minute. Click Close. Check the reserved area disappears.
+2. **Dock:** move across the icons, click Files and Search. Inspect
+   rounded corners, shadow and hover. Click the last icon to exit.
+3. **Outputs:** compare the two names, logical sizes and scales. Increase
+   only one counter. Close all. Repeat on mixed-DPI hardware when available.
+4. **Launcher:** type `e` immediately, Down, Enter. Expect `Selected: Editor`
+   on stdout. Repeat with Escape, held keys, alternate layout, paste and
+   IME. Check focus returns to the previous client when policy allows.
+5. **Popover:** click Quick settings. Drag the slider, toggle Mute, use
+   Tab, click Done. Reopen twice; dismiss by Escape and outside click.
+   Check positioning at the output boundary and absence of stuck capture.
+6. **Remaining device checks:** hardware GPU, physical hotplug, fractional
+   desktop scaling, international IME, focus transfer and a long idle
+   soak. Record compositor/version, renderer, output geometry and exact
+   failing step. Reproduce independently before assigning a WM bug.

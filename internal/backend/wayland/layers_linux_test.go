@@ -155,6 +155,21 @@ func TestGrabbedPopupRouting(t *testing.T) {
 	}
 }
 
+func TestLayerRepeatStopsOnBlur(t *testing.T) {
+	c, _ := pair(t)
+	c.discovery = &discovery{}
+	c.repeat.client = c
+	c.repeat.configure(25, 300)
+	c.repeat.start(116, Event{Sym: 0xff54}, time.Now(), true)
+	if c.repeat.next.IsZero() {
+		t.Fatal("no Down repeat")
+	}
+	c.keyboardLost()
+	if !c.repeat.next.IsZero() {
+		t.Fatal("repeat after blur")
+	}
+}
+
 func BenchmarkLayerIdle(b *testing.B) {
 	for _, n := range []int{1, 3, 6, 12} {
 		b.Run(fmt.Sprint(n), func(b *testing.B) {

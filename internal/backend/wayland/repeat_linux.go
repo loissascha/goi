@@ -44,6 +44,10 @@ func (r *keyRepeat) start(code uint32, e Event, now time.Time, repeatable bool) 
 	}
 	switch e.Sym {
 	case 0xff08, 0xffff, 0xff51, 0xff53: // Backspace, Delete, Left, Right
+	case 0xff52, 0xff54: // Up/Down in layer result lists
+		if r.client == nil || r.client.discovery == nil {
+			return
+		}
 	default:
 		if !unicode.IsPrint(e.Rune) {
 			return

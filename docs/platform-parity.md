@@ -1,5 +1,9 @@
 # Platform parity checklist
 
+[Desktop layer surfaces](layer-shell.md) are an optional native Wayland
+capability. See [runtime and cross-build evidence](layer-shell-testing.md).
+Other backends expose `layer.ErrUnsupported`.
+
 For video, audio tracks, subtitles, system controls and background behavior, use the [media release checklist](media-release.md). The highest open desktop editor priority is [native clipboard interoperability](editor-followups.md#next-priorities).
 
 See the [macOS checks](macos-bringup.md), [packaging tutorial](macos-packaging.md) and [remaining Wayland gaps compared with Cocoa](wayland.md#remaining-gaps-compared-with-cocoa).

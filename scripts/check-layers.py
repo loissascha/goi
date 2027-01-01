@@ -1,11 +1,52 @@
 """Run opt-in integration checks on a private display and session bus."""
 import os
+import json
 from pathlib import Path
 import signal
 import subprocess
 import sys
 import tempfile
 import time
+
+
+def hotplug(env, root):
+    sock, = Path(root).glob("sway-ipc*.sock")
+
+    def command(*args):
+        return subprocess.check_output(["swaymsg", "-s", str(sock), "-r", *args],
+                                       env=env, timeout=4)
+
+    outputs = json.loads(command("-t", "get_outputs"))
+    first, second = [o["name"] for o in outputs]
+    with tempfile.TemporaryFile(dir=root) as log:
+        p = subprocess.Popen([root+"/multi"], env=env, stdout=log)
+        try:
+            def expect(needle):
+                for _ in range(80):
+                    if p.poll() is not None:
+                        raise RuntimeError(f"multimonitor exited: {p.returncode}")
+                    data = os.pread(log.fileno(), 8192, 0).decode()
+                    if needle in data:
+                        return
+                    time.sleep(.05)
+                raise RuntimeError(f"Expected {needle} in {data}")
+
+            expect(f"{first}: 1.0x")
+            expect(f"{second}: 1.0x")
+            command("output", first, "scale", "2")
+            expect(f"{first}: 2.0x")
+            command("create_output")
+            expect("Outputs: 3")
+            third, = [o["name"] for o in json.loads(command("-t", "get_outputs"))
+                      if o["name"] not in (first, second)]
+            expect(f"{third}: 1.0x")
+            command("output", third, "unplug")
+            command("output", second, "unplug")
+            expect("Outputs: 1")
+            print(os.pread(log.fileno(), 8192, 0).decode())
+        finally:
+            p.terminate()
+            p.wait(timeout=4)
 
 
 def check(target):
@@ -18,6 +59,13 @@ def check(target):
             cmd = ["kwin_wayland", "--virtual", "--output-count", "2",
                    "--socket", "wayland-0"]
             env["GOI_LAYER_POPUPS"] = "1"
+        elif target == "sway":
+            config = Path(root)/"sway.conf"
+            config.write_text("xwayland disable\n")
+            cmd = ["sway", "-c", str(config)]
+            env.update(WLR_BACKENDS="headless", GOI_LAYER_POPUPS="1")
+            subprocess.run(["go", "build", "-o", root+"/multi", "./examples/layer-multimonitor"],
+                           env=dict(os.environ, CGO_ENABLED="0"), check=True)
         else:
             cmd = [str(Path(target).resolve()), "-backend", "headless",
                    "-no-shell", "-no-xwayland"]
@@ -39,7 +87,9 @@ def check(target):
             env["WAYLAND_DISPLAY"] = sockets[0].name
             subprocess.run([binary, "-test.v", "-test.timeout=35s",
                             "-test.run=^TestLiveLayers$"], env=env, cwd=root,
-                           check=True, timeout=40)
+                            check=True, timeout=40)
+            if target == "sway":
+                hotplug(env, root)
         except Exception:
             log.seek(0)
             print(log.read().decode(errors="replace")[-1200:], file=sys.stderr)

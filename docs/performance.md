@@ -24,6 +24,31 @@ for 200. One badged button 1.59–1.60 µs (new); all 1216 B, 2 allocations
 per frame. No material regression. Look up bounds immediately after the
 target; lookup searches backward through the current frame's targets.
 
+`python3 scripts/check-layers.py` with `kwin`, `sway` and a Goi WM
+executable (see [test setup](layer-shell-testing.md)) opened twelve
+148×44 software layers in one process under `-race`. App setup through
+entry into the last initial draw took 8.6/5.4/5.5 ms respectively in
+one parallel run, 78/48/44 ms during concurrent builds. These are new
+surface lifetimes with warm OS caches, excluding client compilation,
+compositor startup and scanout. The test waits for both output panels to
+settle before checking independent redraw; a fixed 300 ms delay was
+insufficient during concurrent builds and cold GLES initialization.
+
+`python3 scripts/try-layers.py --check` and `--check --renderer gles`:
+Sway 1.12 in Xvfb, Pixman compositor, CGO-free clients. Sampled Linux
+process RSS after startup, before interaction, in MiB:
+
+| Renderer | Panel | Dock | One output panel | Launcher | Popup parent |
+|---|---:|---:|---:|---:|---:|
+| Software | 21.6 | 38.5 | 19.1 | 20.2 | 19.2 |
+| Mesa llvmpipe | 113.7 | 125.8 | 102.4 | 101.9 | 101.4 |
+
+Each process recorded zero additional user+system ticks over a 0.5 s
+idle sample (10 ms resolution). This short sample misses occasional
+wakeups. RSS includes shared mappings and driver libraries. The dock
+loads system icons. Software is the conservative default here; profile
+hardware EGL separately. No equivalent pre-change desktop clients existed.
+
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
 ## CLI and packaging

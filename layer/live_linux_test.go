@@ -13,6 +13,57 @@ import (
 	"github.com/loissascha/goi"
 )
 
+// TestLiveRegions is driven only by try-layers.py on an isolated X server.
+// Both surfaces are opaque so visual alpha cannot explain a passed click.
+func TestLiveRegions(t *testing.T) {
+	if os.Getenv("GOI_LAYER_REGIONS") != "1" {
+		t.Skip("use try-layers.py --check")
+	}
+	a := NewApp()
+	renderer := os.Getenv("GOI_LAYER_RENDERER")
+	theme := goi.Dark()
+	theme.Padding, theme.Height = 0, 120
+	o := Options{Layer: Top, Namespace: "under", Width: 240, Height: 120, Theme: &theme, Renderer: renderer}
+	var top *Surface
+	var hits string
+	button := func(name string) func(*goi.UI) {
+		return func(u *goi.UI) {
+			if !u.Button("button", name) {
+				return
+			}
+			hits += name
+			switch hits {
+			case "A": // outside the upper input region
+			case "AB":
+				if err := top.SetInputRegion([]image.Rectangle{}); err != nil {
+					t.Error(err)
+				}
+			case "ABA":
+				if err := top.SetInputRegion(nil); err != nil {
+					t.Error(err)
+				}
+			default:
+				a.Quit()
+			}
+		}
+	}
+	if _, err := a.Open(o, button("A")); err != nil {
+		t.Fatal(err)
+	}
+	o.Namespace, o.Layer = "over", Overlay
+	o.InputRegion = []image.Rectangle{image.Rect(60, 0, 180, 120)}
+	var err error
+	top, err = a.Open(o, button("B"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	timer := time.AfterFunc(5*time.Second, a.Quit)
+	defer timer.Stop()
+	if err = a.Run(); err != nil || hits != "ABAB" {
+		t.Fatal(hits, err)
+	}
+}
+
 func TestLiveLayers(t *testing.T) {
 	if os.Getenv("GOI_LAYER_TEST") != "1" {
 		t.Skip("use scripts/check-layers.py")
@@ -22,6 +73,36 @@ func TestLiveLayers(t *testing.T) {
 		t.Fatal(ver, out, err)
 	}
 	t.Log(ver, out)
+	t.Run("twelve", func(t *testing.T) {
+		a := NewApp()
+		start := time.Now()
+		theme := goi.Dark()
+		var ready, closed int
+		for i := range 12 {
+			seen := false
+			o := Options{Namespace: "goi-stress", Width: 148, Height: 44, Layer: Top, Anchor: AnchorTop | AnchorLeft,
+				Margins: Margins{Left: 160 * (i % 4), Top: 52 * (i / 4)}, Theme: &theme,
+				OnClose: func() { closed++ }}
+			if _, err := a.Open(o, func(u *goi.UI) {
+				u.Label("Desktop")
+				if !seen {
+					seen = true
+					ready++
+					if ready == 12 {
+						t.Log("cold first draws", time.Since(start))
+						time.AfterFunc(250*time.Millisecond, a.Quit)
+					}
+				}
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		timer := time.AfterFunc(6*time.Second, a.Quit)
+		defer timer.Stop()
+		if err := a.Run(); err != nil || ready != 12 || closed != 12 {
+			t.Fatal(ready, closed, err)
+		}
+	})
 	if err := Run(Options{Width: 100, Height: 100, Renderer: "invalid"}, func(*goi.UI) { t.Error("frame on invalid renderer") }); err == nil {
 		t.Fatal("invalid renderer accepted")
 	}
@@ -87,10 +168,14 @@ func TestLiveLayers(t *testing.T) {
 					}
 					panels = append(panels, p)
 				}
-				check(func() {
-					if counts[0] == 0 || counts[1] == 0 {
-						t.Errorf("frames %v", counts)
-						a.Quit()
+				var last [2]int
+				var stable func()
+				stable = func() {
+					// Cold driver initialization may exceed one check interval.
+					// Start measuring only after both panels have settled.
+					if counts[0] == 0 || counts[1] == 0 || counts != last {
+						last = counts
+						check(stable)
 						return
 					}
 					before := counts
@@ -125,14 +210,15 @@ func TestLiveLayers(t *testing.T) {
 							})
 						})
 					})
-				})
+				}
+				check(stable)
 			}
 			timer := time.AfterFunc(10*time.Second, a.Quit)
 			defer timer.Stop()
 			if err := a.Run(); err != nil {
 				t.Fatal(err)
 			}
-			if closed != 2 || stage != 1 || os.Getenv("GOI_LAYER_POPUPS") == "1" && popups != 5 {
+			if closed != 2 || stage != 1 || !updated || os.Getenv("GOI_LAYER_POPUPS") == "1" && popups != 5 {
 				t.Fatal(closed, stage, popups)
 			}
 		})

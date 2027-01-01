@@ -28,6 +28,7 @@ Use the [platform parity checklist](platform-parity.md) when bringing up another
 | Area | Implemented | Limits and dependencies |
 |---|---|---|
 | Window | One `xdg_toplevel`, size limits, fixed size, runtime title, minimize, maximize, restore, fullscreen and close | Size and state requests are subject to compositor policy. There is no unminimize request or minimized-state query. |
+| [Desktop surfaces](layer-shell.md) | Multiple layer roles, attached `xdg_popup`, output snapshots, explicit input regions, alpha and independent redraw | Optional `goi/layer`, `zwlr_layer_shell_v1` v1–4. [Isolated tests](layer-shell-testing.md). |
 | Decorations and cursor | Server preference with client fallback, or forced client. Cursor shapes include text, pointer and directional resize handles. | Shapes require `wp_cursor_shape_manager_v1`. No cursor-image fallback. |
 | Identity | `Options.AppID` sets the Wayland app ID; defaults to the basename of `os.Args[0]` | Set a stable ID for launchers. Changing the binary name can change the default ID. |
 | Icon | `Options.Icon` supplies one square `image.Image` at startup through `xdg-toplevel-icon-v1` | Size 1–1024 pixels per side. Invalid sizes return an error when the protocol is available. Without it, the image is skipped. No automatic launcher installation or live icon changes. |

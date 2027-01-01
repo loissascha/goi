@@ -102,6 +102,6 @@ See the [widget and desktop roadmap](widget-roadmap.md) for delivered features, 
 | Platform | Implementation and testing |
 |---|---|
 | All | [Code map](backends.md#where-the-backend-code-lives), [platform parity checklist](platform-parity.md) |
-| Linux | [Wayland support and limitations](wayland.md), [Wayland testing](wayland-testing.md) |
+| Linux | [Wayland support and limitations](wayland.md), [Wayland testing](wayland-testing.md), [desktop surfaces](layer-shell.md) |
 | macOS | [Cocoa setup and testing](macos-bringup.md) |
 | Windows | [Win32 setup, migration and testing](win32.md) |
