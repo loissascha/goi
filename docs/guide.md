@@ -1,12 +1,12 @@
 # Application guide
 
-[Installation](../README.md#installation) · [Hello, world](../README.md#hello-world) · [Run the demos](../README.md#run-the-demos) · [Widgets and layout](widgets/README.md)
+[Get started with the Goi CLI](../README.md#get-started-with-the-goi-cli) · [Hello, world](../README.md#hello-world) · [Run the demos](../README.md#run-the-demos) · [Widgets and layout](widgets/README.md)
 
 Start with [frames, state and input](app.md) to build a small app. For individual controls and layout helpers, use the [widget reference](widgets/README.md).
 
 | Task | Guide |
 |---|---|
-| Start a new project | [Copyable checklist and text counter](starters.md), [packaging smoke test](shipping.md#smoke-test-the-starters-on-linux) |
+| Start a new project | [Create an app with `goi new`](cli.md), [copyable checklist and text counter](starters.md), [packaging smoke test](shipping.md#smoke-test-the-starters-on-linux) |
 | Navigate between pages | [Routes, Back, deep links, browser reloads and saved history](routing.md) |
 | Run in a browser | [Build a WebAssembly app](web.md#build-your-app), [test the software fallback](web.md#rendering-input-and-accessibility), [enable offline use](web.md#install-and-run-offline) |
 | Keep CPU-heavy work out of a frame | [Register a task, configure the pool and cancel work](workers.md) |

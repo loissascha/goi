@@ -2,6 +2,12 @@
 
 [Application guide](guide.md) · [Redraw scheduling](editor.md#on-demand-rendering) · [Probe source](../examples/performance/main.go) · [Linux resource checks](linux-performance.md)
 
+## CLI and packaging
+
+2027-01-01, Linux amd64, Ryzen 7 9800X3D, Go 1.27.5, 16 logical CPUs. `go test ./cmd/goi -run '^$' -bench 'Benchmark(Stage|Deb)$' -benchtime=500ms -count=2 -benchmem`. These are new operations without a released baseline. Repeated local filesystem staging (metadata and 256 px development PNG, excluding compilation) took 1.27–1.29 ms, 1.39 MB and 126–127 allocations/op. Packaging a ~10.7 MB test binary as DEB took 52.0–52.4 ms, 204–205 MB/s, 1.86 MB and 478–481 allocations/op. First implementation: 1.29–1.36 ms and 52.1–52.2 ms respectively. File data streams through the archive writer. The five formats share one compile; allow disk space for temporary payload copies, archives and the Flatpak repository. No persistent CLI artifact cache. The 4096 px icon limit bounds decoding; large source artwork costs more than the default benchmark.
+
+`time goi package linux --format all --build 3 --fetch-runtime` on a generated counter with a warm Go build cache took 4.39 s including the network fetch (one run, 13.3 MB executable, 5.9–7.5 MiB per artifact). Cold SDK downloads and device startup excluded. `go test . -run '^$' -bench '^BenchmarkAreaWorkload$' -benchmem -benchtime=250ms -count=3`: pre-change wrapped edit / long-line End / long-line edit 131.66 / 7.16 / 11.53 µs, repeat medians 133.19 / 7.20 / 11.66 µs, 1,215,562 / 2,440 / 68,662 bytes and 27 / 10 / 14 allocations. Repeated after initial 135.83 / 7.21 / 12.34 µs medians during parallel checks. No change to those widget paths or sustained slowdown evident. [Release verification](release-checks.md).
+
 ## Advanced widgets
 
 Linux amd64, Ryzen 7 9800X3D, Go 1.27.5, 16 logical CPUs, 2027-01-01. Run `go test . ./plot ./markdown -run '^$' -bench 'Benchmark(Million|CodeHighlight|GoScanner10k|RichViewport|Parse$|AreaWorkload$)' -benchmem -benchtime=250ms -count=2`. Repeated `Benchmark(RichViewport|AreaWorkload)$` three times after isolating rich styles. All measurements below are CPU tests; no display, GPU upload, server or device latency included. New widgets have no pre-Track 2 equivalents. [Examples and limits](advanced-widgets.md).

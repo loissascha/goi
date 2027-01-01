@@ -1,0 +1,16 @@
+name = "Checklist"
+id = "io.example.Checklist"
+version = "1.0.0"
+build = 1
+description = "Track a short preflight checklist"
+homepage = "https://github.com/loissascha/goi"
+targets = ["linux", "windows", "web"]
+
+[platform.linux]
+formats = ["tar", "deb"]
+
+[platform.windows]
+formats = ["zip"]
+
+[platform.web]
+formats = ["pwa"]

@@ -54,7 +54,7 @@ Keep the `goi.Run` callback, widgets and application state. Check these boundari
 
 ## Custom host
 
-For a custom host, copy the [loader](../cmd/goi-web/index.html) outside the generated directory. In a POSIX shell, build the module and copy its matching runtime alongside the loader:
+For a custom host, copy the [loader](../internal/webcli/index.html) outside the generated directory. In a POSIX shell, build the module and copy its matching runtime alongside the loader:
 
 ```sh
 GOOS=js GOARCH=wasm go build -o app.wasm .

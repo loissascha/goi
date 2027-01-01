@@ -72,6 +72,11 @@ func TestHardwareNavigation(t *testing.T) {
 		draw()
 	}
 	draw()
+	for _, field := range []string{"Revision:", "Renderer:", "effective DPI", "Storage: Untested", "Notifications: Untested", "WebView: Untested"} {
+		if !strings.Contains(a.report(), field) {
+			t.Fatal(a.report())
+		}
+	}
 	for i, c := range checks {
 		if c.title == "Camera" {
 			continue

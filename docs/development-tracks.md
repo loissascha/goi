@@ -68,22 +68,24 @@ Implemented `SystemFonts`, `SystemFontPicker`, `WithAxes`, grapheme editing, wor
 
 ## Track 3 — CLI, distribution and release confidence
 
+2027-01-01: [CLI and examples](cli.md) · [Verification, support matrix and outstanding checks](release-checks.md) · [Benchmarks](performance.md#cli-and-packaging). The unchecked items below include remaining device and distribution checks.
+
 ### 3A. One entry point
 
-- [ ] Introduce `cmd/goi` with `new`, `run`, `test`, `build`, `package`, `serve web`, `doctor`, `playground` and `theme`. Extract shared builders behind existing `goi-*` commands; test compatibility from a separate consumer module.
-- [ ] Define optional `goi.toml` metadata: name, reverse-DNS ID, version/build, description, icon, publisher, platform targets and formats. Specify defaults, flag precedence, validation, output directories and example projects. Keep signing keys and credentials outside the manifest and logs.
-- [ ] `doctor` checks Go, host/target toolchains, packagers, cross-builds, SDKs and optional runtimes. Distinguish compiled support, installed dependencies and permissions/devices checked at use time. Provide actionable diagnostics and graceful degradation.
+- [x] Unified commands and shared compatibility builders. [Consumer tests](../scripts/check-goi.sh) compare Wasm and service workers, build from local source and test a published module.
+- [x] Optional validated [goi.toml](../examples/starterchecklist/goi.toml), defaults and flag overrides. `TestManifest` checks invalid input and redaction. Signing credentials stay external.
+- [x] `doctor` checks Go, toolchains, packagers, SDKs and runtime indicators separately from device permissions. Linux and Android `--check` builds passed.
 
 ### 3B. Linux packages — first distribution priority
 
-- [ ] Stage one reusable installation tree with executable, icons, desktop entry, AppStream metadata, licenses and optional MIME associations. Validate IDs, paths, architecture and version conversion. Preserve portable tar archives. Document WebKitGTK, media, fonts and graphics requirements.
-- [ ] **Flatpak:** generate a manifest with pinned runtime/SDK and offline build sources. Request only required permissions, exercise portal file access, Wayland and X11 fallback. Build, install, run, update and remove in an isolated user installation.
-- [ ] **AppImage:** generate an AppDir with AppRun, desktop entry and icon. Check relocatability, dependency policy, FUSE and extracted execution on clean distributions.
-- [ ] **DEB:** generate control metadata, dependencies and architecture mappings. Inspect contents and test install, launcher, version upgrade and removal in Debian/Ubuntu.
-- [ ] **RPM:** generate spec/metadata, dependencies and file ownership. Inspect artifacts and exercise install, upgrade and removal on Fedora/openSUSE.
-- [ ] Run `goi package linux --format …` on a starter and a media app. Verify launcher integration, user data preservation on update, absent optional runtimes and no dependency on the checkout.
+- [x] Shared Linux installation tree, desktop, icon, MIME, AppStream, notices and tar. `TestLinuxMetadata`, desktop-file-validate and AppStream passed. [Runtime requirements](cli.md#linux).
+- [x] All five Linux formats built for amd64 and arm64 starter, plus amd64 Localstream. [Flatpak](../scripts/check-flatpak.sh) installed, launched, updated and removed with a private user installation; X11 forced separately. Moved AppDir, FUSE and extracted AppImage ran.
+- [x] DEB control and payload, RPM spec and architecture, [install, upgrade, config retention and removal](../scripts/check-upgrades.sh) on Debian, Ubuntu, Fedora and openSUSE.
+- [ ] Run offline Flatpak manifest with SDK, exercise real file portals and media permissions, verify menus and associations on clean desktops, missing runtimes, signed repository updates and arm64 execution.
 
 ### 3C. Other targets
+
+- [x] Built Windows ZIP and NSIS, debug Android APK and disposable signed APK/AAB, ran Android SDK emulator checks and Chromium static/PWA tests including worker updates. Apple adapters cross-built; native validation remains.
 
 - [ ] Windows: portable ZIP, version resources, icon, DPI manifest, shortcuts, associations and an installer with upgrade/uninstall. Choose one installer tool first; support optional signing and verify on clean Windows.
 - [ ] macOS: reuse [goi-bundle](macos-packaging.md), automate universal app, entitlements, Developer ID signing, notarization, stapling and DMG creation. Verify Gatekeeper on a separate machine.
@@ -93,8 +95,11 @@ Implemented `SystemFonts`, `SystemFontPicker`, `WithAxes`, grapheme editing, wor
 
 ### 3D. Reliability
 
+- [x] Added [PR, scheduled and tag workflows](../.github/workflows/verify.yml), linted with actionlint. Local Linux checks passed. Confirm hosted runs, particularly Windows and Apple jobs.
+- [x] [Support matrix and compatibility policy](release-checks.md#compatibility-policy). Localstream tests passed; Pici, Soundi and Phil unavailable.
+
 - [ ] PR checks: default/SDL3 tests, cgo-free Linux variants, backend selection, headless screenshots, native desktop smoke tests, Wasm/browser and starter packaging. Start with [existing scripts](../scripts).
 - [ ] Scheduled checks: emulators/simulators, renderers, memory and teardown, large documents and dependency compatibility. Release checks: published module in a fresh consumer, signed artifacts, clean installs and updates, documentation examples and benchmark comparison.
-- [ ] Expand [Goi Hardware](../examples/hardware) with exportable revision, OS, backend, renderer, DPI and pass/fail/untested results. Cover input, pen, multi-display, accessibility, files, storage, network, notifications, WebViews and [media](media-release.md).
+- [x] [Goi Hardware](../examples/hardware) now exports build, OS, backend, renderer, scale, estimated logical DPI and ratings. `TestHardwareNavigation` covers report fields and navigation. Verify new pages on hardware.
 - [ ] Highest open desktop editor priority: [native clipboard interoperability](editor-followups.md#next-priorities), including large transfers, blocked providers and shutdown. Use a disposable clipboard. [Audio hardware](audio-followups.md): Windows physical speaker/microphone, latency, unplug and restart remain open.
-- [ ] Publish a support matrix and compatibility policy for stable/experimental APIs, deprecation, migration and visual changes. Where available, build and test Pici, Soundi, Localstream and Phil before release. Record evidence before retiring any workaround.
+- [ ] Repeat consumer checks against the published tag. Record evidence before retiring any workaround.

@@ -1,0 +1,111 @@
+name: Goi verification
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 5 * * 1'
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xauth xclip desktop-file-utils appstream rpm flatpak squashfs-tools nsis
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go test -tags sdl3 ./...
+      - run: |
+          for tags in goiwayland goix11 goiwayland,goix11; do
+            CGO_ENABLED=0 go test -tags "$tags" ./...
+          done
+          sh scripts/check-backends.sh
+      - run: xvfb-run -a go run ./examples/canvas -renderer software -frames 4
+      - run: xvfb-run -a env GOI_CLIPBOARD_LIVE=1 go test -tags goix11 -count=1 ./desktop -run TestClipboardLive
+      - run: xvfb-run -a env GOI_PACKAGING_LIVE=1 sh scripts/check-packaging.sh
+      - run: xvfb-run -a env GOI_PACKAGING_LIVE=1 sh scripts/check-goi.sh
+      - if: github.event_name != 'pull_request'
+        run: |
+          go test -race -count=3 . ./desktop ./plot ./markdown ./lsp ./examples/hardware
+          go test . ./plot ./markdown -run '^$' -bench 'AreaWorkload|CodeHighlight|RichViewport|Million|Parse$' -benchmem -count=3 | tee bench.txt
+          go list -m -u all > dependencies.txt
+          GOI_PUBLISHED=1 sh scripts/check-goi.sh
+          go build -o "$RUNNER_TEMP/goi" ./cmd/goi
+          "$RUNNER_TEMP/goi" new --local . --id org.example.Probe "$RUNNER_TEMP/probe"
+          (cd "$RUNNER_TEMP/probe" && "$RUNNER_TEMP/goi" package linux --format all --fetch-runtime && "$RUNNER_TEMP/goi" package linux --format deb,rpm --build 2 && "$RUNNER_TEMP/goi" package windows --format installer)
+          sh scripts/check-upgrades.sh "$RUNNER_TEMP/probe/dist/linux"
+        shell: bash
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: compatibility
+          path: |
+            bench.txt
+            dependencies.txt
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/check-web.cjs
+      - run: node scripts/check-router.cjs
+  desktop:
+    strategy:
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - run: go run ./examples/canvas -renderer software -frames 4
+      - if: runner.os == 'Windows' && github.event_name != 'pull_request'
+        run: |
+          choco install nsis -y
+          $env:PATH += ";${env:ProgramFiles(x86)}\NSIS"
+          ./scripts/check-windows.ps1
+      - if: runner.os == 'macOS' && github.event_name != 'pull_request'
+        run: |
+          go run ./cmd/goi package macos --package ./examples/startertext --id org.example.Notes --name Notes --arch universal --format dmg
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for l in json.load(sys.stdin)["devices"].values() for d in l if "iPhone" in d["name"]))')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          sh scripts/check-ios-playback.sh
+  android:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+          export BUNDLETOOL_JAR="$RUNNER_TEMP/bundletool.jar"
+          curl -fsSL https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o "$BUNDLETOOL_JAR"
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $BUNDLETOOL_JAR" | sha256sum -c -
+          sh scripts/check-android-release.sh
+          sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          script: sh scripts/check-android-sdk.sh emulator-5554

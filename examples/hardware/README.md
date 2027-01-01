@@ -1,8 +1,8 @@
 # Goi Hardware
 
-Run nine manual checks under one app ID. The same Go package runs on iOS and Android. Choose a test and follow the instructions at the top. **Back** leaves the rating unchanged. **Pass** and **Fail** record your assessment and return to the list. Repeat any check to change its rating.
+Run fourteen manual checks under one app ID. Start with `go run ./examples/hardware` on desktop or use the mobile commands below. **Back** leaves the rating unchanged. **Pass** and **Fail** record your assessment and return to the list. Repeat any check to change its rating. Leave unavailable hardware untested.
 
-After **Results saved**, close and reopen the app to check local persistence. **Share results** prepares a text report with the backend, OS, architecture and ratings. It excludes drafts, file contents and captured data. No report is sent automatically.
+After **Results saved**, close and reopen the app to check local persistence. **Share results** or **Export results** prepares a text report with the build revision when available, OS, architecture, active backend, renderer, current scale, estimated logical DPI (96 × scale) and ratings. It excludes drafts, file contents and captured data. No report is sent automatically. Record the build ID separately if VCS stamping is disabled. Saved ratings persist across upgrades; rerun checks before reporting a new build.
 
 See the [physical iPhone results](../../docs/ios-todos.md#physical-iphone-results) for the nine passing checks and the fixes verified on iOS 26.3.
 
@@ -38,5 +38,10 @@ adb install -r Hardware.apk
 | Camera | Start preview. Check orientation and colors. Tap **Stop preview** and check that the app stays responsive. Try another lens or resolution. Check that the camera releases after Home. |
 | Video | Load the embedded test clip. Try playback, seeking, volume, speed, captions, audio tracks and background audio. |
 | Accessibility | Check VoiceOver on iOS, large text, contrast, slider adjustment, keyboard and controller navigation. |
+| Pen & pointer | Compare the pressure dot, tilt flags and eraser with your tablet's capabilities. |
+| Multiple displays | Drag the window between monitors of different scales and retest pointer alignment. |
+| Storage | Write the probe. Restart or upgrade, then read the same probe. |
+| Notifications | Compare the delivery status with what actually appears on the desktop. |
+| WebView | Open the offline page, press its button and check for “Activated”. |
 
 Camera and microphone access starts only on request. The app displays live frames and levels without recording. Leaving a test stops its media. To continue testing background audio, stay on the playback screen and go Home.

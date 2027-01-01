@@ -31,7 +31,7 @@ async function check(dir, server) {
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
     page.on("console", m => {
-      if (m.type() === "error" || /panic:|fatal error:|GL_INVALID|released function/.test(m.text())) errors.push(m.text());
+      if (m.type() === "error" || /panic:|fatal error:|GL_INVALID|released function/.test(m.text())) errors.push(m.location().url + ": " + m.text());
     });
     const frames = () => page.evaluate(() => new Promise(resolve =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));

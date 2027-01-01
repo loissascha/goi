@@ -1,6 +1,6 @@
 //go:build arm64 && !ios
 
-package main
+package ioscli
 
 import (
 	"os"
@@ -26,7 +26,7 @@ func probeExample(t *testing.T, example string) {
 		t.Fatal(err)
 	}
 	probe := filepath.Join(dir, "probe")
-	if err := run(nil, "clang", "-I", dir, "testdata/probe.c", filepath.Join(dir, "app.a"),
+	if err := run(nil, "clang", "-I", dir, "../../cmd/goi-ios/testdata/probe.c", filepath.Join(dir, "app.a"),
 		"-framework", "CoreFoundation", "-framework", "CoreText", "-framework", "CoreGraphics", "-framework", "Security", "-o", probe); err != nil {
 		t.Fatal(err)
 	}

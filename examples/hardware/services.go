@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/loissascha/goi/desktop"
+	"github.com/loissascha/goi/storage"
 )
 
 type result struct {
@@ -70,6 +71,18 @@ func perform(ctx context.Context, action, text string) result {
 		return result{message: fmt.Sprintf("Opened %s · %d bytes", files[0].Name, len(data)), text: &value}
 	case "Save as":
 		return result{message: "Export complete", err: desktop.SaveDocument(ctx, opts, file, []byte(text))}
+	case "Export":
+		return result{message: "Results exported", err: desktop.SaveDocument(ctx, opts, "Goi hardware results.txt", []byte(text))}
+	case "Notify":
+		return result{message: "Notification sent", err: desktop.Notify(ctx, "Goi Hardware", "Notification check", "Delivery test")}
+	case "Write probe":
+		return result{message: "Probe saved", err: storage.Persistent(appID).Put(ctx, "probe", []byte("Goi probe"))}
+	case "Read probe":
+		b, err := storage.Persistent(appID).Get(ctx, "probe")
+		if err == nil && string(b) != "Goi probe" {
+			err = errors.New("Storage probe mismatch")
+		}
+		return result{message: "Probe matched", err: err}
 	case "Share", "Report":
 		name := file
 		if action == "Report" {

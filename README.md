@@ -2,15 +2,35 @@
 
 Goi is an immediate-mode GUI library for Go desktop applications with experimental support for the [browser](docs/web.md), [Android](docs/android.md) and [iOS](docs/ios.md). Keep state in ordinary Go variables and declare controls in a frame callback. The default backend needs no SDL installation.
 
-**[Widgets and layout](docs/widgets/README.md)** · **[Application guide](docs/guide.md)** · **[Theme playground](docs/style.md#shared-themes)** · [Shipping an app](docs/shipping.md) · [Desktop roadmap](docs/widget-roadmap.md#round-6--desktop-integration)
+## Get started with the Goi CLI
 
-**[v1.13.0: Form submission and mobile keyboard navigation](docs/releases/v1.13.0.md)** · [Upgrading from v1.11.x](docs/releases/v1.12.0.md#upgrading) · [Migrating from GoGPU](docs/backends.md#migrating-from-gogpu) · [Earlier releases](docs/releases/)
+**We recommend the [Goi CLI](docs/cli.md) for new projects.** It creates a Go module with a working app, an icon and a `goi.toml` file, then helps you run, test and package it.
 
-[WebView](docs/webview.md) · [Video playback](docs/video.md) · [Sound and microphone](docs/sound.md) · [Camera](docs/camera.md) · [Device coverage](docs/device-roadmap.md) · [Media release checklist](docs/media-release.md)
+Install [Go 1.27.4 or newer](https://go.dev/dl/). From the root of this checkout, run:
+
+```sh
+go install ./cmd/goi
+goi new --local . ../counter
+cd ../counter
+goi run
+```
+
+Click **Add one** and **Reset**, then close the window. `--local .` connects the new project to this checkout. If your shell can't find `goi`, add Go's install directory (`go env GOBIN`, or `bin` under `go env GOPATH` if empty) to `PATH`.
+
+| From your project directory | Run |
+|---|---|
+| Check your setup and compile the app | `goi doctor --check` |
+| Preview in a [browser](http://127.0.0.1:8080/) | `goi serve web` |
+| Build a package for your desktop | `goi package` |
+| Create Flatpak, AppImage, DEB, RPM and tar.gz together | `goi package linux --format all --fetch-runtime` |
+
+Packages appear in `dist/`. The all-formats Linux command needs `flatpak`, `rpmbuild` and `mksquashfs` and downloads a checksum-verified AppImage runtime.
+
+**[CLI and packaging guide](docs/cli.md)** · [Linux setup and offline builds](docs/cli.md#linux) · [Example goi.toml](examples/starterchecklist/goi.toml) · [Support matrix](docs/release-checks.md)
 
 ## Installation
 
-Install [Go 1.27.4 or newer](https://go.dev/dl/). In your application's Go module, run:
+Already have a Go module? Add the library directly:
 
 ```sh
 go get github.com/loissascha/goi
@@ -18,28 +38,36 @@ go get github.com/loissascha/goi
 
 Starting from an empty directory? Run `go mod init example.com/hello` first. By default, Goi uses Cocoa on macOS, selects Wayland or X11 at runtime on Linux, and uses [Win32](docs/win32.md) on Windows. See [backends and renderers](docs/backends.md) for platform requirements and optional build tags.
 
+## Explore Goi
+
+**[Widgets and layout](docs/widgets/README.md)** · **[Application guide](docs/guide.md)** · **[Theme playground](docs/style.md#shared-themes)** · [Shipping an app](docs/shipping.md) · [Desktop roadmap](docs/widget-roadmap.md#round-6--desktop-integration)
+
+**[v1.13.0: Form submission and mobile keyboard navigation](docs/releases/v1.13.0.md)** · [Upgrading from v1.11.x](docs/releases/v1.12.0.md#upgrading) · [Migrating from GoGPU](docs/backends.md#migrating-from-gogpu) · [Earlier releases](docs/releases/)
+
+[WebView](docs/webview.md) · [Video playback](docs/video.md) · [Sound and microphone](docs/sound.md) · [Camera](docs/camera.md) · [Device coverage](docs/device-roadmap.md) · [Media release checklist](docs/media-release.md)
+
 ## Layout playground
 
-Run `go run ./cmd/goi-playground` or install with `go install ./cmd/goi-playground`. Edit the **Split & tabs** example, drag the divider and watch the measured column widths change. Try replacing `goi.Fixed(132)` with `goi.Dynamic()` or adding columns inside a tab. The [playground](cmd/goi-playground/README.md) previews a subset of Go using Goi's layout engine and keeps the last working preview while you type.
+Run `goi playground`. Edit the **Split & tabs** example, drag the divider and watch the measured column widths change. Try replacing `goi.Fixed(132)` with `goi.Dynamic()` or adding columns inside a tab. The [playground](cmd/goi-playground/README.md) previews a subset of Go using Goi's layout engine and keeps the last working preview while you type.
 
 ## Theme playground
 
-Run `go run ./cmd/goi-theme` from this checkout or install with `go install ./cmd/goi-theme`. Edit colors, type exact dimensions and preview [shared themes and named regions](docs/style.md#shared-themes). The **Icons** tab compares [system icons, installed themes and bundled Lucide artwork](docs/widgets/icons.md). Run `go run ./examples/files` to see both preferences in a file browser with Goi's client-side title bar.
+Run `goi theme`. Edit colors, type exact dimensions and preview [shared themes and named regions](docs/style.md#shared-themes). The **Icons** tab compares [system icons, installed themes and bundled Lucide artwork](docs/widgets/icons.md). Run `go run ./examples/files` to see both preferences in a file browser with Goi's client-side title bar.
 
 ## Try the web showcase
 
-For [optional routing and Back navigation](docs/routing.md), run `go run ./examples/router` on desktop or `go run ./cmd/goi-web -serve -routes / ./examples/router` in a browser. Open a movie, reload the page and try Back.
+For [optional routing and Back navigation](docs/routing.md), run `goi run --package ./examples/router` on desktop or `goi serve web --package ./examples/router -- -routes /` in a browser. Open a movie, reload the page and try Back.
 
 Browser support starts with [v1.6.0](docs/releases/v1.6.0.md). [v1.7.0](docs/releases/v1.7.0.md) adds portable storage, Web Audio and browser file browsing. See [building a web app](docs/web.md#build-your-app) and [publishing to a static host](docs/web.md#publish-to-a-static-host).
 
-From this repository, run `go run ./cmd/goi-web -serve ./examples/showcase` and open [localhost:8080](http://127.0.0.1:8080/). The experimental `goiweb` backend uses WebAssembly and defaults to WebGL 2 with automatic Canvas 2D fallback. Add `-renderer software` to force software rendering or `-pwa` for offline packaging before the example path. [Build and host your own app](docs/web.md).
+From this repository, run `goi serve web --package ./examples/showcase` and open [localhost:8080](http://127.0.0.1:8080/). The experimental `goiweb` backend uses WebAssembly and defaults to WebGL 2 with automatic Canvas 2D fallback. Append `-- -renderer software` to force software rendering or `--format pwa` for offline packaging. [Build and host your own app](docs/web.md).
 
 ## Try iOS
 
 On an Apple silicon Mac with full Xcode, [boot an iOS simulator](docs/ios.md#first-simulator-check) and run Checklist from this repository:
 
 ```sh
-go run ./cmd/goi-ios -run -id io.goi.checklist -name Checklist ./examples/starterchecklist
+goi package ios --package ./examples/starterchecklist --id io.goi.checklist --name Checklist -- -run
 ```
 
 For development builds on an [iPhone or iPad](docs/ios.md#physical-iphone-or-ipad), use Xcode development signing. See the [Android comparison](docs/ios-todos.md#android-comparison) and [Goi Hardware results](docs/ios-todos.md#physical-iphone-results).
@@ -49,14 +77,14 @@ For development builds on an [iPhone or iPad](docs/ios.md#physical-iphone-or-ipa
 The Android builder produces debug APKs by default and [signed release APKs and Android App Bundles](docs/android-release.md) for distribution. Set up the [Android toolchain](docs/android.md#setup), then [build your own app](docs/android.md#your-own-go-module) or try Tasks from this repository:
 
 ```sh
-go run ./cmd/goi-android -id io.goi.tasks -name Tasks -o dist/android/tasks.apk ./examples/todo
+goi package android --package ./examples/todo --id io.goi.tasks --name Tasks
 ```
 
 See [install on a phone](docs/android.md#usb-phone), [run on an emulator](docs/android.md#emulator), [Android TV and remotes](docs/android.md#android-tv-and-remote-navigation), [enable Internet access](docs/android.md#internet-access), [production release requirements](docs/android-release.md), [Android TODOs](docs/android-todos.md) and the [device roadmap](docs/device-roadmap.md).
 
 ## Hello, world
 
-Save this as `main.go`. Run `go run .` on desktop or `go run github.com/loissascha/goi/cmd/goi-web -serve .` for a [browser preview](http://127.0.0.1:8080/).
+Save this as `main.go`. Run `goi run` on desktop or `goi serve web` for a [browser preview](http://127.0.0.1:8080/).
 
 ```go
 package main

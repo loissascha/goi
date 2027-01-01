@@ -1,4 +1,4 @@
-package main
+package ioscli
 
 import (
 	"encoding/json"
@@ -90,6 +90,20 @@ func TestInvalidHTTPHost(t *testing.T) {
 	for _, host := range []string{"*.example.org", "host:8080", "host/", "http://host", "bad..host", "<key>", "-host"} {
 		if _, err := (permissions{httpHost: host}).apply(plist); err == nil {
 			t.Errorf("accepted %q", host)
+		}
+	}
+}
+
+func TestDistribution(t *testing.T) {
+	d := deployment{device: "generic", team: "ABCD123456", archive: "Release.xcarchive", export: "dist", exportOptions: "options.plist", profile: "Demo Release", version: "2.0", buildNumber: "4"}
+	if err := d.validate("org.example.Demo", false); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []func(*deployment){func(x *deployment) { x.exportOptions = "" }, func(x *deployment) { x.unsigned = true }, func(x *deployment) { x.version = "1<xml>" }, func(x *deployment) { x.buildNumber = "-1" }, func(x *deployment) { x.device = "" }} {
+		v := d
+		bad(&v)
+		if v.validate("org.example.Demo", false) == nil {
+			t.Fatal(v)
 		}
 	}
 }

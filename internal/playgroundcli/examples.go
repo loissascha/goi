@@ -1,4 +1,4 @@
-package main
+package playgroundcli
 
 var titles = []string{"Split & tabs", "Columns", "Vertical", "Controls", "Blank"}
 

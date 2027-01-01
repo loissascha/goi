@@ -37,6 +37,9 @@ func (w *Window) bindServices(doc js.Value) {
 			link.Set("rel", "icon")
 			link.Set("href", "data:image/png;base64,"+base64.StdEncoding.EncodeToString(buf.Bytes()))
 			doc.Get("head").Call("appendChild", link)
+			if placeholder := doc.Call("getElementById", "goi-placeholder-icon"); placeholder.Truthy() {
+				placeholder.Call("remove")
+			}
 			w.cleanup = append(w.cleanup, func() { link.Call("remove") })
 		}
 	}

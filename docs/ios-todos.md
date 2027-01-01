@@ -84,4 +84,4 @@ Scope: [v1.11.0](releases/v1.11.0.md) mobile features. The physical iPhone resul
 
 1. **Broader coverage.** Check the remaining input, provider, accessibility and media cases above, plus iPad multitasking and data retention across upgrades.
 2. **Performance.** Compare software and Metal frame pacing, memory and scrolling on a physical iPhone.
-3. **Distribution.** Add versions, privacy declarations, release signing and TestFlight validation.
+3. **Distribution.** Validate [versions, privacy declarations, archive signing and IPA export](cli.md#apple) with Xcode, App Store Connect and TestFlight.

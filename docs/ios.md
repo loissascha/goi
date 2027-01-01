@@ -1,5 +1,7 @@
 # iOS development
 
+For distribution archives, privacy manifests, entitlements and IPA export, see [Apple packaging](cli.md#apple). The development and simulator commands below still produce `.app` bundles.
+
 [v1.11.0 release notes](releases/v1.11.0.md) · [iOS introduction in v1.10.0](releases/v1.10.0.md) · [Coverage, missing features and next checks](ios-todos.md)
 
 `goi-ios` requires an Apple silicon Mac and full Xcode. It targets the iOS 15+ simulator by default. Use `-device` for a physical device build. It builds one Go `main` package as a C archive and links a UIKit host. A temporary Go overlay calls the existing `main()` without changing the app's sources. The backend reports `goiios`.
@@ -144,6 +146,6 @@ UIKit owns the main thread, one scene, the display link and the Metal layer or r
 On Apple silicon with the command-line tools, the following check uses `GOOS=ios` with **macOS C objects** and a C test driver. It exercises startup, a retained frame, taps, progress and counter changes, Unicode deletion and resizing. The linker may warn that it assumes macOS for `go.o`. This test never loads UIKit.
 
 ```sh
-GOI_TEST_IOS_BRIDGE=1 go test -count=1 -run TestBridge ./cmd/goi-ios
+GOI_TEST_IOS_BRIDGE=1 go test -count=1 -run TestBridge ./internal/ioscli
 sh scripts/check-backends.sh
 ```

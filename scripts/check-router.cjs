@@ -79,6 +79,25 @@ async function check(browser, dir, hash) {
       await context.setOffline(true);
       await page.reload();
       await at("/movies/42?tab=overview");
+      await context.setOffline(false);
+      const old = await page.evaluate(async () => {
+        await caches.open("unrelated");
+        return (await caches.keys()).find(k => k.startsWith("goi:"));
+      });
+      assert.ok(old);
+      execFileSync(tool, ["-o", path.join(dir, "web"), "-routes", "/app/", "-pwa", "-name", "Updated routes", pkg]);
+      await page.evaluate(async () => (await navigator.serviceWorker.ready).update().then(() => true));
+      await page.waitForFunction(async () => !!(await navigator.serviceWorker.ready).waiting);
+      await page.close();
+      const next = await context.newPage();
+      next.setDefaultTimeout(10000);
+      await next.goto(base);
+      await next.waitForFunction(async previous => !(await caches.keys()).includes(previous), old);
+      assert.ok(await next.evaluate(() => caches.has("unrelated")));
+      await context.setOffline(true);
+      await next.reload();
+      await next.waitForFunction(() => document.title === "Routes: /dashboard");
+      assert.equal(await next.evaluate(async () => (await (await fetch("app.webmanifest")).json()).name), "Updated routes");
     }
     assert.deepEqual(errors, []);
     console.log(hash ? "Hash routes passed" : "Path routes and offline reload passed");

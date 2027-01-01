@@ -9,11 +9,13 @@ import (
 	"log"
 	"math"
 	"runtime"
+	"runtime/debug"
 	"strings"
 
 	"github.com/loissascha/goi"
 	"github.com/loissascha/goi/examples/internal/webcam"
 	"github.com/loissascha/goi/storage"
+	"github.com/loissascha/goi/webview"
 )
 
 const appID = "io.github.loissascha.goi.hardware"
@@ -28,6 +30,11 @@ var checks = []struct{ title, hint string }{
 	{"Camera", "Try each lens and rotate. Stop before switching. Check release on Home and restart."},
 	{"Video", "Load the clip, play, seek, switch audio and captions. Try Home and Control Center."},
 	{"Accessibility", "Use VoiceOver, adjust the slider and toggle contrast. Try larger system text and a controller."},
+	{"Pen & pointer", "Press and drag. Check pressure, tilt and eraser reporting where supported."},
+	{"Multiple displays", "Move the window between monitors. Compare size, scale and cursor tracking."},
+	{"Storage", "Write a probe to application storage, restart and read it again."},
+	{"Notifications", "Send one notification. Check delivery or a useful permission error."},
+	{"WebView", "Open an offline page and press its button. Check that the message changes."},
 }
 
 type resultStore interface {
@@ -36,6 +43,10 @@ type resultStore interface {
 }
 
 type lab struct {
+	revision, renderer, backend    string
+	scale                          float32
+	browser                        *webview.View
+	pen                            goi.PenState
 	page                           int // zero is the test list
 	results                        map[string]string
 	store                          resultStore
@@ -57,6 +68,16 @@ type lab struct {
 func newLab() *lab {
 	a := &lab{results: map[string]string{}, store: storage.Persistent(appID), sample: "Hello from Goi!\nGrüße aus Österreich.", draft: "Select this word: café\n日本語 · 한글 · 🍎", size: 36, adjustment: .5}
 	a.volume = .15
+	a.revision = "unknown"
+	if info, ok := debug.ReadBuildInfo(); ok {
+		a.revision = info.Main.Version
+		for _, s := range info.Settings {
+			if s.Key == "vcs.revision" {
+				a.revision = s.Value
+			}
+		}
+	}
+	a.backend = goi.Backend
 	return a
 }
 
@@ -101,7 +122,7 @@ func (a *lab) save() {
 
 func (a *lab) report() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Goi Hardware · %s · %s/%s\n", goi.Backend, runtime.GOOS, runtime.GOARCH)
+	fmt.Fprintf(&b, "Goi Hardware · %s · %s/%s\nRevision: %s\nRenderer: %s\nScale: %.2f (%.0f effective DPI at 96 baseline)\n", a.backend, runtime.GOOS, runtime.GOARCH, a.revision, a.renderer, a.scale, 96*a.scale)
 	for _, c := range checks {
 		value := a.results[c.title]
 		if value == "" {
@@ -113,6 +134,10 @@ func (a *lab) report() string {
 }
 
 func (a *lab) stop() {
+	if a.browser != nil {
+		a.browser.Close()
+		a.browser = nil
+	}
 	if a.cancel != nil {
 		a.cancel()
 		a.cancel = nil
@@ -163,10 +188,26 @@ func (a *lab) home(u *goi.UI) {
 	if u.Button("report", "Share results") {
 		a.transfer("Report", a.report())
 	}
+	if u.Button("export", "Export results") {
+		a.transfer("Export", a.report())
+	}
 	note(u, a.msg)
 }
 
 func (a *lab) frame(u *goi.UI) {
+	a.scale = u.Scale()
+	if backend := u.Window().State().Backend; backend != "" {
+		a.backend = backend
+	}
+	if a.renderer == "" {
+		u.BackgroundCanvas(func(r *goi.Renderer, _ goi.Rect) error {
+			a.renderer, _ = r.Name()
+			if a.renderer == "" {
+				a.renderer = "unreported"
+			}
+			return nil
+		})
+	}
 	a.save()
 	a.receive()
 	if a.task != nil {
@@ -243,6 +284,45 @@ func (a *lab) frame(u *goi.UI) {
 			u.Describe("level", goi.Accessible{Name: "Test level"})
 			if u.Button("speak", "Activate button") {
 				a.msg = "Button activated"
+			}
+		case 10:
+			u.InteractiveCanvas("pen", 190, func(_ *goi.Renderer, b goi.Rect, p goi.Pointer) error {
+				if p.Held || p.Pen.InRange {
+					a.pen = p.Pen
+				}
+				if err := u.DrawBorder(b, u.Theme.Text, 1); err != nil {
+					return err
+				}
+				if p.Held {
+					return u.DrawCircle(goi.Point{X: b.X + p.X, Y: b.Y + p.Y}, 5+24*p.Pen.Pressure, u.Theme.Accent)
+				}
+				return nil
+			}, goi.CanvasOptions{Pen: true})
+			note(u, fmt.Sprintf("Pressure %.2f (reported: %t) · tilt %.1f / %.1f (reported: %t) · eraser %t", a.pen.Pressure, a.pen.HasPressure, a.pen.TiltX, a.pen.TiltY, a.pen.HasTilt, a.pen.Eraser))
+		case 11:
+			note(u, a.backend+" · "+a.renderer)
+			a.touch(u)
+		case 12:
+			for _, op := range []string{"Write probe", "Read probe"} {
+				if u.Button(op, op) {
+					a.transfer(op, "")
+				}
+			}
+		case 13:
+			if u.Button("notify", "Send notification") {
+				a.transfer("Notify", "")
+			}
+		case 14:
+			if a.browser == nil {
+				if u.Button("open", "Open offline page") {
+					a.browser = webview.New()
+					a.browser.LoadHTML(`<button onclick="this.textContent='Activated'">Press me</button>`)
+				}
+			} else {
+				if err := a.browser.State().Err; err != nil {
+					note(u, err.Error())
+				}
+				a.browser.View(u, 240)
 			}
 		}
 	})

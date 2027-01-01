@@ -1,5 +1,7 @@
 # Shipping a Goi application
 
+Start with the [unified CLI](cli.md) for Linux tar, DEB, RPM, Flatpak and AppImage, Windows ZIP and NSIS, macOS app and DMG, Android, iOS and web. The manual recipes below remain available. Use the [release checklist](release-checks.md) before publishing.
+
 [Starter apps](starters.md) · [Application guide](guide.md) · [Backends and renderers](backends.md) · [Window and launcher icons](icons.md)
 
 For browsers, publish one static build. For desktop, build one package for each operating system and CPU architecture you support. Your users don't need Go installed. These examples package an app called **Notes**, version `1.2.0`, with its main package in the current directory. Substitute your own name and replace `.` with `./cmd/notes` if that's where `main` lives.

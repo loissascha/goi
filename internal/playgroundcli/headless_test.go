@@ -1,6 +1,6 @@
 //go:build !sdl3
 
-package main
+package playgroundcli
 
 import (
 	"strings"
