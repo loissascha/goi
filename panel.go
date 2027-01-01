@@ -4,6 +4,7 @@ package goi
 // Background defaults to Theme.PanelColor(); use Solid(c) for a custom color
 // or Solid(Color{}) for transparency.
 type PanelStyle struct {
+	Shadow          Shadow // Painted outside the panel without changing layout.
 	Background      Paint
 	BorderColor     Color
 	BorderWidth     float32 // Drawn inside the panel without affecting layout. Zero disables it.
@@ -45,6 +46,11 @@ func (u *UI) panel(style PanelStyle, horizontalPadding float32, layout func(*UI)
 	// the final height; layout and input run once, including nested panels.
 	outer := u.pending == nil
 	u.pending = append(u.pending, func() {
+		if s := style.Shadow; s.Color.A != 0 {
+			outer := s
+			outer.Spread += max(0, s.Blur)
+			u.canvas(outer.bounds(b), func(_ *Renderer, _ Rect) error { return u.DrawShadow(b, style.Radius, s) })
+		}
 		u.canvas(b, func(_ *Renderer, b Rect) error { return u.DrawPaint(style.Background, b, style.Radius) })
 	})
 	layout(&body)

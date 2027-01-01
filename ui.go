@@ -153,6 +153,8 @@ type frameState struct {
 	menuItems           []MenuItem
 	views               []*viewport
 	tipID, tipText      string
+	tipAnchor           Rect
+	presentTip          func(TooltipInfo) bool
 	tipTheme, menuTheme Theme
 	tipOptions          TooltipOptions
 	menuStyle           MenuStyle

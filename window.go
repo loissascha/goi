@@ -382,6 +382,9 @@ func (s *windowState) draw(r *Renderer, width, height, scale float32) (closed, e
 	if s.popup != nil && s.focus == s.popup.owner && len(u.menuItems) > 0 {
 		u.drawPopup()
 		s.hoverID = ""
+		if u.presentTip != nil {
+			u.presentTip(TooltipInfo{})
+		}
 	} else {
 		s.popup = nil
 		u.drawTooltip()

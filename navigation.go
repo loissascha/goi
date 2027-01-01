@@ -177,12 +177,32 @@ func (u *UI) Tooltip(id, text string, options ...TooltipOptions) {
 		t := u.targets[j]
 		if t.id == id {
 			if contains(t.box, u.input.x, u.input.y) {
+				u.tipAnchor = intersectRect(t.box, Rect{W: u.windowWidth, H: u.Height})
 				u.tipID, u.tipText = id, text
 				u.tipOptions = option(options)
 				u.tipTheme = u.Theme
 			}
 			return
 		}
+	}
+}
+
+// TooltipInfo describes a delayed tooltip in logical window coordinates.
+// An empty Text dismisses the previous tooltip.
+type TooltipInfo struct {
+	Text    string
+	Anchor  Rect
+	Width   float32
+	Theme   Theme
+	Options TooltipOptions
+}
+
+// SetTooltipPresenter installs a frame-local presentation hook. Return true
+// to replace the inline tooltip. The hook runs after layout, including on
+// frames with no visible tooltip, so a host can dismiss its old surface.
+func (u *UI) SetTooltipPresenter(fn func(TooltipInfo) bool) {
+	if u.valid() {
+		u.presentTip = fn
 	}
 }
 
@@ -200,6 +220,9 @@ func (u *UI) drawTooltip() {
 		o.Delay = 450 * time.Millisecond
 	}
 	if u.tipID == "" || u.Now().Sub(s.hoverSince) < o.Delay {
+		if u.presentTip != nil {
+			u.presentTip(TooltipInfo{})
+		}
 		if u.tipID != "" && s.onDemand {
 			u.RequestRedrawAt(s.hoverSince.Add(o.Delay))
 		}
@@ -209,6 +232,12 @@ func (u *UI) drawTooltip() {
 	u = &local
 	u.Theme = u.tipTheme
 	pad := dimension(o.Padding, 10)
+	if u.presentTip != nil {
+		width := u.typeface().width(u.tipText, u.scale) + 2*pad + 4
+		if u.presentTip(TooltipInfo{Text: u.tipText, Anchor: u.tipAnchor, Width: width, Theme: u.Theme, Options: o}) {
+			return
+		}
+	}
 	w := min(u.Width, positive(o.MaxWidth, u.Width), u.typeface().width(u.tipText, u.scale)+2*pad+4)
 	lines := u.wrap(u.tipText, max(1, w-2*pad))
 	h := u.Theme.Height * float32(len(lines))
@@ -223,6 +252,16 @@ func (u *UI) drawTooltip() {
 		u.label(inset(b, pad), u.tipText[l.start:l.end], colorOr(o.Text, u.Theme.Background), 0)
 		b.Y += b.H
 	}
+}
+
+// DrawTooltip draws a single-line tooltip in the supplied bounds, using
+// the same colors, padding and corner radius as an inline tooltip.
+func (u *UI) DrawTooltip(info TooltipInfo, b Rect) error {
+	o, t := info.Options, info.Theme
+	if err := u.DrawPaint(paintOr(o.Background, Solid(t.Text)), b, dimension(o.Radius, t.Radius)); err != nil {
+		return err
+	}
+	return u.DrawText(info.Text, inset(b, dimension(o.Padding, 10)), LabelStyle{Text: colorOr(o.Text, t.Background), Align: AlignCenter, Ellipsis: true})
 }
 
 type TooltipOptions struct {
