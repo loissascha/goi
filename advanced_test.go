@@ -33,8 +33,8 @@ func TestRichSelectionAndLinks(t *testing.T) {
 	if link != "local:test" {
 		t.Fatal("missing link", link, v.Editor)
 	}
-	h.Press('A', ModCtrl)
-	h.Press('C', ModCtrl)
+	h.Press('A', ModShortcut)
+	h.Press('C', ModShortcut)
 	draw()
 	if h.clipboard != "Click here\na\tb\nשלום" {
 		t.Fatal("copy", h.clipboard, v.Editor)

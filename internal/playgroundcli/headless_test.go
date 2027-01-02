@@ -57,7 +57,7 @@ func TestLive(t *testing.T) {
 	old := d.live
 	click("code/0")
 	edit := func(s string) {
-		h.Press('a', goi.ModCtrl)
+		h.Press('a', goi.ModShortcut)
 		h.Text(s)
 		draw()
 		draw()

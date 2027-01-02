@@ -38,6 +38,12 @@ jobs:
           GOI_PUBLISHED=1 sh scripts/check-goi.sh
           go build -o "$RUNNER_TEMP/goi" ./cmd/goi
           "$RUNNER_TEMP/goi" new --local . --id org.example.Probe "$RUNNER_TEMP/probe"
+        shell: bash
+      - name: Verify release packages and upgrades
+        if: github.event_name != 'pull_request'
+        env:
+          GOI_APPIMAGE_TOKEN: ${{ github.token }}
+        run: |
           (cd "$RUNNER_TEMP/probe" && "$RUNNER_TEMP/goi" package linux --format all --fetch-runtime && "$RUNNER_TEMP/goi" package linux --format deb,rpm --build 2 && "$RUNNER_TEMP/goi" package windows --format installer)
           sh scripts/check-upgrades.sh "$RUNNER_TEMP/probe/dist/linux"
         shell: bash
@@ -65,6 +71,7 @@ jobs:
       - run: node scripts/check-router.cjs
   desktop:
     strategy:
+      fail-fast: false
       matrix:
         os: [macos-15, windows-2025]
     runs-on: ${{ matrix.os }}
@@ -97,8 +104,14 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+      - name: Install and select Android toolchain
+        run: |
+          ndk=28.2.13676358
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;$ndk"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$ndk" >> "$GITHUB_ENV"
+      - name: Verify release APK and bundle
+        run: |
+          cat "$ANDROID_NDK_HOME/source.properties"
           export BUNDLETOOL_JAR="$RUNNER_TEMP/bundletool.jar"
           curl -fsSL https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o "$BUNDLETOOL_JAR"
           echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $BUNDLETOOL_JAR" | sha256sum -c -

@@ -113,7 +113,7 @@ func TestPlayground(t *testing.T) {
 		t.Fatal("scoped edit failed")
 	}
 	click("number/radius")
-	w.Press('a', goi.ModCtrl)
+	w.Press('a', goi.ModShortcut)
 	w.Text("12.5")
 	w.Press(goi.KeyEnter, 0)
 	draw()
@@ -121,7 +121,7 @@ func TestPlayground(t *testing.T) {
 		t.Fatal("numeric edit lost precision or escaped region", p.source)
 	}
 	click("number/gap")
-	w.Press('a', goi.ModCtrl)
+	w.Press('a', goi.ModShortcut)
 	w.Text("36.1")
 	w.Press(goi.KeyEnter, 0)
 	draw()

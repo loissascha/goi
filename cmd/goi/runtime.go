@@ -23,7 +23,19 @@ func fetchAppImageRuntime(path, arch string) error {
 		return err
 	}
 	req.Header.Set("Accept", "application/octet-stream")
+	// Hosted runners share the anonymous GitHub API quota. Only use an
+	// explicitly supplied token, and never forward it to the asset CDN.
+	if token := os.Getenv("GOI_APPIMAGE_TOKEN"); token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
 	client := http.Client{Timeout: 45 * time.Second}
+	client.CheckRedirect = func(next *http.Request, via []*http.Request) error {
+		next.Header.Del("Authorization")
+		if len(via) >= 10 {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("runtime download failed; provide GOI_APPIMAGE_RUNTIME for an offline build")
