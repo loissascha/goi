@@ -1,5 +1,23 @@
 # Measuring idle and active work
 
+## Hosted verification fixes
+
+2027-01-02, Linux amd64, Ryzen 7 9800X3D, Go 1.27.5, 16 logical CPUs.
+`GOOS=windows GOARCH=amd64 go test -c -o /tmp/opencode/goi-webview-ci.exe ./webview`
+then `wine /tmp/opencode/goi-webview-ci.exe -test.bench=Edge -test.benchmem -test.benchtime=200ms -test.count=2`
+in a temporary prefix. One warm history flag getter through a mock COM
+callback cost 124–135 ns, zero allocations. The old Windows test executable
+panicked during package initialization, preventing a baseline. This excludes
+Edge startup, rendering and IPC. Verify real WebView2 on Windows.
+
+`go test ./webview ./cmd/goi -run '^$' -bench . -benchmem -benchtime=100ms`
+before/after: 900×500 and 1920×1080 Cairo copies 246/1145 → 249/1144 µs,
+zero allocations; staging 1.28 → 1.31 ms (127 → 126 allocations, 1.39 MB)
+and DEB 64.6 → 64.2 ms (500 → 489 allocations, 1.87 → 1.85 MB).
+No clear change in these short Linux comparisons. They exclude network
+access. AppImage authentication adds one optional header per download;
+the 8 MiB read cap, checksum and 45 s timeout are unchanged.
+
 ## Client title bar preferences
 
 2027-01-01, Ryzen 7 9800X3D, Linux amd64, Go 1.27.5, 16 logical CPUs.

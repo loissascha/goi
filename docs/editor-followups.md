@@ -285,6 +285,12 @@ Pici reported against v1.1.1 on Linux X11 software. This pass started at `5283d5
 
 ## Next priorities
 
+2027-01-02: macOS headless `TestRichSelectionAndLinks`, `TestLive` and
+`TestPlayground` now use the platform shortcut modifier for Select All
+and Copy. Simulating Command-based editing on Linux reproduced all three
+failures and passed after the test fix. Native clipboard interoperability
+remains first; no Pici workaround removed.
+
 2027-01-01: `examples/window -standard`, Xvfb and Sway inside Xvfb,
 software and Mesa GLES. With private `XDG_CONFIG_HOME`, clicked Close
 for left, right, split, missing settings and live right-to-left changes;

@@ -96,6 +96,11 @@ goi package linux --format deb,rpm --build 2
 
 Flatpak starts with Wayland and fallback X11. Optional `permissions`: `network`, `audio` (Pulse socket, including capture), `graphics` (DRI), `ipc` and `notifications`. Use portal pickers for files. No blanket home access. Network downloads by Goi for AppImage are opt-in, size-limited and checksum-verified; upstream asset rotation can require a newer CLI or an offline runtime. Check third-party licenses before distributing.
 
+On shared CI runners, set `GOI_APPIMAGE_TOKEN` to a short-lived, read-only
+GitHub token for `--fetch-runtime` to avoid the anonymous API quota. The CLI
+removes the authorization header on redirects and checks the same pinned
+checksum for authenticated and anonymous downloads.
+
 Portable artifacts rely on the target's fonts, desktop and dynamically loaded libraries. Provide suitable fonts and xkbcommon; accelerated graphics need EGL/GLES drivers. [WebView](webview.md) uses WebKitGTK 4.1. [Video](video.md) needs GStreamer app/base/good and the appropriate codecs; frame extraction uses FFmpeg. [Sound](sound.md) needs a Pulse-compatible server. Add distro dependencies or supply missing sandbox libraries for your features. Test software rendering and unavailable optional services explicitly.
 
 ## Windows
